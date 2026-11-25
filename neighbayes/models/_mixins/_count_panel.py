@@ -82,14 +82,17 @@ def _panel_column_kinds(M: np.ndarray, n_groups: int, T: int):
     return period_only, time_varying
 
 
-def effects_design(M, names, n_groups: int, T: int, effects: int, mundlak: bool):
+def effects_design(
+    M, names, n_groups: int, T: int, effects: int, mundlak, W=None
+):
     """A design under group (pooled) and period effects.
 
     Period effects absorb the columns constant across groups within every
     period; beside unit effects (``T − 1`` period effects) the first constant
     column stays as the baseline level.  Unit effects absorb nothing.  With
     ``mundlak`` and unit effects, the unit means of the time-varying columns
-    are appended.
+    are appended (``{x}_mean``); ``mundlak="durbin"`` appends their spatial
+    lag as well (``W_{x}_mean``, Debarsy 2012), which needs the units' ``W``.
 
     Returns
     -------
@@ -121,8 +124,13 @@ def effects_design(M, names, n_groups: int, T: int, effects: int, mundlak: bool)
         tv = [j for j in keep if time_varying[j]]
         if tv:
             means = M.reshape(T, n_groups, -1)[:, :, tv].mean(axis=0)
-            M_new = np.hstack([M_new, np.tile(means, (T, 1))])
             mundlak_names = [f"{names[j]}_mean" for j in tv]
+            if mundlak == "durbin":
+                if W is None:
+                    raise ValueError("mundlak='durbin' needs the units' weights.")
+                means = np.hstack([means, np.asarray(W @ means)])
+                mundlak_names = mundlak_names + [f"W_{names[j]}_mean" for j in tv]
+            M_new = np.hstack([M_new, np.tile(means, (T, 1))])
             names_new = names_new + mundlak_names
     return M_new, names_new, (keep if absorbed.any() else None), mundlak_names, slopes
 
@@ -150,6 +158,9 @@ class CountPanelFEMixin:
     _lee_yu: bool = False
     #: What the effects index: units here, pairs in the flow panels.
     _effect_index: str = "unit"
+    #: Whether to warn of units with no count in any period; a binary panel's
+    #: units that never change outcome are routine, and informed the same way.
+    _warn_empty_groups: bool = True
 
     def _effect_name(self, suffix: str = "", zero: bool = False) -> str:
         """``unit_effect`` (or ``pair_effect``) plus ``suffix``; ``_zero`` last in the zero part."""
@@ -165,24 +176,33 @@ class CountPanelFEMixin:
     # ------------------------------------------------------------------
 
     def _init_count_fe(
-        self, effects: int, n_groups: int, T: int, mundlak: bool = False
+        self, effects: int, n_groups: int, T: int, mundlak=False
     ) -> None:
         effects = _resolve_count_effects(effects)
         if effects in (1, 3) and T < 2:
             raise ValueError(
                 f"{self._effect_index.capitalize()} effects need T >= 2; got T={T}."
             )
+        if mundlak not in (False, True, "durbin"):
+            raise ValueError(f"mundlak must be False, True, or 'durbin'; got {mundlak!r}.")
         if mundlak and effects not in (1, 3):
-            raise ValueError(f"mundlak=True needs {self._effect_index} effects.")
+            raise ValueError(f"mundlak needs {self._effect_index} effects.")
         self._count_effects = effects
         self._n_groups = int(n_groups)
         self._T_count = int(T)
         self._mundlak = bool(mundlak)
+        self._mundlak_durbin = mundlak == "durbin"
 
         names = list(self._feature_names)
         self._design_feature_names = list(names)
         X_new, names_new, keep, mundlak_names, slopes = effects_design(
-            self._X, names, n_groups, T, effects, mundlak
+            self._X,
+            names,
+            n_groups,
+            T,
+            effects,
+            mundlak,
+            W=self._W_sparse if mundlak == "durbin" else None,
         )
         self._X, self._feature_names = X_new, names_new
         self._beta_keep: Optional[np.ndarray] = keep
@@ -219,7 +239,7 @@ class CountPanelFEMixin:
                 D[t * n_groups : (t + 1) * n_groups, t - t0] = 1.0
             self._D_tau = D
 
-        if self._fe_groups:
+        if self._fe_groups and self._warn_empty_groups:
             totals = np.bincount(
                 self._row_group,
                 weights=np.asarray(self._count_y(), dtype=np.float64),

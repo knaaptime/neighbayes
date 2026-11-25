@@ -50,3 +50,14 @@ register(
     options={"slice_width"},
     skips_log_likelihood=True,
 )
+
+# The panel: the NumPy chain on I_T ⊗ W with the panel's unit and period
+# effects; the JAX sweep has no panel yet.
+register(
+    "binary_latent",
+    "panel",
+    run=_run_latent_binary,
+    backends={"numpy"},
+    options={"slice_width"},
+    skips_log_likelihood=True,
+)

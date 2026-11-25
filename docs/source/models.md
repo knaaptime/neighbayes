@@ -311,6 +311,31 @@ probit's disturbance: LeSage and Pace's (2009, §10.6) spatially structured
 effects probit (Smith and LeSage 2004). It is fitted by NUTS; its probability
 impacts are the average marginal effects, with no indirect part.
 
+#### SARProbit and SARLogit panels (`time_col` or `T`)
+
+$$y_t^* = (I - \rho W)^{-1}(X_t\beta + c + \varepsilon_t), \quad c = \bar X\pi_1 + W\bar X\pi_2 + \zeta$$
+
+The latent SAR as a panel: the unit effects $c$ sit inside the multiplier with
+the covariates and each period's disturbance. `unit_effects="random"` draws
+them independently, $\zeta \sim \mathcal{N}(\mu, \sigma^2 I)$;
+`unit_effects="spatial"` gives them a SAR of their own,
+$\zeta - \mu = \lambda W(\zeta - \mu) + u$, $u \sim \mathcal{N}(0, \sigma^2 I)$
+(`unit_effect_lam`, `unit_effect_sd`). `mundlak=True` adds the unit means of the
+time-varying covariates ($\bar X\pi_1$, columns `{x}_mean`), and
+`mundlak="durbin"` their spatial lag too ($W\bar X\pi_2$, columns `W_{x}_mean`),
+so the effects may follow the units' and their neighbors' covariates;
+`time_effects=True` adds period effects. Impacts leave the Mundlak columns out.
+
+The sweep is the cross-section's on $I_T \otimes W$, with the log-determinant
+counted $T$ times, plus the effects: given the utilities and $\beta$, $c$ is
+Gaussian with sparse precision $D'PD + B'B/\sigma^2$, $B = I - \lambda W$
+(one CHOLMOD factorization per sweep), then $\lambda$ by a slice on
+$\log|B| - \lVert B(c - \mu)\rVert^2 / 2\sigma^2$, then $\sigma$ under its
+half-$t$ prior. Panels run on the NumPy backend. A random-effects model whose
+effects carry a spatial pattern the projection does not absorb misstates
+$\rho$; with both the Durbin terms and the spatial effects the specification
+covers effects that follow the covariates and effects correlated across space.
+
 ### Tobit (SAR Tobit)
 
 $$y_i = \max(c, y_i^*), \quad y^* = \rho W y^* + X\beta + \varepsilon, \quad \varepsilon \sim \mathcal{N}(0, \sigma^2 I)$$

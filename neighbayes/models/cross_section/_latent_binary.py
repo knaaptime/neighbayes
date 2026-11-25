@@ -80,6 +80,18 @@ class LatentBinaryMixin(LatentMixin):
         """The fitted probabilities (:meth:`_fitted_probabilities_latent`)."""
         return self._fitted_probabilities_latent()
 
+    def _count_fe_priors(self) -> dict:
+        """A panel's effect priors on the latent index (:class:`PanelBinaryPriors`).
+
+        Where the design has no intercept the level is the link's quantile of
+        ``mean(y)``, not the count panels' ``log mean(y)``.
+        """
+        from scipy.special import logit, ndtri
+
+        ybar = float(np.clip(np.mean(self._y), 1e-3, 1.0 - 1e-3))
+        level = float(ndtri(ybar) if self._link == "probit" else logit(ybar))
+        return self._effect_priors(level, self._X)
+
 
 class LatentLogitMixin(LatentBinaryMixin):
     """The latent logit: a standard logistic disturbance."""

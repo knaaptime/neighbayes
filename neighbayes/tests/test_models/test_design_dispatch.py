@@ -168,7 +168,11 @@ REFUSALS = [
         NotImplementedError,
         "random unit effects",
     ),
-    (m.SARLogit, PANEL, NotImplementedError, "a panel"),
+    # The latent SAR logit and probit are panels; their reduced forms, their
+    # fixed effects and the latent SEM are not.
+    (m.SARLogit, {**PANEL, "latent": False}, NotImplementedError, "cross-section only"),
+    (m.SARLogit, {**PANEL, "unit_effects": "fixed"}, NotImplementedError, "not fixed"),
+    (m.SEMLogit, PANEL, NotImplementedError, "a panel"),
     (m.SDMTobit, PANEL, NotImplementedError, "a panel"),
     (m.SARTobit, {**PANEL, "time_effects": True}, NotImplementedError, "no effects"),
     (m.SARFlow, {"unit_effects": "fixed"}, TypeError, "pair_effects"),
