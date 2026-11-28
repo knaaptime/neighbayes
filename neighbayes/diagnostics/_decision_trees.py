@@ -11,7 +11,8 @@ This module provides:
   ``graphviz.Digraph``.
 
 The same specs back both the cross-sectional (``models/base.py``) and the
-panel (``models/panel_base.py``) decision methods.
+panel (``models/panel_base.py``) decision methods.  The OLS tree is Figure 1 of
+:cite:t:`knaap2026BayesianLagrangemultiplier`.
 """
 
 from __future__ import annotations
@@ -404,7 +405,7 @@ def render(
 #   neither do, the one with the smaller robust p-value.
 #
 # The OLS fit leaves a third direction, WX, and its tree is the one in the
-# paper's Figure 2 (see ``_ols_spec``).  The SDM and SDEM leave one direction,
+# paper's Figure 1 (see ``_ols_spec``).  The SDM and SDEM leave one direction,
 # and their one test decides.  SARAR and GNS are where the tests point, though
 # neighbayes does not fit them.
 

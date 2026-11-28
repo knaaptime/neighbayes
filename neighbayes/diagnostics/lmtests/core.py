@@ -42,14 +42,16 @@ class BayesianLMTestResult:
     lm_samples : np.ndarray
         Posterior samples of the LM statistic, one per draw.
     mean : float
-        Posterior mean of the LM statistic.
+        Posterior mean of the LM statistic, the :math:`\\overline{\\mathrm{LM}}`
+        of :cite:t:`knaap2026BayesianLagrangemultiplier`.
     median : float
         Posterior median of the LM statistic.
     credible_interval : Tuple[float, float]
         95% credible interval for the LM statistic.
     bayes_pvalue : float
         ``1 - chi2.cdf(statistic, df)``; :math:`\\chi^2_{df}` under H₀
-        (:cite:p:`dogan2021BayesianRobust`, Proposition 1).
+        (:cite:p:`dogan2021BayesianRobust`, Proposition 2).
+        :cite:t:`knaap2026BayesianLagrangemultiplier` evaluates it at ``mean``.
     statistic : float
         The test statistic: the LM form of the posterior-mean score.  The
         posterior mean of the per-draw statistic exceeds it by the score's

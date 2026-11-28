@@ -863,6 +863,13 @@ Lagrange-multiplier tests for choosing a spatial specification, called directly
 from `neighbayes.diagnostics.lmtests` or through `spatial_diagnostics()` and
 `spatial_diagnostics_decision()` on any fitted model.
 
+The tests, their nulls, and the OLS decision tree are those of Knaap (2026).
+The construction below departs from that paper twice: the score at each draw is
+orthogonalized to the parameters the null estimates, where the paper uses the
+raw score, and the reported statistic is the test at the posterior-mean
+parameters, where the paper reports the posterior mean of the per-draw
+statistic.
+
 Each Gaussian test is the score test of the general nesting model,
 $(I - \rho W)y = X\beta + WX\theta + u$, $(I - \lambda W)u = \varepsilon$, at the
 fitted null. The score of the tested parameters is evaluated at every posterior
@@ -1009,6 +1016,9 @@ suite; neither, yet, do the count flows.
 
 ### Sources
 
+- Knaap, E. (2026). "A Bayesian Lagrange-multiplier framework for spatial
+  cross-section, panel and flow models." *Spatial Economic Analysis*, 1–22.
+  <https://doi.org/10.1080/17421772.2026.2747002>
 - Doğan, O., Taşpınar, S., Bera, A.K. (2021). "A Bayesian robust chi-squared
   test for testing simple hypotheses." *Journal of Econometrics*, 222(2),
   933–958.

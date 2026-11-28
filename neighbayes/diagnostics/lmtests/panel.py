@@ -5,7 +5,8 @@ at the fitted null, on the engine of :mod:`._gaussian`: pooled panels stack
 their periods, fixed effects use the Lee and Yu (2010) transformed
 likelihood the demeaned data give, random unit effects are coefficients
 carrying their prior, and a dynamic panel conditions on its first period with
-the lagged outcome as a regressor.  The flow panels' tests follow.
+the lagged outcome as a regressor.  The flow panels' tests follow.  The
+static-panel tests are those of :cite:t:`knaap2026BayesianLagrangemultiplier`.
 
 All public test functions return :class:`BayesianLMTestResult`.
 """

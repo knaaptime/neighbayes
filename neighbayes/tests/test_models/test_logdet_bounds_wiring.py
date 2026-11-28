@@ -58,6 +58,22 @@ def test_sar_logdet_bounds_from_priors():
     assert b.source == "prior"
 
 
+def test_spline_logdet_with_rho_lower_zero_is_exact():
+    """A prior interval starting at 0 reaches the spline grid's first node.
+
+    The sparse LU's symbolic analysis was built on the identity there, and the
+    model's log-determinant came back wrong by thousands, which left a SAR fit
+    with ``rho_lower=0.0`` at ρ = 0.000 against a true 0.5.
+    """
+    y, X, W = _toy_inputs(n=100)
+    m = SAR(y=y, X=X, W=W, logdet_method="spline", priors={"rho_lower": 0.0})
+    assert m._logdet_bounds.rho_min == 0.0
+    eigs = np.linalg.eigvals(W.toarray())
+    for rho in (0.2, 0.5, 0.9):
+        exact = float(np.sum(np.log(np.abs(1.0 - rho * eigs))))
+        assert abs(m._logdet_numpy_fn(rho) - exact) < 1e-3
+
+
 def test_eigenvalue_guard_large_n():
     """Forcing eigenvalue on a large W raises a clear ValueError."""
     import pytest
