@@ -82,9 +82,7 @@ def _panel_column_kinds(M: np.ndarray, n_groups: int, T: int):
     return period_only, time_varying
 
 
-def effects_design(
-    M, names, n_groups: int, T: int, effects: int, mundlak, W=None
-):
+def effects_design(M, names, n_groups: int, T: int, effects: int, mundlak, W=None):
     """A design under group (pooled) and period effects.
 
     Period effects absorb the columns constant across groups within every
@@ -184,7 +182,9 @@ class CountPanelFEMixin:
                 f"{self._effect_index.capitalize()} effects need T >= 2; got T={T}."
             )
         if mundlak not in (False, True, "durbin"):
-            raise ValueError(f"mundlak must be False, True, or 'durbin'; got {mundlak!r}.")
+            raise ValueError(
+                f"mundlak must be False, True, or 'durbin'; got {mundlak!r}."
+            )
         if mundlak and effects not in (1, 3):
             raise ValueError(f"mundlak needs {self._effect_index} effects.")
         self._count_effects = effects

@@ -276,7 +276,9 @@ class LatentBinaryChain:
         lam, s2 = self.lam_c, self.sigma_c**2
         BtB = (self.Ig - lam * self.S1 + (lam * lam) * self.S2) / s2
         prec = sp.diags(np.bincount(fx.group, weights=p, minlength=G)) + BtB
-        rhs = np.bincount(fx.group, weights=p * e, minlength=G) + BtB @ np.full(G, fx.mu)
+        rhs = np.bincount(fx.group, weights=p * e, minlength=G) + BtB @ np.full(
+            G, fx.mu
+        )
         self.factor_c.factorize(prec.tocsc())
         return self.factor_c.sample(rhs, rng=self.rng)
 

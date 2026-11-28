@@ -36,7 +36,11 @@ def _panel(n_side=6, T=4, rho=0.4, field=1.0, link="probit", seed=0):
     smooth = (sp.identity(N) - 0.6 * W).tocsc()
     x = spla.spsolve(smooth, rng.normal(size=N))[None, :] + rng.normal(size=(T, N))
     xbar = x.mean(axis=0) - x.mean()
-    c = xbar + field * spla.spsolve(smooth, rng.normal(size=N)) + 0.5 * rng.normal(size=N)
+    c = (
+        xbar
+        + field * spla.spsolve(smooth, rng.normal(size=N))
+        + 0.5 * rng.normal(size=N)
+    )
     noise = rng.logistic if link == "logit" else rng.standard_normal
     A = (sp.identity(N) - rho * W).tocsc()
     ystar = np.stack([spla.spsolve(A, x[t] + c + noise(size=N)) for t in range(T)])
@@ -113,8 +117,13 @@ def test_count_panels_take_durbin_terms():
         }
     )
     m = SARNegBin(
-        "y ~ x", data=df, W=W, unit_col="unit", time_col="t",
-        unit_effects="random", mundlak="durbin",
+        "y ~ x",
+        data=df,
+        W=W,
+        unit_col="unit",
+        time_col="t",
+        unit_effects="random",
+        mundlak="durbin",
     )
     assert m._mundlak_names == ["x_mean", "W_x_mean"]
 
@@ -123,11 +132,24 @@ def test_count_panels_take_durbin_terms():
 def test_fit_names_and_impacts(cls):
     df, W = _panel(link=cls._link)
     m = cls(
-        "y ~ x", data=df, W=W, unit_col="unit", time_col="t",
-        unit_effects="spatial", mundlak="durbin", time_effects=True,
+        "y ~ x",
+        data=df,
+        W=W,
+        unit_col="unit",
+        time_col="t",
+        unit_effects="spatial",
+        mundlak="durbin",
+        time_effects=True,
     )
     post = m.fit(**QUICK).posterior
-    for v in ("rho", "beta", "unit_effect", "unit_effect_sd", "unit_effect_lam", "time_effect"):
+    for v in (
+        "rho",
+        "beta",
+        "unit_effect",
+        "unit_effect_sd",
+        "unit_effect_lam",
+        "time_effect",
+    ):
         assert v in post.data_vars
     assert post["unit_effect"].shape[-1] == W.shape[0]
     assert post["time_effect"].shape[-1] == 3  # T - 1 beside unit effects
@@ -149,10 +171,13 @@ def test_chain_T_equals_the_stacked_chain():
         return float(np.log1p(-r * omega).sum())
 
     fx = UnitEffects(group=np.tile(np.arange(N), T), n_groups=N, mu=0.0, sd_scale=1.0)
-    pri = BinaryGibbsPriors(beta_mu=np.zeros(2), beta_sigma=np.full(2, 5.0),
-                            rho_lower=-0.99, rho_upper=0.99)
+    pri = BinaryGibbsPriors(
+        beta_mu=np.zeros(2), beta_sigma=np.full(2, 5.0), rho_lower=-0.99, rho_upper=0.99
+    )
     common = dict(y=y, X=X, process="sar", priors=pri, link="logit", unit_effects=fx)
-    a = LatentBinaryChain(W=W, logdet_fn=period, rng=np.random.default_rng(3), T=T, **common)
+    a = LatentBinaryChain(
+        W=W, logdet_fn=period, rng=np.random.default_rng(3), T=T, **common
+    )
     b = LatentBinaryChain(
         W=sp.kron(sp.identity(T), W, format="csr"),
         logdet_fn=lambda r: T * period(r),
@@ -172,13 +197,23 @@ def test_spatial_effects_draw_matches_its_gaussian():
     G, T = W.shape[0], 3
     rng = np.random.default_rng(1)
     group = np.tile(np.arange(G), T)
-    fx = UnitEffects(group=group, n_groups=G, mu=0.3, sd_scale=1.0, W=W,
-                     logdet_fn=lambda r: 0.0)
-    pri = BinaryGibbsPriors(beta_mu=np.zeros(1), beta_sigma=np.ones(1),
-                            rho_lower=-0.99, rho_upper=0.99)
+    fx = UnitEffects(
+        group=group, n_groups=G, mu=0.3, sd_scale=1.0, W=W, logdet_fn=lambda r: 0.0
+    )
+    pri = BinaryGibbsPriors(
+        beta_mu=np.zeros(1), beta_sigma=np.ones(1), rho_lower=-0.99, rho_upper=0.99
+    )
     ch = LatentBinaryChain(
-        y=np.ones(G * T), X=np.ones((G * T, 1)), W=W, process="sar", priors=pri,
-        logdet_fn=lambda r: 0.0, rng=rng, link="probit", unit_effects=fx, T=T,
+        y=np.ones(G * T),
+        X=np.ones((G * T, 1)),
+        W=W,
+        process="sar",
+        priors=pri,
+        logdet_fn=lambda r: 0.0,
+        rng=rng,
+        link="probit",
+        unit_effects=fx,
+        T=T,
     )
     ch.lam_c, ch.sigma_c = 0.6, 0.8
     e = rng.normal(size=G * T)
@@ -190,7 +225,9 @@ def test_spatial_effects_draw_matches_its_gaussian():
     mean = np.linalg.solve(Q, D.T @ (p * e) + B.T @ B @ np.full(G, 0.3) / 0.64)
     draws = np.array([ch._draw_spatial_effects(e, p) for _ in range(20000)])
     cov = np.linalg.inv(Q)
-    np.testing.assert_allclose(draws.mean(axis=0), mean, atol=4 * np.sqrt(cov.diagonal().max() / 20000) + 1e-3)
+    np.testing.assert_allclose(
+        draws.mean(axis=0), mean, atol=4 * np.sqrt(cov.diagonal().max() / 20000) + 1e-3
+    )
     np.testing.assert_allclose(np.cov(draws.T), cov, atol=0.05 * cov.diagonal().max())
 
 
