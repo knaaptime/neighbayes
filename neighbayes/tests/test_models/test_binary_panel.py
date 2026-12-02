@@ -100,8 +100,6 @@ def test_refusals():
     # "spatial" never passes silently as no effects in a class without it.
     with pytest.raises(NotImplementedError, match="unit_effects='spatial'"):
         SAR(y=d["X"][:, 1], X=d["X"], W=d["W_sparse"], unit_effects="spatial", T=1)
-    with pytest.raises(ValueError, match="not supported|must be one of|backend"):
-        SARProbit("y ~ x", unit_effects="random", **kw).fit(backend="jax", **QUICK)
 
 
 def test_count_panels_take_durbin_terms():
@@ -229,6 +227,111 @@ def test_spatial_effects_draw_matches_its_gaussian():
         draws.mean(axis=0), mean, atol=4 * np.sqrt(cov.diagonal().max() / 20000) + 1e-3
     )
     np.testing.assert_allclose(np.cov(draws.T), cov, atol=0.05 * cov.diagonal().max())
+
+
+@pytest.mark.requires_jax
+def test_jax_spatial_effects_draw_matches_its_gaussian():
+    """The JAX sweep's joint draw of spatially correlated effects (sparsax on
+    the upper-triangle pattern) is the dense Gaussian the NumPy draw is."""
+    import jax
+    import jax.numpy as jnp
+
+    from neighbayes._jax_dispatch import ensure_x64
+    from neighbayes.samplers.binary_latent._jax import (
+        _spatial_effect_arrays,
+        spatial_effects_draw,
+    )
+
+    ensure_x64()
+    W = _rook(3)
+    G, T = W.shape[0], 3
+    rng = np.random.default_rng(1)
+    group = np.tile(np.arange(G), T)
+    fx = UnitEffects(group=group, n_groups=G, mu=0.3, sd_scale=1.0, W=W)
+    d = _spatial_effect_arrays(fx)
+    e = rng.normal(size=G * T)
+    p = rng.gamma(2.0, 0.5, size=G * T)
+    dpd = jnp.asarray(np.bincount(group, weights=p, minlength=G))
+    pe = jnp.asarray(np.bincount(group, weights=p * e, minlength=G))
+    B = np.eye(G) - 0.6 * W.toarray()
+    D = np.zeros((G * T, G))
+    D[np.arange(G * T), group] = 1.0
+    Q = D.T @ (p[:, None] * D) + B.T @ B / 0.64
+    mean = np.linalg.solve(Q, D.T @ (p * e) + B.T @ B @ np.full(G, 0.3) / 0.64)
+    keys = jax.random.split(jax.random.PRNGKey(0), 20000)
+    draws = np.asarray(
+        jax.vmap(lambda k: spatial_effects_draw(d, 0.6, 0.64, 0.3, dpd, pe, k))(keys)
+    )
+    cov = np.linalg.inv(Q)
+    np.testing.assert_allclose(
+        draws.mean(axis=0), mean, atol=4 * np.sqrt(cov.diagonal().max() / 20000) + 1e-3
+    )
+    np.testing.assert_allclose(np.cov(draws.T), cov, atol=0.05 * cov.diagonal().max())
+
+
+_EFFECT_FORMS = {
+    "random": dict(unit_effects="random"),
+    "spatial": dict(unit_effects="spatial", mundlak="durbin"),
+}
+
+
+@pytest.mark.requires_jax
+@pytest.mark.parametrize("cls", [SARProbit, SARLogit])
+@pytest.mark.parametrize("form", list(_EFFECT_FORMS))
+def test_jax_panel_fits_as_numpy(cls, form):
+    """A JAX panel fit returns the NumPy fit's variables, in its shapes."""
+    df, W = _panel()
+    kw = dict(data=df, W=W, unit_col="unit", time_col="t", time_effects=True)
+    posts = {
+        b: cls("y ~ x", **kw, **_EFFECT_FORMS[form]).fit(backend=b, **QUICK).posterior
+        for b in ("numpy", "jax")
+    }
+    assert set(posts["jax"].data_vars) == set(posts["numpy"].data_vars)
+    for v in posts["numpy"].data_vars:
+        assert posts["jax"][v].shape == posts["numpy"][v].shape, v
+        assert np.all(np.isfinite(posts["jax"][v].values)), v
+
+
+def _agree_mc(a, b, var, z=4.0, sd_tol=0.3, min_ess=400):
+    """Two posteriors agree within Monte Carlo error (``test_hurdle``'s rule).
+
+    Means within ``z`` combined MC standard errors; sds within ``sd_tol``
+    where both have ``min_ess`` effective draws; the effects' sd on the log
+    scale.
+    """
+    import arviz as az
+
+    tf = np.log if var == "unit_effect_sd" else (lambda v: v)
+    x = tf(a[var].values.reshape(a[var].shape[0], a[var].shape[1], -1))
+    r = tf(b[var].values.reshape(b[var].shape[0], b[var].shape[1], -1))
+    for j in range(x.shape[-1]):
+        xa, ra = x[..., j], r[..., j]
+        ex, er = float(az.ess(xa)), float(az.ess(ra))
+        se = np.sqrt(xa.var() / ex + ra.var() / er)
+        assert abs(xa.mean() - ra.mean()) < z * se, (var, j, xa.mean(), ra.mean(), se)
+        if min(ex, er) >= min_ess:
+            assert abs(xa.std() / ra.std() - 1.0) < sd_tol, (var, j)
+
+
+@pytest.mark.validation
+@pytest.mark.requires_jax
+@pytest.mark.parametrize("cls", [SARProbit, SARLogit])
+@pytest.mark.parametrize("form", list(_EFFECT_FORMS))
+def test_panel_backends_agree(cls, form):
+    """Both backends sample the same panel posterior: ρ, the coefficients, the
+    period effects, the effects' sd and λ, within Monte Carlo error."""
+    df, W = _panel(n_side=6, T=4, link="logit" if cls is SARLogit else "probit")
+    kw = dict(data=df, W=W, unit_col="unit", time_col="t", time_effects=True)
+    fit = dict(draws=4000, tune=1000, chains=4, progressbar=False, random_seed=3)
+    posts = {
+        b: cls("y ~ x", **kw, **_EFFECT_FORMS[form]).fit(backend=b, **fit).posterior
+        for b in ("numpy", "jax")
+    }
+    names = ["rho", "beta", "time_effect", "unit_effect_sd"]
+    if form == "spatial":
+        names.append("unit_effect_lam")
+    for v in names:
+        _agree_mc(posts["numpy"], posts["jax"], v)
 
 
 @pytest.mark.slow

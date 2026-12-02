@@ -329,9 +329,11 @@ so the effects may follow the units' and their neighbors' covariates;
 The sweep is the cross-section's on $I_T \otimes W$, with the log-determinant
 counted $T$ times, plus the effects: given the utilities and $\beta$, $c$ is
 Gaussian with sparse precision $D'PD + B'B/\sigma^2$, $B = I - \lambda W$
-(one CHOLMOD factorization per sweep), then $\lambda$ by a slice on
+(one sparse Cholesky factorization per sweep: CHOLMOD on NumPy, `sparsax` on
+JAX), then $\lambda$ by a slice on
 $\log|B| - \lVert B(c - \mu)\rVert^2 / 2\sigma^2$, then $\sigma$ under its
-half-$t$ prior. Panels run on the NumPy backend. A random-effects model whose
+half-$t$ prior. Panels run on both backends, JAX by default, which draws the
+utilities a colour class at a time as for the cross-section. A random-effects model whose
 effects carry a spatial pattern the projection does not absorb misstates
 $\rho$; with both the Durbin terms and the spatial effects the specification
 covers effects that follow the covariates and effects correlated across space.

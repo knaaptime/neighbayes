@@ -51,13 +51,13 @@ register(
     skips_log_likelihood=True,
 )
 
-# The panel: the NumPy chain on I_T ⊗ W with the panel's unit and period
-# effects; the JAX sweep has no panel yet.
+# The panel: the sweep on I_T ⊗ W with the panel's unit and period effects,
+# random or spatially correlated, on both backends.
 register(
     "binary_latent",
     "panel",
     run=_run_latent_binary,
-    backends={"numpy"},
+    backends={"numpy", "jax"},
     options={"slice_width"},
     skips_log_likelihood=True,
 )
