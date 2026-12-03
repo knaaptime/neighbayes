@@ -395,8 +395,8 @@ def render(
 # Every fitted model whose tree can extend it in two directions reads its four
 # tests as Anselin, Bera, Florax and Yoon (1996) read theirs at the OLS fit,
 # the rule ``spreg.stge_classic`` implements.  A plain LM test is valid when
-# the other direction is absent; a robust one is valid either way and pays for
-# it in power.  So the robust pair is consulted only when both plain tests
+# the other direction is absent; a robust one stays valid when the other is
+# locally present, and pays for it in power.  So the robust pair is consulted only when both plain tests
 # reject:
 #
 # - neither plain test rejects: keep the fitted model;

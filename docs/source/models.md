@@ -887,10 +887,10 @@ would carry their posterior spread: the lag score does, through the part of
 $WX\beta$ in the span of $X$ (for a row-standardized $W$, the intercept's
 $\beta_0 W\mathbf 1 = \beta_0\mathbf 1$). The reported statistic and p-value are
 the test at the posterior-mean parameters, the counterpart of the score test at
-the estimate; the per-draw values give the posterior distribution behind the
-credible interval. A robust test also removes the directions its alternative
-leaves at zero (Bera & Yoon 1993), so a test robust only to parameters the null
-estimates is the plain test.
+the estimate. The per-draw values, and the interval reported from them, show how
+far the score moves over the posterior and are not part of the test. A robust
+test also removes the directions its alternative leaves at zero (Bera & Yoon
+1993), so a test robust only to parameters the null estimates is the plain test.
 
 | Test | $H_0$ | Null | Robust to | df |
 |------|-------|------|-----------|----|
