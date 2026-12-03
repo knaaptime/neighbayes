@@ -154,9 +154,14 @@ class LatentBinaryChain:
 
     ``link`` is ``"logit"`` or ``"probit"``.  ``sign`` is each utility's side of zero (``+1``, ``-1``, or ``0`` for
     unknown, which needs ``logq`` set before each sweep); by default it is
-    that of ``y``.  ``unit_effects`` adds a SAR's random unit effects.
+    that of ``y``.  ``unit_effects`` adds a SAR's random unit effects,
+    spatially correlated when the spec carries the units' weights.
     ``level_shift`` ``m`` adds ``-m log(1 - rho)`` to the SAR's ``rho``
     target, the panel's time-effects term (see :mod:`..negbin_latent._core`).
+    ``T`` > 1 takes ``y`` and ``X`` stacked time-first, one period's ``W``,
+    and one period's ``logdet_fn``: the chain works on ``I_T ⊗ W`` and counts
+    the log-determinant ``T`` times.  ``logdet_fn`` stays one period's when
+    reassigned (the probe check's midpoint does so).
     :func:`~neighbayes.samplers._utils._sweeps.run_sweeps` runs one.
     """
 
@@ -175,8 +180,12 @@ class LatentBinaryChain:
         sign: Optional[np.ndarray] = None,
         unit_effects: Optional[UnitEffects] = None,
         level_shift: float = 0.0,
+        T: int = 1,
     ):
         n, k = X.shape
+        self.T = int(T)
+        if self.T > 1:
+            W = sp.kron(sp.identity(self.T, format="csr"), W, format="csr")
         self.sar = process == "sar"
         self.logit = link == "logit"
         if unit_effects is not None and not self.sar:
@@ -216,11 +225,89 @@ class LatentBinaryChain:
         if unit_effects is not None:
             self.c = np.full(unit_effects.n_groups, float(unit_effects.mu))
             self.sigma_c = float(unit_effects.sd_scale)
+            if unit_effects.spatial:
+                self._init_spatial_effects(slice_width)
         # The scale move's dimension, and whether its draw is a gamma.
         self.scale_dim = n + k + (unit_effects.n_groups if unit_effects else 0)
         self.scale_gamma = not np.any(self.b0) and (
             unit_effects is None or unit_effects.mu == 0.0
         )
+
+    @property
+    def logdet_fn(self) -> Callable[[float], float]:
+        """``log|I - par W|`` of the stack: ``T`` times one period's."""
+        return self._logdet_stack
+
+    @logdet_fn.setter
+    def logdet_fn(self, fn: Callable[[float], float]) -> None:
+        T = self.T
+        self._logdet_stack = fn if T == 1 else (lambda r: T * fn(r))
+
+    def _init_spatial_effects(self, slice_width: float) -> None:
+        """The units' ``W + W'`` and ``W'W``, the effects' factor, and ``lam``."""
+        from .._utils._spatial_normal import CholmodFactor
+
+        G = self.fx.n_groups
+        Wg = sp.csr_matrix(self.fx.W)
+        if Wg.shape != (G, G):
+            raise ValueError(f"The unit effects' W must be {G} x {G}; got {Wg.shape}.")
+        self.Wg = Wg
+        self.Ig = sp.identity(G, format="csr")
+        self.S1 = (Wg + Wg.T).tocsr()
+        self.S2 = (Wg.T @ Wg).tocsr()
+        # A diagonally dominant matrix on the precision's pattern, for the
+        # symbolic analysis (scikit-sparse also factors it once).
+        off = (abs(self.S1) + abs(self.S2)).tocsr()
+        dom = 1.0 + np.asarray(off.sum(axis=1)).ravel()
+        self.factor_c = CholmodFactor((sp.diags(dom) + off).tocsc())
+        self.lam_c = 0.0
+        self.width_c = SliceWidthState(w=slice_width)
+
+    def _effects_quad(self, c: np.ndarray) -> float:
+        """The effects' prior quadratic: ``(c - mu)' B'B (c - mu) / sigma^2``, ``B = I`` if iid."""
+        d = c - self.fx.mu
+        if self.fx.spatial:
+            d = d - self.lam_c * (self.Wg @ d)
+        return float(d @ d) / self.sigma_c**2
+
+    def _draw_spatial_effects(self, e: np.ndarray, p: np.ndarray) -> np.ndarray:
+        """``c | e, lam, sigma``: Gaussian with precision ``D'PD + B'B / sigma^2``."""
+        fx, G = self.fx, self.fx.n_groups
+        lam, s2 = self.lam_c, self.sigma_c**2
+        BtB = (self.Ig - lam * self.S1 + (lam * lam) * self.S2) / s2
+        prec = sp.diags(np.bincount(fx.group, weights=p, minlength=G)) + BtB
+        rhs = np.bincount(fx.group, weights=p * e, minlength=G) + BtB @ np.full(
+            G, fx.mu
+        )
+        self.factor_c.factorize(prec.tocsc())
+        return self.factor_c.sample(rhs, rng=self.rng)
+
+    def _spatial_effects_step(self, e: np.ndarray, p: np.ndarray) -> None:
+        """Spatially correlated unit effects: ``c | e``, then ``lam``, then ``sigma``.
+
+        ``e = c[group] + eps``, ``eps_r ~ N(0, 1 / p_r)``; ``c`` is Gaussian with
+        the sparse precision ``D'PD + B'B / sigma^2``, ``B = I - lam W``.  ``lam``
+        and ``sigma`` are drawn given ``c``: ``lam``'s target is
+        ``log|B| - |B(c - mu)|^2 / (2 sigma^2)``, and ``sigma`` is the half-t
+        step on the innovations ``B(c - mu)``.
+        """
+        fx, rng = self.fx, self.rng
+        lam, s2 = self.lam_c, self.sigma_c**2
+        self.c = self._draw_spatial_effects(e, p)
+
+        d = self.c - fx.mu
+        wd = np.asarray(self.Wg @ d)
+        dd, dw, ww = float(d @ d), float(d @ wd), float(wd @ wd)
+        logdet = fx.logdet_fn
+
+        def logp(r):
+            return logdet(r) - 0.5 * (dd - 2.0 * r * dw + r * r * ww) / s2
+
+        self.lam_c, _, _, _ = slice_sample_1d_adaptive(
+            logp, lam, fx.lam_lower, fx.lam_upper, width_state=self.width_c, rng=rng
+        )
+        u = d - self.lam_c * wd
+        self.sigma_c = _unit_sd_step(self.sigma_c, u + fx.mu, fx, rng)
 
     def sweep(self, tuning: bool) -> None:
         """One Gibbs sweep."""
@@ -315,8 +402,11 @@ class LatentBinaryChain:
         offset = 0.0
         if self.fx is not None:
             e = ystar - par * z - X @ self.beta
-            self.c = _unit_effect_step(e, p, self.fx, self.sigma_c, rng)
-            self.sigma_c = _unit_sd_step(self.sigma_c, self.c, self.fx, rng)
+            if self.fx.spatial:
+                self._spatial_effects_step(e, p)
+            else:
+                self.c = _unit_effect_step(e, p, self.fx, self.sigma_c, rng)
+                self.sigma_c = _unit_sd_step(self.sigma_c, self.c, self.fx, rng)
             offset = self.c[self.fx.group]
 
         # 6. The scale move.
@@ -337,7 +427,7 @@ class LatentBinaryChain:
         if self.scale_gamma:
             Q = epe + beta @ B0inv @ beta
             if fx is not None:
-                Q += float(self.c @ self.c) / self.sigma_c**2
+                Q += self._effects_quad(self.c)
             return float(np.sqrt(rng.gamma(0.5 * d, 2.0 / Q)))
         b0 = self.b0
 
@@ -346,7 +436,7 @@ class LatentBinaryChain:
             r = g * beta - b0
             v = d * lg - 0.5 * g * g * epe - 0.5 * r @ B0inv @ r
             if fx is not None:
-                v -= 0.5 * float(np.sum((g * self.c - fx.mu) ** 2)) / self.sigma_c**2
+                v -= 0.5 * self._effects_quad(g * self.c)
             return v
 
         lg, _ = slice_sample_1d(logp, 0.0, -10.0, 10.0, w=2.0 / np.sqrt(d), rng=rng)
@@ -355,13 +445,16 @@ class LatentBinaryChain:
     def draw(self, store_latent: bool) -> dict:
         """The current values: ``rho`` or ``lam``, and ``beta``.
 
-        Unit effects add ``unit_effect`` and ``unit_effect_sd``; ``store_latent``
-        adds the utilities, ``latent``.
+        Unit effects add ``unit_effect`` and ``unit_effect_sd``, and spatially
+        correlated ones ``unit_effect_lam``; ``store_latent`` adds the
+        utilities, ``latent``.
         """
         out = {"rho" if self.sar else "lam": self.par, "beta": self.beta}
         if self.fx is not None:
             out["unit_effect"] = self.c
             out["unit_effect_sd"] = self.sigma_c
+            if self.fx.spatial:
+                out["unit_effect_lam"] = self.lam_c
         if store_latent:
             out["latent"] = self.ystar
         return out

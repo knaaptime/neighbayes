@@ -11,7 +11,8 @@ This module provides:
   ``graphviz.Digraph``.
 
 The same specs back both the cross-sectional (``models/base.py``) and the
-panel (``models/panel_base.py``) decision methods.
+panel (``models/panel_base.py``) decision methods.  The OLS tree is Figure 1 of
+:cite:t:`knaap2026BayesianLagrangemultiplier`.
 """
 
 from __future__ import annotations
@@ -394,8 +395,8 @@ def render(
 # Every fitted model whose tree can extend it in two directions reads its four
 # tests as Anselin, Bera, Florax and Yoon (1996) read theirs at the OLS fit,
 # the rule ``spreg.stge_classic`` implements.  A plain LM test is valid when
-# the other direction is absent; a robust one is valid either way and pays for
-# it in power.  So the robust pair is consulted only when both plain tests
+# the other direction is absent; a robust one stays valid when the other is
+# locally present, and pays for it in power.  So the robust pair is consulted only when both plain tests
 # reject:
 #
 # - neither plain test rejects: keep the fitted model;
@@ -404,7 +405,7 @@ def render(
 #   neither do, the one with the smaller robust p-value.
 #
 # The OLS fit leaves a third direction, WX, and its tree is the one in the
-# paper's Figure 2 (see ``_ols_spec``).  The SDM and SDEM leave one direction,
+# paper's Figure 1 (see ``_ols_spec``).  The SDM and SDEM leave one direction,
 # and their one test decides.  SARAR and GNS are where the tests point, though
 # neighbayes does not fit them.
 

@@ -199,16 +199,30 @@ def _lu_logdet(A: sp.csc_matrix) -> float:
     return _superlu_logdet(A)
 
 
+def _same_pattern(pattern, A) -> bool:
+    """Whether the CSC matrix ``A`` has the sparsity pattern ``(indptr, indices)``."""
+    return (
+        pattern is not None
+        and np.array_equal(pattern[0], A.indptr)
+        and np.array_equal(pattern[1], A.indices)
+    )
+
+
 class _ReusableLULogdet:
     """``A -> log|det(A)|`` reusing symbolic analysis, routed by the pattern.
 
     Two independent things happen here.
 
     **Symbolic reuse.**  The first call for a given backend pays symbolic
-    analysis plus a numeric factorization; every later call refactorizes
-    numerically only (``factorize``), which is valid because every ``I - ρW``
-    on the grid shares one sparsity pattern.  This mirrors the CHOLMOD symbolic
-    reuse in :func:`chol_cheb_logdet_precompute`.
+    analysis plus a numeric factorization; a later call on the same sparsity
+    pattern refactorizes numerically only (``factorize``).  Every ``I - ρW`` on
+    a grid shares one pattern except at ρ = 0 exactly, where sparse arithmetic
+    drops W's entries and leaves the diagonal alone.  KLU refactorized on a
+    pattern other than the one it analyzed returns wrong values without
+    raising, so each factor is held with its pattern, and a call on a
+    different pattern builds a fresh factor.  This mirrors the CHOLMOD symbolic
+    reuse in :func:`chol_cheb_logdet_precompute`, which meets the same trap by
+    analyzing ``I - ½ W_sym`` (:func:`._chol_cheb._pattern_factor`).
 
     **Backend routing.**  KLU and UMFPACK trade places on this workload, by up
     to 18.7× in either direction, and the crossover is a property of the
@@ -223,10 +237,11 @@ class _ReusableLULogdet:
 
     The route depends on the pattern alone, so every context on the same
     ``W`` makes the same choice and the grid's values do not move between
-    runs.  The first call used to time both backends instead; timing is noisy,
-    so the choice, and the backends' last-digit differences with it, varied
-    from run to run.  A backend that fails retires to the other SuiteSparse
-    backend, then to SuperLU.
+    runs.  Each new pattern is routed afresh, so a grid whose first node is
+    ρ = 0 is not routed on the identity.  The first call used to time both
+    backends instead; timing is noisy, so the choice, and the backends'
+    last-digit differences with it, varied from run to run.  A backend that
+    fails retires to the other SuiteSparse backend, then to SuperLU.
 
     **Why scikit-sparse and not sparsax here.**  sparsax (0.9) exposes
     host-callable ``lu_logdet`` / ``umf_logdet`` with the same O(n) C-side
@@ -259,7 +274,7 @@ class _ReusableLULogdet:
         ``"auto"`` until the first call routes the pattern.
     """
 
-    __slots__ = ("_candidates", "_factors", "_routing")
+    __slots__ = ("_auto", "_candidates", "_factors", "_routed_on")
 
     def __init__(self, backend: str | None = None) -> None:
         preference = backend if backend is not None else _lu_backend_preference()
@@ -270,13 +285,15 @@ class _ReusableLULogdet:
         else:
             candidates = [preference]
         self._candidates = candidates
-        self._factors: dict[str, object] = {}
+        # Each factor is held with the pattern its symbolic analysis covers.
+        self._factors: dict[str, tuple[object, tuple[np.ndarray, np.ndarray]]] = {}
         # Only worth routing when there is an actual choice to make.
-        self._routing = preference == "auto" and len(candidates) > 1
+        self._auto = preference == "auto" and len(candidates) > 1
+        self._routed_on: tuple[np.ndarray, np.ndarray] | None = None
 
     @property
     def backend(self) -> str:
-        if self._routing:
+        if self._auto and self._routed_on is None:
             return "auto"
         return self._candidates[0] if self._candidates else "scipy"
 
@@ -301,24 +318,33 @@ class _ReusableLULogdet:
             )
 
     def _evaluate_one(self, name: str, A) -> float:
-        """Factorize with ``name``, reusing its symbolic analysis, and return the logdet."""
+        """Factorize with ``name`` and return the logdet.
+
+        The held factor's symbolic analysis is reused only on its own pattern.
+        """
         factory, logdet_fn = _load_lu_backend(name)
-        factor = self._factors.get(name)
-        if factor is None:
-            factor = factory(A)
-        else:
+        held = self._factors.get(name)
+        if held is not None and _same_pattern(held[1], A):
+            factor = held[0]
             factor.factorize(A)
-        self._factors[name] = factor
+        else:
+            factor = factory(A)
+            self._factors[name] = (factor, (A.indptr.copy(), A.indices.copy()))
         return logdet_fn(factor)
 
     def __call__(self, A) -> float:
         A = A.tocsc()
-        if self._routing:
+        if not A.has_sorted_indices:
+            A = A.sorted_indices()
+        if self._auto and not _same_pattern(self._routed_on, A):
             from .._lu_route import LOGDET_THRESHOLD, route_matrix
 
             winner = route_matrix(A, LOGDET_THRESHOLD)
-            self._candidates = [winner] + [n for n in self._candidates if n != winner]
-            self._routing = False
+            if winner in self._candidates:
+                self._candidates = [winner] + [
+                    n for n in self._candidates if n != winner
+                ]
+            self._routed_on = (A.indptr.copy(), A.indices.copy())
         # The chosen backend, with the ladder still beneath it.
         from .._lu_route import lu_backend_errors
 

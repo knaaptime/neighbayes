@@ -37,6 +37,7 @@ for logistic models using Pólya–Gamma latent variables.
 
 from __future__ import annotations
 
+from .._mixins._count_panel import CountPanelFEMixin
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel
 from ..priors import SARLogitPriors
@@ -44,7 +45,13 @@ from ._latent_binary import LatentLogitMixin
 from ._reduced_binary import ReducedBinaryMixin
 
 
-class SARLogit(BinaryDesigns, ReducedBinaryMixin, LatentLogitMixin, SpatialModel):
+class SARLogit(
+    BinaryDesigns,
+    ReducedBinaryMixin,
+    LatentLogitMixin,
+    CountPanelFEMixin,
+    SpatialModel,
+):
     """Bayesian SAR logit: the latent SAR, or the reduced form with ``latent=False``.
 
     Parameters
@@ -104,7 +111,18 @@ class SARLogit(BinaryDesigns, ReducedBinaryMixin, LatentLogitMixin, SpatialModel
         (Albert & Chib 1993; Holmes & Held 2006), which needs ``augax``: on
         JAX by default, the utilities by colour class, or with
         ``backend="numpy"`` one at a time.  Its impacts are on the latent
-        index, ``scale="logodds"``.
+        index, ``scale="logodds"``.  As a panel it is the latent SAR only.
+    unit_effects : {None, "random", "spatial"}, optional
+        A panel's unit effects inside the filter, :math:`(I - \\rho W)y^*_t
+        = X_t\\beta + c + \\varepsilon_t`: independent, or with a SAR of their
+        own, :math:`c - \\mu = \\lambda W(c - \\mu) + u`
+        (``unit_effect_lam``).  Panels are sampled on the NumPy backend.
+    time_effects : bool, default False
+        A panel's period effects, ``time_effect``.
+    mundlak : {False, True, "durbin"}, default False
+        A panel's Mundlak terms: the unit means of the time-varying columns
+        (``{x}_mean``), and with ``"durbin"`` their spatial lag
+        (``W_{x}_mean``).  Needs unit effects.  Impacts leave them out.
 
     Notes
     -----
@@ -140,6 +158,7 @@ class SARLogit(BinaryDesigns, ReducedBinaryMixin, LatentLogitMixin, SpatialModel
     }
     _latent_process = "sar"
     _latent_default = True
+    _binary_panel = True
 
     def impacts(
         self,

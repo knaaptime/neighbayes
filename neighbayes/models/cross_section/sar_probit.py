@@ -17,6 +17,7 @@ which propagates the covariates only (:mod:`._reduced_binary`).
 
 from __future__ import annotations
 
+from .._mixins._count_panel import CountPanelFEMixin
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel
 from ..priors import SARProbitPriors
@@ -24,7 +25,13 @@ from ._latent_binary import LatentProbitMixin
 from ._reduced_binary import ReducedBinaryMixin
 
 
-class SARProbit(BinaryDesigns, ReducedBinaryMixin, LatentProbitMixin, SpatialModel):
+class SARProbit(
+    BinaryDesigns,
+    ReducedBinaryMixin,
+    LatentProbitMixin,
+    CountPanelFEMixin,
+    SpatialModel,
+):
     r"""Bayesian SAR probit: the latent SAR, or the reduced form with ``latent=False``.
 
     .. math::
@@ -37,6 +44,17 @@ class SARProbit(BinaryDesigns, ReducedBinaryMixin, LatentProbitMixin, SpatialMod
     with :math:`\beta` integrated out, then :math:`\beta`, on JAX by default,
     the utilities by colour class, or with ``backend="numpy"`` one at a time.
     There is no NUTS path, the likelihood being an orthant probability.
+
+    As a panel (``time_col`` or ``T``) the latent SAR is
+    :math:`(I - \rho W) y^*_t = X_t\beta + c + \varepsilon_t`, sampled on the
+    NumPy backend.  ``unit_effects="random"`` draws the unit effects
+    :math:`c` independently; ``unit_effects="spatial"`` gives them a SAR of
+    their own, :math:`c - \mu = \lambda W (c - \mu) + u` (``unit_effect_lam``).
+    ``mundlak=True`` adds the unit means of the time-varying covariates,
+    ``mundlak="durbin"`` their spatial lag as well, so that the effects may
+    follow the covariates.  With both repairs, ``unit_effects="spatial"`` and
+    ``mundlak="durbin"``, the effects are correlated with the covariates and
+    with each other across space.
 
     Parameters
     ----------
@@ -62,7 +80,15 @@ class SARProbit(BinaryDesigns, ReducedBinaryMixin, LatentProbitMixin, SpatialMod
         ``False`` fits the reduced form, :math:`y_i \sim
         \mathrm{Bernoulli}(\Phi(\eta_i))`, :math:`\eta = (I - \rho
         W)^{-1}X\beta`, by the reduced SAR logit's sampler with Albert–Chib
-        utilities in place of its Pólya–Gamma step.
+        utilities in place of its Pólya–Gamma step (cross-section only).
+    unit_effects : {None, "random", "spatial"}, optional
+        A panel's unit effects: independent, or with a SAR of their own.
+    time_effects : bool, default False
+        A panel's period effects, ``time_effect``.
+    mundlak : {False, True, "durbin"}, default False
+        A panel's Mundlak terms: the unit means of the time-varying columns
+        (``{x}_mean``), and with ``"durbin"`` their spatial lag
+        (``W_{x}_mean``).  Needs unit effects.  Impacts leave them out.
 
     Notes
     -----
@@ -86,6 +112,7 @@ class SARProbit(BinaryDesigns, ReducedBinaryMixin, LatentProbitMixin, SpatialMod
     }
     _latent_default = True
     _latent_process = "sar"
+    _binary_panel = True
 
     def impacts(
         self,

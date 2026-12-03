@@ -189,11 +189,22 @@ class LatentMixin:
         fx = None
         if self._latent_units:
             fp = self._count_fe_priors()
+            spatial = {}
+            if getattr(self, "_spatial_effects", False):
+                # A SAR on the effects, over the units' W, with ρ's bounds.
+                b = self._logdet_bounds
+                spatial = {
+                    "W": self._W_sparse.tocsr(),
+                    "logdet_fn": self._latent_logdet_fn,
+                    "lam_lower": float(b.rho_min),
+                    "lam_upper": float(b.rho_max),
+                }
             fx = UnitEffects(
                 group=np.asarray(self._row_group),
                 n_groups=int(self._n_groups),
                 mu=fp["effect_mu"],
                 sd_scale=fp["effect_sd_scale"],
+                **spatial,
             )
         return {
             "T": int(self._T),
@@ -337,6 +348,8 @@ class LatentMixin:
             index = self._effect_index
             post[self._effect_name()] = stack("unit_effect")
             post[self._effect_name("_sd")] = stack("unit_effect_sd")
+            if getattr(self, "_spatial_effects", False):
+                post[self._effect_name("_lam")] = stack("unit_effect_lam")
             coords[index] = list(range(self._n_groups))
             dims[self._effect_name()] = [index]
         idata = gibbs_to_inference_data(

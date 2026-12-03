@@ -1791,7 +1791,10 @@ class SharedSpatialMethods(metaclass=ABCMeta):
         - SDM: error → GNS.  SDEM: lag → GNS.
 
         SARAR and GNS are where the tests point; neighbayes does not fit them.
-        The ``WX`` tests are those of :cite:t:`koley2024UseNot`.  Panel models
+        The ``WX`` tests are those of :cite:t:`koley2024UseNot`.  The OLS tree
+        is Figure 1 of :cite:t:`knaap2026BayesianLagrangemultiplier`, which
+        leaves open the lag-and-``WX`` and error-and-``WX`` pairs resolved
+        above.  Panel models
         run the ``Panel-`` tests through the same trees
         (:cite:p:`elhorst2014SpatialEconometrics`), and the Tobit classes the
         same trees with Tobit leaves.  The logit, probit and NB at their
