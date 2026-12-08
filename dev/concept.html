@@ -1469,8 +1469,9 @@
 <h2 id="spatial-flow-models">Spatial Flow Models<a class="headerlink" href="#spatial-flow-models" title="Link to this heading">¶</a></h2>
 <p>similarly, flow models are well-known in the spatial econometrics literature (lesage), but no open implementation exists (i <em>think</em> matlab is the only one); performance again</p>
 <h2 id="bayesian-diagnostics">Bayesian diagnostics<a class="headerlink" href="#bayesian-diagnostics" title="Link to this heading">¶</a></h2>
-<p>the Bayesian workflow needs spatial contamination diagnostics; this work was started in dogan but (1) not fleshed out
-for the array of spatial models and (2) no implementation (performance again)</p>
+<p>the Bayesian workflow needs spatial contamination diagnostics. <span class="bibtex-citation" id="id1">Doğan <em>et al.</em> [<a class="reference internal" href="references.html#id13" title="Osman Doğan, Süleyman Taşpınar, and Anil K. Bera. A Bayesian robust chi-squared test for testing simple hypotheses. Journal of Econometrics, 222(2):933–958, 2021. URL: https://www.sciencedirect.com/science/article/pii/S0304407620303018 (visited on 2026-04-21), doi:10.1016/j.jeconom.2020.07.046.">2021</a>]</span> started this work
+without carrying it through the array of spatial models or implementing it; <span class="bibtex-citation" id="id2">Knaap [<a class="reference internal" href="references.html#id28" title="Elijah Knaap. A Bayesian Lagrange-multiplier framework for spatial cross-section, panel and flow models. Spatial Economic Analysis, pages 1–22, 2026. URL: https://doi.org/10.1080/17421772.2026.2747002, doi:10.1080/17421772.2026.2747002.">2026</a>]</span>
+carries it through cross-sections, panels and flows, and <code class="docutils literal notranslate"><span class="pre">neighbayes</span></code> implements it (performance again)</p>
 <h2 id="model-suite">Model suite<a class="headerlink" href="#model-suite" title="Link to this heading">¶</a></h2>
 <p>The package organizes models along three column dimensions — <strong>likelihood</strong> (linear / non-linear), <strong>temporal structure</strong> (cross-section / panel), and <strong>outcome structure</strong> (single / flow). Each cell lists the spatial structures implemented for that combination.</p>
 <table style="border-collapse: collapse; text-align: center; margin: 1em auto;">
@@ -1570,7 +1571,7 @@ for the array of spatial models and (2) no implementation (performance again)</p
     <script id="__config" type="application/json">{"base": ".", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://pysal.org/neighbayes/versions.json"}}</script>
     
       
-        <script src="_static/sphinx_immaterial_theme.32136f45f91ae6956.min.js?v=a7a9472a"></script>
+        <script src="_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>
         <script src="_static/clipboard.min.js?v=a7894cd8"></script>
         <script src="_static/copybutton.js?v=f281be69"></script>
     

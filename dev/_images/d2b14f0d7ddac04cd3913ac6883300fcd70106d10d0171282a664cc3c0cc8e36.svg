@@ -14,7 +14,7 @@
 <title>n0</title>
 <ellipse fill="#ffd966" stroke="#b58900" stroke-width="2" cx="914.92" cy="-549.26" rx="48.15" ry="27.24"/>
 <text xml:space="preserve" text-anchor="middle" x="914.92" y="-552.31" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">LM&#45;Lag</text>
-<text xml:space="preserve" text-anchor="middle" x="914.92" y="-538.81" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">p=0.213</text>
+<text xml:space="preserve" text-anchor="middle" x="914.92" y="-538.81" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">p=0.218</text>
 </g>
 <!-- n1 -->
 <g id="node2" class="node">
@@ -34,7 +34,7 @@
 <title>n7</title>
 <ellipse fill="#ffd966" stroke="#b58900" stroke-width="2" cx="978.92" cy="-434.04" rx="48.15" ry="27.24"/>
 <text xml:space="preserve" text-anchor="middle" x="978.92" y="-437.09" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">LM&#45;Error</text>
-<text xml:space="preserve" text-anchor="middle" x="978.92" y="-423.59" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">p=0.377</text>
+<text xml:space="preserve" text-anchor="middle" x="978.92" y="-423.59" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">p=0.387</text>
 </g>
 <!-- n0&#45;&gt;n7 -->
 <g id="edge14" class="edge">

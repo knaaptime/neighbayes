@@ -1910,7 +1910,7 @@ NUTS: [rho_simplex, beta, sigma2]
   warnings.warn(
 /home/runner/micromamba/envs/test/lib/python3.14/site-packages/pytensor/link/numba/dispatch/basic.py:234: UserWarning: Numba will use object mode to run FlowLogdetOp{_op_id=0}'s perform method. Set `pytensor.config.compiler_verbose = True` to see more details.
   warnings.warn(
-Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws total) took 591 seconds.
+Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws total) took 305 seconds.
 </code></pre></div>
 </div>
 <div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
@@ -1931,9 +1931,9 @@ Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws 
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>=== SARFlow: spatial autoregressive parameters ===
         mean     sd eti89_lb eti89_ub ess_bulk ess_tail r_hat mcse_mean  mcse_sd
-rho_d  0.311  0.063     0.21     0.41     2759     2673  1.00    0.0012  0.00089
-rho_o  0.149  0.063    0.045     0.25     1685     1744  1.00    0.0015    0.001
-rho_w  0.163  0.083    0.038      0.3     1607     1554  1.00     0.002   0.0011
+rho_d   0.31  0.063     0.21     0.41     2946     2552  1.00    0.0012    0.001
+rho_o  0.149  0.063    0.046     0.25     1700     1594  1.00    0.0015  0.00098
+rho_w  0.162  0.085     0.03      0.3     1632     1117  1.00    0.0019   0.0013
 
 True values:  rho_d=0.35  rho_o=0.25  rho_w=0.1
 </code></pre></div>
@@ -1952,16 +1952,16 @@ True values:  rho_d=0.35  rho_o=0.25  rho_w=0.1
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>=== SARFlow: regression coefficients ===
                      mean        sd  eti89_lb  eti89_ub     ess_bulk     ess_tail     r_hat mcse_mean   mcse_sd
-intercept        0.310617   0.21969 -0.039695  0.657802  2356.509305   2537.25192  1.002035  0.004525  0.003277
-intra_indicator  0.243489  0.324955 -0.277826  0.750079  2924.199752  2817.414425  1.000483  0.006009  0.004737
-dest_x0          1.112525  0.108831  0.937203  1.286071  1964.911192   2170.34189  1.002533  0.002452  0.001744
-dest_x1         -0.628277  0.084888 -0.765488 -0.495728  2278.522536  2697.940676  1.000694   0.00178  0.001245
-orig_x0          0.504619  0.086691  0.367252  0.640063  3276.498515  2849.325058  1.000144   0.00152   0.00144
-orig_x1          0.331674  0.073988  0.215962  0.453418  4191.521951  2816.182609   1.00092  0.001143  0.001233
-intra_x0         0.047831  0.302559 -0.421264  0.536679  3560.527686  3026.802226  1.001941  0.005073  0.005028
-intra_x1         -0.14265  0.328562 -0.667358  0.387165   3652.64996  2987.351683  0.999742  0.005442  0.005293
-log_distance    -0.879327  0.196805 -1.197542 -0.569466  2339.141506  2412.148493  1.001732  0.004074  0.003077
-sigma               1.001     0.036      0.95       1.1         3764         3008      1.00    0.0006   0.00058
+intercept        0.317321  0.215876  -0.02769  0.653402  2379.914714  2657.588964  1.001842  0.004433  0.003065
+intra_indicator  0.229253  0.327576 -0.288584  0.758947  2251.006943    2881.6572   1.00112  0.006908  0.004699
+dest_x0          1.112839  0.107616  0.941537  1.284926  2088.402932  2281.829872  1.001972  0.002353  0.001652
+dest_x1         -0.626264  0.085766  -0.76646 -0.489311  2653.269976  2923.415769  1.000523  0.001664  0.001202
+orig_x0          0.503249  0.085689  0.367451  0.642529  3216.502561  2927.391146  1.000069  0.001513  0.001244
+orig_x1          0.332354   0.07245  0.217309  0.448269  4047.293755  2961.067196  1.000609  0.001139  0.001087
+intra_x0         0.062405  0.315235 -0.438222  0.560297  3643.371022  2754.790663  1.000439  0.005241    0.0054
+intra_x1        -0.147902  0.330151 -0.670864   0.37861  3557.567772  3062.806571  1.001422  0.005539  0.004951
+log_distance     -0.88411  0.193598 -1.185285    -0.566  2263.731399  2580.797284  1.001829  0.004075  0.002769
+sigma               1.002     0.036      0.95       1.1         3675         2463      1.00    0.0006   0.00059
 </code></pre></div>
 </div>
 </div>
@@ -1981,7 +1981,7 @@ sigma               1.001     0.036      0.95       1.1         3764         300
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/1eaae56c5042003c8223c1c6ffad235b05092f02bf83a1698d0dd1d1defad1bd.png" src="../_images/1eaae56c5042003c8223c1c6ffad235b05092f02bf83a1698d0dd1d1defad1bd.png" />
+<img alt="../_images/c692e311a5fdfa01c53c98f2adba3efe688fe28e91dc101db0fa9da7db90ca4c.png" src="../_images/c692e311a5fdfa01c53c98f2adba3efe688fe28e91dc101db0fa9da7db90ca4c.png" />
 </div>
 </div>
 <div class="cell docutils container">
@@ -2000,7 +2000,7 @@ sigma               1.001     0.036      0.95       1.1         3764         300
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/3f7fe9205281c4b0d8bd9cc80e5e1b268e66cf06312c68a9038d137654c5f49b.png" src="../_images/3f7fe9205281c4b0d8bd9cc80e5e1b268e66cf06312c68a9038d137654c5f49b.png" />
+<img alt="../_images/08643abc6f0e6789d5b7a962ce5417037564baaa153ae82917f83d613477c0a2.png" src="../_images/08643abc6f0e6789d5b7a962ce5417037564baaa153ae82917f83d613477c0a2.png" />
 </div>
 </div>
 <h2 id="fit-the-separable-model">Fit the separable model<a class="headerlink" href="#fit-the-separable-model" title="Link to this heading">¶</a></h2>
@@ -2081,7 +2081,7 @@ y_sep summary:  min=-9.82  mean=-3.48  max=1.70
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (4 chains in 2 jobs)
 NUTS: [rho_d, rho_o, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws total) took 10 seconds.
+Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws total) took 5 seconds.
 </code></pre></div>
 </div>
 <div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
@@ -2102,8 +2102,8 @@ Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws 
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>=== SARFlow (separable): spatial autoregressive parameters ===
         mean     sd eti89_lb eti89_ub ess_bulk ess_tail r_hat mcse_mean  mcse_sd
-rho_d  0.375  0.049      0.3     0.45     3367     3227  1.00   0.00085  0.00071
-rho_o  0.239  0.066     0.13     0.35     2547     2647  1.00    0.0013  0.00099
+rho_d  0.376  0.049      0.3     0.45     3287     3019  1.00   0.00085  0.00075
+rho_o  0.239  0.066     0.14     0.34     2226     2450  1.00    0.0014    0.001
 
 True values:  rho_d=0.4  rho_o=0.3  (rho_w = -rho_d*rho_o = -0.1200 is derived)
 </code></pre></div>
@@ -2124,7 +2124,7 @@ True values:  rho_d=0.4  rho_o=0.3  (rho_w = -rho_d*rho_o = -0.1200 is derived)
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/c7c73cb945a577fe4fb2752734e5c8f51ec6bde15d099945322ba7506ac499da.png" src="../_images/c7c73cb945a577fe4fb2752734e5c8f51ec6bde15d099945322ba7506ac499da.png" />
+<img alt="../_images/8a4f34dd96d8be932fd0aadd71f01b2b3a88ac9f632a8c90a67d92476e3eecd5.png" src="../_images/8a4f34dd96d8be932fd0aadd71f01b2b3a88ac9f632a8c90a67d92476e3eecd5.png" />
 </div>
 </div>
 <div class="cell docutils container">
@@ -2144,7 +2144,7 @@ True values:  rho_d=0.4  rho_o=0.3  (rho_w = -rho_d*rho_o = -0.1200 is derived)
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/c34d3bfea64079da1997b13771e13d578b718e601e965ab75da662794a3c3194.png" src="../_images/c34d3bfea64079da1997b13771e13d578b718e601e965ab75da662794a3c3194.png" />
+<img alt="../_images/4c1350095b189938c9d74aae6dccd45bfd609608d941eba7cded497184fa90de.png" src="../_images/4c1350095b189938c9d74aae6dccd45bfd609608d941eba7cded497184fa90de.png" />
 </div>
 </div>
 <h2 id="understand-what-is-in-the-design-matrix">Understand what is in the design matrix<a class="headerlink" href="#understand-what-is-in-the-design-matrix" title="Link to this heading">¶</a></h2>
@@ -2406,91 +2406,91 @@ Three modes are supported:</p>
       <th>x0</th>
       <th>combined</th>
       <th>origin</th>
-      <td>0.8192</td>
-      <td>0.5935</td>
-      <td>1.0591</td>
+      <td>0.8157</td>
+      <td>0.6027</td>
+      <td>1.0494</td>
       <td>0.0000</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>combined</th>
       <th>origin</th>
-      <td>0.4359</td>
-      <td>0.2330</td>
-      <td>0.6421</td>
+      <td>0.4366</td>
+      <td>0.2396</td>
+      <td>0.6373</td>
       <td>0.0000</td>
     </tr>
     <tr>
       <th>x0</th>
       <th>combined</th>
       <th>destination</th>
-      <td>1.3960</td>
-      <td>1.2013</td>
-      <td>1.6249</td>
+      <td>1.3962</td>
+      <td>1.1995</td>
+      <td>1.6172</td>
       <td>0.0000</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>combined</th>
       <th>destination</th>
-      <td>-0.7530</td>
-      <td>-0.9257</td>
-      <td>-0.5791</td>
+      <td>-0.7506</td>
+      <td>-0.9270</td>
+      <td>-0.5754</td>
       <td>0.0000</td>
     </tr>
     <tr>
       <th>x0</th>
       <th>combined</th>
       <th>intraunit</th>
-      <td>0.1131</td>
-      <td>0.0824</td>
-      <td>0.1456</td>
+      <td>0.1137</td>
+      <td>0.0818</td>
+      <td>0.1453</td>
       <td>0.0000</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>combined</th>
       <th>intraunit</th>
-      <td>-0.0224</td>
-      <td>-0.0544</td>
+      <td>-0.0225</td>
+      <td>-0.0552</td>
       <td>0.0097</td>
-      <td>0.1690</td>
+      <td>0.1645</td>
     </tr>
     <tr>
       <th>x0</th>
       <th>combined</th>
       <th>network</th>
-      <td>2.1146</td>
-      <td>1.0664</td>
-      <td>4.0610</td>
+      <td>2.0982</td>
+      <td>1.0276</td>
+      <td>3.8641</td>
       <td>0.0000</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>combined</th>
       <th>network</th>
-      <td>-0.5004</td>
-      <td>-1.0773</td>
-      <td>-0.1122</td>
-      <td>0.0050</td>
+      <td>-0.4945</td>
+      <td>-1.0527</td>
+      <td>-0.1104</td>
+      <td>0.0060</td>
     </tr>
     <tr>
       <th>x0</th>
       <th>combined</th>
       <th>total</th>
-      <td>4.4430</td>
-      <td>3.1209</td>
-      <td>6.7138</td>
+      <td>4.4238</td>
+      <td>3.0833</td>
+      <td>6.5570</td>
       <td>0.0000</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>combined</th>
       <th>total</th>
-      <td>-0.8400</td>
-      <td>-1.6594</td>
-      <td>-0.2075</td>
-      <td>0.0065</td>
+      <td>-0.8310</td>
+      <td>-1.6353</td>
+      <td>-0.2068</td>
+      <td>0.0060</td>
     </tr>
   </tbody>
 </table>
@@ -2746,13 +2746,11 @@ Feature names: ['intercept', 'intra_indicator', 'dest_x0', 'dest_x1', 'orig_y0',
 same <code class="docutils literal notranslate"><span class="pre">impacts()</span></code> API and reproduces the closed-form
 expressions in Table 83.1 (with <span class="math notranslate nohighlight">\(A = I_N\)</span>):</p>
 <div class="math notranslate nohighlight">
-\[
-\mathrm{TE} = \beta_d + \beta_o, \quad
+\[\mathrm{TE} = \beta_d + \beta_o, \quad
 \mathrm{OE} = \tfrac{n-1}{n}\beta_o, \quad
 \mathrm{DE} = \tfrac{n-1}{n}\beta_d, \quad
 \mathrm{IE} = (\beta_d + \beta_o + \beta_\text{intra}) / n, \quad
-\mathrm{NE} = 0.
-\]</div>
+\mathrm{NE} = 0.\]</div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">OLSFlow</span>
@@ -2767,7 +2765,7 @@ expressions in Table 83.1 (with <span class="math notranslate nohighlight">\(A =
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (2 chains in 2 jobs)
 NUTS: [beta, sigma2]
-Sampling 2 chains for 200 tune and 200 draw iterations (400 + 400 draws total) took 2 seconds.
+Sampling 2 chains for 200 tune and 200 draw iterations (400 + 400 draws total) took 1 seconds.
 We recommend running at least 4 chains for robust computation of convergence diagnostics
 The rhat statistic is larger than 1.01 for some parameters. This indicates problems during sampling. See https://arxiv.org/abs/1903.08008 for details
 </code></pre></div>
@@ -2812,45 +2810,45 @@ The rhat statistic is larger than 1.01 for some parameters. This indicates probl
       <th>x0</th>
       <th>combined</th>
       <th>origin</th>
-      <td>0.6476</td>
-      <td>0.5151</td>
-      <td>0.7645</td>
+      <td>0.6458</td>
+      <td>0.5240</td>
+      <td>0.7590</td>
       <td>0.000</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>combined</th>
       <th>origin</th>
-      <td>0.4800</td>
-      <td>0.3290</td>
-      <td>0.6488</td>
+      <td>0.4812</td>
+      <td>0.3256</td>
+      <td>0.6369</td>
       <td>0.000</td>
     </tr>
     <tr>
       <th>x0</th>
       <th>combined</th>
       <th>destination</th>
-      <td>1.2117</td>
-      <td>1.0827</td>
-      <td>1.3393</td>
+      <td>1.2069</td>
+      <td>1.0729</td>
+      <td>1.3313</td>
       <td>0.000</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>combined</th>
       <th>destination</th>
-      <td>-0.6892</td>
-      <td>-0.8385</td>
-      <td>-0.5541</td>
+      <td>-0.6867</td>
+      <td>-0.8273</td>
+      <td>-0.5294</td>
       <td>0.000</td>
     </tr>
     <tr>
       <th>x0</th>
       <th>combined</th>
       <th>intraunit</th>
-      <td>0.0969</td>
-      <td>0.0668</td>
-      <td>0.1265</td>
+      <td>0.0966</td>
+      <td>0.0658</td>
+      <td>0.1233</td>
       <td>0.000</td>
     </tr>
     <tr>
@@ -2858,9 +2856,9 @@ The rhat statistic is larger than 1.01 for some parameters. This indicates probl
       <th>combined</th>
       <th>intraunit</th>
       <td>-0.0117</td>
-      <td>-0.0463</td>
-      <td>0.0214</td>
-      <td>0.505</td>
+      <td>-0.0482</td>
+      <td>0.0220</td>
+      <td>0.535</td>
     </tr>
     <tr>
       <th>x0</th>
@@ -2884,19 +2882,19 @@ The rhat statistic is larger than 1.01 for some parameters. This indicates probl
       <th>x0</th>
       <th>combined</th>
       <th>total</th>
-      <td>1.9562</td>
+      <td>1.9493</td>
       <td>1.7561</td>
-      <td>2.1254</td>
+      <td>2.1263</td>
       <td>0.000</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>combined</th>
       <th>total</th>
-      <td>-0.2209</td>
-      <td>-0.4513</td>
-      <td>-0.0082</td>
-      <td>0.040</td>
+      <td>-0.2172</td>
+      <td>-0.4516</td>
+      <td>-0.0041</td>
+      <td>0.050</td>
     </tr>
   </tbody>
 </table>
@@ -2919,13 +2917,13 @@ The rhat statistic is larger than 1.01 for some parameters. This indicates probl
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>SARFlow                    r_hat&lt;1.01: True   ess_bulk&gt;400: True
         mean     sd hdi94_lb hdi94_ub ess_bulk r_hat
-rho_d  0.311  0.063      0.2     0.43     2759  1.00
-rho_o  0.149  0.063    0.013     0.25     1685  1.00
+rho_d   0.31  0.063      0.2     0.43     2946  1.00
+rho_o  0.149  0.063    0.021     0.26     1700  1.00
 
 SARFlow (separable)        r_hat&lt;1.01: True   ess_bulk&gt;400: True
         mean     sd hdi94_lb hdi94_ub ess_bulk r_hat
-rho_d  0.375  0.049     0.28     0.47     3367  1.00
-rho_o  0.239  0.066     0.12     0.36     2547  1.00
+rho_d  0.376  0.049     0.28     0.47     3287  1.00
+rho_o  0.239  0.066     0.12     0.36     2226  1.00
 </code></pre></div>
 </div>
 </div>
@@ -2933,7 +2931,7 @@ rho_o  0.239  0.066     0.12     0.36     2547  1.00
 <h3 id="spatial-parameter-adequacy">Spatial-parameter adequacy<a class="headerlink" href="#spatial-parameter-adequacy" title="Link to this heading">¶</a></h3>
 <p>Flow models have <em>three</em> spatial scalars (<span class="math notranslate nohighlight">\(\rho_d\)</span>, <span class="math notranslate nohighlight">\(\rho_o\)</span>, <span class="math notranslate nohighlight">\(\rho_w\)</span>),
 and each is prone to the slow-mixing behaviour discussed in Wolf,
-Anselin &amp; Arribas-Bel (2018) <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id58" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>.
+Anselin &amp; Arribas-Bel (2018) <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id59" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>.
 The <code class="docutils literal notranslate"><span class="pre">spatial_mcmc_diagnostic</span></code> helper auto-detects all three and reports
 ESS, sampler yield, <span class="math notranslate nohighlight">\(\hat{R}\)</span>, and HPDI stability.</p>
 <div class="cell docutils container">
@@ -2985,32 +2983,32 @@ ESS, sampler yield, <span class="math notranslate nohighlight">\(\hat{R}\)</span
   <tbody>
     <tr>
       <th>rho_d</th>
-      <td>2759.513478</td>
-      <td>2673.269207</td>
-      <td>1.000829</td>
-      <td>0.001191</td>
-      <td>68.987837</td>
-      <td>5.687419</td>
-      <td>False</td>
+      <td>2946.308839</td>
+      <td>2552.993636</td>
+      <td>1.002998</td>
+      <td>0.001158</td>
+      <td>73.657721</td>
+      <td>1.020442</td>
+      <td>True</td>
     </tr>
     <tr>
       <th>rho_o</th>
-      <td>1685.912884</td>
-      <td>1744.260670</td>
-      <td>1.002967</td>
-      <td>0.001521</td>
-      <td>42.147822</td>
-      <td>2.998170</td>
+      <td>1700.254319</td>
+      <td>1594.105026</td>
+      <td>1.002265</td>
+      <td>0.001508</td>
+      <td>42.506358</td>
+      <td>0.362729</td>
       <td>True</td>
     </tr>
     <tr>
       <th>rho_w</th>
-      <td>1607.282214</td>
-      <td>1554.646630</td>
-      <td>1.002226</td>
-      <td>0.001976</td>
-      <td>40.182055</td>
-      <td>1.014808</td>
+      <td>1632.057283</td>
+      <td>1117.005020</td>
+      <td>1.000873</td>
+      <td>0.001950</td>
+      <td>40.801432</td>
+      <td>1.633611</td>
       <td>True</td>
     </tr>
   </tbody>
@@ -3047,7 +3045,7 @@ ESS, sampler yield, <span class="math notranslate nohighlight">\(\hat{R}\)</span
 <div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Gibbs sampling <span style="font-weight: bold">(</span>flow<span style="font-weight: bold">)</span>: <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> chains for <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">1</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> tune and <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">1</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draw iterations <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> x <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> = <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">8</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draws total<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 13s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">631</span> draws/s<span style="font-weight: bold">)</span>
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 6s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">1</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">261</span> draws/s<span style="font-weight: bold">)</span>
 </pre>
 </div></div>
 </div>
@@ -3109,7 +3107,7 @@ SARFlow (3 ρ)       -550.0  9.4       -3.0     0.0  14.0  2.0
 <div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Gibbs sampling <span style="font-weight: bold">(</span>flow<span style="font-weight: bold">)</span>: <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> chains for <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">1</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> tune and <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">800</span> draw iterations <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> x <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">1</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">800</span> = <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">7</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">200</span> draws total<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 26s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">280</span> draws/s<span style="font-weight: bold">)</span>
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 11s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">658</span> draws/s<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>=== SARFlow (nonnegative_dependence=False) ===
                      mean        sd  hdi94_lb  hdi94_ub     r_hat
@@ -3119,13 +3117,13 @@ rho_w               0.153     0.092    -0.013      0.33      1.00
 sigma               1.002    0.0361      0.94       1.1      1.00
 intercept        0.323882  0.217598 -0.085505  0.731325  0.999572
 intra_indicator  0.229508  0.332525 -0.399134  0.850958  1.000708
-dest_x0          1.108096  0.114131  0.883777  1.308914  1.000285
+dest_x0          1.108096  0.114131  0.883777  1.308914   1.00028
 dest_x1         -0.624999    0.0904 -0.787936  -0.44866  1.000453
 orig_x0          0.497901    0.0862  0.334421   0.65772   1.00076
-orig_x1          0.332503  0.075318  0.195852  0.478992   0.99994
+orig_x1          0.332503  0.075318  0.195852  0.478992  0.999951
 intra_x0         0.061162   0.30397  -0.49742  0.635618   1.00051
 intra_x1         -0.15145  0.324395 -0.749419  0.462525  1.000489
-log_distance    -0.890899  0.198512 -1.259171 -0.515693  1.000037
+log_distance    -0.890899  0.198512 -1.259171 -0.515693  1.000029
 </code></pre></div>
 </div>
 </div>
@@ -3135,10 +3133,8 @@ log_distance    -0.890899  0.198512 -1.259171 -0.515693  1.000037
 leaves spatial dependence in its residuals. Each is a score test of the
 lag-flow model</p>
 <div class="math notranslate nohighlight">
-\[
-y = \rho_d W_d y + \rho_o W_o y + \rho_w W_w y + X\beta + \varepsilon,
-\qquad W_d = I_n \otimes W,\; W_o = W \otimes I_n,\; W_w = W \otimes W,
-\]</div>
+\[y = \rho_d W_d y + \rho_o W_o y + \rho_w W_w y + X\beta + \varepsilon,
+\qquad W_d = I_n \otimes W,\; W_o = W \otimes I_n,\; W_w = W \otimes W,\]</div>
 <p>at a fitted <code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code>, where every <span class="math notranslate nohighlight">\(\rho\)</span> is zero. The score of direction
 <span class="math notranslate nohighlight">\(k\)</span> is <span class="math notranslate nohighlight">\((W_k y)^\top e/\sigma^2 - \operatorname{tr} W_k\)</span>, made orthogonal to
 the coefficients and the variance the null estimates. Its information needs
@@ -3197,66 +3193,66 @@ a destination lag whether or not origin and network lags are present.</p>
   <tbody>
     <tr>
       <th>LM-Flow-Destination</th>
-      <td>53.655</td>
-      <td>53.294</td>
+      <td>54.128</td>
+      <td>54.109</td>
       <td>1</td>
       <td>0.000</td>
-      <td>40.824</td>
-      <td>72.218</td>
+      <td>41.107</td>
+      <td>72.009</td>
     </tr>
     <tr>
       <th>LM-Flow-Origin</th>
-      <td>32.335</td>
-      <td>32.127</td>
+      <td>32.549</td>
+      <td>32.303</td>
       <td>1</td>
       <td>0.000</td>
-      <td>24.679</td>
-      <td>43.929</td>
+      <td>24.852</td>
+      <td>43.459</td>
     </tr>
     <tr>
       <th>LM-Flow-OD</th>
-      <td>48.035</td>
-      <td>47.980</td>
+      <td>48.488</td>
+      <td>48.257</td>
       <td>1</td>
       <td>0.000</td>
-      <td>36.202</td>
-      <td>65.093</td>
+      <td>36.224</td>
+      <td>64.503</td>
     </tr>
     <tr>
       <th>LM-Flow-Joint</th>
-      <td>99.204</td>
-      <td>99.125</td>
+      <td>100.073</td>
+      <td>99.797</td>
       <td>3</td>
       <td>0.000</td>
-      <td>76.317</td>
-      <td>133.556</td>
+      <td>76.936</td>
+      <td>131.834</td>
     </tr>
     <tr>
       <th>Robust-LM-Flow-Destination</th>
-      <td>34.591</td>
-      <td>34.352</td>
+      <td>34.935</td>
+      <td>34.844</td>
       <td>1</td>
       <td>0.000</td>
-      <td>26.164</td>
-      <td>47.084</td>
+      <td>26.224</td>
+      <td>47.172</td>
     </tr>
     <tr>
       <th>Robust-LM-Flow-Origin</th>
-      <td>22.296</td>
-      <td>22.128</td>
+      <td>22.390</td>
+      <td>22.247</td>
       <td>1</td>
       <td>0.000</td>
-      <td>16.936</td>
-      <td>29.937</td>
+      <td>17.167</td>
+      <td>29.851</td>
     </tr>
     <tr>
       <th>Robust-LM-Flow-OD</th>
-      <td>11.161</td>
-      <td>11.140</td>
+      <td>11.337</td>
+      <td>11.294</td>
       <td>1</td>
       <td>0.001</td>
-      <td>7.790</td>
-      <td>16.042</td>
+      <td>7.982</td>
+      <td>15.929</td>
     </tr>
   </tbody>
 </table>
@@ -3382,7 +3378,7 @@ models over repeated periods</p></li>
     <script id="__config" type="application/json">{"base": "..", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://pysal.org/neighbayes/versions.json"}}</script>
     
       
-        <script src="../_static/sphinx_immaterial_theme.32136f45f91ae6956.min.js?v=a7a9472a"></script>
+        <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>
         <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
         <script src="../_static/copybutton.js?v=f281be69"></script>
         <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>

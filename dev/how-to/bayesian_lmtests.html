@@ -806,10 +806,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#read-the-whole-posterior-not-just-the-point-statistic" class="md-nav__link">
+  <a href="#tell-the-statistic-from-the-per-draw-values" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Read the whole posterior, not just the point statistic</span>
+      <span>Tell the statistic from the per-<wbr>draw values</span>
     </span>
   </a>
   
@@ -1445,10 +1445,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#read-the-whole-posterior-not-just-the-point-statistic" class="md-nav__link">
+  <a href="#tell-the-statistic-from-the-per-draw-values" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Read the whole posterior, not just the point statistic</span>
+      <span>Tell the statistic from the per-<wbr>draw values</span>
     </span>
   </a>
   
@@ -1523,11 +1523,15 @@
 dependence in the outcome (a lag), in the errors, in the neighbors’
 covariates, or some combination? The Lagrange-Multiplier tests answer that
 before you commit to a specification.</p>
-<p><code class="docutils literal notranslate"><span class="pre">neighbayes</span></code> evaluates each LM statistic at every posterior draw, so you get a
-posterior distribution of the statistic rather than a single point. The full
-inventory of tests, their null hypotheses and degrees of freedom, and the
-Neyman-orthogonal construction behind the robust variants are in
-<a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a>.</p>
+<p>Each test needs only the posterior of the model you fit. <code class="docutils literal notranslate"><span class="pre">neighbayes</span></code> takes the
+score of a term that model leaves out, orthogonalizes it to every parameter the
+model estimates, and evaluates it at the posterior mean. The statistic is the LM
+form of that score, referred to the <span class="math notranslate nohighlight">\(\chi^2\)</span>, and under the null it is
+asymptotically equivalent to the classical score test. The tests and the
+decision tree are those of <span class="bibtex-citation" id="id1">Knaap [<a class="reference internal" href="../references.html#id28" title="Elijah Knaap. A Bayesian Lagrange-multiplier framework for spatial cross-section, panel and flow models. Spatial Economic Analysis, pages 1–22, 2026. URL: https://doi.org/10.1080/17421772.2026.2747002, doi:10.1080/17421772.2026.2747002.">2026</a>]</span>. The
+full inventory of tests, their null hypotheses and degrees of freedom, the
+Neyman-orthogonal construction behind them, and where it departs from that paper
+are in <a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
@@ -1561,7 +1565,10 @@ Neyman-orthogonal construction behind the robust variants are in
 </div>
 </div>
 <h2 id="set-up-data-and-weights">Set up data and weights<a class="headerlink" href="#set-up-data-and-weights" title="Link to this heading">¶</a></h2>
-<p>We create a simple spatial DGP with known parameters to validate the tests. Under the null hypothesis (no spatial dependence), the Bayesian LM statistics should be small with high p-values.</p>
+<p>We simulate an outcome with known coefficients and no spatial dependence, on the
+Columbus contiguity graph. Every null tested below is then true, so each p-value
+is approximately uniform, and a test at the 5% level rejects in about one sample
+in twenty.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">geopandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gpd</span>
@@ -1640,18 +1647,18 @@ and Robust LM-Error-SDEM (robust to the lag).</p></li>
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (4 chains in 2 jobs)
 NUTS: [beta, sigma2]
-Sampling 4 chains for 5_000 tune and 5_000 draw iterations (20_000 + 20_000 draws total) took 13 seconds.
+Sampling 4 chains for 5_000 tune and 5_000 draw iterations (20_000 + 20_000 draws total) took 6 seconds.
 Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (4 chains in 2 jobs)
 NUTS: [beta, sigma2]
-Sampling 4 chains for 5_000 tune and 5_000 draw iterations (20_000 + 20_000 draws total) took 14 seconds.
+Sampling 4 chains for 5_000 tune and 5_000 draw iterations (20_000 + 20_000 draws total) took 6 seconds.
 </code></pre></div>
 </div>
 <div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Gibbs sampling <span style="font-weight: bold">(</span>sar<span style="font-weight: bold">)</span>: <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> chains for <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">5</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> tune and <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">5</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draw iterations <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> x <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">10</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> = <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">40</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draws total<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 2s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">19</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">548</span> draws/s<span style="font-weight: bold">)</span>
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 2s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">23</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">435</span> draws/s<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
 </div><div class="output text_html"><div><svg style="position: absolute; width: 0; height: 0; overflow: hidden">
@@ -1672,37 +1679,67 @@ Sampling 4 chains for 5_000 tune and 5_000 draw iterations (20_000 + 20_000 draw
 <style>/* CSS stylesheet for displaying xarray objects in notebooks */
 
 :root {
+  /* VS Code: tint the rows with a bit of the text color, which works for light
+     and dark themes. Invalid, and so ignored below, outside of VS Code. */
+  --xr-vscode-row-even: color-mix(
+    in srgb,
+    var(--vscode-editor-foreground) 3%,
+    var(--vscode-editor-background)
+  );
+  --xr-vscode-row-odd: color-mix(
+    in srgb,
+    var(--vscode-editor-foreground) 7%,
+    var(--vscode-editor-background)
+  );
   --xr-font-color0: var(
-    --jp-content-font-color0,
-    var(--pst-color-text-base rgba(0, 0, 0, 1))
+    --vscode-editor-foreground,
+    var(--jp-content-font-color0, var(--pst-color-text-base, rgba(0, 0, 0, 1)))
   );
   --xr-font-color2: var(
-    --jp-content-font-color2,
-    var(--pst-color-text-base, rgba(0, 0, 0, 0.54))
+    --vscode-descriptionForeground,
+    var(
+      --jp-content-font-color2,
+      var(--pst-color-text-base, rgba(0, 0, 0, 0.54))
+    )
   );
   --xr-font-color3: var(
-    --jp-content-font-color3,
-    var(--pst-color-text-base, rgba(0, 0, 0, 0.38))
+    --vscode-disabledForeground,
+    var(
+      --jp-content-font-color3,
+      var(--pst-color-text-base, rgba(0, 0, 0, 0.38))
+    )
   );
   --xr-border-color: var(
-    --jp-border-color2,
-    hsl(from var(--pst-color-on-background, white) h s calc(l - 10))
+    --vscode-panel-border,
+    var(
+      --jp-border-color2,
+      hsl(from var(--pst-color-on-background, white) h s calc(l - 10))
+    )
   );
   --xr-disabled-color: var(
-    --jp-layout-color3,
-    hsl(from var(--pst-color-on-background, white) h s calc(l - 40))
+    --vscode-disabledForeground,
+    var(
+      --jp-layout-color3,
+      hsl(from var(--pst-color-on-background, white) h s calc(l - 40))
+    )
   );
   --xr-background-color: var(
-    --jp-layout-color0,
-    var(--pst-color-on-background, white)
+    --vscode-editor-background,
+    var(--jp-layout-color0, var(--pst-color-on-background, white))
   );
   --xr-background-color-row-even: var(
-    --jp-layout-color1,
-    hsl(from var(--pst-color-on-background, white) h s calc(l - 5))
+    --xr-vscode-row-even,
+    var(
+      --jp-layout-color1,
+      hsl(from var(--pst-color-on-background, white) h s calc(l - 5))
+    )
   );
   --xr-background-color-row-odd: var(
-    --jp-layout-color2,
-    hsl(from var(--pst-color-on-background, white) h s calc(l - 15))
+    --xr-vscode-row-odd,
+    var(
+      --jp-layout-color2,
+      hsl(from var(--pst-color-on-background, white) h s calc(l - 15))
+    )
   );
 }
 
@@ -1711,36 +1748,57 @@ html[data-theme="dark"],
 body[data-theme="dark"],
 body.vscode-dark {
   --xr-font-color0: var(
-    --jp-content-font-color0,
-    var(--pst-color-text-base, rgba(255, 255, 255, 1))
+    --vscode-editor-foreground,
+    var(
+      --jp-content-font-color0,
+      var(--pst-color-text-base, rgba(255, 255, 255, 1))
+    )
   );
   --xr-font-color2: var(
-    --jp-content-font-color2,
-    var(--pst-color-text-base, rgba(255, 255, 255, 0.54))
+    --vscode-descriptionForeground,
+    var(
+      --jp-content-font-color2,
+      var(--pst-color-text-base, rgba(255, 255, 255, 0.54))
+    )
   );
   --xr-font-color3: var(
-    --jp-content-font-color3,
-    var(--pst-color-text-base, rgba(255, 255, 255, 0.38))
+    --vscode-disabledForeground,
+    var(
+      --jp-content-font-color3,
+      var(--pst-color-text-base, rgba(255, 255, 255, 0.38))
+    )
   );
   --xr-border-color: var(
-    --jp-border-color2,
-    hsl(from var(--pst-color-on-background, #111111) h s calc(l + 10))
+    --vscode-panel-border,
+    var(
+      --jp-border-color2,
+      hsl(from var(--pst-color-on-background, #111111) h s calc(l + 10))
+    )
   );
   --xr-disabled-color: var(
-    --jp-layout-color3,
-    hsl(from var(--pst-color-on-background, #111111) h s calc(l + 40))
+    --vscode-disabledForeground,
+    var(
+      --jp-layout-color3,
+      hsl(from var(--pst-color-on-background, #111111) h s calc(l + 40))
+    )
   );
   --xr-background-color: var(
-    --jp-layout-color0,
-    var(--pst-color-on-background, #111111)
+    --vscode-editor-background,
+    var(--jp-layout-color0, var(--pst-color-on-background, #111111))
   );
   --xr-background-color-row-even: var(
-    --jp-layout-color1,
-    hsl(from var(--pst-color-on-background, #111111) h s calc(l + 5))
+    --xr-vscode-row-even,
+    var(
+      --jp-layout-color1,
+      hsl(from var(--pst-color-on-background, #111111) h s calc(l + 5))
+    )
   );
   --xr-background-color-row-odd: var(
-    --jp-layout-color2,
-    hsl(from var(--pst-color-on-background, #111111) h s calc(l + 15))
+    --xr-vscode-row-odd,
+    var(
+      --jp-layout-color2,
+      hsl(from var(--pst-color-on-background, #111111) h s calc(l + 15))
+    )
   );
 }
 
@@ -1893,6 +1951,20 @@ body.vscode-dark {
   grid-column: 2 / -1;
 }
 
+/* leave the icon columns for the toggles of all attributes and data */
+.xr-section-inline-details.xr-has-toggle-all {
+  grid-column: 2 / 5;
+}
+
+.xr-all-attrs-in + label,
+.xr-all-data-in + label {
+  padding: 4px 1px 0;
+}
+
+.xr-section-summary-in:not(:checked) ~ input + label {
+  visibility: hidden;
+}
+
 .xr-section-details {
   grid-column: 1 / -1;
   margin-top: 4px;
@@ -2035,6 +2107,15 @@ body.vscode-dark {
   display: contents;
 }
 
+/* row color, also used by hovered attribute names in the expanded attributes */
+.xr-var-item {
+  --xr-row-color: var(--xr-background-color-row-even);
+}
+
+.xr-var-list > li:nth-child(odd) {
+  --xr-row-color: var(--xr-background-color-row-odd);
+}
+
 .xr-var-item > div,
 .xr-var-item label,
 .xr-var-item > .xr-var-name span {
@@ -2103,8 +2184,8 @@ body.vscode-dark {
 .xr-index-data {
   display: none;
   border-top: 2px dotted var(--xr-background-color);
-  padding-bottom: 20px !important;
-  padding-top: 10px !important;
+  padding-bottom: 6px !important;
+  padding-top: 4px !important;
 }
 
 .xr-var-attrs-in + label,
@@ -2119,6 +2200,37 @@ body.vscode-dark {
   display: block;
 }
 
+/* the toggles of a section invert the shown attributes and data of all items */
+.xr-all-attrs-in:checked
+  ~ .xr-section-details
+  .xr-var-attrs-in:enabled:not(:checked)
+  ~ .xr-var-attrs,
+.xr-all-data-in:checked
+  ~ .xr-section-details
+  .xr-var-data-in:not(:checked)
+  ~ .xr-var-data,
+.xr-all-data-in:checked
+  ~ .xr-section-details
+  .xr-index-data-in:not(:checked)
+  ~ .xr-index-data {
+  display: block;
+}
+
+.xr-all-attrs-in:checked
+  ~ .xr-section-details
+  .xr-var-attrs-in:checked
+  ~ .xr-var-attrs,
+.xr-all-data-in:checked
+  ~ .xr-section-details
+  .xr-var-data-in:checked
+  ~ .xr-var-data,
+.xr-all-data-in:checked
+  ~ .xr-section-details
+  .xr-index-data-in:checked
+  ~ .xr-index-data {
+  display: none;
+}
+
 .xr-var-data > table {
   float: right;
 }
@@ -2127,6 +2239,11 @@ body.vscode-dark {
 .xr-index-data > pre,
 .xr-var-data > table > tbody > tr {
   background-color: transparent !important;
+}
+
+.xr-var-data > pre,
+.xr-index-data > pre {
+  margin: 0 !important;
 }
 
 .xr-var-name span,
@@ -2151,6 +2268,18 @@ dl.xr-attrs {
   grid-template-columns: 125px auto;
 }
 
+/* indent the attributes and data of a variable below its name, keeping the
+   attribute values aligned with the dimensions */
+.xr-var-attrs > dl.xr-attrs {
+  padding-left: 40px !important;
+  grid-template-columns: 110px auto;
+}
+
+.xr-var-data,
+.xr-index-data {
+  padding-left: 40px !important;
+}
+
 .xr-attrs dt,
 .xr-attrs dd {
   padding: 0;
@@ -2163,11 +2292,12 @@ dl.xr-attrs {
 .xr-attrs dt {
   font-weight: normal;
   grid-column: 1;
+  color: var(--xr-font-color2);
 }
 
 .xr-attrs dt:hover span {
   display: inline-block;
-  background: var(--xr-background-color);
+  background: var(--xr-row-color, var(--xr-background-color));
   padding-right: 10px;
 }
 
@@ -2191,10 +2321,64 @@ dl.xr-attrs {
 
 .xr-var-attrs-in:checked + label > .xr-icon-file-text2,
 .xr-var-data-in:checked + label > .xr-icon-database,
-.xr-index-data-in:checked + label > .xr-icon-database {
+.xr-index-data-in:checked + label > .xr-icon-database,
+.xr-all-attrs-in:checked + label > .xr-icon-file-text2,
+.xr-all-data-in:checked + label > .xr-icon-database,
+.xr-all-attrs-in:checked
+  ~ .xr-section-details
+  .xr-var-attrs-in:enabled:not(:checked)
+  + label
+  > .xr-icon-file-text2,
+.xr-all-data-in:checked
+  ~ .xr-section-details
+  .xr-var-data-in:not(:checked)
+  + label
+  > .xr-icon-database,
+.xr-all-data-in:checked
+  ~ .xr-section-details
+  .xr-index-data-in:not(:checked)
+  + label
+  > .xr-icon-database {
   color: var(--xr-font-color0);
   filter: drop-shadow(1px 1px 5px var(--xr-font-color2));
   stroke-width: 0.8px;
+}
+
+/* partial state of the toggles of a section, if single items are inverted */
+.xr-section-item:has(.xr-var-attrs-in:enabled:checked)
+  > .xr-all-attrs-in:checked
+  + label
+  > .xr-icon-file-text2,
+.xr-section-item:has(.xr-var-data-in:checked)
+  > .xr-all-data-in:checked
+  + label
+  > .xr-icon-database,
+.xr-section-item:has(.xr-index-data-in:checked)
+  > .xr-all-data-in:checked
+  + label
+  > .xr-icon-database {
+  filter: none;
+  stroke-width: 0;
+}
+
+.xr-all-attrs-in:checked
+  ~ .xr-section-details
+  .xr-var-attrs-in:checked
+  + label
+  > .xr-icon-file-text2,
+.xr-all-data-in:checked
+  ~ .xr-section-details
+  .xr-var-data-in:checked
+  + label
+  > .xr-icon-database,
+.xr-all-data-in:checked
+  ~ .xr-section-details
+  .xr-index-data-in:checked
+  + label
+  > .xr-icon-database {
+  color: inherit;
+  filter: none;
+  stroke-width: 0;
 }
 </style><pre class='xr-text-repr-fallback'>&lt;xarray.DataTree&gt;
 Group: /
@@ -2209,14 +2393,14 @@ Group: /
 │           sigma2       (chain, draw) float64 160kB 1.597 1.393 1.32 ... 1.29 1.257
 │           sigma        (chain, draw) float64 160kB 1.264 1.18 1.149 ... 1.136 1.121
 │       Attributes:
-│           created_at:                 2026-11-09T15:43:57.514413+00:00
+│           created_at:                 2026-12-08T02:30:01.048191+00:00
 │           creation_library:           ArviZ
 │           creation_library_version:   1.3.1
 │           creation_library_language:  Python
 │           inference_library:          pymc
 │           inference_library_version:  6.4.0
 │           sample_dims:                [&#x27;chain&#x27;, &#x27;draw&#x27;]
-│           sampling_time:              14.163524389266968
+│           sampling_time:              6.30961799621582
 │           tuning_steps:               5000
 ├── Group: /sample_stats
 │       Dimensions:                (chain: 4, draw: 5000)
@@ -2224,28 +2408,28 @@ Group: /
 │         * chain                  (chain) int64 32B 0 1 2 3
 │         * draw                   (draw) int64 40kB 0 1 2 3 4 ... 4996 4997 4998 4999
 │       Data variables: (12/18)
-│           process_time_diff      (chain, draw) float64 160kB 0.00105 ... 0.0001773
-│           max_energy_error       (chain, draw) float64 160kB 0.9167 -0.2973 ... -0.179
-│           largest_eigval         (chain, draw) float64 160kB nan nan nan ... nan nan
-│           step_size              (chain, draw) float64 160kB 0.5279 0.5279 ... 0.571
-│           step_size_bar          (chain, draw) float64 160kB 0.5441 0.5441 ... 0.5554
-│           divergences            (chain, draw) int64 160kB 0 0 0 0 0 0 ... 0 0 0 0 0 0
-│           ...                     ...
+│           perf_counter_diff      (chain, draw) float64 160kB 0.0002352 ... 6.101e-05
+│           lp                     (chain, draw) float64 160kB -88.98 -87.89 ... -86.2
 │           diverging              (chain, draw) bool 20kB False False ... False False
+│           smallest_eigval        (chain, draw) float64 160kB nan nan nan ... nan nan
+│           energy_error           (chain, draw) float64 160kB 0.3811 ... -0.179
+│           energy                 (chain, draw) float64 160kB 91.67 90.34 ... 87.35
+│           ...                     ...
+│           acceptance_rate        (chain, draw) float64 160kB 0.6525 0.9695 ... 0.9937
+│           perf_counter_start     (chain, draw) float64 160kB 422.6 422.6 ... 425.9
 │           tree_depth             (chain, draw) int64 160kB 4 3 3 3 3 3 ... 4 3 4 2 3 2
-│           perf_counter_start     (chain, draw) float64 160kB 149.8 149.8 ... 158.3
-│           reached_max_treedepth  (chain, draw) bool 20kB False False ... False False
 │           n_steps                (chain, draw) float64 160kB 15.0 7.0 7.0 ... 7.0 3.0
-│           index_in_trajectory    (chain, draw) int64 160kB -7 2 5 3 -5 ... 6 -2 -3 3 2
+│           max_energy_error       (chain, draw) float64 160kB 0.9167 -0.2973 ... -0.179
+│           step_size              (chain, draw) float64 160kB 0.5279 0.5279 ... 0.571
 │       Attributes:
-│           created_at:                 2026-11-09T15:43:57.539658+00:00
+│           created_at:                 2026-12-08T02:30:01.060606+00:00
 │           creation_library:           ArviZ
 │           creation_library_version:   1.3.1
 │           creation_library_language:  Python
 │           inference_library:          pymc
 │           inference_library_version:  6.4.0
 │           sample_dims:                [&#x27;chain&#x27;, &#x27;draw&#x27;]
-│           sampling_time:              14.163524389266968
+│           sampling_time:              6.30961799621582
 │           tuning_steps:               5000
 └── Group: /observed_data
         Dimensions:    (obs_dim_0: 49)
@@ -2254,21 +2438,25 @@ Group: /
         Data variables:
             obs        (obs_dim_0) float64 392B 2.206 -0.2238 -0.5325 ... 3.193 -0.03629
         Attributes:
-            created_at:                 2026-11-09T15:43:57.543274+00:00
+            created_at:                 2026-12-08T02:30:01.062347+00:00
             creation_library:           ArviZ
             creation_library_version:   1.3.1
             creation_library_language:  Python
             inference_library:          pymc
             inference_library_version:  6.4.0
-            sample_dims:                []</pre><div class='xr-wrap' style='display:none'><div class='xr-header'><div class='xr-obj-type'>xarray.DataTree</div></div><ul class='xr-sections'><li class='xr-section-item'><div class='xr-children'><div class='xr-group-box'><div class='xr-group-box-vline' style='height: 100%'></div><div class='xr-group-box-hline'></div><div class='xr-group-box-contents'><input id='group-2cee2f09-c649-47ed-be23-012f0ebca97b' type='checkbox' checked /><label for='group-2cee2f09-c649-47ed-be23-012f0ebca97b' title='Expand/collapse group'>/posterior<span>(15)</span></label><ul class='xr-sections'><li class='xr-section-item'><input id='section-3f00b12b-dfd1-44ac-a674-f888107b962a' class='xr-section-summary-in' type='checkbox' disabled /><label for='section-3f00b12b-dfd1-44ac-a674-f888107b962a' class='xr-section-summary'>Dimensions:</label><div class='xr-section-inline-details'><ul class='xr-dim-list'><li><span class='xr-has-index'>chain</span>: 4</li><li><span class='xr-has-index'>draw</span>: 5000</li><li><span class='xr-has-index'>coefficient</span>: 5</li></ul></div></li><li class='xr-section-item'><input id='section-44bc1a08-7351-4d20-8dac-ed7410786ec7' class='xr-section-summary-in' type='checkbox' checked /><label for='section-44bc1a08-7351-4d20-8dac-ed7410786ec7' class='xr-section-summary' title='Expand/collapse section'>Coordinates: <span>(3)</span></label><div class='xr-section-inline-details'></div><div class='xr-section-details'><ul class='xr-var-list'><li class='xr-var-item'><div class='xr-var-name'><span class='xr-has-index'>chain</span></div><div class='xr-var-dims'>(chain)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>0 1 2 3</div><input id='attrs-2785b399-fcc7-4f40-aa8f-dfe892b86f46' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-2785b399-fcc7-4f40-aa8f-dfe892b86f46' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-05031d80-9107-412a-963a-6773b6c7370f' class='xr-var-data-in' type='checkbox'><label for='data-05031d80-9107-412a-963a-6773b6c7370f' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([0, 1, 2, 3])</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span class='xr-has-index'>draw</span></div><div class='xr-var-dims'>(draw)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>0 1 2 3 4 ... 4996 4997 4998 4999</div><input id='attrs-0d1dbfb0-32ff-466d-b526-d1e6160a804c' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-0d1dbfb0-32ff-466d-b526-d1e6160a804c' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-3d817831-943e-4103-89a5-ef711d1117c9' class='xr-var-data-in' type='checkbox'><label for='data-3d817831-943e-4103-89a5-ef711d1117c9' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([   0,    1,    2, ..., 4997, 4998, 4999], shape=(5000,))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span class='xr-has-index'>coefficient</span></div><div class='xr-var-dims'>(coefficient)</div><div class='xr-var-dtype'>&lt;U4</div><div class='xr-var-preview xr-preview'>&#x27;x0&#x27; &#x27;x1&#x27; &#x27;x2&#x27; &#x27;W*x1&#x27; &#x27;W*x2&#x27;</div><input id='attrs-653bf708-ecb0-4025-bb2f-74004574c66f' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-653bf708-ecb0-4025-bb2f-74004574c66f' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-ab674e1b-9b1d-46c9-ae94-86f0153829fc' class='xr-var-data-in' type='checkbox'><label for='data-ab674e1b-9b1d-46c9-ae94-86f0153829fc' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([&#x27;x0&#x27;, &#x27;x1&#x27;, &#x27;x2&#x27;, &#x27;W*x1&#x27;, &#x27;W*x2&#x27;], dtype=&#x27;&lt;U4&#x27;)</pre></div></li></ul></div></li><li class='xr-section-item'><input id='section-934f9aca-619a-4b49-8d3a-37a953c95841' class='xr-section-summary-in' type='checkbox' checked /><label for='section-934f9aca-619a-4b49-8d3a-37a953c95841' class='xr-section-summary' title='Expand/collapse section'>Data variables: <span>(3)</span></label><div class='xr-section-inline-details'></div><div class='xr-section-details'><ul class='xr-var-list'><li class='xr-var-item'><div class='xr-var-name'><span>beta</span></div><div class='xr-var-dims'>(chain, draw, coefficient)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>1.111 2.242 ... -0.3921 0.1962</div><input id='attrs-10d05573-6577-42c9-bb78-227e4e5630a7' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-10d05573-6577-42c9-bb78-227e4e5630a7' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-3bbeab12-a7c7-4fbf-9d3c-4211d577abca' class='xr-var-data-in' type='checkbox'><label for='data-3bbeab12-a7c7-4fbf-9d3c-4211d577abca' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[[ 1.11136323,  2.24188798, -1.61330533,  0.13986168,-0.1526477 ],[ 0.96039308,  1.93517166, -1.61684458,  0.21342269,-0.59409777],[ 1.2783219 ,  1.8249301 , -1.44157132, -0.76308163,0.04502973],...,[ 0.79498687,  1.79654498, -1.51613059, -0.08511968,0.15518889],[ 0.93308774,  1.76505252, -1.7846799 , -0.13461659,-0.27757776],[ 1.22992593,  2.27114261, -1.35959431,  0.74404232,-0.44589093]],[[ 1.21741628,  2.22648334, -1.53557751,  1.0002449 ,-0.59662241],[ 0.83455867,  1.78389691, -1.35923875, -0.85991142,0.09992495],[ 0.51122582,  1.5161465 , -1.44630442, -0.21787023,0.08024687],...[ 0.74506868,  1.5996482 , -1.30503742, -0.46349571,0.17940262],[ 0.71187824,  1.47807873, -1.11401691, -0.13049614,-0.17997861],[ 0.95042155,  1.79449309, -1.51067507,  0.0254491 ,0.15778663]],[[ 0.76717894,  2.27412685, -1.69265258, -0.33569523,-0.18991932],[ 0.72140577,  1.59902343, -0.97869674, -0.93258515,-0.03069374],[ 0.65959574,  1.36460174, -1.01221891, -1.06736058,0.75627196],...,[ 1.38600173,  1.9559113 , -1.50844642,  0.22936269,-0.28123454],[ 0.84108839,  1.81271091, -1.32629513, -0.05247807,0.26524298],[ 0.73886156,  1.76891566, -1.43620329, -0.3921429 ,0.19624016]]], shape=(4, 5000, 5))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>sigma2</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>1.597 1.393 1.32 ... 1.29 1.257</div><input id='attrs-d8e7fb7a-9dbf-465d-80c2-ae0f7309f230' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-d8e7fb7a-9dbf-465d-80c2-ae0f7309f230' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-2219bfcd-171b-4610-922e-14cb5fc49955' class='xr-var-data-in' type='checkbox'><label for='data-2219bfcd-171b-4610-922e-14cb5fc49955' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[1.59740779, 1.39309731, 1.32022557, ..., 1.5483493 , 1.47727619,1.21996499],[1.16620798, 1.1301621 , 0.97991207, ..., 1.62553668, 2.4158734 ,1.19266242],[1.11778043, 1.73092756, 1.11754356, ..., 1.29608946, 1.37900578,1.18897298],[1.69019533, 1.32541905, 0.88103098, ..., 1.34891318, 1.28976528,1.25740772]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>sigma</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>1.264 1.18 1.149 ... 1.136 1.121</div><input id='attrs-cfbb7297-9f76-4279-84ed-762ac7674164' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-cfbb7297-9f76-4279-84ed-762ac7674164' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-ec390b7d-190b-4d48-80c4-13f08fc1d95a' class='xr-var-data-in' type='checkbox'><label for='data-ec390b7d-190b-4d48-80c4-13f08fc1d95a' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[1.26388599, 1.18029543, 1.14901069, ..., 1.24432685, 1.21543251,1.10452026],[1.0799111 , 1.06309082, 0.98990508, ..., 1.27496536, 1.55430801,1.09209085],[1.05725136, 1.3156472 , 1.05713933, ..., 1.13845925, 1.17431077,1.09040038],[1.30007512, 1.15126845, 0.93863251, ..., 1.16142722, 1.13567833,1.12134193]], shape=(4, 5000))</pre></div></li></ul></div></li><li class='xr-section-item'><input id='section-e8d968c9-9276-4b05-ad70-1f5e7dcc0549' class='xr-section-summary-in' type='checkbox' checked /><label for='section-e8d968c9-9276-4b05-ad70-1f5e7dcc0549' class='xr-section-summary' title='Expand/collapse section'>Attributes: <span>(9)</span></label><div class='xr-section-inline-details'></div><div class='xr-section-details'><dl class='xr-attrs'><dt><span>created_at :</span></dt><dd>2026-11-09T15:43:57.514413+00:00</dd><dt><span>creation_library :</span></dt><dd>ArviZ</dd><dt><span>creation_library_version :</span></dt><dd>1.3.1</dd><dt><span>creation_library_language :</span></dt><dd>Python</dd><dt><span>inference_library :</span></dt><dd>pymc</dd><dt><span>inference_library_version :</span></dt><dd>6.4.0</dd><dt><span>sample_dims :</span></dt><dd>[&#x27;chain&#x27;, &#x27;draw&#x27;]</dd><dt><span>sampling_time :</span></dt><dd>14.163524389266968</dd><dt><span>tuning_steps :</span></dt><dd>5000</dd></dl></div></li></ul></div></div><div class='xr-group-box'><div class='xr-group-box-vline' style='height: 100%'></div><div class='xr-group-box-hline'></div><div class='xr-group-box-contents'><input id='group-5f559d91-305c-4ff5-a4b8-c1b725ba67cc' type='checkbox' checked /><label for='group-5f559d91-305c-4ff5-a4b8-c1b725ba67cc' title='Expand/collapse group'>/sample_stats<span>(29)</span></label><ul class='xr-sections'><li class='xr-section-item'><input id='section-0ecd35cd-3bc5-4263-ba82-f108de93ae1f' class='xr-section-summary-in' type='checkbox' disabled /><label for='section-0ecd35cd-3bc5-4263-ba82-f108de93ae1f' class='xr-section-summary'>Dimensions:</label><div class='xr-section-inline-details'><ul class='xr-dim-list'><li><span class='xr-has-index'>chain</span>: 4</li><li><span class='xr-has-index'>draw</span>: 5000</li></ul></div></li><li class='xr-section-item'><input id='section-4c31ba3c-f4fc-488a-b911-3af330ca7595' class='xr-section-summary-in' type='checkbox' checked /><label for='section-4c31ba3c-f4fc-488a-b911-3af330ca7595' class='xr-section-summary' title='Expand/collapse section'>Coordinates: <span>(2)</span></label><div class='xr-section-inline-details'></div><div class='xr-section-details'><ul class='xr-var-list'><li class='xr-var-item'><div class='xr-var-name'><span class='xr-has-index'>chain</span></div><div class='xr-var-dims'>(chain)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>0 1 2 3</div><input id='attrs-15bf20dc-401e-4213-a3f2-b21cb3803295' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-15bf20dc-401e-4213-a3f2-b21cb3803295' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-c6c36975-a1ee-4879-89d9-a6521dee494f' class='xr-var-data-in' type='checkbox'><label for='data-c6c36975-a1ee-4879-89d9-a6521dee494f' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([0, 1, 2, 3])</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span class='xr-has-index'>draw</span></div><div class='xr-var-dims'>(draw)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>0 1 2 3 4 ... 4996 4997 4998 4999</div><input id='attrs-95cc9ab5-2705-4757-95f9-5bfc5ec550d3' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-95cc9ab5-2705-4757-95f9-5bfc5ec550d3' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-7e93b9de-a14f-40b8-9906-002d9b8b1162' class='xr-var-data-in' type='checkbox'><label for='data-7e93b9de-a14f-40b8-9906-002d9b8b1162' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([   0,    1,    2, ..., 4997, 4998, 4999], shape=(5000,))</pre></div></li></ul></div></li><li class='xr-section-item'><input id='section-92ac7cee-9b1d-4212-8934-392a95b9612f' class='xr-section-summary-in' type='checkbox' /><label for='section-92ac7cee-9b1d-4212-8934-392a95b9612f' class='xr-section-summary' title='Expand/collapse section'>Data variables: <span>(18)</span></label><div class='xr-section-inline-details'></div><div class='xr-section-details'><ul class='xr-var-list'><li class='xr-var-item'><div class='xr-var-name'><span>process_time_diff</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.00105 0.0005145 ... 0.0001773</div><input id='attrs-e42c8625-bc01-48ab-99d3-76006821bdfe' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-e42c8625-bc01-48ab-99d3-76006821bdfe' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-3fcf358a-4249-488c-91a8-98c48975f6a1' class='xr-var-data-in' type='checkbox'><label for='data-3fcf358a-4249-488c-91a8-98c48975f6a1' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[0.00104969, 0.00051451, 0.00062414, ..., 0.00033471, 0.00064529,0.00054155],[0.00066906, 0.00069997, 0.00036618, ..., 0.00018928, 0.00032015,0.00035693],[0.00059443, 0.00054766, 0.00059638, ..., 0.00018669, 0.00019858,0.00032245],[0.00031771, 0.00037675, 0.00033018, ..., 0.00021622, 0.00032835,0.0001773 ]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>max_energy_error</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.9167 -0.2973 ... -0.3083 -0.179</div><input id='attrs-660363d7-c90c-41ca-a427-db2582cbd7df' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-660363d7-c90c-41ca-a427-db2582cbd7df' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-46a794e7-a80d-43b6-a0bc-e85ec2e76978' class='xr-var-data-in' type='checkbox'><label for='data-46a794e7-a80d-43b6-a0bc-e85ec2e76978' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[ 0.91673061, -0.29733759,  0.84589417, ...,  0.88548225,-0.17146922, -0.19818466],[ 0.34094797, -0.30802742,  0.4067733 , ..., -0.17910353,0.40001788, -0.37765897],[ 0.66640139, -0.32231536, -0.64684387, ...,  0.15550735,0.5016407 , -0.60537116],[ 0.46915012,  0.38165209,  0.31924106, ...,  0.51428587,-0.30828278, -0.17903175]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>largest_eigval</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>nan nan nan nan ... nan nan nan nan</div><input id='attrs-960f7daf-cc34-4867-a994-29fdd3454eab' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-960f7daf-cc34-4867-a994-29fdd3454eab' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-c5b23c6b-38a5-4fdd-8114-45e89ce8a049' class='xr-var-data-in' type='checkbox'><label for='data-c5b23c6b-38a5-4fdd-8114-45e89ce8a049' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[nan, nan, nan, ..., nan, nan, nan],[nan, nan, nan, ..., nan, nan, nan],[nan, nan, nan, ..., nan, nan, nan],[nan, nan, nan, ..., nan, nan, nan]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>step_size</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.5279 0.5279 ... 0.571 0.571</div><input id='attrs-9d9f05af-4086-44ff-bce2-ff358d22a447' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-9d9f05af-4086-44ff-bce2-ff358d22a447' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-213f65b6-52c0-4467-8c97-1f3d670db5cf' class='xr-var-data-in' type='checkbox'><label for='data-213f65b6-52c0-4467-8c97-1f3d670db5cf' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[0.52786556, 0.52786556, 0.52786556, ..., 0.52786556, 0.52786556,0.52786556],[0.51731836, 0.51731836, 0.51731836, ..., 0.51731836, 0.51731836,0.51731836],[0.60604551, 0.60604551, 0.60604551, ..., 0.60604551, 0.60604551,0.60604551],[0.57099021, 0.57099021, 0.57099021, ..., 0.57099021, 0.57099021,0.57099021]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>step_size_bar</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.5441 0.5441 ... 0.5554 0.5554</div><input id='attrs-0f002a65-b28a-4ac4-a3f1-b56f732ce857' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-0f002a65-b28a-4ac4-a3f1-b56f732ce857' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-fd31e950-b113-4218-8f83-cba63620c7e1' class='xr-var-data-in' type='checkbox'><label for='data-fd31e950-b113-4218-8f83-cba63620c7e1' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[0.54413772, 0.54413772, 0.54413772, ..., 0.54413772, 0.54413772,0.54413772],[0.57027178, 0.57027178, 0.57027178, ..., 0.57027178, 0.57027178,0.57027178],[0.53956586, 0.53956586, 0.53956586, ..., 0.53956586, 0.53956586,0.53956586],[0.5553753 , 0.5553753 , 0.5553753 , ..., 0.5553753 , 0.5553753 ,0.5553753 ]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>divergences</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>0 0 0 0 0 0 0 0 ... 0 0 0 0 0 0 0 0</div><input id='attrs-481a01c1-cc90-4506-a3c0-deacd36d27ba' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-481a01c1-cc90-4506-a3c0-deacd36d27ba' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-58d5bf80-932f-44ab-85f7-0015dd4d7f15' class='xr-var-data-in' type='checkbox'><label for='data-58d5bf80-932f-44ab-85f7-0015dd4d7f15' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[0, 0, 0, ..., 0, 0, 0],[0, 0, 0, ..., 0, 0, 0],[0, 0, 0, ..., 0, 0, 0],[0, 0, 0, ..., 0, 0, 0]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>perf_counter_diff</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.001049 0.0005141 ... 0.000177</div><input id='attrs-028daa57-64ce-497f-821e-20ed4c27cc29' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-028daa57-64ce-497f-821e-20ed4c27cc29' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-96d2a0a2-67cf-4aa2-9fae-22912b779ef2' class='xr-var-data-in' type='checkbox'><label for='data-96d2a0a2-67cf-4aa2-9fae-22912b779ef2' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[0.00104933, 0.00051408, 0.00062411, ..., 0.0003342 , 0.00064486,0.00054092],[0.00066902, 0.0006999 , 0.00036611, ..., 0.00018886, 0.00031999,0.0003565 ],[0.00059361, 0.00054746, 0.00059558, ..., 0.00018646, 0.00019826,0.00032208],[0.00031755, 0.0003764 , 0.00032953, ..., 0.00021593, 0.00032811,0.00017699]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>energy_error</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.3811 -0.08755 ... -0.08201 -0.179</div><input id='attrs-abcb22d5-5f9c-4142-bec4-68bfb3ac1a45' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-abcb22d5-5f9c-4142-bec4-68bfb3ac1a45' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-a158cfc2-1be1-418b-b05c-3e0787b746ab' class='xr-var-data-in' type='checkbox'><label for='data-a158cfc2-1be1-418b-b05c-3e0787b746ab' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[ 0.38109606, -0.08754554,  0.6442372 , ...,  0.07455894,0.14589911, -0.03834203],[ 0.31513034, -0.27418352,  0.4067733 , ..., -0.09554006,0.193237  , -0.37765897],[ 0.43147012,  0.14083621, -0.25736819, ..., -0.08529062,0.5016407 , -0.60537116],[ 0.27176061, -0.37286006,  0.31924106, ..., -0.34697402,-0.0820057 , -0.17903175]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>acceptance_rate</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.6525 0.9695 ... 0.9394 0.9937</div><input id='attrs-e2f3c50b-4702-4635-9635-1c63c6a9260e' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-e2f3c50b-4702-4635-9635-1c63c6a9260e' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-774e5ffc-6545-48bb-a898-9f748943a16c' class='xr-var-data-in' type='checkbox'><label for='data-774e5ffc-6545-48bb-a898-9f748943a16c' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[0.65246483, 0.96947029, 0.60543363, ..., 0.67759554, 0.94852985,0.97037389],[0.78266036, 1.        , 0.81942946, ..., 0.99692145, 0.88678795,0.99569822],[0.6704637 , 0.96509699, 1.        , ..., 0.93356962, 0.70451625,0.97429526],[0.80797264, 0.91351708, 0.84958383, ..., 0.86597581, 0.93943964,0.99373495]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>energy</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>91.67 90.34 94.82 ... 91.35 87.35</div><input id='attrs-b13472aa-3e16-44c7-9e3c-879e208386b6' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-b13472aa-3e16-44c7-9e3c-879e208386b6' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-be7f0025-4810-447d-8802-0b61b8872584' class='xr-var-data-in' type='checkbox'><label for='data-be7f0025-4810-447d-8802-0b61b8872584' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[91.67289013, 90.34065958, 94.82437758, ..., 94.66278135,90.46540705, 93.55847465],[94.4727466 , 91.71355423, 90.91303555, ..., 89.80402778,93.34104921, 93.29865405],[99.28550481, 96.93106332, 94.70917996, ..., 88.82363616,90.79023497, 91.66820801],[93.4475027 , 95.59100395, 95.60087189, ..., 94.48315852,91.34613471, 87.35454562]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>smallest_eigval</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>nan nan nan nan ... nan nan nan nan</div><input id='attrs-d468ad3b-0735-4f9a-854c-167a2a616998' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-d468ad3b-0735-4f9a-854c-167a2a616998' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-46802afb-07d6-4441-8fa2-83831f8137d1' class='xr-var-data-in' type='checkbox'><label for='data-46802afb-07d6-4441-8fa2-83831f8137d1' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[nan, nan, nan, ..., nan, nan, nan],[nan, nan, nan, ..., nan, nan, nan],[nan, nan, nan, ..., nan, nan, nan],[nan, nan, nan, ..., nan, nan, nan]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>lp</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>-88.98 -87.89 ... -86.84 -86.2</div><input id='attrs-b295e02d-d821-4a68-a489-133d3cede928' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-b295e02d-d821-4a68-a489-133d3cede928' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-7eeeca54-b826-4fb3-b06a-eefd51e6450c' class='xr-var-data-in' type='checkbox'><label for='data-7eeeca54-b826-4fb3-b06a-eefd51e6450c' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[-88.98384958, -87.88983426, -91.38655743, ..., -87.48495541,-89.22329387, -90.34075793],[-90.62386471, -86.70712785, -90.24081352, ..., -88.33719611,-92.16211538, -86.42971778],[-92.90712408, -92.89413759, -90.24134132, ..., -86.56209397,-90.31618515, -86.20960167],[-90.96065497, -89.01883295, -93.2714635 , ..., -88.80138976,-86.83885818, -86.19601378]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>diverging</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>bool</div><div class='xr-var-preview xr-preview'>False False False ... False False</div><input id='attrs-6f45fc7c-649e-4531-a773-4cea09825420' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-6f45fc7c-649e-4531-a773-4cea09825420' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-20af1d44-2347-44de-8a2e-a18bf04b260d' class='xr-var-data-in' type='checkbox'><label for='data-20af1d44-2347-44de-8a2e-a18bf04b260d' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[False, False, False, ..., False, False, False],[False, False, False, ..., False, False, False],[False, False, False, ..., False, False, False],[False, False, False, ..., False, False, False]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>tree_depth</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>4 3 3 3 3 3 3 3 ... 3 2 4 3 4 2 3 2</div><input id='attrs-67d8251a-733a-43df-a87c-d3c8707dfe9b' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-67d8251a-733a-43df-a87c-d3c8707dfe9b' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-2c08fc3e-fe65-4940-9a1e-90b38bc5643e' class='xr-var-data-in' type='checkbox'><label for='data-2c08fc3e-fe65-4940-9a1e-90b38bc5643e' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[4, 3, 3, ..., 2, 3, 3],[3, 3, 2, ..., 2, 3, 3],[3, 3, 3, ..., 2, 2, 3],[3, 3, 3, ..., 2, 3, 2]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>perf_counter_start</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>149.8 149.8 149.8 ... 158.3 158.3</div><input id='attrs-c4a33b70-0ffc-4678-9973-25c89e78bb60' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-c4a33b70-0ffc-4678-9973-25c89e78bb60' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-fafc42fb-c9b1-4191-af28-d42aed85bd7f' class='xr-var-data-in' type='checkbox'><label for='data-fafc42fb-c9b1-4191-af28-d42aed85bd7f' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[149.78284425, 149.78403782, 149.78468231, ..., 153.15049554,153.15094093, 153.15169877],[149.95010158, 149.95090422, 149.95174764, ..., 152.12564617,152.12606719, 152.12647454],[155.1410181 , 155.14173397, 155.14239509, ..., 158.17358393,158.17385093, 158.17413923],[155.94733926, 155.94775139, 155.94821842, ..., 158.2798513 ,158.28016079, 158.28058044]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>reached_max_treedepth</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>bool</div><div class='xr-var-preview xr-preview'>False False False ... False False</div><input id='attrs-d580634d-060c-4f45-be17-89b4db869650' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-d580634d-060c-4f45-be17-89b4db869650' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-c4a808b9-6b4c-40b9-9007-dd28015a0b60' class='xr-var-data-in' type='checkbox'><label for='data-c4a808b9-6b4c-40b9-9007-dd28015a0b60' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[False, False, False, ..., False, False, False],[False, False, False, ..., False, False, False],[False, False, False, ..., False, False, False],[False, False, False, ..., False, False, False]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>n_steps</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>15.0 7.0 7.0 7.0 ... 3.0 7.0 3.0</div><input id='attrs-2c740d45-5d7f-469f-a232-ac3abb55bc71' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-2c740d45-5d7f-469f-a232-ac3abb55bc71' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-68d42bd7-049f-4f44-898f-d4c80bdcb36d' class='xr-var-data-in' type='checkbox'><label for='data-68d42bd7-049f-4f44-898f-d4c80bdcb36d' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[15.,  7.,  7., ...,  3.,  7.,  7.],[ 7.,  7.,  3., ...,  3.,  7.,  7.],[ 7.,  7.,  7., ...,  3.,  3.,  7.],[ 7.,  7.,  7., ...,  3.,  7.,  3.]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>index_in_trajectory</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>-7 2 5 3 -5 -2 4 ... 6 6 -2 -3 3 2</div><input id='attrs-e2ceb8dc-7c90-4a05-b2f9-5f035103bd32' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-e2ceb8dc-7c90-4a05-b2f9-5f035103bd32' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-22b28434-175a-40dc-a936-29e542d93034' class='xr-var-data-in' type='checkbox'><label for='data-22b28434-175a-40dc-a936-29e542d93034' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[-7,  2,  5, ...,  1,  2, -5],[ 1, -4,  2, ..., -2,  2,  4],[-2,  6, -6, ..., -3, -2,  2],[-1,  4, -2, ..., -3,  3,  2]], shape=(4, 5000))</pre></div></li></ul></div></li><li class='xr-section-item'><input id='section-f923ff77-3d02-450e-9cdf-c6c51de27c4b' class='xr-section-summary-in' type='checkbox' checked /><label for='section-f923ff77-3d02-450e-9cdf-c6c51de27c4b' class='xr-section-summary' title='Expand/collapse section'>Attributes: <span>(9)</span></label><div class='xr-section-inline-details'></div><div class='xr-section-details'><dl class='xr-attrs'><dt><span>created_at :</span></dt><dd>2026-11-09T15:43:57.539658+00:00</dd><dt><span>creation_library :</span></dt><dd>ArviZ</dd><dt><span>creation_library_version :</span></dt><dd>1.3.1</dd><dt><span>creation_library_language :</span></dt><dd>Python</dd><dt><span>inference_library :</span></dt><dd>pymc</dd><dt><span>inference_library_version :</span></dt><dd>6.4.0</dd><dt><span>sample_dims :</span></dt><dd>[&#x27;chain&#x27;, &#x27;draw&#x27;]</dd><dt><span>sampling_time :</span></dt><dd>14.163524389266968</dd><dt><span>tuning_steps :</span></dt><dd>5000</dd></dl></div></li></ul></div></div><div class='xr-group-box'><div class='xr-group-box-vline' style='height: 1.2em'></div><div class='xr-group-box-hline'></div><div class='xr-group-box-contents'><input id='group-c60805df-b72a-4f25-a8c0-7447238eb543' type='checkbox' checked /><label for='group-c60805df-b72a-4f25-a8c0-7447238eb543' title='Expand/collapse group'>/observed_data<span>(9)</span></label><ul class='xr-sections'><li class='xr-section-item'><input id='section-5df3a447-5641-40d2-aedd-7334b9c7cb28' class='xr-section-summary-in' type='checkbox' disabled /><label for='section-5df3a447-5641-40d2-aedd-7334b9c7cb28' class='xr-section-summary'>Dimensions:</label><div class='xr-section-inline-details'><ul class='xr-dim-list'><li><span class='xr-has-index'>obs_dim_0</span>: 49</li></ul></div></li><li class='xr-section-item'><input id='section-68f99006-341a-4255-9e02-0a41cdf84fde' class='xr-section-summary-in' type='checkbox' checked /><label for='section-68f99006-341a-4255-9e02-0a41cdf84fde' class='xr-section-summary' title='Expand/collapse section'>Coordinates: <span>(1)</span></label><div class='xr-section-inline-details'></div><div class='xr-section-details'><ul class='xr-var-list'><li class='xr-var-item'><div class='xr-var-name'><span class='xr-has-index'>obs_dim_0</span></div><div class='xr-var-dims'>(obs_dim_0)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>0 1 2 3 4 5 6 ... 43 44 45 46 47 48</div><input id='attrs-c9105522-9add-49ea-b9a2-633a1d942388' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-c9105522-9add-49ea-b9a2-633a1d942388' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-fc654073-fd7e-4289-b1c0-1fd6f1f2c6ca' class='xr-var-data-in' type='checkbox'><label for='data-fc654073-fd7e-4289-b1c0-1fd6f1f2c6ca' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([ 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16, 17,18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48])</pre></div></li></ul></div></li><li class='xr-section-item'><input id='section-61a16a68-6da5-4ac2-9e61-7a315eb8411a' class='xr-section-summary-in' type='checkbox' checked /><label for='section-61a16a68-6da5-4ac2-9e61-7a315eb8411a' class='xr-section-summary' title='Expand/collapse section'>Data variables: <span>(1)</span></label><div class='xr-section-inline-details'></div><div class='xr-section-details'><ul class='xr-var-list'><li class='xr-var-item'><div class='xr-var-name'><span>obs</span></div><div class='xr-var-dims'>(obs_dim_0)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>2.206 -0.2238 ... 3.193 -0.03629</div><input id='attrs-ee19b771-4673-45a3-820a-0d92f3665049' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-ee19b771-4673-45a3-820a-0d92f3665049' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-c1425c25-7ed5-4a1d-b834-9fa718861ed9' class='xr-var-data-in' type='checkbox'><label for='data-c1425c25-7ed5-4a1d-b834-9fa718861ed9' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([ 2.20593821, -0.22375484, -0.53247206,  2.58662821, -1.09550335,-0.03051802,  4.1925592 , -1.20235351,  0.38915266,  1.47698521,4.52751238,  3.19773277, -2.17392055, -1.89204806,  0.29649345,-0.51858839,  2.36721098,  4.77790264,  4.32252061, -3.12034199,3.36270355,  1.97229201, -0.08624572, -2.41634834,  5.73459112,0.8239403 , -0.68450134,  3.85553449, -1.20515281, -0.36708856,0.41979135,  0.07816433, -0.95997183, -0.58075662,  1.62864797,-0.11067121, -2.3380418 , -3.92240956,  0.83935187,  3.84281341,0.83850458,  3.5023291 ,  0.36310829,  3.64482033, -2.43690479,-0.07417853,  0.34726983,  3.19287899, -0.03629307])</pre></div></li></ul></div></li><li class='xr-section-item'><input id='section-ce97d612-8032-467a-956f-b084259998cf' class='xr-section-summary-in' type='checkbox' checked /><label for='section-ce97d612-8032-467a-956f-b084259998cf' class='xr-section-summary' title='Expand/collapse section'>Attributes: <span>(7)</span></label><div class='xr-section-inline-details'></div><div class='xr-section-details'><dl class='xr-attrs'><dt><span>created_at :</span></dt><dd>2026-11-09T15:43:57.543274+00:00</dd><dt><span>creation_library :</span></dt><dd>ArviZ</dd><dt><span>creation_library_version :</span></dt><dd>1.3.1</dd><dt><span>creation_library_language :</span></dt><dd>Python</dd><dt><span>inference_library :</span></dt><dd>pymc</dd><dt><span>inference_library_version :</span></dt><dd>6.4.0</dd><dt><span>sample_dims :</span></dt><dd>[]</dd></dl></div></li></ul></div></div></div></li></ul></div></div></div></div>
+            sample_dims:                []</pre><div class='xr-wrap' style='display:none'><div class='xr-header'><div class='xr-obj-type'>xarray.DataTree</div></div><ul class='xr-sections'><li class='xr-section-item'><div class='xr-children'><div class='xr-group-box'><div class='xr-group-box-vline' style='height: 100%'></div><div class='xr-group-box-hline'></div><div class='xr-group-box-contents'><input id='group-091fa2f6-e4e1-4437-932e-83c299cec647' type='checkbox' checked /><label for='group-091fa2f6-e4e1-4437-932e-83c299cec647' title='Expand/collapse group'>/posterior<span>(15)</span></label><ul class='xr-sections'><li class='xr-section-item'><input id='section-8c3e3710-baf7-4cec-a6a8-d8db501fa43d' class='xr-section-summary-in' type='checkbox' disabled /><label for='section-8c3e3710-baf7-4cec-a6a8-d8db501fa43d' class='xr-section-summary'>Dimensions:</label><div class='xr-section-inline-details'><ul class='xr-dim-list'><li><span class='xr-has-index'>chain</span>: 4</li><li><span class='xr-has-index'>draw</span>: 5000</li><li><span class='xr-has-index'>coefficient</span>: 5</li></ul></div></li><li class='xr-section-item'><input id='section-70e6204c-b008-434d-9809-980a19b86faa' class='xr-section-summary-in' type='checkbox' checked /><label for='section-70e6204c-b008-434d-9809-980a19b86faa' class='xr-section-summary' title='Expand/collapse section'>Coordinates: <span>(3)</span></label><div class='xr-section-inline-details xr-has-toggle-all'></div><input id='attrs-all-52f54140-bff4-41e0-b68f-f053b7c5b1fb' class='xr-all-attrs-in' type='checkbox' disabled><label for='attrs-all-52f54140-bff4-41e0-b68f-f053b7c5b1fb' title='Show/Hide all attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-all-1ca7919e-c46b-4053-bcb2-1f72409a438a' class='xr-all-data-in' type='checkbox'><label for='data-all-1ca7919e-c46b-4053-bcb2-1f72409a438a' title='Show/Hide all data reprs'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-section-details'><ul class='xr-var-list'><li class='xr-var-item'><div class='xr-var-name'><span class='xr-has-index'>chain</span></div><div class='xr-var-dims'>(chain)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>0 1 2 3</div><input id='attrs-8ea484a1-62d4-42e1-a414-43e75fa4c6ba' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-8ea484a1-62d4-42e1-a414-43e75fa4c6ba' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-7ab0fce4-db7e-452b-aad9-8cc096c5abe2' class='xr-var-data-in' type='checkbox'><label for='data-7ab0fce4-db7e-452b-aad9-8cc096c5abe2' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([0, 1, 2, 3])</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span class='xr-has-index'>draw</span></div><div class='xr-var-dims'>(draw)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>0 1 2 3 4 ... 4996 4997 4998 4999</div><input id='attrs-aa93ffbb-d9dd-4716-ba27-26a1b8cea8a5' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-aa93ffbb-d9dd-4716-ba27-26a1b8cea8a5' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-3283b8d0-038e-4a71-9527-d4cec2031c65' class='xr-var-data-in' type='checkbox'><label for='data-3283b8d0-038e-4a71-9527-d4cec2031c65' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([   0,    1,    2, ..., 4997, 4998, 4999], shape=(5000,))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span class='xr-has-index'>coefficient</span></div><div class='xr-var-dims'>(coefficient)</div><div class='xr-var-dtype'>&lt;U4</div><div class='xr-var-preview xr-preview'>&#x27;x0&#x27; &#x27;x1&#x27; &#x27;x2&#x27; &#x27;W*x1&#x27; &#x27;W*x2&#x27;</div><input id='attrs-bab1d316-dc82-4ebd-b9e9-220a06ab0068' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-bab1d316-dc82-4ebd-b9e9-220a06ab0068' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-ad33ab50-4a68-43e7-961c-5933545362db' class='xr-var-data-in' type='checkbox'><label for='data-ad33ab50-4a68-43e7-961c-5933545362db' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([&#x27;x0&#x27;, &#x27;x1&#x27;, &#x27;x2&#x27;, &#x27;W*x1&#x27;, &#x27;W*x2&#x27;], dtype=&#x27;&lt;U4&#x27;)</pre></div></li></ul></div></li><li class='xr-section-item'><input id='section-f1320c89-aa6f-438b-bd12-171e6ece0541' class='xr-section-summary-in' type='checkbox' checked /><label for='section-f1320c89-aa6f-438b-bd12-171e6ece0541' class='xr-section-summary' title='Expand/collapse section'>Data variables: <span>(3)</span></label><div class='xr-section-inline-details xr-has-toggle-all'></div><input id='attrs-all-00953828-f5ae-4415-9cbe-56733653ad5b' class='xr-all-attrs-in' type='checkbox' disabled><label for='attrs-all-00953828-f5ae-4415-9cbe-56733653ad5b' title='Show/Hide all attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-all-52fd95e3-6f22-49df-a513-155eb5794c24' class='xr-all-data-in' type='checkbox'><label for='data-all-52fd95e3-6f22-49df-a513-155eb5794c24' title='Show/Hide all data reprs'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-section-details'><ul class='xr-var-list'><li class='xr-var-item'><div class='xr-var-name'><span>beta</span></div><div class='xr-var-dims'>(chain, draw, coefficient)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>1.111 2.242 ... -0.3921 0.1962</div><input id='attrs-939bd883-d781-4838-8274-32be811ad8cc' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-939bd883-d781-4838-8274-32be811ad8cc' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-0fc08280-16df-4b3b-abcb-fd9b0f1c9b00' class='xr-var-data-in' type='checkbox'><label for='data-0fc08280-16df-4b3b-abcb-fd9b0f1c9b00' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[[ 1.11136323,  2.24188798, -1.61330533,  0.13986168,-0.1526477 ],[ 0.96039308,  1.93517166, -1.61684458,  0.21342269,-0.59409777],[ 1.2783219 ,  1.8249301 , -1.44157132, -0.76308163,0.04502973],...,[ 0.79498687,  1.79654498, -1.51613059, -0.08511968,0.15518889],[ 0.93308774,  1.76505252, -1.7846799 , -0.13461659,-0.27757776],[ 1.22992593,  2.27114261, -1.35959431,  0.74404232,-0.44589093]],[[ 1.21741628,  2.22648334, -1.53557751,  1.0002449 ,-0.59662241],[ 0.83455867,  1.78389691, -1.35923875, -0.85991142,0.09992495],[ 0.51122582,  1.5161465 , -1.44630442, -0.21787023,0.08024687],...[ 0.74506868,  1.5996482 , -1.30503742, -0.46349571,0.17940262],[ 0.71187824,  1.47807873, -1.11401691, -0.13049614,-0.17997861],[ 0.95042155,  1.79449309, -1.51067507,  0.0254491 ,0.15778663]],[[ 0.76717894,  2.27412685, -1.69265258, -0.33569523,-0.18991932],[ 0.72140577,  1.59902343, -0.97869674, -0.93258515,-0.03069374],[ 0.65959574,  1.36460174, -1.01221891, -1.06736058,0.75627196],...,[ 1.38600173,  1.9559113 , -1.50844642,  0.22936269,-0.28123454],[ 0.84108839,  1.81271091, -1.32629513, -0.05247807,0.26524298],[ 0.73886156,  1.76891566, -1.43620329, -0.3921429 ,0.19624016]]], shape=(4, 5000, 5))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>sigma2</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>1.597 1.393 1.32 ... 1.29 1.257</div><input id='attrs-c09aab26-eff6-418c-97a6-aa3bcd6f0519' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-c09aab26-eff6-418c-97a6-aa3bcd6f0519' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-e64e2e87-bcb7-4045-9703-a11e77ff0900' class='xr-var-data-in' type='checkbox'><label for='data-e64e2e87-bcb7-4045-9703-a11e77ff0900' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[1.59740779, 1.39309731, 1.32022557, ..., 1.5483493 , 1.47727619,1.21996499],[1.16620798, 1.1301621 , 0.97991207, ..., 1.62553668, 2.4158734 ,1.19266242],[1.11778043, 1.73092756, 1.11754356, ..., 1.29608946, 1.37900578,1.18897298],[1.69019533, 1.32541905, 0.88103098, ..., 1.34891318, 1.28976528,1.25740772]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>sigma</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>1.264 1.18 1.149 ... 1.136 1.121</div><input id='attrs-497fc393-efd6-443b-ac05-8e990a7f89b3' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-497fc393-efd6-443b-ac05-8e990a7f89b3' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-f73070ce-199d-4a3e-a951-1b25845fc908' class='xr-var-data-in' type='checkbox'><label for='data-f73070ce-199d-4a3e-a951-1b25845fc908' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[1.26388599, 1.18029543, 1.14901069, ..., 1.24432685, 1.21543251,1.10452026],[1.0799111 , 1.06309082, 0.98990508, ..., 1.27496536, 1.55430801,1.09209085],[1.05725136, 1.3156472 , 1.05713933, ..., 1.13845925, 1.17431077,1.09040038],[1.30007512, 1.15126845, 0.93863251, ..., 1.16142722, 1.13567833,1.12134193]], shape=(4, 5000))</pre></div></li></ul></div></li><li class='xr-section-item'><input id='section-36c9de9f-f5cf-46cb-acac-f44aeaba33fa' class='xr-section-summary-in' type='checkbox' checked /><label for='section-36c9de9f-f5cf-46cb-acac-f44aeaba33fa' class='xr-section-summary' title='Expand/collapse section'>Attributes: <span>(9)</span></label><div class='xr-section-inline-details'></div><div class='xr-section-details'><dl class='xr-attrs'><dt><span>created_at</span></dt><dd>2026-12-08T02:30:01.048191+00:00</dd><dt><span>creation_library</span></dt><dd>ArviZ</dd><dt><span>creation_library_version</span></dt><dd>1.3.1</dd><dt><span>creation_library_language</span></dt><dd>Python</dd><dt><span>inference_library</span></dt><dd>pymc</dd><dt><span>inference_library_version</span></dt><dd>6.4.0</dd><dt><span>sample_dims</span></dt><dd>[&#x27;chain&#x27;, &#x27;draw&#x27;]</dd><dt><span>sampling_time</span></dt><dd>6.30961799621582</dd><dt><span>tuning_steps</span></dt><dd>5000</dd></dl></div></li></ul></div></div><div class='xr-group-box'><div class='xr-group-box-vline' style='height: 100%'></div><div class='xr-group-box-hline'></div><div class='xr-group-box-contents'><input id='group-2e28c723-038c-4964-9b22-17ac18f10185' type='checkbox' checked /><label for='group-2e28c723-038c-4964-9b22-17ac18f10185' title='Expand/collapse group'>/sample_stats<span>(29)</span></label><ul class='xr-sections'><li class='xr-section-item'><input id='section-7ca50fb5-95f7-4ae7-8de4-7b78b770737e' class='xr-section-summary-in' type='checkbox' disabled /><label for='section-7ca50fb5-95f7-4ae7-8de4-7b78b770737e' class='xr-section-summary'>Dimensions:</label><div class='xr-section-inline-details'><ul class='xr-dim-list'><li><span class='xr-has-index'>chain</span>: 4</li><li><span class='xr-has-index'>draw</span>: 5000</li></ul></div></li><li class='xr-section-item'><input id='section-d9fcb7fd-fdc0-440d-96b0-2abc9d675ce1' class='xr-section-summary-in' type='checkbox' checked /><label for='section-d9fcb7fd-fdc0-440d-96b0-2abc9d675ce1' class='xr-section-summary' title='Expand/collapse section'>Coordinates: <span>(2)</span></label><div class='xr-section-inline-details xr-has-toggle-all'></div><input id='attrs-all-b8ef9438-528c-481c-b5f8-99b713e2d18f' class='xr-all-attrs-in' type='checkbox' disabled><label for='attrs-all-b8ef9438-528c-481c-b5f8-99b713e2d18f' title='Show/Hide all attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-all-df7d47f1-d13c-44c4-9a01-cbd7587e27f5' class='xr-all-data-in' type='checkbox'><label for='data-all-df7d47f1-d13c-44c4-9a01-cbd7587e27f5' title='Show/Hide all data reprs'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-section-details'><ul class='xr-var-list'><li class='xr-var-item'><div class='xr-var-name'><span class='xr-has-index'>chain</span></div><div class='xr-var-dims'>(chain)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>0 1 2 3</div><input id='attrs-ce5b442b-642d-4033-8a31-183d9fb9ebf3' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-ce5b442b-642d-4033-8a31-183d9fb9ebf3' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-626ad2ce-9e87-4d94-bb4c-834a61a92b0b' class='xr-var-data-in' type='checkbox'><label for='data-626ad2ce-9e87-4d94-bb4c-834a61a92b0b' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([0, 1, 2, 3])</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span class='xr-has-index'>draw</span></div><div class='xr-var-dims'>(draw)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>0 1 2 3 4 ... 4996 4997 4998 4999</div><input id='attrs-0d9c0f7e-6751-4e31-b5d8-6fdd2f81d63e' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-0d9c0f7e-6751-4e31-b5d8-6fdd2f81d63e' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-cefa9fe8-8a81-49f7-bbcd-943ab4f5084a' class='xr-var-data-in' type='checkbox'><label for='data-cefa9fe8-8a81-49f7-bbcd-943ab4f5084a' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([   0,    1,    2, ..., 4997, 4998, 4999], shape=(5000,))</pre></div></li></ul></div></li><li class='xr-section-item'><input id='section-90e9cf3c-6c90-4bc5-a534-6df48337a7fc' class='xr-section-summary-in' type='checkbox' /><label for='section-90e9cf3c-6c90-4bc5-a534-6df48337a7fc' class='xr-section-summary' title='Expand/collapse section'>Data variables: <span>(18)</span></label><div class='xr-section-inline-details xr-has-toggle-all'></div><input id='attrs-all-084a8645-5608-4dae-a72e-71937f5c9370' class='xr-all-attrs-in' type='checkbox' disabled><label for='attrs-all-084a8645-5608-4dae-a72e-71937f5c9370' title='Show/Hide all attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-all-47157cb4-475b-4164-b9e4-73628807ede8' class='xr-all-data-in' type='checkbox'><label for='data-all-47157cb4-475b-4164-b9e4-73628807ede8' title='Show/Hide all data reprs'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-section-details'><ul class='xr-var-list'><li class='xr-var-item'><div class='xr-var-name'><span>perf_counter_diff</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.0002352 0.0001387 ... 6.101e-05</div><input id='attrs-9842adbe-8d2b-4487-bf3e-31ac2ce25eae' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-9842adbe-8d2b-4487-bf3e-31ac2ce25eae' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-bc9a269d-72ef-4f55-95f5-bd4ac1052adc' class='xr-var-data-in' type='checkbox'><label for='data-bc9a269d-72ef-4f55-95f5-bd4ac1052adc' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[2.35235e-04, 1.38710e-04, 1.18880e-04, ..., 7.50140e-05,1.18038e-04, 1.18019e-04],[2.18810e-04, 2.08205e-04, 1.36596e-04, ..., 1.09275e-04,2.07533e-04, 1.84389e-04],[1.18979e-04, 1.37407e-04, 1.19811e-04, ..., 1.14372e-04,1.10536e-04, 1.95566e-04],[1.14894e-04, 1.18960e-04, 1.18980e-04, ..., 6.23440e-05,1.18649e-04, 6.10130e-05]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>lp</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>-88.98 -87.89 ... -86.84 -86.2</div><input id='attrs-7ec295b5-f3ba-414b-8ddc-5adf7ec17874' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-7ec295b5-f3ba-414b-8ddc-5adf7ec17874' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-dd631bbe-3796-44a3-b1fa-ac5c5104672c' class='xr-var-data-in' type='checkbox'><label for='data-dd631bbe-3796-44a3-b1fa-ac5c5104672c' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[-88.98384958, -87.88983426, -91.38655743, ..., -87.48495541,-89.22329387, -90.34075793],[-90.62386471, -86.70712785, -90.24081352, ..., -88.33719611,-92.16211538, -86.42971778],[-92.90712408, -92.89413759, -90.24134132, ..., -86.56209397,-90.31618515, -86.20960167],[-90.96065497, -89.01883295, -93.2714635 , ..., -88.80138976,-86.83885818, -86.19601378]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>diverging</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>bool</div><div class='xr-var-preview xr-preview'>False False False ... False False</div><input id='attrs-fb7cd5d1-0157-4b1d-8656-c191d5d88880' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-fb7cd5d1-0157-4b1d-8656-c191d5d88880' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-fcf16162-370d-46a5-915c-59bca64c3a08' class='xr-var-data-in' type='checkbox'><label for='data-fcf16162-370d-46a5-915c-59bca64c3a08' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[False, False, False, ..., False, False, False],[False, False, False, ..., False, False, False],[False, False, False, ..., False, False, False],[False, False, False, ..., False, False, False]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>smallest_eigval</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>nan nan nan nan ... nan nan nan nan</div><input id='attrs-e9ae0ddd-3c72-4f39-bcfe-7f69d4f17a08' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-e9ae0ddd-3c72-4f39-bcfe-7f69d4f17a08' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-9f1fe39a-2624-4ea0-bb70-1a7e0c55ea61' class='xr-var-data-in' type='checkbox'><label for='data-9f1fe39a-2624-4ea0-bb70-1a7e0c55ea61' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[nan, nan, nan, ..., nan, nan, nan],[nan, nan, nan, ..., nan, nan, nan],[nan, nan, nan, ..., nan, nan, nan],[nan, nan, nan, ..., nan, nan, nan]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>energy_error</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.3811 -0.08755 ... -0.08201 -0.179</div><input id='attrs-21636478-fddf-4684-87cf-eb1560b8914b' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-21636478-fddf-4684-87cf-eb1560b8914b' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-71db99e9-211c-45a4-a078-562479a24c08' class='xr-var-data-in' type='checkbox'><label for='data-71db99e9-211c-45a4-a078-562479a24c08' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[ 0.38109606, -0.08754554,  0.6442372 , ...,  0.07455894,0.14589911, -0.03834203],[ 0.31513034, -0.27418352,  0.4067733 , ..., -0.09554006,0.193237  , -0.37765897],[ 0.43147012,  0.14083621, -0.25736819, ..., -0.08529062,0.5016407 , -0.60537116],[ 0.27176061, -0.37286006,  0.31924106, ..., -0.34697402,-0.0820057 , -0.17903175]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>energy</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>91.67 90.34 94.82 ... 91.35 87.35</div><input id='attrs-b3096211-ce85-4760-8f6c-26290a1f45b6' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-b3096211-ce85-4760-8f6c-26290a1f45b6' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-8f07b530-309c-4dc2-8e8a-7ba7034ed88a' class='xr-var-data-in' type='checkbox'><label for='data-8f07b530-309c-4dc2-8e8a-7ba7034ed88a' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[91.67289013, 90.34065958, 94.82437758, ..., 94.66278135,90.46540705, 93.55847465],[94.4727466 , 91.71355423, 90.91303555, ..., 89.80402778,93.34104921, 93.29865405],[99.28550481, 96.93106332, 94.70917996, ..., 88.82363616,90.79023497, 91.66820801],[93.4475027 , 95.59100395, 95.60087189, ..., 94.48315852,91.34613471, 87.35454562]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>index_in_trajectory</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>-7 2 5 3 -5 -2 4 ... 6 6 -2 -3 3 2</div><input id='attrs-bc867545-44d1-450c-978c-738efe271bba' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-bc867545-44d1-450c-978c-738efe271bba' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-dceb011a-a9ac-48f6-87e1-e526f7523e69' class='xr-var-data-in' type='checkbox'><label for='data-dceb011a-a9ac-48f6-87e1-e526f7523e69' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[-7,  2,  5, ...,  1,  2, -5],[ 1, -4,  2, ..., -2,  2,  4],[-2,  6, -6, ..., -3, -2,  2],[-1,  4, -2, ..., -3,  3,  2]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>largest_eigval</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>nan nan nan nan ... nan nan nan nan</div><input id='attrs-d512f1b5-52d2-4d75-844c-429bd30cbeca' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-d512f1b5-52d2-4d75-844c-429bd30cbeca' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-54edeeb9-0d53-4a96-b088-402ca3395f27' class='xr-var-data-in' type='checkbox'><label for='data-54edeeb9-0d53-4a96-b088-402ca3395f27' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[nan, nan, nan, ..., nan, nan, nan],[nan, nan, nan, ..., nan, nan, nan],[nan, nan, nan, ..., nan, nan, nan],[nan, nan, nan, ..., nan, nan, nan]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>divergences</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>0 0 0 0 0 0 0 0 ... 0 0 0 0 0 0 0 0</div><input id='attrs-4e923754-9dee-4528-8f07-3042f5b34fd3' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-4e923754-9dee-4528-8f07-3042f5b34fd3' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-1f84d410-a9c3-4b79-8086-1b739491be1a' class='xr-var-data-in' type='checkbox'><label for='data-1f84d410-a9c3-4b79-8086-1b739491be1a' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[0, 0, 0, ..., 0, 0, 0],[0, 0, 0, ..., 0, 0, 0],[0, 0, 0, ..., 0, 0, 0],[0, 0, 0, ..., 0, 0, 0]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>reached_max_treedepth</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>bool</div><div class='xr-var-preview xr-preview'>False False False ... False False</div><input id='attrs-5c33cb05-51a1-462d-a4b4-75c3f8118ea1' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-5c33cb05-51a1-462d-a4b4-75c3f8118ea1' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-02e12d64-1658-4958-81b6-6f0a55b9eeff' class='xr-var-data-in' type='checkbox'><label for='data-02e12d64-1658-4958-81b6-6f0a55b9eeff' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[False, False, False, ..., False, False, False],[False, False, False, ..., False, False, False],[False, False, False, ..., False, False, False],[False, False, False, ..., False, False, False]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>process_time_diff</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.0002353 0.0001388 ... 6.098e-05</div><input id='attrs-05fce1fe-0c75-4912-ba03-cf05c90e5675' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-05fce1fe-0c75-4912-ba03-cf05c90e5675' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-1cfca23a-2d84-44dd-9df7-3c5314fd5102' class='xr-var-data-in' type='checkbox'><label for='data-1cfca23a-2d84-44dd-9df7-3c5314fd5102' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[2.35262e-04, 1.38787e-04, 1.18847e-04, ..., 7.50820e-05,1.18046e-04, 1.18036e-04],[2.18796e-04, 2.08331e-04, 1.36694e-04, ..., 1.09423e-04,2.07630e-04, 1.84515e-04],[1.18998e-04, 1.37485e-04, 1.19798e-04, ..., 1.14420e-04,1.10505e-04, 1.95542e-04],[1.14871e-04, 1.18988e-04, 1.18978e-04, ..., 6.23730e-05,1.18647e-04, 6.09810e-05]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>step_size_bar</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.5441 0.5441 ... 0.5554 0.5554</div><input id='attrs-0f0885f6-9401-4e73-9fb0-ed9f03f51245' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-0f0885f6-9401-4e73-9fb0-ed9f03f51245' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-a6ba08b1-8877-4a24-a4d8-5d2e971cc464' class='xr-var-data-in' type='checkbox'><label for='data-a6ba08b1-8877-4a24-a4d8-5d2e971cc464' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[0.54413772, 0.54413772, 0.54413772, ..., 0.54413772, 0.54413772,0.54413772],[0.57027178, 0.57027178, 0.57027178, ..., 0.57027178, 0.57027178,0.57027178],[0.53956586, 0.53956586, 0.53956586, ..., 0.53956586, 0.53956586,0.53956586],[0.5553753 , 0.5553753 , 0.5553753 , ..., 0.5553753 , 0.5553753 ,0.5553753 ]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>acceptance_rate</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.6525 0.9695 ... 0.9394 0.9937</div><input id='attrs-35fcffa5-f773-47fd-b3d1-2301392245b3' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-35fcffa5-f773-47fd-b3d1-2301392245b3' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-eeccfae9-08d4-421d-8aa1-177d94620146' class='xr-var-data-in' type='checkbox'><label for='data-eeccfae9-08d4-421d-8aa1-177d94620146' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[0.65246483, 0.96947029, 0.60543363, ..., 0.67759554, 0.94852985,0.97037389],[0.78266036, 1.        , 0.81942946, ..., 0.99692145, 0.88678795,0.99569822],[0.6704637 , 0.96509699, 1.        , ..., 0.93356962, 0.70451625,0.97429526],[0.80797264, 0.91351708, 0.84958383, ..., 0.86597581, 0.93943964,0.99373495]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>perf_counter_start</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>422.6 422.6 422.6 ... 425.9 425.9</div><input id='attrs-51aa2f91-decc-4bb7-a0df-34da3482d100' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-51aa2f91-decc-4bb7-a0df-34da3482d100' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-14cc4ff6-4972-4c3a-b44e-ae919b9fdde6' class='xr-var-data-in' type='checkbox'><label for='data-14cc4ff6-4972-4c3a-b44e-ae919b9fdde6' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[422.5886574 , 422.58892453, 422.58910197, ..., 423.37198841,423.37209462, 423.37224343],[422.61042572, 422.61070418, 422.61097451, ..., 423.83483716,423.83501642, 423.83528431],[424.67283151, 424.67298455, 424.67316061, ..., 425.64034374,425.64051921, 425.64069001],[424.96654711, 424.9666954 , 424.96684759, ..., 425.88527382,425.88536843, 425.88551861]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>tree_depth</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>4 3 3 3 3 3 3 3 ... 3 2 4 3 4 2 3 2</div><input id='attrs-f5ea4373-589a-46f5-a4d1-4cef316f562f' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-f5ea4373-589a-46f5-a4d1-4cef316f562f' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-3dccc6bd-60a0-4401-8301-2a52ffb3e1db' class='xr-var-data-in' type='checkbox'><label for='data-3dccc6bd-60a0-4401-8301-2a52ffb3e1db' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[4, 3, 3, ..., 2, 3, 3],[3, 3, 2, ..., 2, 3, 3],[3, 3, 3, ..., 2, 2, 3],[3, 3, 3, ..., 2, 3, 2]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>n_steps</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>15.0 7.0 7.0 7.0 ... 3.0 7.0 3.0</div><input id='attrs-dcc58c61-ade2-480e-82d8-21b7fd7ad6f8' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-dcc58c61-ade2-480e-82d8-21b7fd7ad6f8' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-b95d7b4b-83af-445b-ac40-5d9fde4ce05c' class='xr-var-data-in' type='checkbox'><label for='data-b95d7b4b-83af-445b-ac40-5d9fde4ce05c' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[15.,  7.,  7., ...,  3.,  7.,  7.],[ 7.,  7.,  3., ...,  3.,  7.,  7.],[ 7.,  7.,  7., ...,  3.,  3.,  7.],[ 7.,  7.,  7., ...,  3.,  7.,  3.]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>max_energy_error</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.9167 -0.2973 ... -0.3083 -0.179</div><input id='attrs-6862c973-13a7-436c-acf4-44fb62c62032' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-6862c973-13a7-436c-acf4-44fb62c62032' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-18197772-505d-4101-b0f8-168c12b405d8' class='xr-var-data-in' type='checkbox'><label for='data-18197772-505d-4101-b0f8-168c12b405d8' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[ 0.91673061, -0.29733759,  0.84589417, ...,  0.88548225,-0.17146922, -0.19818466],[ 0.34094797, -0.30802742,  0.4067733 , ..., -0.17910353,0.40001788, -0.37765897],[ 0.66640139, -0.32231536, -0.64684387, ...,  0.15550735,0.5016407 , -0.60537116],[ 0.46915012,  0.38165209,  0.31924106, ...,  0.51428587,-0.30828278, -0.17903175]], shape=(4, 5000))</pre></div></li><li class='xr-var-item'><div class='xr-var-name'><span>step_size</span></div><div class='xr-var-dims'>(chain, draw)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>0.5279 0.5279 ... 0.571 0.571</div><input id='attrs-cbe5f260-bd43-4249-a5c7-05640d3bac8f' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-cbe5f260-bd43-4249-a5c7-05640d3bac8f' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-518b693b-84a8-4cd7-934a-6b8998cbfee9' class='xr-var-data-in' type='checkbox'><label for='data-518b693b-84a8-4cd7-934a-6b8998cbfee9' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([[0.52786556, 0.52786556, 0.52786556, ..., 0.52786556, 0.52786556,0.52786556],[0.51731836, 0.51731836, 0.51731836, ..., 0.51731836, 0.51731836,0.51731836],[0.60604551, 0.60604551, 0.60604551, ..., 0.60604551, 0.60604551,0.60604551],[0.57099021, 0.57099021, 0.57099021, ..., 0.57099021, 0.57099021,0.57099021]], shape=(4, 5000))</pre></div></li></ul></div></li><li class='xr-section-item'><input id='section-5d4e50a9-758d-4396-b9c3-5736940e7ca1' class='xr-section-summary-in' type='checkbox' checked /><label for='section-5d4e50a9-758d-4396-b9c3-5736940e7ca1' class='xr-section-summary' title='Expand/collapse section'>Attributes: <span>(9)</span></label><div class='xr-section-inline-details'></div><div class='xr-section-details'><dl class='xr-attrs'><dt><span>created_at</span></dt><dd>2026-12-08T02:30:01.060606+00:00</dd><dt><span>creation_library</span></dt><dd>ArviZ</dd><dt><span>creation_library_version</span></dt><dd>1.3.1</dd><dt><span>creation_library_language</span></dt><dd>Python</dd><dt><span>inference_library</span></dt><dd>pymc</dd><dt><span>inference_library_version</span></dt><dd>6.4.0</dd><dt><span>sample_dims</span></dt><dd>[&#x27;chain&#x27;, &#x27;draw&#x27;]</dd><dt><span>sampling_time</span></dt><dd>6.30961799621582</dd><dt><span>tuning_steps</span></dt><dd>5000</dd></dl></div></li></ul></div></div><div class='xr-group-box'><div class='xr-group-box-vline' style='height: 1.2em'></div><div class='xr-group-box-hline'></div><div class='xr-group-box-contents'><input id='group-59bcb63d-d576-4374-b6b9-e0313d9f15a3' type='checkbox' checked /><label for='group-59bcb63d-d576-4374-b6b9-e0313d9f15a3' title='Expand/collapse group'>/observed_data<span>(9)</span></label><ul class='xr-sections'><li class='xr-section-item'><input id='section-b5926053-3eca-44a7-a47c-8efd2492f684' class='xr-section-summary-in' type='checkbox' disabled /><label for='section-b5926053-3eca-44a7-a47c-8efd2492f684' class='xr-section-summary'>Dimensions:</label><div class='xr-section-inline-details'><ul class='xr-dim-list'><li><span class='xr-has-index'>obs_dim_0</span>: 49</li></ul></div></li><li class='xr-section-item'><input id='section-0da308ac-5744-4f60-9606-2460a306b37d' class='xr-section-summary-in' type='checkbox' checked /><label for='section-0da308ac-5744-4f60-9606-2460a306b37d' class='xr-section-summary' title='Expand/collapse section'>Coordinates: <span>(1)</span></label><div class='xr-section-inline-details xr-has-toggle-all'></div><input id='attrs-all-712df89c-c6cb-4c3f-b195-8bdb4dc6efc6' class='xr-all-attrs-in' type='checkbox' disabled><label for='attrs-all-712df89c-c6cb-4c3f-b195-8bdb4dc6efc6' title='Show/Hide all attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-all-cebc0333-10af-4829-bbef-0cf61f7a7f36' class='xr-all-data-in' type='checkbox'><label for='data-all-cebc0333-10af-4829-bbef-0cf61f7a7f36' title='Show/Hide all data reprs'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-section-details'><ul class='xr-var-list'><li class='xr-var-item'><div class='xr-var-name'><span class='xr-has-index'>obs_dim_0</span></div><div class='xr-var-dims'>(obs_dim_0)</div><div class='xr-var-dtype'>int64</div><div class='xr-var-preview xr-preview'>0 1 2 3 4 5 6 ... 43 44 45 46 47 48</div><input id='attrs-edfbb2e1-7a23-433b-9575-fa3e0dfad4de' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-edfbb2e1-7a23-433b-9575-fa3e0dfad4de' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-e76c3419-2493-4efc-890f-37718575662f' class='xr-var-data-in' type='checkbox'><label for='data-e76c3419-2493-4efc-890f-37718575662f' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([ 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16, 17,18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48])</pre></div></li></ul></div></li><li class='xr-section-item'><input id='section-556c1f71-0237-44dc-9d69-d8a4c7984923' class='xr-section-summary-in' type='checkbox' checked /><label for='section-556c1f71-0237-44dc-9d69-d8a4c7984923' class='xr-section-summary' title='Expand/collapse section'>Data variables: <span>(1)</span></label><div class='xr-section-inline-details xr-has-toggle-all'></div><input id='attrs-all-835bd989-f479-4574-9910-29cc9d403dab' class='xr-all-attrs-in' type='checkbox' disabled><label for='attrs-all-835bd989-f479-4574-9910-29cc9d403dab' title='Show/Hide all attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-all-761004e7-2a31-410a-8b1d-facb6caf6daa' class='xr-all-data-in' type='checkbox'><label for='data-all-761004e7-2a31-410a-8b1d-facb6caf6daa' title='Show/Hide all data reprs'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-section-details'><ul class='xr-var-list'><li class='xr-var-item'><div class='xr-var-name'><span>obs</span></div><div class='xr-var-dims'>(obs_dim_0)</div><div class='xr-var-dtype'>float64</div><div class='xr-var-preview xr-preview'>2.206 -0.2238 ... 3.193 -0.03629</div><input id='attrs-99062587-eb82-4705-8116-26ffab729b20' class='xr-var-attrs-in' type='checkbox' disabled><label for='attrs-99062587-eb82-4705-8116-26ffab729b20' title='Show/Hide attributes'><svg class='icon xr-icon-file-text2'><use xlink:href='#icon-file-text2'></use></svg></label><input id='data-b3295e4a-4b8b-41b2-b42d-3eed6d3af0a1' class='xr-var-data-in' type='checkbox'><label for='data-b3295e4a-4b8b-41b2-b42d-3eed6d3af0a1' title='Show/Hide data repr'><svg class='icon xr-icon-database'><use xlink:href='#icon-database'></use></svg></label><div class='xr-var-attrs'><dl class='xr-attrs'></dl></div><div class='xr-var-data'><pre>array([ 2.20593821, -0.22375484, -0.53247206,  2.58662821, -1.09550335,-0.03051802,  4.1925592 , -1.20235351,  0.38915266,  1.47698521,4.52751238,  3.19773277, -2.17392055, -1.89204806,  0.29649345,-0.51858839,  2.36721098,  4.77790264,  4.32252061, -3.12034199,3.36270355,  1.97229201, -0.08624572, -2.41634834,  5.73459112,0.8239403 , -0.68450134,  3.85553449, -1.20515281, -0.36708856,0.41979135,  0.07816433, -0.95997183, -0.58075662,  1.62864797,-0.11067121, -2.3380418 , -3.92240956,  0.83935187,  3.84281341,0.83850458,  3.5023291 ,  0.36310829,  3.64482033, -2.43690479,-0.07417853,  0.34726983,  3.19287899, -0.03629307])</pre></div></li></ul></div></li><li class='xr-section-item'><input id='section-cc17dd8d-6c46-466a-a65e-d8bc761b7a13' class='xr-section-summary-in' type='checkbox' checked /><label for='section-cc17dd8d-6c46-466a-a65e-d8bc761b7a13' class='xr-section-summary' title='Expand/collapse section'>Attributes: <span>(7)</span></label><div class='xr-section-inline-details'></div><div class='xr-section-details'><dl class='xr-attrs'><dt><span>created_at</span></dt><dd>2026-12-08T02:30:01.062347+00:00</dd><dt><span>creation_library</span></dt><dd>ArviZ</dd><dt><span>creation_library_version</span></dt><dd>1.3.1</dd><dt><span>creation_library_language</span></dt><dd>Python</dd><dt><span>inference_library</span></dt><dd>pymc</dd><dt><span>inference_library_version</span></dt><dd>6.4.0</dd><dt><span>sample_dims</span></dt><dd>[]</dd></dl></div></li></ul></div></div></div></li></ul></div></div></div></div>
 </div>
 <h2 id="test-for-a-lag-an-error-or-lagged-covariates">Test for a lag, an error, or lagged covariates<a class="headerlink" href="#test-for-a-lag-an-error-or-lagged-covariates" title="Link to this heading">¶</a></h2>
 <p>A plain test assumes the other terms its model leaves out are absent. At the OLS
-fit the lag and error tests are Anselin’s (1988); the <span class="math notranslate nohighlight">\(WX\)</span> and joint tests are
-those of Koley &amp; Bera (2024).</p>
+fit the lag and error tests are Anselin’s (1988), and the <span class="math notranslate nohighlight">\(WX\)</span> test and the
+LM-SDM joint test are Koley &amp; Bera’s (2024). With an intercept and a
+row-standardized <span class="math notranslate nohighlight">\(W\)</span>, the lag score at the OLS fit is the error score plus a
+combination of the <span class="math notranslate nohighlight">\(WX\)</span> and intercept scores, so the two joint tests are one
+statistic. The table gives them the same <code class="docutils literal notranslate"><span class="pre">statistic</span></code> and <code class="docutils literal notranslate"><span class="pre">bayes_pvalue</span></code>; their
+per-draw summaries differ, for the reason given below.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Fit the SEM null required by LM-WX-SEM (Bayesian analogue of Koley–Bera 2024).</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Fit the SEM, the null of LM-WX-SEM.</span>
 <span class="n">sem_model</span> <span class="o">=</span> <span class="n">SEM</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">g</span><span class="p">)</span>
 <span class="n">sem_model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">2500</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">2500</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
 
@@ -2300,7 +2488,7 @@ those of Koley &amp; Bera (2024).</p>
 <div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Gibbs sampling <span style="font-weight: bold">(</span>sem<span style="font-weight: bold">)</span>: <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span> chains for <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">500</span> tune and <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">500</span> draw iterations <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span> x <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">5</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> = <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">10</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draws total<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 2s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">5</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">685</span> draws/s<span style="font-weight: bold">)</span>
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 1s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">6</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">773</span> draws/s<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><div>
 <style scoped>
@@ -2552,46 +2740,64 @@ only when both plain tests reject.</p>
 </table>
 </div></div></div>
 </div>
-<h2 id="read-the-whole-posterior-not-just-the-point-statistic">Read the whole posterior, not just the point statistic<a class="headerlink" href="#read-the-whole-posterior-not-just-the-point-statistic" title="Link to this heading">¶</a></h2>
-<p>A key advantage of the Bayesian approach is that we get a <strong>full posterior distribution</strong> of the LM statistic, not just a point estimate. This allows us to compute credible intervals and posterior probabilities.</p>
+<h2 id="tell-the-statistic-from-the-per-draw-values">Tell the statistic from the per-draw values<a class="headerlink" href="#tell-the-statistic-from-the-per-draw-values" title="Link to this heading">¶</a></h2>
+<p>Each result also keeps the statistic’s quadratic form evaluated at every
+posterior draw (<code class="docutils literal notranslate"><span class="pre">lm_samples</span></code>), with its mean, median and 95% interval (<code class="docutils literal notranslate"><span class="pre">credible_interval</span></code>).
+These describe the posterior, not the test. A draw’s score moves with that
+draw’s values of the parameters the null estimates, so the per-draw values
+measure the posterior variance of the score, and their mean usually exceeds the
+statistic. At the OLS fit the orthogonalization keeps that excess small. Where
+the tested direction is nearly collinear with a direction the null estimates or
+the robust test removes, as the lag and the error often are, the variance <span class="math notranslate nohighlight">\(V\)</span> is
+small, and at draws away from the posterior mean the per-draw values can reach
+many times the statistic.</p>
+<p>The test is <code class="docutils literal notranslate"><span class="pre">statistic</span></code>, the LM form of the score at the posterior mean, from
+which <code class="docutils literal notranslate"><span class="pre">bayes_pvalue</span></code> is computed. A per-draw mean or interval beyond the <span class="math notranslate nohighlight">\(\chi^2\)</span>
+critical value is no evidence against the null. The panels draw the per-draw
+values on a log scale, with the statistic, their mean and the 5% critical value.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">scipy</span><span class="w"> </span><span class="kn">import</span> <span class="n">stats</span> <span class="k">as</span> <span class="n">sp_stats</span>
 
-<span class="c1"># Show six representative posterior LM distributions (a mix of non-robust and</span>
-<span class="c1"># robust variants).  Each panel overlays the chi-squared 95% reference and the</span>
-<span class="c1"># posterior mean.</span>
+<span class="c1"># Six tests, plain and robust, at three nulls.  Each panel draws the per-draw</span>
+<span class="c1"># values on a log scale with the statistic (the test), their mean and the 5%</span>
+<span class="c1"># critical value of the chi-squared.</span>
 <span class="n">panels</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="p">(</span><span class="s2">"LM-Lag"</span><span class="p">,</span> <span class="n">bayesian_lm_lag_test</span><span class="p">(</span><span class="n">ols_model</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s2">"LM-Error"</span><span class="p">,</span> <span class="n">bayesian_lm_error_test</span><span class="p">(</span><span class="n">ols_model</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s2">"LM-WX"</span><span class="p">,</span> <span class="n">bayesian_lm_wx_test</span><span class="p">(</span><span class="n">sar_model</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s2">"LM-SDM Joint"</span><span class="p">,</span> <span class="n">bayesian_lm_sdm_joint_test</span><span class="p">(</span><span class="n">ols_model</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s2">"Robust LM-WX"</span><span class="p">,</span> <span class="n">bayesian_robust_lm_wx_test</span><span class="p">(</span><span class="n">sar_model</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s2">"Robust LM-Lag-SDM"</span><span class="p">,</span> <span class="n">bayesian_robust_lm_lag_sdm_test</span><span class="p">(</span><span class="n">slx_model</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s2">"LM-Lag (OLS)"</span><span class="p">,</span> <span class="n">bayesian_lm_lag_test</span><span class="p">(</span><span class="n">ols_model</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s2">"LM-Error (OLS)"</span><span class="p">,</span> <span class="n">bayesian_lm_error_test</span><span class="p">(</span><span class="n">ols_model</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s2">"LM-WX (SAR)"</span><span class="p">,</span> <span class="n">bayesian_lm_wx_test</span><span class="p">(</span><span class="n">sar_model</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s2">"LM-SDM Joint (OLS)"</span><span class="p">,</span> <span class="n">bayesian_lm_sdm_joint_test</span><span class="p">(</span><span class="n">ols_model</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s2">"Robust LM-WX (SAR)"</span><span class="p">,</span> <span class="n">bayesian_robust_lm_wx_test</span><span class="p">(</span><span class="n">sar_model</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s2">"Robust LM-Lag-SDM (SLX)"</span><span class="p">,</span> <span class="n">bayesian_robust_lm_lag_sdm_test</span><span class="p">(</span><span class="n">slx_model</span><span class="p">)),</span>
 <span class="p">]</span>
 
 <span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">15</span><span class="p">,</span> <span class="mi">8</span><span class="p">))</span>
 <span class="k">for</span> <span class="n">ax</span><span class="p">,</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">res</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">axes</span><span class="o">.</span><span class="n">flat</span><span class="p">,</span> <span class="n">panels</span><span class="p">):</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">lm_samples</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">density</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"steelblue"</span><span class="p">)</span>
-    <span class="n">chi2_ref</span> <span class="o">=</span> <span class="n">sp_stats</span><span class="o">.</span><span class="n">chi2</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mf">0.95</span><span class="p">,</span> <span class="n">res</span><span class="o">.</span><span class="n">df</span><span class="p">)</span>
+    <span class="n">draws</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">lm_samples</span><span class="p">,</span> <span class="mf">1e-4</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">draws</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">geomspace</span><span class="p">(</span><span class="n">draws</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="n">draws</span><span class="o">.</span><span class="n">max</span><span class="p">(),</span> <span class="mi">50</span><span class="p">),</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_xscale</span><span class="p">(</span><span class="s2">"log"</span><span class="p">)</span>
+    <span class="n">critical</span> <span class="o">=</span> <span class="n">sp_stats</span><span class="o">.</span><span class="n">chi2</span><span class="o">.</span><span class="n">ppf</span><span class="p">(</span><span class="mf">0.95</span><span class="p">,</span> <span class="n">res</span><span class="o">.</span><span class="n">df</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">statistic</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s2">"statistic = </span><span class="si">{</span><span class="n">res</span><span class="o">.</span><span class="n">statistic</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span>
-        <span class="n">chi2_ref</span><span class="p">,</span>
+        <span class="n">res</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"gray"</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">":"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s2">"per-draw mean = </span><span class="si">{</span><span class="n">res</span><span class="o">.</span><span class="n">mean</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span>
+    <span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span>
+        <span class="n">critical</span><span class="p">,</span>
         <span class="n">color</span><span class="o">=</span><span class="s2">"red"</span><span class="p">,</span>
         <span class="n">linestyle</span><span class="o">=</span><span class="s2">"--"</span><span class="p">,</span>
-        <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s2">"$</span><span class="se">\\</span><span class="s2">chi^2_</span><span class="se">{{</span><span class="s2">0.95,</span><span class="se">\\</span><span class="s2">,df=</span><span class="si">{</span><span class="n">res</span><span class="o">.</span><span class="n">df</span><span class="si">}</span><span class="se">}}</span><span class="s2">$ = </span><span class="si">{</span><span class="n">chi2_ref</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s2">"5% critical value, $</span><span class="se">\\</span><span class="s2">chi^2_</span><span class="se">{{</span><span class="si">{</span><span class="n">res</span><span class="o">.</span><span class="n">df</span><span class="si">}</span><span class="se">}}</span><span class="s2">$ = </span><span class="si">{</span><span class="n">critical</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">"-"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Mean = </span><span class="si">{</span><span class="n">res</span><span class="o">.</span><span class="n">mean</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
     <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
 
-<span class="n">plt</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span><span class="s2">"Posterior Distributions of Bayesian LM Statistics"</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">14</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span><span class="s2">"The statistic and the per-draw values"</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">14</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/e258264e988f483f00858a79088cd728c9fe3178577910bc67a20891cb809968.png" src="../_images/e258264e988f483f00858a79088cd728c9fe3178577910bc67a20891cb809968.png" />
+<img alt="../_images/26f533db9de49902ca88fe5dd0ab64caca13c3ebb8fc0c56267d18f40e0447a0.png" src="../_images/26f533db9de49902ca88fe5dd0ab64caca13c3ebb8fc0c56267d18f40e0447a0.png" />
 </div>
 </div>
 <h2 id="get-a-recommendation-instead-of-a-table">Get a recommendation instead of a table<a class="headerlink" href="#get-a-recommendation-instead-of-a-table" title="Link to this heading">¶</a></h2>
@@ -2802,12 +3008,12 @@ tests stop rejecting.</p>
 <div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Gibbs sampling <span style="font-weight: bold">(</span>sdm<span style="font-weight: bold">)</span>: <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span> chains for <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> tune and <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draw iterations <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span> x <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> = <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">8</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draws total<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 2s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">748</span> draws/s<span style="font-weight: bold">)</span>
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 1s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">6</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">272</span> draws/s<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Gibbs sampling <span style="font-weight: bold">(</span>sdem<span style="font-weight: bold">)</span>: <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span> chains for <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> tune and <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draw iterations <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span> x <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> = <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">8</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draws total<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 2s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">542</span> draws/s<span style="font-weight: bold">)</span>
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 1s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">5</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">579</span> draws/s<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><div>
 <style scoped>
@@ -2919,7 +3125,7 @@ fixed-effects OLS DGP and run the full diagnostic table.</p>
 Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (2 chains in 2 jobs)
 NUTS: [beta, sigma2]
-Sampling 2 chains for 600 tune and 600 draw iterations (1_200 + 1_200 draws total) took 2 seconds.
+Sampling 2 chains for 600 tune and 600 draw iterations (1_200 + 1_200 draws total) took 1 seconds.
 We recommend running at least 4 chains for robust computation of convergence diagnostics
 </code></pre></div>
 </div>
@@ -3106,7 +3312,7 @@ estimates those lags, has no suite; nor, yet, do the count flows.</p>
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (2 chains in 2 jobs)
 NUTS: [beta, sigma2]
-Sampling 2 chains for 600 tune and 600 draw iterations (1_200 + 1_200 draws total) took 3 seconds.
+Sampling 2 chains for 600 tune and 600 draw iterations (1_200 + 1_200 draws total) took 2 seconds.
 We recommend running at least 4 chains for robust computation of convergence diagnostics
 </code></pre></div>
 </div>
@@ -3148,66 +3354,66 @@ We recommend running at least 4 chains for robust computation of convergence dia
   <tbody>
     <tr>
       <th>LM-Flow-Destination</th>
-      <td>3.263543</td>
-      <td>3.299979</td>
+      <td>3.300811</td>
+      <td>3.323398</td>
       <td>1</td>
-      <td>0.070836</td>
-      <td>1.991728</td>
-      <td>5.249362</td>
+      <td>0.069246</td>
+      <td>1.971570</td>
+      <td>5.442642</td>
     </tr>
     <tr>
       <th>LM-Flow-Origin</th>
-      <td>2.570420</td>
-      <td>2.607987</td>
+      <td>2.569035</td>
+      <td>2.629236</td>
       <td>1</td>
-      <td>0.108879</td>
-      <td>1.469282</td>
-      <td>4.355353</td>
+      <td>0.108974</td>
+      <td>1.451995</td>
+      <td>4.435501</td>
     </tr>
     <tr>
       <th>LM-Flow-OD</th>
-      <td>7.782675</td>
-      <td>7.913769</td>
+      <td>7.835010</td>
+      <td>8.026508</td>
       <td>1</td>
-      <td>0.005275</td>
-      <td>4.913512</td>
-      <td>12.327247</td>
+      <td>0.005124</td>
+      <td>4.873907</td>
+      <td>12.575903</td>
     </tr>
     <tr>
       <th>LM-Flow-Joint</th>
-      <td>10.242362</td>
-      <td>10.386600</td>
+      <td>10.311955</td>
+      <td>10.534058</td>
       <td>3</td>
-      <td>0.016614</td>
-      <td>6.507941</td>
-      <td>16.043091</td>
+      <td>0.016092</td>
+      <td>6.405335</td>
+      <td>16.551380</td>
     </tr>
     <tr>
       <th>Robust-LM-Flow-Destination</th>
-      <td>1.263841</td>
-      <td>1.279551</td>
+      <td>1.291666</td>
+      <td>1.303320</td>
       <td>1</td>
-      <td>0.260925</td>
-      <td>0.742305</td>
-      <td>2.111487</td>
+      <td>0.255741</td>
+      <td>0.738818</td>
+      <td>2.238165</td>
     </tr>
     <tr>
       <th>Robust-LM-Flow-Origin</th>
-      <td>1.342628</td>
-      <td>1.358873</td>
+      <td>1.333571</td>
+      <td>1.359896</td>
       <td>1</td>
-      <td>0.246571</td>
-      <td>0.655408</td>
-      <td>2.415518</td>
+      <td>0.248171</td>
+      <td>0.668799</td>
+      <td>2.455275</td>
     </tr>
     <tr>
       <th>Robust-LM-Flow-OD</th>
-      <td>4.395497</td>
-      <td>4.444480</td>
+      <td>4.427809</td>
+      <td>4.514659</td>
       <td>1</td>
-      <td>0.036034</td>
-      <td>2.699288</td>
-      <td>7.088207</td>
+      <td>0.035358</td>
+      <td>2.687931</td>
+      <td>7.126975</td>
     </tr>
   </tbody>
 </table>
@@ -3215,6 +3421,8 @@ We recommend running at least 4 chains for robust computation of convergence dia
 </div>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><span class="bibtex-citation" id="id2">Knaap [<a class="reference internal" href="../references.html#id28" title="Elijah Knaap. A Bayesian Lagrange-multiplier framework for spatial cross-section, panel and flow models. Spatial Economic Analysis, pages 1–22, 2026. URL: https://doi.org/10.1080/17421772.2026.2747002, doi:10.1080/17421772.2026.2747002.">2026</a>]</span> — the tests, their
+derivations, and the decision tree</p></li>
 <li><p><a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a> — the full test inventory, null hypotheses,
 degrees of freedom, and the Neyman-orthogonal score</p></li>
 <li><p><a class="reference internal" href="../validation/lm_tests_spreg_comparison.html"><span class="std std-doc">LM tests vs <code class="docutils literal notranslate"><span class="pre">spreg</span></code></span></a> —
@@ -3290,7 +3498,7 @@ out-of-sample counterpart to specification testing</p></li>
     <script id="__config" type="application/json">{"base": "..", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://pysal.org/neighbayes/versions.json"}}</script>
     
       
-        <script src="../_static/sphinx_immaterial_theme.32136f45f91ae6956.min.js?v=a7a9472a"></script>
+        <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>
         <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
         <script src="../_static/copybutton.js?v=f281be69"></script>
         <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>

@@ -1695,7 +1695,7 @@ GM_Error
 Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (4 chains in 2 jobs)
 NUTS: [beta, sigma2]
-Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws total) took 12 seconds.
+Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws total) took 5 seconds.
 </code></pre></div>
 </div>
 </div>
@@ -1791,7 +1791,7 @@ Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws 
       <td>-0.169956</td>
       <td>3855.789234</td>
       <td>3636.886571</td>
-      <td>1.000372</td>
+      <td>1.000374</td>
       <td>0.002859</td>
       <td>0.002009</td>
     </tr>
@@ -1801,7 +1801,7 @@ Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws 
 <h3 id="sampler-adequacy-for-rho">Sampler adequacy for <span class="math notranslate nohighlight">\(\rho\)</span><a class="headerlink" href="#sampler-adequacy-for-rho" title="Link to this heading">¶</a></h3>
 <p>Before trusting the SAR posterior summary above, verify that the
 spatial parameter <span class="math notranslate nohighlight">\(\rho\)</span> has been sampled efficiently. Wolf, Anselin
-&amp; Arribas-Bel (2018) <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id58" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span> show that
+&amp; Arribas-Bel (2018) <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id59" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span> show that
 <span class="math notranslate nohighlight">\(\rho\)</span> tends to mix slowly, so a chain that converges in mean can
 still under-cover the tails by 10–12 %.</p>
 <div class="cell docutils container">
@@ -2247,41 +2247,41 @@ Impacts computed using the 'simple' method.
       <th>18</th>
       <td>SLX</td>
       <td>CONSTANT</td>
-      <td>30.727055</td>
+      <td>30.982739</td>
       <td>27.727885</td>
-      <td>2.999170</td>
+      <td>3.254854</td>
     </tr>
     <tr>
       <th>19</th>
       <td>SLX</td>
       <td>CRIME</td>
-      <td>-0.592507</td>
+      <td>-0.590268</td>
       <td>-0.590675</td>
-      <td>-0.001831</td>
+      <td>0.000408</td>
     </tr>
     <tr>
       <th>20</th>
       <td>SLX</td>
       <td>INC</td>
-      <td>0.709345</td>
+      <td>0.726628</td>
       <td>0.742442</td>
-      <td>-0.033097</td>
+      <td>-0.015814</td>
     </tr>
     <tr>
       <th>21</th>
       <td>SLX</td>
       <td>W_CRIME</td>
-      <td>0.352868</td>
+      <td>0.348648</td>
       <td>0.390156</td>
-      <td>-0.037288</td>
+      <td>-0.041509</td>
     </tr>
     <tr>
       <th>22</th>
       <td>SLX</td>
       <td>W_INC</td>
-      <td>0.406128</td>
+      <td>0.382098</td>
       <td>0.486179</td>
-      <td>-0.080051</td>
+      <td>-0.104081</td>
     </tr>
   </tbody>
 </table>
@@ -2331,29 +2331,29 @@ Impacts computed using the 'simple' method.
       <th>0</th>
       <td>SLX</td>
       <td>INC</td>
-      <td>0.709345</td>
-      <td>0.406128</td>
-      <td>1.115473</td>
+      <td>0.726628</td>
+      <td>0.382098</td>
+      <td>1.108726</td>
       <td>0.742442</td>
       <td>0.486179</td>
       <td>1.228621</td>
-      <td>-0.033097</td>
-      <td>-0.080051</td>
-      <td>-0.113148</td>
+      <td>-0.015814</td>
+      <td>-0.104081</td>
+      <td>-0.119895</td>
     </tr>
     <tr>
       <th>1</th>
       <td>SLX</td>
       <td>CRIME</td>
-      <td>-0.592507</td>
-      <td>0.352868</td>
-      <td>-0.239639</td>
+      <td>-0.590268</td>
+      <td>0.348648</td>
+      <td>-0.241620</td>
       <td>-0.590675</td>
       <td>0.390156</td>
       <td>-0.200519</td>
-      <td>-0.001831</td>
-      <td>-0.037288</td>
-      <td>-0.039120</td>
+      <td>0.000408</td>
+      <td>-0.041509</td>
+      <td>-0.041101</td>
     </tr>
     <tr>
       <th>2</th>
@@ -2520,7 +2520,7 @@ for Jupyter support
   warnings.warn('install "ipywidgets" for Jupyter support')
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 2s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">6</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">128</span> draws/s<span style="font-weight: bold">)</span>
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 2s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">7</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">856</span> draws/s<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><table border="1" class="dataframe">
   <thead>
@@ -2540,63 +2540,63 @@ for Jupyter support
   <tbody>
     <tr>
       <th>rho</th>
-      <td>0.4782</td>
-      <td>0.0286</td>
-      <td>0.43</td>
-      <td>0.52</td>
-      <td>7506</td>
-      <td>5822</td>
+      <td>0.4883</td>
+      <td>0.0299</td>
+      <td>0.44</td>
+      <td>0.54</td>
+      <td>7587</td>
+      <td>5313</td>
       <td>1.00</td>
-      <td>0.00033</td>
-      <td>0.00033</td>
+      <td>0.00034</td>
+      <td>0.00034</td>
     </tr>
     <tr>
       <th>sigma</th>
-      <td>1.0149</td>
-      <td>0.0181</td>
-      <td>0.99</td>
+      <td>1.0637</td>
+      <td>0.0191</td>
       <td>1</td>
-      <td>7687</td>
-      <td>7484</td>
+      <td>1.1</td>
+      <td>7760</td>
+      <td>7776</td>
       <td>1.00</td>
-      <td>0.00021</td>
+      <td>0.00022</td>
       <td>0.00015</td>
     </tr>
     <tr>
       <th>sigma2</th>
-      <td>1.0303</td>
-      <td>0.0368</td>
-      <td>0.97</td>
+      <td>1.1318</td>
+      <td>0.0407</td>
       <td>1.1</td>
-      <td>7687</td>
-      <td>7484</td>
+      <td>1.2</td>
+      <td>7760</td>
+      <td>7776</td>
       <td>1.00</td>
-      <td>0.00042</td>
-      <td>0.0003</td>
+      <td>0.00046</td>
+      <td>0.00032</td>
     </tr>
     <tr>
       <th>Intercept</th>
-      <td>1.069649</td>
-      <td>0.065774</td>
-      <td>0.964162</td>
-      <td>1.175777</td>
-      <td>7625.257089</td>
-      <td>6685.721707</td>
-      <td>1.000563</td>
-      <td>0.000754</td>
-      <td>0.000697</td>
+      <td>0.984793</td>
+      <td>0.0637</td>
+      <td>0.884383</td>
+      <td>1.085867</td>
+      <td>8037.876283</td>
+      <td>6028.211732</td>
+      <td>1.000105</td>
+      <td>0.00071</td>
+      <td>0.000666</td>
     </tr>
     <tr>
       <th>X_1</th>
-      <td>-1.02811</td>
-      <td>0.026606</td>
-      <td>-1.070692</td>
-      <td>-0.985458</td>
-      <td>7943.495409</td>
-      <td>7861.139564</td>
-      <td>1.000354</td>
-      <td>0.000299</td>
-      <td>0.000217</td>
+      <td>-0.985978</td>
+      <td>0.027027</td>
+      <td>-1.029824</td>
+      <td>-0.943547</td>
+      <td>8056.848653</td>
+      <td>7969.841744</td>
+      <td>1.000121</td>
+      <td>0.000301</td>
+      <td>0.000214</td>
     </tr>
   </tbody>
 </table></div></div>
@@ -2658,17 +2658,17 @@ for Jupyter support
   <tbody>
     <tr>
       <th>X_1</th>
-      <td>-1.069625</td>
-      <td>-1.124501</td>
-      <td>-1.014448</td>
+      <td>-1.027923</td>
+      <td>-1.083332</td>
+      <td>-0.972158</td>
       <td>0.0</td>
-      <td>-0.906286</td>
-      <td>-1.121235</td>
-      <td>-0.717517</td>
+      <td>-0.905317</td>
+      <td>-1.134634</td>
+      <td>-0.713327</td>
       <td>0.0</td>
-      <td>-1.975911</td>
-      <td>-2.215307</td>
-      <td>-1.76013</td>
+      <td>-1.933239</td>
+      <td>-2.194048</td>
+      <td>-1.711131</td>
       <td>0.0</td>
     </tr>
   </tbody>
@@ -2706,29 +2706,29 @@ SUMMARY OF OUTPUT: SPATIAL TWO STAGE LEAST SQUARES
 Data set            :     unknown
 Weights matrix      :     unknown
 Dependent Variable  :           y                Number of Observations:        1600
-Mean dependent var  :      2.1306                Number of Variables   :           3
-S.D. dependent var  :      1.5047                Degrees of Freedom    :        1597
-Pseudo R-squared    :      0.5404
-Spatial Pseudo R-squared:  0.4769
+Mean dependent var  :      1.9349                Number of Variables   :           3
+S.D. dependent var  :      1.5372                Degrees of Freedom    :        1597
+Pseudo R-squared    :      0.5208
+Spatial Pseudo R-squared:  0.4465
 
 ------------------------------------------------------------------------------------
             Variable     Coefficient       Std.Error     z-Statistic     Probability
 ------------------------------------------------------------------------------------
-            CONSTANT         1.22752         0.11385        10.78147         0.00000
-                 X_1        -1.03456         0.02719       -38.04315         0.00000
-                 W_y         0.40360         0.05233         7.71321         0.00000
+            CONSTANT         1.03534         0.11783         8.78707         0.00000
+                 X_1        -0.98815         0.02724       -36.26964         0.00000
+                 W_y         0.46211         0.05946         7.77114         0.00000
 ------------------------------------------------------------------------------------
 Instrumented: W_y
 Instruments: W_X_1
 
 DIAGNOSTICS FOR SPATIAL DEPENDENCE
 TEST                              DF         VALUE           PROB
-Anselin-Kelejian Test             1          2.403           0.1211
+Anselin-Kelejian Test             1          0.040           0.8406
 
 SPATIAL LAG MODEL IMPACTS
 Impacts computed using the 'simple' method.
             Variable         Direct        Indirect          Total
-                 X_1        -1.0346         -0.7001         -1.7347
+                 X_1        -0.9882         -0.8489         -1.8371
 ================================ END OF REPORT =====================================
 </code></pre></div>
 </div>
@@ -2800,7 +2800,7 @@ Impacts computed using the 'simple' method.
     <script id="__config" type="application/json">{"base": "..", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://pysal.org/neighbayes/versions.json"}}</script>
     
       
-        <script src="../_static/sphinx_immaterial_theme.32136f45f91ae6956.min.js?v=a7a9472a"></script>
+        <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>
         <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
         <script src="../_static/copybutton.js?v=f281be69"></script>
         <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>

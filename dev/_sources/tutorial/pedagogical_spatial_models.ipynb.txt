@@ -507,8 +507,8 @@
     "each. SAR leaves out the neighbors' covariates $WX\\theta$ and the error process\n",
     "$\\lambda Wu$; OLS leaves out both and the lag $\\rho Wy$ as well. A plain\n",
     "test is valid when the other term is absent. A robust test stays valid when the\n",
-    "other term is present, and pays for that in power. So the decision reads them in\n",
-    "order:\n",
+    "other term is present but small, and pays for that in power. So the decision\n",
+    "reads them in order:\n",
     "\n",
     "1. Neither plain test rejects: keep the model.\n",
     "2. One rejects: add that term.\n",
@@ -517,9 +517,10 @@
     "\n",
     "This is the specific-to-general strategy of Anselin et al. (1996), the one\n",
     "`spreg`'s `stge_classic` implements. You fit the recommended model and ask\n",
-    "again, until the tests stop rejecting. The p-values here are Bayesian: each\n",
-    "statistic is evaluated at the posterior mean, and its posterior spread gives\n",
-    "the credible interval beside it."
+    "again, until the tests stop rejecting. The p-values are Bayesian: each statistic\n",
+    "is evaluated at the posterior mean and referred to its $\\chi^2$. The interval\n",
+    "beside it covers the same form evaluated at every posterior draw. It shows how\n",
+    "far the score moves over the posterior and is no part of the test."
    ]
   },
   {

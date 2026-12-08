@@ -1814,9 +1814,7 @@ Predictors: ['poverty', 'rev_rating', 'num_spots', 'crowded']
 <h3 id="start-with-ols-and-see-what-it-misses">Start with OLS, and see what it misses<a class="headerlink" href="#start-with-ols-and-see-what-it-misses" title="Link to this heading">¶</a></h3>
 <p>Model:</p>
 <div class="math notranslate nohighlight">
-\[
-y = X\beta + \epsilon
-\]</div>
+\[y = X\beta + \epsilon\]</div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">ols</span> <span class="o">=</span> <span class="n">OLS</span><span class="p">(</span>
@@ -1841,7 +1839,7 @@ Multiprocess sampling (4 chains in 2 jobs)
 NUTS: [beta, sigma2]
 /home/runner/micromamba/envs/test/lib/python3.14/site-packages/pymc/sampling/mcmc.py:1185: FutureWarning: Passing `log_likelihood` via `idata_kwargs` is deprecated and will be removed in future versions. Call `pm.compute_log_likelihood(idata)` instead.
   return _sample_return(
-Sampling 4 chains for 400 tune and 400 draw iterations (1_600 + 1_600 draws total) took 9 seconds.
+Sampling 4 chains for 400 tune and 400 draw iterations (1_600 + 1_600 draws total) took 4 seconds.
 </code></pre></div>
 </div>
 </div>
@@ -1871,87 +1869,87 @@ Sampling 4 chains for 400 tune and 400 draw iterations (1_600 + 1_600 draws tota
   <tbody>
     <tr>
       <th>Intercept</th>
-      <td>34.763708</td>
-      <td>59.823192</td>
-      <td>-59.125149</td>
-      <td>131.164896</td>
-      <td>611.53875</td>
-      <td>816.780217</td>
-      <td>1.006463</td>
-      <td>2.418707</td>
-      <td>1.360297</td>
+      <td>33.080904</td>
+      <td>60.31254</td>
+      <td>-60.092235</td>
+      <td>128.14602</td>
+      <td>684.128168</td>
+      <td>772.272676</td>
+      <td>1.003898</td>
+      <td>2.307643</td>
+      <td>1.672892</td>
     </tr>
     <tr>
       <th>poverty</th>
-      <td>0.196023</td>
-      <td>0.339725</td>
-      <td>-0.355202</td>
-      <td>0.717252</td>
-      <td>1072.681924</td>
-      <td>1009.445722</td>
-      <td>1.005056</td>
-      <td>0.010383</td>
-      <td>0.008059</td>
+      <td>0.213784</td>
+      <td>0.342433</td>
+      <td>-0.343576</td>
+      <td>0.755283</td>
+      <td>1069.116714</td>
+      <td>933.779633</td>
+      <td>1.00076</td>
+      <td>0.010469</td>
+      <td>0.007747</td>
     </tr>
     <tr>
       <th>rev_rating</th>
-      <td>0.385673</td>
-      <td>0.630839</td>
-      <td>-0.638137</td>
-      <td>1.350684</td>
-      <td>622.215067</td>
-      <td>882.222178</td>
-      <td>1.005104</td>
-      <td>0.025336</td>
-      <td>0.014148</td>
+      <td>0.396654</td>
+      <td>0.636779</td>
+      <td>-0.594375</td>
+      <td>1.392114</td>
+      <td>689.625327</td>
+      <td>726.542548</td>
+      <td>1.003349</td>
+      <td>0.024328</td>
+      <td>0.017655</td>
     </tr>
     <tr>
       <th>num_spots</th>
-      <td>0.118578</td>
-      <td>0.023736</td>
-      <td>0.080593</td>
-      <td>0.157859</td>
-      <td>1165.66007</td>
-      <td>1143.410725</td>
-      <td>1.003821</td>
-      <td>0.000698</td>
-      <td>0.000582</td>
+      <td>0.12073</td>
+      <td>0.023704</td>
+      <td>0.083709</td>
+      <td>0.158427</td>
+      <td>1157.591543</td>
+      <td>1005.990945</td>
+      <td>1.003486</td>
+      <td>0.000696</td>
+      <td>0.000567</td>
     </tr>
     <tr>
       <th>crowded</th>
-      <td>-2.225471</td>
-      <td>0.949183</td>
-      <td>-3.731029</td>
-      <td>-0.688753</td>
-      <td>1262.121867</td>
-      <td>1089.501026</td>
-      <td>1.000628</td>
-      <td>0.02679</td>
-      <td>0.021389</td>
+      <td>-2.215713</td>
+      <td>0.938063</td>
+      <td>-3.695608</td>
+      <td>-0.721026</td>
+      <td>1273.899561</td>
+      <td>1110.562741</td>
+      <td>1.002721</td>
+      <td>0.026262</td>
+      <td>0.021202</td>
     </tr>
     <tr>
       <th>sigma2</th>
-      <td>759</td>
-      <td>131</td>
-      <td>570</td>
-      <td>980</td>
-      <td>1221</td>
-      <td>1030</td>
+      <td>755</td>
+      <td>134</td>
+      <td>560</td>
+      <td>990</td>
+      <td>1055</td>
+      <td>1000</td>
       <td>1.00</td>
-      <td>3.9</td>
-      <td>4.3</td>
+      <td>4.1</td>
+      <td>3.3</td>
     </tr>
     <tr>
       <th>sigma</th>
       <td>27.4</td>
-      <td>2.3</td>
+      <td>2.4</td>
       <td>24</td>
       <td>31</td>
-      <td>1221</td>
-      <td>1030</td>
+      <td>1055</td>
+      <td>1000</td>
       <td>1.00</td>
-      <td>0.068</td>
-      <td>0.066</td>
+      <td>0.074</td>
+      <td>0.055</td>
     </tr>
   </tbody>
 </table></div></div>
@@ -1959,9 +1957,7 @@ Sampling 4 chains for 400 tune and 400 draw iterations (1_600 + 1_600 draws tota
 <h3 id="add-the-neighbors-covariates-slx">Add the neighbors’ covariates (SLX)<a class="headerlink" href="#add-the-neighbors-covariates-slx" title="Link to this heading">¶</a></h3>
 <p>Model:</p>
 <div class="math notranslate nohighlight">
-\[
-y = X\beta + WX\theta + \epsilon
-\]</div>
+\[y = X\beta + WX\theta + \epsilon\]</div>
 <p>Interpretation:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">beta</span></code> captures local covariate effects.</p></li>
@@ -1987,7 +1983,8 @@ Multiprocess sampling (4 chains in 2 jobs)
 NUTS: [beta, sigma2]
 /home/runner/micromamba/envs/test/lib/python3.14/site-packages/pymc/sampling/mcmc.py:1185: FutureWarning: Passing `log_likelihood` via `idata_kwargs` is deprecated and will be removed in future versions. Call `pm.compute_log_likelihood(idata)` instead.
   return _sample_return(
-Sampling 4 chains for 400 tune and 400 draw iterations (1_600 + 1_600 draws total) took 14 seconds.
+Sampling 4 chains for 400 tune and 400 draw iterations (1_600 + 1_600 draws total) took 6 seconds.
+The rhat statistic is larger than 1.01 for some parameters. This indicates problems during sampling. See https://arxiv.org/abs/1903.08008 for details
 </code></pre></div>
 </div>
 <div class="output text_html"><div>
@@ -2022,135 +2019,135 @@ Sampling 4 chains for 400 tune and 400 draw iterations (1_600 + 1_600 draws tota
   <tbody>
     <tr>
       <th>Intercept</th>
-      <td>91.889</td>
-      <td>81.044</td>
-      <td>-33.866</td>
-      <td>220.050</td>
-      <td>1091.975</td>
-      <td>968.390</td>
-      <td>1.002</td>
-      <td>2.457</td>
-      <td>2.136</td>
+      <td>90.808</td>
+      <td>78.919</td>
+      <td>-44.160</td>
+      <td>217.283</td>
+      <td>1157.473</td>
+      <td>1016.196</td>
+      <td>1.003</td>
+      <td>2.331</td>
+      <td>2.022</td>
     </tr>
     <tr>
       <th>poverty</th>
-      <td>-0.616</td>
-      <td>0.447</td>
-      <td>-1.303</td>
-      <td>0.112</td>
-      <td>957.933</td>
-      <td>941.009</td>
-      <td>1.004</td>
-      <td>0.014</td>
-      <td>0.013</td>
+      <td>-0.627</td>
+      <td>0.462</td>
+      <td>-1.380</td>
+      <td>0.080</td>
+      <td>660.816</td>
+      <td>864.005</td>
+      <td>1.013</td>
+      <td>0.018</td>
+      <td>0.011</td>
     </tr>
     <tr>
       <th>rev_rating</th>
-      <td>0.572</td>
-      <td>0.745</td>
-      <td>-0.647</td>
-      <td>1.757</td>
-      <td>1094.363</td>
-      <td>975.791</td>
-      <td>1.004</td>
-      <td>0.022</td>
-      <td>0.016</td>
+      <td>0.522</td>
+      <td>0.773</td>
+      <td>-0.691</td>
+      <td>1.817</td>
+      <td>1048.152</td>
+      <td>946.865</td>
+      <td>1.003</td>
+      <td>0.024</td>
+      <td>0.020</td>
     </tr>
     <tr>
       <th>num_spots</th>
-      <td>0.022</td>
+      <td>0.021</td>
       <td>0.032</td>
       <td>-0.028</td>
       <td>0.073</td>
-      <td>1215.259</td>
-      <td>928.928</td>
-      <td>1.003</td>
+      <td>941.016</td>
+      <td>951.444</td>
+      <td>1.005</td>
       <td>0.001</td>
       <td>0.001</td>
     </tr>
     <tr>
       <th>crowded</th>
-      <td>-1.026</td>
-      <td>1.188</td>
-      <td>-2.946</td>
-      <td>0.880</td>
-      <td>987.334</td>
-      <td>1093.289</td>
-      <td>1.002</td>
-      <td>0.038</td>
+      <td>-1.022</td>
+      <td>1.215</td>
+      <td>-2.999</td>
+      <td>0.894</td>
+      <td>949.323</td>
+      <td>1122.320</td>
+      <td>1.003</td>
+      <td>0.039</td>
       <td>0.029</td>
     </tr>
     <tr>
       <th>W*poverty</th>
-      <td>1.283</td>
-      <td>0.610</td>
-      <td>0.291</td>
-      <td>2.235</td>
-      <td>991.958</td>
-      <td>968.706</td>
+      <td>1.314</td>
+      <td>0.627</td>
+      <td>0.300</td>
+      <td>2.349</td>
+      <td>1051.239</td>
+      <td>1185.878</td>
       <td>1.008</td>
       <td>0.019</td>
       <td>0.017</td>
     </tr>
     <tr>
       <th>W*rev_rating</th>
-      <td>-0.958</td>
-      <td>0.961</td>
-      <td>-2.513</td>
-      <td>0.555</td>
-      <td>964.841</td>
-      <td>1044.594</td>
-      <td>1.003</td>
-      <td>0.031</td>
-      <td>0.023</td>
+      <td>-0.901</td>
+      <td>0.978</td>
+      <td>-2.446</td>
+      <td>0.680</td>
+      <td>954.066</td>
+      <td>998.596</td>
+      <td>1.007</td>
+      <td>0.032</td>
+      <td>0.025</td>
     </tr>
     <tr>
       <th>W*num_spots</th>
-      <td>0.194</td>
-      <td>0.048</td>
-      <td>0.119</td>
+      <td>0.195</td>
+      <td>0.046</td>
+      <td>0.121</td>
       <td>0.269</td>
-      <td>1179.373</td>
-      <td>939.468</td>
-      <td>1.000</td>
+      <td>1011.587</td>
+      <td>985.270</td>
+      <td>1.002</td>
       <td>0.001</td>
       <td>0.001</td>
     </tr>
     <tr>
       <th>W*crowded</th>
-      <td>-1.709</td>
-      <td>1.586</td>
-      <td>-4.177</td>
-      <td>0.871</td>
-      <td>1076.347</td>
-      <td>1207.006</td>
-      <td>1.001</td>
-      <td>0.049</td>
-      <td>0.039</td>
+      <td>-1.716</td>
+      <td>1.683</td>
+      <td>-4.327</td>
+      <td>1.008</td>
+      <td>997.937</td>
+      <td>777.618</td>
+      <td>1.002</td>
+      <td>0.054</td>
+      <td>0.044</td>
     </tr>
     <tr>
       <th>sigma2</th>
-      <td>603.463</td>
-      <td>111.094</td>
-      <td>454.764</td>
-      <td>797.419</td>
-      <td>1368.931</td>
-      <td>992.446</td>
-      <td>1.004</td>
-      <td>3.002</td>
-      <td>2.951</td>
+      <td>602.011</td>
+      <td>110.482</td>
+      <td>451.288</td>
+      <td>793.132</td>
+      <td>1476.620</td>
+      <td>1246.976</td>
+      <td>1.001</td>
+      <td>3.007</td>
+      <td>3.653</td>
     </tr>
     <tr>
       <th>sigma</th>
-      <td>24.465</td>
-      <td>2.217</td>
-      <td>21.325</td>
-      <td>28.239</td>
-      <td>1368.931</td>
-      <td>992.446</td>
-      <td>1.004</td>
-      <td>0.060</td>
-      <td>0.054</td>
+      <td>24.437</td>
+      <td>2.199</td>
+      <td>21.244</td>
+      <td>28.163</td>
+      <td>1476.620</td>
+      <td>1246.976</td>
+      <td>1.001</td>
+      <td>0.059</td>
+      <td>0.064</td>
     </tr>
   </tbody>
 </table>
@@ -2204,63 +2201,63 @@ Sampling 4 chains for 400 tune and 400 draw iterations (1_600 + 1_600 draws tota
   <tbody>
     <tr>
       <th>poverty</th>
-      <td>-0.616200</td>
-      <td>-1.506217</td>
-      <td>0.273421</td>
-      <td>0.17500</td>
-      <td>1.282567</td>
-      <td>0.057263</td>
-      <td>2.426661</td>
-      <td>0.03750</td>
-      <td>0.666367</td>
-      <td>-0.165650</td>
-      <td>1.444318</td>
-      <td>0.11625</td>
+      <td>-0.627291</td>
+      <td>-1.554014</td>
+      <td>0.218764</td>
+      <td>0.15250</td>
+      <td>1.313919</td>
+      <td>0.128384</td>
+      <td>2.587115</td>
+      <td>0.03000</td>
+      <td>0.686628</td>
+      <td>-0.100432</td>
+      <td>1.479396</td>
+      <td>0.08000</td>
     </tr>
     <tr>
       <th>rev_rating</th>
-      <td>0.572276</td>
-      <td>-0.879610</td>
-      <td>2.006558</td>
-      <td>0.45250</td>
-      <td>-0.958432</td>
-      <td>-2.843965</td>
-      <td>1.012002</td>
-      <td>0.30625</td>
-      <td>-0.386156</td>
-      <td>-2.102585</td>
-      <td>1.280250</td>
-      <td>0.66250</td>
+      <td>0.521620</td>
+      <td>-0.937687</td>
+      <td>2.082333</td>
+      <td>0.51750</td>
+      <td>-0.901157</td>
+      <td>-2.785885</td>
+      <td>1.072277</td>
+      <td>0.36625</td>
+      <td>-0.379537</td>
+      <td>-2.011529</td>
+      <td>1.345402</td>
+      <td>0.62000</td>
     </tr>
     <tr>
       <th>num_spots</th>
-      <td>0.021658</td>
-      <td>-0.038533</td>
-      <td>0.084204</td>
-      <td>0.50125</td>
-      <td>0.194157</td>
-      <td>0.102144</td>
-      <td>0.283095</td>
-      <td>0.00125</td>
-      <td>0.215815</td>
-      <td>0.150998</td>
-      <td>0.278996</td>
+      <td>0.021003</td>
+      <td>-0.041745</td>
+      <td>0.083295</td>
+      <td>0.51375</td>
+      <td>0.194603</td>
+      <td>0.102073</td>
+      <td>0.286540</td>
+      <td>0.00000</td>
+      <td>0.215606</td>
+      <td>0.156175</td>
+      <td>0.277097</td>
       <td>0.00000</td>
     </tr>
     <tr>
       <th>crowded</th>
-      <td>-1.026016</td>
-      <td>-3.310090</td>
-      <td>1.407438</td>
-      <td>0.34625</td>
-      <td>-1.708557</td>
-      <td>-4.906957</td>
-      <td>1.574295</td>
-      <td>0.28500</td>
-      <td>-2.734573</td>
-      <td>-5.091472</td>
-      <td>-0.429170</td>
-      <td>0.02625</td>
+      <td>-1.021913</td>
+      <td>-3.351370</td>
+      <td>1.398370</td>
+      <td>0.41625</td>
+      <td>-1.715607</td>
+      <td>-4.859054</td>
+      <td>1.755357</td>
+      <td>0.31250</td>
+      <td>-2.737520</td>
+      <td>-5.069419</td>
+      <td>-0.305076</td>
+      <td>0.02875</td>
     </tr>
   </tbody>
 </table>
@@ -2275,6 +2272,12 @@ Sampling 4 chains for 400 tune and 400 draw iterations (1_600 + 1_600 draws tota
 </div>
 </div>
 <div class="cell_output docutils container">
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/home/runner/micromamba/envs/test/lib/python3.14/site-packages/arviz_plots/plots/forest_plot.py:339: FutureWarning: Dataset.to_array is deprecated, use Dataset.to_dataarray instead.
+  y_ds = y_ds.max().to_array().max() - add_factor - y_ds - shift
+/tmp/ipykernel_9019/4086335195.py:11: UserWarning: The figure layout has changed to tight
+  plt.tight_layout()
+</code></pre></div>
+</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -2303,100 +2306,94 @@ Sampling 4 chains for 400 tune and 400 draw iterations (1_600 + 1_600 draws tota
   <tbody>
     <tr>
       <th>beta[Intercept]</th>
-      <td>91.889</td>
-      <td>81.044</td>
-      <td>1091.975</td>
-      <td>968.390</td>
-      <td>1.002</td>
-    </tr>
-    <tr>
-      <th>beta[poverty]</th>
-      <td>-0.616</td>
-      <td>0.447</td>
-      <td>957.933</td>
-      <td>941.009</td>
-      <td>1.004</td>
-    </tr>
-    <tr>
-      <th>beta[rev_rating]</th>
-      <td>0.572</td>
-      <td>0.745</td>
-      <td>1094.363</td>
-      <td>975.791</td>
-      <td>1.004</td>
-    </tr>
-    <tr>
-      <th>beta[num_spots]</th>
-      <td>0.022</td>
-      <td>0.032</td>
-      <td>1215.259</td>
-      <td>928.928</td>
+      <td>90.808</td>
+      <td>78.919</td>
+      <td>1157.473</td>
+      <td>1016.196</td>
       <td>1.003</td>
     </tr>
     <tr>
+      <th>beta[poverty]</th>
+      <td>-0.627</td>
+      <td>0.462</td>
+      <td>660.816</td>
+      <td>864.005</td>
+      <td>1.013</td>
+    </tr>
+    <tr>
+      <th>beta[rev_rating]</th>
+      <td>0.522</td>
+      <td>0.773</td>
+      <td>1048.152</td>
+      <td>946.865</td>
+      <td>1.003</td>
+    </tr>
+    <tr>
+      <th>beta[num_spots]</th>
+      <td>0.021</td>
+      <td>0.032</td>
+      <td>941.016</td>
+      <td>951.444</td>
+      <td>1.005</td>
+    </tr>
+    <tr>
       <th>beta[crowded]</th>
-      <td>-1.026</td>
-      <td>1.188</td>
-      <td>987.334</td>
-      <td>1093.289</td>
-      <td>1.002</td>
+      <td>-1.022</td>
+      <td>1.215</td>
+      <td>949.323</td>
+      <td>1122.320</td>
+      <td>1.003</td>
     </tr>
     <tr>
       <th>beta[W*poverty]</th>
-      <td>1.283</td>
-      <td>0.610</td>
-      <td>991.958</td>
-      <td>968.706</td>
+      <td>1.314</td>
+      <td>0.627</td>
+      <td>1051.239</td>
+      <td>1185.878</td>
       <td>1.008</td>
     </tr>
     <tr>
       <th>beta[W*rev_rating]</th>
-      <td>-0.958</td>
-      <td>0.961</td>
-      <td>964.841</td>
-      <td>1044.594</td>
-      <td>1.003</td>
+      <td>-0.901</td>
+      <td>0.978</td>
+      <td>954.066</td>
+      <td>998.596</td>
+      <td>1.007</td>
     </tr>
     <tr>
       <th>beta[W*num_spots]</th>
-      <td>0.194</td>
-      <td>0.048</td>
-      <td>1179.373</td>
-      <td>939.468</td>
-      <td>1.000</td>
+      <td>0.195</td>
+      <td>0.046</td>
+      <td>1011.587</td>
+      <td>985.270</td>
+      <td>1.002</td>
     </tr>
     <tr>
       <th>beta[W*crowded]</th>
-      <td>-1.709</td>
-      <td>1.586</td>
-      <td>1076.347</td>
-      <td>1207.006</td>
-      <td>1.001</td>
+      <td>-1.716</td>
+      <td>1.683</td>
+      <td>997.937</td>
+      <td>777.618</td>
+      <td>1.002</td>
     </tr>
     <tr>
       <th>sigma</th>
-      <td>24.465</td>
-      <td>2.217</td>
-      <td>1368.931</td>
-      <td>992.446</td>
-      <td>1.004</td>
+      <td>24.437</td>
+      <td>2.199</td>
+      <td>1476.620</td>
+      <td>1246.976</td>
+      <td>1.001</td>
     </tr>
   </tbody>
 </table>
-</div></div><div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_9200/4086335195.py:11: UserWarning: The figure layout has changed to tight
-  plt.tight_layout()
-</code></pre></div>
-</div>
-<img alt="../_images/7818f8aa892823d0f2c0267625172b07f11e2abbbb4ae2db5a54a7cf80fc442c.png" src="../_images/7818f8aa892823d0f2c0267625172b07f11e2abbbb4ae2db5a54a7cf80fc442c.png" />
-<img alt="../_images/374d0f53927bd4d63e9f87a52d4b81c66c89b88c4268c1eb7abb1f1537bd6850.png" src="../_images/374d0f53927bd4d63e9f87a52d4b81c66c89b88c4268c1eb7abb1f1537bd6850.png" />
+</div></div><img alt="../_images/6305ac0723b02eb3a30db192977e7f667bde7178e78bf0c7471e273b6480561e.png" src="../_images/6305ac0723b02eb3a30db192977e7f667bde7178e78bf0c7471e273b6480561e.png" />
+<img alt="../_images/3d4c44dd86fef7a8e23b7de7e0a2210fa895905545c97c85e1bd58f458e3ae0e.png" src="../_images/3d4c44dd86fef7a8e23b7de7e0a2210fa895905545c97c85e1bd58f458e3ae0e.png" />
 </div>
 </div>
 <h3 id="let-the-outcome-itself-spill-over-sar">Let the outcome itself spill over (SAR)<a class="headerlink" href="#let-the-outcome-itself-spill-over-sar" title="Link to this heading">¶</a></h3>
 <p>Model:</p>
 <div class="math notranslate nohighlight">
-\[
-y = \rho Wy + X\beta + \epsilon
-\]</div>
+\[y = \rho Wy + X\beta + \epsilon\]</div>
 <p>Interpretation:</p>
 <ul class="simple">
 <li><p><span class="math notranslate nohighlight">\(\rho\)</span> controls feedback from neighboring outcomes.</p></li>
@@ -2673,6 +2670,12 @@ y = \rho Wy + X\beta + \epsilon
 </div>
 </div>
 <div class="cell_output docutils container">
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/home/runner/micromamba/envs/test/lib/python3.14/site-packages/arviz_plots/plots/forest_plot.py:339: FutureWarning: Dataset.to_array is deprecated, use Dataset.to_dataarray instead.
+  y_ds = y_ds.max().to_array().max() - add_factor - y_ds - shift
+/tmp/ipykernel_9019/4086335195.py:11: UserWarning: The figure layout has changed to tight
+  plt.tight_layout()
+</code></pre></div>
+</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -2757,20 +2760,14 @@ y = \rho Wy + X\beta + \epsilon
     </tr>
   </tbody>
 </table>
-</div></div><div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_9200/4086335195.py:11: UserWarning: The figure layout has changed to tight
-  plt.tight_layout()
-</code></pre></div>
-</div>
-<img alt="../_images/b9a9d14955dc00b3c76657f95baa47d0671304029d229664469f3a59bf52d3db.png" src="../_images/b9a9d14955dc00b3c76657f95baa47d0671304029d229664469f3a59bf52d3db.png" />
+</div></div><img alt="../_images/b9a9d14955dc00b3c76657f95baa47d0671304029d229664469f3a59bf52d3db.png" src="../_images/b9a9d14955dc00b3c76657f95baa47d0671304029d229664469f3a59bf52d3db.png" />
 <img alt="../_images/d80abcf681a8655e6a3020114b8be5c83f2fa80bdb9c3d3d7efeedd971b3d1f1.png" src="../_images/d80abcf681a8655e6a3020114b8be5c83f2fa80bdb9c3d3d7efeedd971b3d1f1.png" />
 </div>
 </div>
 <h3 id="treat-the-clustering-as-nuisance-instead-sem">Treat the clustering as nuisance instead (SEM)<a class="headerlink" href="#treat-the-clustering-as-nuisance-instead-sem" title="Link to this heading">¶</a></h3>
 <p>Model:</p>
 <div class="math notranslate nohighlight">
-\[
-y = X\beta + u, \quad u = \lambda Wu + \epsilon
-\]</div>
+\[y = X\beta + u, \quad u = \lambda Wu + \epsilon\]</div>
 <p>Interpretation:</p>
 <ul class="simple">
 <li><p>Spatial dependence is moved to latent shocks rather than outcome feedback.</p></li>
@@ -3039,6 +3036,12 @@ y = X\beta + u, \quad u = \lambda Wu + \epsilon
 </div>
 </div>
 <div class="cell_output docutils container">
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/home/runner/micromamba/envs/test/lib/python3.14/site-packages/arviz_plots/plots/forest_plot.py:339: FutureWarning: Dataset.to_array is deprecated, use Dataset.to_dataarray instead.
+  y_ds = y_ds.max().to_array().max() - add_factor - y_ds - shift
+/tmp/ipykernel_9019/4086335195.py:11: UserWarning: The figure layout has changed to tight
+  plt.tight_layout()
+</code></pre></div>
+</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -3123,20 +3126,14 @@ y = X\beta + u, \quad u = \lambda Wu + \epsilon
     </tr>
   </tbody>
 </table>
-</div></div><div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_9200/4086335195.py:11: UserWarning: The figure layout has changed to tight
-  plt.tight_layout()
-</code></pre></div>
-</div>
-<img alt="../_images/fa68f8afb336adaacaba227fecc46095e0aca176ce1e3729c2a82837018c04a6.png" src="../_images/fa68f8afb336adaacaba227fecc46095e0aca176ce1e3729c2a82837018c04a6.png" />
+</div></div><img alt="../_images/fa68f8afb336adaacaba227fecc46095e0aca176ce1e3729c2a82837018c04a6.png" src="../_images/fa68f8afb336adaacaba227fecc46095e0aca176ce1e3729c2a82837018c04a6.png" />
 <img alt="../_images/b76e52eff05c62f5c470c2a1fa467315d872ba9ac18934d308c5449db6b427ed.png" src="../_images/b76e52eff05c62f5c470c2a1fa467315d872ba9ac18934d308c5449db6b427ed.png" />
 </div>
 </div>
 <h3 id="combine-both-channels-sdm">Combine both channels (SDM)<a class="headerlink" href="#combine-both-channels-sdm" title="Link to this heading">¶</a></h3>
 <p>Model:</p>
 <div class="math notranslate nohighlight">
-\[
-y = \rho Wy + X\beta + WX\theta + \epsilon
-\]</div>
+\[y = \rho Wy + X\beta + WX\theta + \epsilon\]</div>
 <p>Interpretation:</p>
 <ul class="simple">
 <li><p>Includes both outcome feedback and neighbor-covariate channels.</p></li>
@@ -3230,7 +3227,7 @@ y = \rho Wy + X\beta + WX\theta + \epsilon
       <td>212.369</td>
       <td>1395.206</td>
       <td>1459.668</td>
-      <td>1.003</td>
+      <td>1.002</td>
       <td>2.076</td>
       <td>1.390</td>
     </tr>
@@ -3453,6 +3450,12 @@ y = \rho Wy + X\beta + WX\theta + \epsilon
 </div>
 </div>
 <div class="cell_output docutils container">
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/home/runner/micromamba/envs/test/lib/python3.14/site-packages/arviz_plots/plots/forest_plot.py:339: FutureWarning: Dataset.to_array is deprecated, use Dataset.to_dataarray instead.
+  y_ds = y_ds.max().to_array().max() - add_factor - y_ds - shift
+/tmp/ipykernel_9019/4086335195.py:11: UserWarning: The figure layout has changed to tight
+  plt.tight_layout()
+</code></pre></div>
+</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -3493,7 +3496,7 @@ y = \rho Wy + X\beta + WX\theta + \epsilon
       <td>77.589</td>
       <td>1395.206</td>
       <td>1459.668</td>
-      <td>1.003</td>
+      <td>1.002</td>
     </tr>
     <tr>
       <th>beta[poverty]</th>
@@ -3569,20 +3572,14 @@ y = \rho Wy + X\beta + WX\theta + \epsilon
     </tr>
   </tbody>
 </table>
-</div></div><div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_9200/4086335195.py:11: UserWarning: The figure layout has changed to tight
-  plt.tight_layout()
-</code></pre></div>
-</div>
-<img alt="../_images/a2d31f152d7fdba7e9a01b2c6d58b3c9ca95e1481fa6227cbb0321ea630ac427.png" src="../_images/a2d31f152d7fdba7e9a01b2c6d58b3c9ca95e1481fa6227cbb0321ea630ac427.png" />
+</div></div><img alt="../_images/a2d31f152d7fdba7e9a01b2c6d58b3c9ca95e1481fa6227cbb0321ea630ac427.png" src="../_images/a2d31f152d7fdba7e9a01b2c6d58b3c9ca95e1481fa6227cbb0321ea630ac427.png" />
 <img alt="../_images/04f5df15ddeade24753efa7d0a0b43763936cfc2b2fb7d6ac21f6f682a4c54c9.png" src="../_images/04f5df15ddeade24753efa7d0a0b43763936cfc2b2fb7d6ac21f6f682a4c54c9.png" />
 </div>
 </div>
 <h3 id="the-error-side-combination-sdem">The error-side combination (SDEM)<a class="headerlink" href="#the-error-side-combination-sdem" title="Link to this heading">¶</a></h3>
 <p>Model:</p>
 <div class="math notranslate nohighlight">
-\[
-y = X\beta + WX\theta + u, \quad u = \lambda Wu + \epsilon
-\]</div>
+\[y = X\beta + WX\theta + u, \quad u = \lambda Wu + \epsilon\]</div>
 <p>Interpretation:</p>
 <ul class="simple">
 <li><p>Neighbor covariates matter directly (through <span class="math notranslate nohighlight">\(WX\)</span>),</p></li>
@@ -3899,6 +3896,12 @@ y = X\beta + WX\theta + u, \quad u = \lambda Wu + \epsilon
 </div>
 </div>
 <div class="cell_output docutils container">
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/home/runner/micromamba/envs/test/lib/python3.14/site-packages/arviz_plots/plots/forest_plot.py:339: FutureWarning: Dataset.to_array is deprecated, use Dataset.to_dataarray instead.
+  y_ds = y_ds.max().to_array().max() - add_factor - y_ds - shift
+/tmp/ipykernel_9019/4086335195.py:11: UserWarning: The figure layout has changed to tight
+  plt.tight_layout()
+</code></pre></div>
+</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -4015,11 +4018,7 @@ y = X\beta + WX\theta + u, \quad u = \lambda Wu + \epsilon
     </tr>
   </tbody>
 </table>
-</div></div><div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_9200/4086335195.py:11: UserWarning: The figure layout has changed to tight
-  plt.tight_layout()
-</code></pre></div>
-</div>
-<img alt="../_images/85164d5c0adce5e56d0ff78878add311a9edda711eabc57e753a14e58401a359.png" src="../_images/85164d5c0adce5e56d0ff78878add311a9edda711eabc57e753a14e58401a359.png" />
+</div></div><img alt="../_images/85164d5c0adce5e56d0ff78878add311a9edda711eabc57e753a14e58401a359.png" src="../_images/85164d5c0adce5e56d0ff78878add311a9edda711eabc57e753a14e58401a359.png" />
 <img alt="../_images/99a616f9e81e18893d1f521f44f8406be2d3eafc7124cf119686dba162240dcb.png" src="../_images/99a616f9e81e18893d1f521f44f8406be2d3eafc7124cf119686dba162240dcb.png" />
 </div>
 </div>
@@ -4029,7 +4028,7 @@ pitfall: the spatial dependence parameter <span class="math notranslate nohighli
 mixes slowly, so a chain that <em>looks</em> converged in its point estimate
 can still produce posterior credible intervals that are 10–12 % too
 narrow because the sampler has not visited the tails enough times
-<span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id58" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>. The
+<span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id59" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>. The
 <code class="docutils literal notranslate"><span class="pre">spatial_mcmc_diagnostic</span></code> helper checks effective sample size, sampler
 yield, <span class="math notranslate nohighlight">\(\hat{R}\)</span>, and HPDI stability for the spatial parameter and
 warns when any threshold is violated.</p>
@@ -4105,8 +4104,8 @@ Lagrange-multiplier (score) tests, which need only the fit you already have:
 each. SAR leaves out the neighbors’ covariates <span class="math notranslate nohighlight">\(WX\theta\)</span> and the error process
 <span class="math notranslate nohighlight">\(\lambda Wu\)</span>; OLS leaves out both and the lag <span class="math notranslate nohighlight">\(\rho Wy\)</span> as well. A plain
 test is valid when the other term is absent. A robust test stays valid when the
-other term is present, and pays for that in power. So the decision reads them in
-order:</p>
+other term is present but small, and pays for that in power. So the decision
+reads them in order:</p>
 <ol class="arabic simple">
 <li><p>Neither plain test rejects: keep the model.</p></li>
 <li><p>One rejects: add that term.</p></li>
@@ -4115,9 +4114,10 @@ the one with the smaller robust p-value.</p></li>
 </ol>
 <p>This is the specific-to-general strategy of Anselin et al. (1996), the one
 <code class="docutils literal notranslate"><span class="pre">spreg</span></code>’s <code class="docutils literal notranslate"><span class="pre">stge_classic</span></code> implements. You fit the recommended model and ask
-again, until the tests stop rejecting. The p-values here are Bayesian: each
-statistic is evaluated at the posterior mean, and its posterior spread gives
-the credible interval beside it.</p>
+again, until the tests stop rejecting. The p-values are Bayesian: each statistic
+is evaluated at the posterior mean and referred to its <span class="math notranslate nohighlight">\(\chi^2\)</span>. The interval
+beside it covers the same form evaluated at every posterior draw. It shows how
+far the score moves over the posterior and is no part of the test.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">read_tests</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">):</span>
@@ -4191,67 +4191,67 @@ OLS: recommended model: SLX
   <tbody>
     <tr>
       <th>LM-Lag</th>
-      <td>6.543</td>
+      <td>6.481</td>
       <td>1</td>
       <td>0.011</td>
-      <td>2.983</td>
-      <td>13.848</td>
+      <td>3.017</td>
+      <td>14.113</td>
     </tr>
     <tr>
       <th>LM-Error</th>
-      <td>1.705</td>
+      <td>1.596</td>
       <td>1</td>
-      <td>0.192</td>
-      <td>0.480</td>
-      <td>11.547</td>
+      <td>0.206</td>
+      <td>0.484</td>
+      <td>12.616</td>
     </tr>
     <tr>
       <th>LM-WX</th>
-      <td>15.895</td>
+      <td>15.981</td>
       <td>4</td>
       <td>0.003</td>
-      <td>8.463</td>
-      <td>30.514</td>
+      <td>8.180</td>
+      <td>32.995</td>
     </tr>
     <tr>
       <th>LM-SDM-Joint</th>
-      <td>17.601</td>
+      <td>17.577</td>
       <td>5</td>
-      <td>0.003</td>
-      <td>9.374</td>
-      <td>33.851</td>
+      <td>0.004</td>
+      <td>9.166</td>
+      <td>36.391</td>
     </tr>
     <tr>
       <th>LM-SLX-Error-Joint</th>
-      <td>17.601</td>
+      <td>17.577</td>
       <td>5</td>
-      <td>0.003</td>
-      <td>10.135</td>
-      <td>38.443</td>
+      <td>0.004</td>
+      <td>9.771</td>
+      <td>39.068</td>
     </tr>
     <tr>
       <th>Robust-LM-Lag</th>
-      <td>10.441</td>
+      <td>10.656</td>
       <td>1</td>
       <td>0.001</td>
-      <td>0.135</td>
-      <td>18.551</td>
+      <td>0.109</td>
+      <td>18.678</td>
     </tr>
     <tr>
       <th>Robust-LM-Error</th>
-      <td>5.604</td>
+      <td>5.772</td>
       <td>1</td>
-      <td>0.018</td>
-      <td>0.009</td>
-      <td>11.134</td>
+      <td>0.016</td>
+      <td>0.012</td>
+      <td>11.035</td>
     </tr>
     <tr>
       <th>Robust-LM-WX</th>
-      <td>11.058</td>
+      <td>11.097</td>
       <td>4</td>
-      <td>0.026</td>
-      <td>5.715</td>
-      <td>21.429</td>
+      <td>0.025</td>
+      <td>5.560</td>
+      <td>22.707</td>
     </tr>
   </tbody>
 </table>
@@ -4264,7 +4264,7 @@ OLS: recommended model: SLX
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/67dda83bee2486c33cdfd4cdbfa51aae023a6ccee3bc0dfb7a28bc92bb1f035b.svg" src="../_images/67dda83bee2486c33cdfd4cdbfa51aae023a6ccee3bc0dfb7a28bc92bb1f035b.svg" />
+<img alt="../_images/132c65735f21034c073be966330779460962888bb5c0f3736d2f830681b184ab.svg" src="../_images/132c65735f21034c073be966330779460962888bb5c0f3736d2f830681b184ab.svg" />
 </div>
 </div>
 <h3 id="refit-and-ask-again">Refit, and ask again<a class="headerlink" href="#refit-and-ask-again" title="Link to this heading">¶</a></h3>
@@ -4353,39 +4353,39 @@ OLS → SLX
   <tbody>
     <tr>
       <th>LM-Lag</th>
-      <td>1.549</td>
+      <td>1.520</td>
       <td>1</td>
-      <td>0.213</td>
-      <td>0.596</td>
-      <td>3.507</td>
+      <td>0.218</td>
+      <td>0.558</td>
+      <td>3.428</td>
     </tr>
     <tr>
       <th>LM-Error</th>
-      <td>0.781</td>
+      <td>0.749</td>
       <td>1</td>
-      <td>0.377</td>
-      <td>0.132</td>
-      <td>6.911</td>
+      <td>0.387</td>
+      <td>0.108</td>
+      <td>6.910</td>
     </tr>
     <tr>
       <th>Robust-LM-Lag-SDM</th>
-      <td>2.419</td>
+      <td>2.457</td>
       <td>1</td>
-      <td>0.120</td>
+      <td>0.117</td>
       <td>0.003</td>
-      <td>22.956</td>
+      <td>21.121</td>
     </tr>
     <tr>
       <th>Robust-LM-Error-SDEM</th>
-      <td>1.650</td>
+      <td>1.686</td>
       <td>1</td>
-      <td>0.199</td>
+      <td>0.194</td>
       <td>0.003</td>
-      <td>28.299</td>
+      <td>25.022</td>
     </tr>
   </tbody>
 </table>
-</div></div><img alt="../_images/8cd451dba870456c38719ced00b4a86a62acdb07e79b13ad1aaec7d557a9572e.svg" src="../_images/8cd451dba870456c38719ced00b4a86a62acdb07e79b13ad1aaec7d557a9572e.svg" />
+</div></div><img alt="../_images/d2b14f0d7ddac04cd3913ac6883300fcd70106d10d0171282a664cc3c0cc8e36.svg" src="../_images/d2b14f0d7ddac04cd3913ac6883300fcd70106d10d0171282a664cc3c0cc8e36.svg" />
 </div>
 </div>
 <h2 id="compare-what-you-have-fitted">Compare what you have fitted<a class="headerlink" href="#compare-what-you-have-fitted" title="Link to this heading">¶</a></h2>
@@ -4466,7 +4466,7 @@ of 10 against.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_9200/543508755.py:4: UserWarning: Bridge sampling with 1600 posterior samples for 'OLS' may yield imprecise marginal-likelihood estimates. A conservative rule of thumb is 40,000+ samples (Gronau, Singmann, &amp; Wagenmakers, 2017).
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_9019/543508755.py:4: UserWarning: Bridge sampling with 1600 posterior samples for 'OLS' may yield imprecise marginal-likelihood estimates. A conservative rule of thumb is 40,000+ samples (Gronau, Singmann, &amp; Wagenmakers, 2017).
   method: bayes_factor_compare_models(model_dict, method=method, log=True)
 </code></pre></div>
 </div>
@@ -4505,35 +4505,35 @@ of 10 against.</p>
     <tr>
       <th>SEM</th>
       <td>-0.704</td>
-      <td>-0.690</td>
+      <td>-0.658</td>
       <td>-2.528</td>
       <td>0.303</td>
     </tr>
     <tr>
       <th>OLS</th>
       <td>-2.091</td>
-      <td>-2.076</td>
-      <td>-2.079</td>
+      <td>-2.052</td>
+      <td>-2.148</td>
       <td>0.076</td>
     </tr>
     <tr>
       <th>SLX</th>
       <td>-5.088</td>
-      <td>-5.117</td>
-      <td>-0.689</td>
+      <td>-5.069</td>
+      <td>-0.761</td>
       <td>0.004</td>
     </tr>
     <tr>
       <th>SDEM</th>
       <td>-5.252</td>
-      <td>-5.249</td>
+      <td>-5.209</td>
       <td>-2.732</td>
       <td>0.003</td>
     </tr>
     <tr>
       <th>SDM</th>
       <td>-5.689</td>
-      <td>-5.679</td>
+      <td>-5.677</td>
       <td>-2.242</td>
       <td>0.002</td>
     </tr>
@@ -4924,7 +4924,7 @@ End of the walk: SLX
     <script id="__config" type="application/json">{"base": "..", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://pysal.org/neighbayes/versions.json"}}</script>
     
       
-        <script src="../_static/sphinx_immaterial_theme.32136f45f91ae6956.min.js?v=a7a9472a"></script>
+        <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>
         <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
         <script src="../_static/copybutton.js?v=f281be69"></script>
         <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
