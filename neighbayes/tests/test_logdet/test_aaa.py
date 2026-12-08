@@ -318,6 +318,78 @@ class TestReusableLULogdet:
             assert abs(reused - dense) < 1e-6
 
 
+class TestPatternChange:
+    """Symbolic reuse must not cross a change of sparsity pattern.
+
+    At ρ = 0 exactly, ``eye - 0.0 * W`` drops W's entries and leaves the
+    diagonal alone.  KLU refactorized on a pattern its analysis did not cover
+    returned wrong values without raising (off by 10⁴ on a rook lattice), and
+    UMFPACK's pattern error retired it to a KLU factor built on the identity.
+    """
+
+    @staticmethod
+    def _grid(W, rhos):
+        eye = sp.eye(W.shape[0], format="csc")
+        Wc = sp.csc_matrix(W)
+        return [(eye - r * Wc).tocsc() for r in rhos]
+
+    @pytest.mark.parametrize("rhos", [(0.0, 0.3, 0.9), (0.5, 0.0, 0.3, 0.9)])
+    @pytest.mark.parametrize("backend", ["klu", "umfpack", None])
+    def test_values_survive_a_call_at_zero(self, backend, rhos):
+        """Every value is exact, whether ρ = 0 comes first or mid-grid."""
+        import warnings
+
+        if backend is not None:
+            pytest.importorskip(f"sksparse.{backend}")
+        from neighbayes._logdet._aaa import _ReusableLULogdet
+
+        evaluate = _ReusableLULogdet(backend=backend)
+        grid = self._grid(_knn_W(300, k=6), rhos)
+        assert grid[rhos.index(0.0)].nnz == 300  # the identity's pattern
+        with warnings.catch_warnings():
+            # A pattern change is not a backend failure: nothing falls back.
+            warnings.simplefilter("error", RuntimeWarning)
+            values = [evaluate(A) for A in grid]
+        for A, value in zip(grid, values, strict=True):
+            assert abs(value - np.linalg.slogdet(A.toarray())[1]) < 1e-8
+
+    def test_each_pattern_is_routed(self):
+        """A first call at ρ = 0 does not route the real pattern on the identity."""
+        pytest.importorskip("sksparse.klu")
+        pytest.importorskip("sksparse.umfpack")
+        from neighbayes._logdet._aaa import _ReusableLULogdet
+
+        W = _knn_W(36, k=6)
+        eye = sp.identity(36)
+        flow = (sp.kron(W, eye) + sp.kron(eye, W) + sp.kron(W, W)).tocsc()
+        evaluate = _ReusableLULogdet(backend=None)
+        for A in self._grid(flow, (0.0, 0.2)):
+            value = evaluate(A)
+        assert evaluate.backend == "umfpack"
+        assert abs(value - np.linalg.slogdet(A.toarray())[1]) < 1e-8
+
+    def test_spline_grid_starting_at_zero(self):
+        """``lu_spline`` puts its first node on ``rho_min``; 0 must not break it."""
+        W = _knn_W(300, k=6)
+        fn = make_logdet_numpy_fn(W, None, "lu_spline", 0.0, 0.95)
+        eigs = np.linalg.eigvals(W.toarray())
+        for rho in (0.2, 0.5, 0.9):
+            exact = np.sum(np.log(np.abs(1.0 - rho * eigs)))
+            assert abs(fn(rho) - exact) < 1e-3
+
+    def test_context_survives_a_check_at_zero(self):
+        """``logdet_at(0.0)`` before a fit must not poison the context's grid."""
+        from neighbayes._logdet._aaa import AAAContext
+
+        W = _knn_W(300, k=6)
+        checked = AAAContext(W)
+        assert abs(checked.logdet_at(0.0)) < 1e-12
+        pre = checked.fit_on(-0.9, 0.95)
+        fresh = AAAContext(W).fit_on(-0.9, 0.95)
+        for rho in (-0.5, 0.5, 0.9):
+            assert abs(aaa_logdet_eval(pre, rho) - aaa_logdet_eval(fresh, rho)) < 1e-9
+
+
 # ---------------------------------------------------------------------------
 # AAA algorithm
 # ---------------------------------------------------------------------------

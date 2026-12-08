@@ -227,9 +227,14 @@ class GaussianDesigns(DesignDispatch):
 class BinaryDesigns(DesignDispatch):
     """Design dispatch for the binary families (see the module).
 
-    The response is validated as binary; there is no panel, and a
-    cross-section takes no unit effects.  ``latent=True`` selects the latent
-    SAR where the class implements it; ``latent=None`` takes the class's
+    The response is validated as binary.  A cross-section takes no unit
+    effects.  A class with ``_binary_panel`` (the SAR probit and logit) is
+    also a latent panel: pooled, with random unit effects
+    (``unit_effects="random"``) or spatially correlated ones
+    (``unit_effects="spatial"``, a SAR on the effects), time effects, and
+    Mundlak terms (``mundlak=True`` for the unit means, ``"durbin"`` for the
+    means and their spatial lag).  ``latent=True`` selects the latent SAR
+    where the class implements it; ``latent=None`` takes the class's
     ``_latent_default``, the form its unmarked name means (ADR 0004).
     """
 
@@ -238,6 +243,10 @@ class BinaryDesigns(DesignDispatch):
     #: mixin sets.
     _link: str
     _latent_default: bool = False
+    #: Whether the class's latent SAR is implemented as a panel too.
+    _binary_panel: bool = False
+    #: Units that never change outcome are routine in a binary panel.
+    _warn_empty_groups: bool = False
 
     def __init__(
         self,
@@ -250,6 +259,7 @@ class BinaryDesigns(DesignDispatch):
         unit_effects=None,
         time_effects=False,
         dynamic=False,
+        mundlak=False,
         latent=None,
         **kwargs,
     ):
@@ -262,33 +272,70 @@ class BinaryDesigns(DesignDispatch):
                 latent=latent,
             )
         )
+        panel = "effects" in kwargs
+        effects = kwargs.pop("effects", 0)
+        if mundlak and not panel:
+            raise ValueError("mundlak needs a panel with unit effects.")
         if kwargs.get("robust"):
             raise NotImplementedError(
                 f"robust=True is not supported for {type(self).__name__}."
             )
         self._set_design(design)
+        self._spatial_effects = unit_effects == "spatial"
+        if panel:
+            from ..priors import PanelBinaryPriors
+
+            self._priors_cls = PanelBinaryPriors
         super().__init__(formula, data, y, X, W, **kwargs)
         if not np.isin(self._y, (0.0, 1.0)).all():
             raise ValueError("y must be binary with values in {0, 1}.")
+        if panel:
+            self._init_binary_panel(effects, mundlak)
         init = getattr(self, f"_init_{design}", None)
         if init is not None:
             init()
+
+    def _init_binary_panel(self, effects: int, mundlak) -> None:
+        """The panel's effects, by the count panels' bookkeeping, and its sampler."""
+        if self._W_sparse.shape[0] != self._N:
+            raise ValueError(
+                f"{type(self).__name__} needs the N × N weights, got "
+                f"{self._W_sparse.shape}."
+            )
+        self._y_int_vec = np.asarray(self._y).astype(np.int64)
+        self._init_count_fe(effects, self._N, self._T, mundlak)
+        self._gibbs_key = ("binary_latent", "panel")
 
     @classmethod
     def _resolve_design(cls, kw: dict) -> tuple[str, dict]:
         """The design the arguments describe, and the base class's arguments."""
         name = cls.__name__
-        unit, time, dynamic = _pop_design(kw)
+        unit, time, dynamic = _pop_design(kw, spatial=cls._binary_panel)
         latent = kw.pop("latent", None)
+        if latent is None:
+            latent = cls._latent_default
+        latent = _latent_flag(cls, latent, cls._link.title())
         if _is_panel(kw):
-            raise NotImplementedError(f"{name} is not implemented with a panel.")
+            if not cls._binary_panel:
+                raise NotImplementedError(f"{name} is not implemented with a panel.")
+            if not latent:
+                raise NotImplementedError(
+                    f"{name}(latent=False) is implemented for the cross-section only."
+                )
+            if dynamic:
+                raise NotImplementedError(f"{name} has no dynamic panel.")
+            if unit == "fixed":
+                raise NotImplementedError(
+                    f"{name} panels take random unit effects ('random' or "
+                    "'spatial'), not fixed ones: a binary panel's dummy effects "
+                    "carry the incidental-parameter bias."
+                )
+            kw["effects"] = _effects_code(unit is not None, time)
+            return "latent", kw
         _cross_section_only(name, time, dynamic)
         if unit is not None:
             # One draw per observation is a disturbance, not a unit effect.
             raise NotImplementedError(f"{name} takes no unit effects.")
-        if latent is None:
-            latent = cls._latent_default
-        latent = _latent_flag(cls, latent, cls._link.title())
         return ("latent" if latent else "static"), kw
 
     _build_pymc_model = _by_design("_build_pymc_model")

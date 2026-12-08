@@ -1701,15 +1701,21 @@ class SharedSpatialMethods(metaclass=ABCMeta):
             ==============  =====================================================
             Column          Description
             ==============  =====================================================
-            statistic       Posterior mean of the LM statistic
-            median          Posterior median of the LM statistic
+            statistic       The test at the posterior mean of the restricted
+                            fit, :math:`g_{T\\cdot R}(\\bar\\theta)^\\top V^{-1}
+                            g_{T\\cdot R}(\\bar\\theta)`
+            median          Median of the per-draw quadratic forms
             df              Degrees of freedom for the :math:`\\chi^2` reference
-            p_value         Bayesian p-value: ``1 - chi2.cdf(mean, df)``
-            ci_lower        Lower bound of 95% credible interval (2.5%)
-            ci_upper        Upper bound of 95% credible interval (97.5%)
+            p_value         Bayesian p-value: ``1 - chi2.cdf(statistic, df)``
+            ci_lower        2.5% quantile of the per-draw quadratic forms
+            ci_upper        97.5% quantile of the per-draw quadratic forms
             ==============  =====================================================
 
-            The DataFrame has ``attrs["model_type"]`` (class name) and
+            The per-draw quadratic forms evaluate the score at each posterior
+            draw; their median and quantiles describe the posterior of the
+            score, not the test, and may lie on either side of the statistic
+            (see :mod:`neighbayes.diagnostics.lmtests._gaussian`).  The
+            DataFrame has ``attrs["model_type"]`` (class name) and
             ``attrs["n_draws"]`` (total posterior draws) metadata.
 
         Raises
@@ -1791,7 +1797,10 @@ class SharedSpatialMethods(metaclass=ABCMeta):
         - SDM: error → GNS.  SDEM: lag → GNS.
 
         SARAR and GNS are where the tests point; neighbayes does not fit them.
-        The ``WX`` tests are those of :cite:t:`koley2024UseNot`.  Panel models
+        The ``WX`` tests are those of :cite:t:`koley2024UseNot`.  The OLS tree
+        is Figure 1 of :cite:t:`knaap2026BayesianLagrangemultiplier`, which
+        leaves open the lag-and-``WX`` and error-and-``WX`` pairs resolved
+        above.  Panel models
         run the ``Panel-`` tests through the same trees
         (:cite:p:`elhorst2014SpatialEconometrics`), and the Tobit classes the
         same trees with Tobit leaves.  The logit, probit and NB at their

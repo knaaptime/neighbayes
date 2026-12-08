@@ -212,7 +212,7 @@ def test_draws_with_no_expected_count_are_left_out():
 
 
 def test_outcome_effects_do_not_depend_on_the_chunking(monkeypatch):
-    """Each draw owns its random stream, so batches and threads change nothing."""
+    """Each draw owns its random stream, so batches and threads change only rounding."""
     from neighbayes.models.cross_section import _latent
 
     W = _lattice()
@@ -232,5 +232,5 @@ def test_outcome_effects_do_not_depend_on_the_chunking(monkeypatch):
     first = run()
     monkeypatch.setattr(_latent, "_OUTCOME_CHUNK", 2)
     second = run()
-    np.testing.assert_array_equal(first[0], second[0])
-    np.testing.assert_array_equal(first[1], second[1])
+    np.testing.assert_allclose(first[0], second[0], rtol=1e-12, atol=1e-14)
+    np.testing.assert_allclose(first[1], second[1], rtol=1e-12, atol=1e-14)

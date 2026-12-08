@@ -371,6 +371,38 @@ ProbitPriors = SARProbitPriors
 
 
 @dataclass(frozen=True)
+class PanelBinaryPriors:
+    """Priors for the latent SAR probit and logit panels (:class:`neighbayes.models.SARProbit`, :class:`neighbayes.models.SARLogit`).
+
+    The cross-section's ``rho`` bounds and ``beta`` prior, plus the effects':
+
+    Attributes
+    ----------
+    time_effect_mu, time_effect_sigma
+        Normal prior on each period effect on the latent index; the mean
+        defaults to zero beside unit effects (a shift from the baseline
+        period) and to the link's quantile of ``mean(y)`` without them.
+    unit_effect_mu
+        Mean of the unit effects: 0 when the design keeps an intercept (it
+        carries the level), else the link's quantile of ``mean(y)``.
+    unit_effect_sd_scale
+        Scale of the half-Student-t(3) prior on the effects' sd (the
+        innovations' sd under ``unit_effects="spatial"``).  Default 1.
+
+    Spatially correlated effects' ``lam`` is uniform on the ``rho`` bounds.
+    """
+
+    rho_lower: float = -0.999
+    rho_upper: float = 0.999
+    beta_mu: float | Any = None  # Gelman et al. (2008), link scale
+    beta_sigma: float | Any = None
+    time_effect_mu: float | None = None
+    time_effect_sigma: float = 2.5
+    unit_effect_mu: float | None = None
+    unit_effect_sd_scale: float = 1.0
+
+
+@dataclass(frozen=True)
 class SEMProbitPriors:
     """Priors for :class:`neighbayes.models.SEMProbit`, the latent SEM probit.
 

@@ -192,7 +192,9 @@ def test_predict_thin(split):
     _stub_posterior(model, SEM, 2, G=6)
     full = model.predict(gdf.iloc[oos], W, oos=oos).predictions["y_bp"].values
     thin = model.predict(gdf.iloc[oos], W, oos=oos, thin=2).predictions["y_bp"].values
-    np.testing.assert_array_equal(thin, full[:, ::2])
+    # The draws go through one batched product, whose rounding depends on
+    # how many there are.
+    np.testing.assert_allclose(thin, full[:, ::2], rtol=1e-12, atol=1e-14)
 
 
 def _block_holdout(gdf, rep):
@@ -308,3 +310,53 @@ def test_predict_new_unit_changes_fitted_wx(split):
     ]
     np.testing.assert_allclose((b - a)[0], shift, rtol=1e-10, atol=1e-12)
     assert isinstance(X_new, pd.DataFrame)
+
+
+@pytest.mark.parametrize("cls", [SAR, SDM, SEM, SDEM])
+def test_predict_ghost_is_structural(split, cls):
+    """A unit that points at a fitted unit's neighbors, and that no unit points
+    at, is predicted by its structural equation given the neighbors' outcomes:
+    Zβ + ρWy for the lag models and Zβ + λW(y − Zβ) for the error models."""
+    gdf, W, _, _ = split
+    n = len(gdf)
+    model = cls(formula="y ~ X_1", data=gdf, W=W)
+    k = 3 if cls in _WX else 2
+    post = _stub_posterior(model, cls, k, G=5, seed=2)
+    W_u = sp.bmat([[W, None], [W, sp.csr_matrix((n, n))]]).tocsr()
+    ghosts = gdf.assign(X_1=0.0)
+    out = model.predict(ghosts, W_u, random_seed=0).predictions
+
+    y = gdf["y"].to_numpy(float)
+    x1 = gdf["X_1"].to_numpy(float)
+    X = np.column_stack([np.ones(n), x1])
+    Xg = np.column_stack([np.ones(n), np.zeros(n)])
+    Z = np.hstack([X, (W @ x1)[:, None]]) if cls in _WX else X
+    Zg = np.hstack([Xg, (W @ x1)[:, None]]) if cls in _WX else Xg
+    for g in range(5):
+        b, t = post["beta"][0, g], post[_SPATIAL[cls]][0, g]
+        spatial = t * (W @ y) if cls in _LAG else t * (W @ (y - Z @ b))
+        np.testing.assert_allclose(
+            out["y_bp"].values[0, g], Zg @ b + spatial, rtol=1e-10, atol=1e-12
+        )
+
+
+@pytest.mark.parametrize("cls", [SAR, SDM])
+def test_trend_interpolated_across_many_draws(split, cls):
+    """With more distinct ρ than ``exact_below``, y_tc comes from the
+    interpolation in ρ and still equals the dense marginal mean."""
+    gdf, W, oos, S = split
+    k = 3 if cls in _WX else 2
+    G = 100
+    X = np.column_stack([np.ones(len(gdf)), gdf["X_1"].to_numpy(float)])
+
+    train = gdf.iloc[S].reset_index(drop=True)
+    model = cls(formula="y ~ X_1", data=train, W=_renormalized(W, S))
+    post = _stub_posterior(model, cls, k, G=G, seed=4)
+    tc = model.predict(gdf.iloc[oos], W, oos=oos).predictions["y_tc"].values[0]
+    full = cls(formula="y ~ X_1", data=gdf, W=W)
+    full._idata = model._idata
+    tc_in = full.predict_in_sample().predictions["y_tc"].values[0]
+    for g in range(G):
+        mu, _ = _dense_moments(cls, W, X, post["beta"][0, g], post["rho"][0, g], 1.0)
+        np.testing.assert_allclose(tc[g], mu[oos], rtol=1e-9, atol=1e-11)
+        np.testing.assert_allclose(tc_in[g], mu, rtol=1e-9, atol=1e-11)

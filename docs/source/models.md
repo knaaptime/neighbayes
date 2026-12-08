@@ -311,6 +311,33 @@ probit's disturbance: LeSage and Pace's (2009, §10.6) spatially structured
 effects probit (Smith and LeSage 2004). It is fitted by NUTS; its probability
 impacts are the average marginal effects, with no indirect part.
 
+#### SARProbit and SARLogit panels (`time_col` or `T`)
+
+$$y_t^* = (I - \rho W)^{-1}(X_t\beta + c + \varepsilon_t), \quad c = \bar X\pi_1 + W\bar X\pi_2 + \zeta$$
+
+The latent SAR as a panel: the unit effects $c$ sit inside the multiplier with
+the covariates and each period's disturbance. `unit_effects="random"` draws
+them independently, $\zeta \sim \mathcal{N}(\mu, \sigma^2 I)$;
+`unit_effects="spatial"` gives them a SAR of their own,
+$\zeta - \mu = \lambda W(\zeta - \mu) + u$, $u \sim \mathcal{N}(0, \sigma^2 I)$
+(`unit_effect_lam`, `unit_effect_sd`). `mundlak=True` adds the unit means of the
+time-varying covariates ($\bar X\pi_1$, columns `{x}_mean`), and
+`mundlak="durbin"` their spatial lag too ($W\bar X\pi_2$, columns `W_{x}_mean`),
+so the effects may follow the units' and their neighbors' covariates;
+`time_effects=True` adds period effects. Impacts leave the Mundlak columns out.
+
+The sweep is the cross-section's on $I_T \otimes W$, with the log-determinant
+counted $T$ times, plus the effects: given the utilities and $\beta$, $c$ is
+Gaussian with sparse precision $D'PD + B'B/\sigma^2$, $B = I - \lambda W$
+(one sparse Cholesky factorization per sweep: CHOLMOD on NumPy, `sparsax` on
+JAX), then $\lambda$ by a slice on
+$\log|B| - \lVert B(c - \mu)\rVert^2 / 2\sigma^2$, then $\sigma$ under its
+half-$t$ prior. Panels run on both backends, JAX by default, which draws the
+utilities a colour class at a time as for the cross-section. A random-effects model whose
+effects carry a spatial pattern the projection does not absorb misstates
+$\rho$; with both the Durbin terms and the spatial effects the specification
+covers effects that follow the covariates and effects correlated across space.
+
 ### Tobit (SAR Tobit)
 
 $$y_i = \max(c, y_i^*), \quad y^* = \rho W y^* + X\beta + \varepsilon, \quad \varepsilon \sim \mathcal{N}(0, \sigma^2 I)$$
@@ -838,6 +865,13 @@ Lagrange-multiplier tests for choosing a spatial specification, called directly
 from `neighbayes.diagnostics.lmtests` or through `spatial_diagnostics()` and
 `spatial_diagnostics_decision()` on any fitted model.
 
+The tests, their nulls, and the OLS decision tree are those of Knaap (2026).
+The construction below departs from that paper twice: the score at each draw is
+orthogonalized to the parameters the null estimates, where the paper uses the
+raw score, and the reported statistic is the test at the posterior-mean
+parameters, where the paper reports the posterior mean of the per-draw
+statistic.
+
 Each Gaussian test is the score test of the general nesting model,
 $(I - \rho W)y = X\beta + WX\theta + u$, $(I - \lambda W)u = \varepsilon$, at the
 fitted null. The score of the tested parameters is evaluated at every posterior
@@ -853,10 +887,10 @@ would carry their posterior spread: the lag score does, through the part of
 $WX\beta$ in the span of $X$ (for a row-standardized $W$, the intercept's
 $\beta_0 W\mathbf 1 = \beta_0\mathbf 1$). The reported statistic and p-value are
 the test at the posterior-mean parameters, the counterpart of the score test at
-the estimate; the per-draw values give the posterior distribution behind the
-credible interval. A robust test also removes the directions its alternative
-leaves at zero (Bera & Yoon 1993), so a test robust only to parameters the null
-estimates is the plain test.
+the estimate. The per-draw values, and the interval reported from them, show how
+far the score moves over the posterior and are not part of the test. A robust
+test also removes the directions its alternative leaves at zero (Bera & Yoon
+1993), so a test robust only to parameters the null estimates is the plain test.
 
 | Test | $H_0$ | Null | Robust to | df |
 |------|-------|------|-----------|----|
@@ -984,6 +1018,9 @@ suite; neither, yet, do the count flows.
 
 ### Sources
 
+- Knaap, E. (2026). "A Bayesian Lagrange-multiplier framework for spatial
+  cross-section, panel and flow models." *Spatial Economic Analysis*, 1–22.
+  <https://doi.org/10.1080/17421772.2026.2747002>
 - Doğan, O., Taşpınar, S., Bera, A.K. (2021). "A Bayesian robust chi-squared
   test for testing simple hypotheses." *Journal of Econometrics*, 222(2),
   933–958.

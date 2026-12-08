@@ -24,7 +24,8 @@ formed.  A robust test removes the other two directions (Bera and Yoon 1993).
 A panel uses the Lee and Yu (2010) transformed likelihood its demeaned data
 give: traces are counted by the Jacobian multiplier, and time effects remove the
 direction :math:`\mathbf 1`, which every :math:`W_k` of a row-standardized
-:math:`W` maps to itself.
+:math:`W` maps to itself.  The flow tests are those of the online appendix of
+:cite:t:`knaap2026BayesianLagrangemultiplier`.
 
 All public test functions return :class:`BayesianLMTestResult`.
 """

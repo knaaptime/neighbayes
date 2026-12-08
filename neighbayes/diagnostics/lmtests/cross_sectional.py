@@ -12,7 +12,9 @@ is the lag test at the OLS, SLX and SEM nulls alike.
 At a degenerate posterior on the OLS fit the tests are the classical ones:
 Anselin's LM-lag and LM-error and their robust pair
 (:cite:p:`anselin1996SimpleDiagnostic`), and the WX and joint tests of
-:cite:t:`koley2024UseNot`.
+:cite:t:`koley2024UseNot`.  The catalog of directions and nulls, the SEM-null,
+SLX-null and MANSAR-direction tests among them, is that of
+:cite:t:`knaap2026BayesianLagrangemultiplier`.
 
 All public test functions return :class:`BayesianLMTestResult`.
 """

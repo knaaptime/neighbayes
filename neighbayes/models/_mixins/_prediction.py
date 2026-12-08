@@ -14,7 +14,6 @@ from typing import Any, Optional
 
 import numpy as np
 import pandas as pd
-import scipy.sparse as sp
 
 from ..._lazy_deps import xr
 
@@ -81,16 +80,6 @@ class GaussianPredictionMixin:
             name = self._jacobian_param
             theta = post[name].transpose("chain", "draw").to_numpy()[:, ::thin]
         return beta, sigma, theta
-
-    @staticmethod
-    def _mean_solver(kind: str, W: sp.csr_matrix, n: int):
-        """``mu(theta, Z beta)`` — the marginal mean at one draw."""
-        if kind != "lag":
-            return lambda theta, Zb: Zb
-        from ...samplers._utils._sparsax_utils import CachedSparseSolver
-
-        solver = CachedSparseSolver([W], n)
-        return lambda theta, Zb: solver.solve([-theta], Zb)
 
     # ------------------------------------------------------------------
     # Public API
@@ -161,6 +150,14 @@ class GaussianPredictionMixin:
         The parameters were estimated on the fitted units' ``W``, and the
         prediction uses the union ``W``: the feasible practice of
         :cite:t:`goulard2017PredictionsSpatial` (their eq. 8).
+
+        ``y_bp`` and ``y`` need no solve with :math:`I - \\rho W`:
+        :math:`\\Lambda\\mu = (I - \\rho W)^{\\top} Z\\beta / \\sigma^2` is local
+        (see :meth:`neighbayes._prediction.GaussianConditional.batch_mean`),
+        and all draws are computed together.  Only ``y_tc`` needs the lag
+        models' :math:`(I - \\rho W)^{-1} Z\\beta`, which
+        :func:`neighbayes._prediction.lag_trend` interpolates in :math:`\\rho`
+        across the draws.
         """
         from ..._prediction import GaussianConditional
         from .._base._shared import resolve_W
@@ -194,18 +191,20 @@ class GaussianPredictionMixin:
                 f"Posterior beta has {beta.shape[-1]} coefficients but the design "
                 f"has {Z.shape[1]} columns."
             )
-        mean_fn = self._mean_solver(kind, W_u, n)
+        from ..._prediction import lag_trend
+
         rng = np.random.default_rng(random_seed)
         C, D = sigma.shape
-        out = {k: np.empty((C, D, n_new)) for k in ("y", "y_bp", "y_tc")}
-        for c in range(C):
-            for d in range(D):
-                mu = mean_fn(theta[c, d], Z @ beta[c, d])
-                cond.update(theta[c, d], sigma[c, d])
-                m = cond.mean(mu, y_u)
-                out["y_tc"][c, d] = mu[oos]
-                out["y_bp"][c, d] = m
-                out["y"][c, d] = cond.sample(m, rng)
+        b = beta.reshape(C * D, -1)
+        s, t = sigma.ravel(), theta.ravel()
+        m = cond.batch_mean(kind, Z, y_u, b, t)
+        tc = lag_trend(W_u, Z, oos, b, t) if kind == "lag" else b @ Z[oos].T
+        draws = cond.batch_sample(m, t, s, rng)
+        out = {
+            "y": draws.reshape(C, D, n_new),
+            "y_bp": m.reshape(C, D, n_new),
+            "y_tc": tc.reshape(C, D, n_new),
+        }
 
         coords = {"obs_new": _row_labels(X_new, oos)}
         dims = {k: ["obs_new"] for k in out}
@@ -235,8 +234,11 @@ class GaussianPredictionMixin:
             \\; 1/\\Lambda_{ii}\\bigr), \\qquad r = y - \\mu,
 
         the in-sample BP of :cite:t:`goulard2017PredictionsSpatial`
-        (eq. 14).  All units together cost one sparse matrix-vector product
-        per draw.
+        (eq. 14).  :math:`\\Lambda r = \\Lambda y - \\Lambda\\mu` with
+        :math:`\\Lambda\\mu` local, so the conditional means of every unit at
+        every draw cost a few sparse products formed once and dense products
+        over the draws; only ``y_tc`` for the lag models solves, at the
+        interpolation points of :func:`neighbayes._prediction.lag_trend`.
 
         The draws condition on the posterior from the *full* data, which
         includes :math:`y_i`, so this is a smoother, not cross-validation;
@@ -266,34 +268,45 @@ class GaussianPredictionMixin:
         if self._has_wx_in_beta and self._wx_column_indices:
             Z = np.hstack([self._X, self._WX])
         y = np.asarray(self._y, dtype=np.float64)
-        if kind == "iid":
-            diag_w = diag_wtw = np.zeros(n)
-        else:
-            diag_w = W.diagonal()
-            diag_wtw = np.asarray(W.multiply(W).sum(axis=0)).ravel()  # (WᵀW)_ii
-
         beta, sigma, theta = self._draws(kind, thin)
-        mean_fn = self._mean_solver(kind, W, n)
-        rng = np.random.default_rng(random_seed)
         C, D = sigma.shape
-        out = {k: np.empty((C, D, n)) for k in ("y", "y_bp", "y_tc")}
-        for c in range(C):
-            for d in range(D):
-                th = float(theta[c, d])
-                mu = mean_fn(th, Z @ beta[c, d])
-                r = y - mu
-                if kind == "iid":
-                    Lr, Ldiag = r, np.ones(n)
-                else:
-                    Wr = W @ r
-                    Lr = r - th * (Wr + W.T @ r) + th * th * (W.T @ Wr)
-                    Ldiag = 1.0 - 2.0 * th * diag_w + th * th * diag_wtw
-                # Both carry the same 1/σ², which cancels in the mean.
-                m = y - Lr / Ldiag
-                sd = sigma[c, d] / np.sqrt(Ldiag)
-                out["y_tc"][c, d] = mu
-                out["y_bp"][c, d] = m
-                out["y"][c, d] = m + sd * rng.standard_normal(n)
+        B = beta.reshape(C * D, -1).T  # (p, CD)
+        th = theta.reshape(1, C * D)
+        ZB = Z @ B
+        # σ²Λr = σ²Λy - σ²Λμ, and σ²Λμ is local: (I - θW)ᵀZβ for the lag
+        # models, (I - θW)ᵀ(I - θW)Zβ for the error models.  No draw solves.
+        if kind == "iid":
+            Lr = y[:, None] - ZB
+            Ldiag = np.ones((n, 1))
+        else:
+            Wy, WTy = W @ y, W.T @ y
+            Ly = y[:, None] - th * (Wy + WTy)[:, None] + th * th * (W.T @ Wy)[:, None]
+            WTZ = W.T @ Z
+            if kind == "lag":
+                Lmu = ZB - th * (WTZ @ B)
+            else:
+                WZ = W @ Z
+                Lmu = ZB - th * ((WZ + WTZ) @ B) + th * th * ((W.T @ WZ) @ B)
+            Lr = Ly - Lmu
+            diag_w = W.diagonal()[:, None]
+            diag_wtw = np.asarray(W.multiply(W).sum(axis=0)).ravel()[
+                :, None
+            ]  # (WᵀW)_ii
+            Ldiag = 1.0 - 2.0 * th * diag_w + th * th * diag_wtw
+        m = y[:, None] - Lr / Ldiag
+        if kind == "lag":
+            from ..._prediction import lag_trend
+
+            tc = lag_trend(W, Z, np.arange(n), B.T, th[0]).T
+        else:
+            tc = ZB
+        rng = np.random.default_rng(random_seed)
+        sd = sigma.reshape(1, C * D) / np.sqrt(Ldiag)
+        draws = m + sd * rng.standard_normal(m.shape)
+        out = {
+            k: np.ascontiguousarray(v.T).reshape(C, D, n)
+            for k, v in (("y", draws), ("y_bp", m), ("y_tc", tc))
+        }
 
         import arviz as az
 

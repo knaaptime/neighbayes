@@ -32,8 +32,13 @@ _NICKELL = (
 )
 
 
-def _pop_design(kw: dict, *, pair: bool = False) -> tuple:
-    """Remove and validate the effects and dynamics arguments."""
+def _pop_design(kw: dict, *, pair: bool = False, spatial: bool = False) -> tuple:
+    """Remove and validate the effects and dynamics arguments.
+
+    ``spatial`` admits ``unit_effects="spatial"``, random unit effects with a
+    SAR of their own, for the classes that implement it; every other class
+    refuses it here, so it can never pass as no effects.
+    """
     index = "pair_effects" if pair else "unit_effects"
     other = "unit_effects" if pair else "pair_effects"
     if "effects" in kw:
@@ -48,8 +53,19 @@ def _pop_design(kw: dict, *, pair: bool = False) -> tuple:
     unit = kw.pop(index, None)
     time = kw.pop("time_effects", False)
     dynamic = kw.pop("dynamic", False)
-    if unit not in _UNIT_VALUES:
-        raise ValueError(f"{index} must be None, 'fixed', or 'random'; got {unit!r}.")
+    if unit == "spatial" and not pair:
+        if not spatial:
+            raise NotImplementedError(
+                "unit_effects='spatial' is implemented for the latent SAR probit "
+                "and logit panels (SARProbit, SARLogit)."
+            )
+    elif unit not in _UNIT_VALUES:
+        allowed = (
+            "None, 'fixed', 'random', or 'spatial'"
+            if spatial
+            else "None, 'fixed', or 'random'"
+        )
+        raise ValueError(f"{index} must be {allowed}; got {unit!r}.")
     if not isinstance(time, bool):
         raise ValueError(f"time_effects must be True or False; got {time!r}.")
     if dynamic not in _DYNAMIC_VALUES:

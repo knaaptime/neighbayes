@@ -327,13 +327,25 @@ def _solve_periods(W, par, B, X0):
 class UnitEffects:
     """Random unit effects ``c_g ~ N(mu, sigma^2)``, ``sigma ~ half-t(3, scale)``.
 
-    ``group`` maps each row of the time-first stack to its unit.
+    ``group`` maps each row of the time-first stack to its unit.  With ``W``,
+    the units' weights, the effects are spatially correlated:
+    ``c - mu = lam W (c - mu) + u``, ``u ~ N(0, sigma^2 I)``, ``lam`` uniform on
+    ``(lam_lower, lam_upper)``, and ``logdet_fn`` is ``log|I - lam W|``.  Only
+    the latent binary chain implements that form.
     """
 
     group: np.ndarray
     n_groups: int
     mu: float
     sd_scale: float
+    W: Optional[sp.csr_matrix] = None
+    logdet_fn: Optional[Callable[[float], float]] = None
+    lam_lower: float = -0.99
+    lam_upper: float = 0.99
+
+    @property
+    def spatial(self) -> bool:
+        return self.W is not None
 
 
 def _unit_effect_step(c, base, alpha, fx: UnitEffects, sigma, rng):

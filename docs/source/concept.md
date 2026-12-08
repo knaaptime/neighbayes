@@ -20,8 +20,9 @@ similarly, flow models are well-known in the spatial econometrics literature (le
 
 ## Bayesian diagnostics
 
-the Bayesian workflow needs spatial contamination diagnostics; this work was started in dogan but (1) not fleshed out
-for the array of spatial models and (2) no implementation (performance again)
+the Bayesian workflow needs spatial contamination diagnostics. {cite:t}`dogan2021BayesianRobust` started this work
+without carrying it through the array of spatial models or implementing it; {cite:t}`knaap2026BayesianLagrangemultiplier`
+carries it through cross-sections, panels and flows, and `neighbayes` implements it (performance again)
 
 ## Model suite
 

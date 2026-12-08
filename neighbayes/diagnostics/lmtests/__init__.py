@@ -1,5 +1,15 @@
 """Bayesian LM test functions
 
+The suite implements the tests of :cite:t:`knaap2026BayesianLagrangemultiplier`,
+which builds on the construction of :cite:t:`dogan2021BayesianRobust` for
+spatial cross-sections, panels and flows.  It departs from that paper twice:
+the score at each draw is orthogonalized to the parameters the null estimates,
+where the paper uses the raw score, and the p-value is that of the test at the
+posterior-mean parameters, where the paper's is that of the posterior mean of
+the per-draw statistic
+(:class:`~neighbayes.diagnostics.lmtests.core.BayesianLMTestResult`).  The
+posterior mean is where Doğan et al. evaluate the score.
+
 - :mod:`neighbayes.diagnostics.lmtests.core` — shared helpers
   (:class:`BayesianLMTestResult`, ``_compute_residuals``, ``_lm_scalar``, etc.)
 - :mod:`neighbayes.diagnostics.lmtests.cross_sectional` — cross-sectional tests

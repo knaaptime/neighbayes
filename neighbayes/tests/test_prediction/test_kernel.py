@@ -171,3 +171,48 @@ def test_rejects_bad_oos_idx(grid, O, msg):
     _, W, _, _ = grid
     with pytest.raises(ValueError, match=msg):
         GaussianConditional(W, O, 36)
+
+
+_LINKED = np.array([7, 8, 14, 21])  # 7 and 8 are rook neighbors
+_UNLINKED = np.array([0, 3, 18, 21, 35])  # pairwise at least three rook steps apart
+
+
+@pytest.mark.parametrize("kind", ["lag", "error"])
+@pytest.mark.parametrize("O", [_LINKED, _UNLINKED], ids=["linked", "unlinked"])
+def test_batch_mean_matches_mean(grid, kind, O):
+    """All draws at once, without the marginal-mean solve, equal the per-draw mean."""
+    y, W, _, XW = grid
+    n = len(y)
+    cond = GaussianConditional(W, O, n)
+    assert cond._oo_diagonal == (O is _UNLINKED)
+    rng = np.random.default_rng(3)
+    beta = rng.normal(0.5, 0.5, size=(7, XW.shape[1]))
+    theta = rng.uniform(-0.3, 0.8, size=7)
+    got = cond.batch_mean(kind, XW, y, beta, theta)
+    for j in range(7):
+        Zb = XW @ beta[j]
+        A = np.eye(n) - theta[j] * W.toarray()
+        mu = np.linalg.solve(A, Zb) if kind == "lag" else Zb
+        cond.update(theta[j], 1.7)
+        np.testing.assert_allclose(got[j], cond.mean(mu, y), rtol=1e-10, atol=1e-12)
+
+
+def test_batch_sample_diagonal_covariance(grid):
+    y, W, X, _ = grid
+    O = _UNLINKED
+    theta, sigma = 0.6, 0.9
+    cond = GaussianConditional(W, O, len(y))
+    mu = X @ np.array([1.0, 2.0])
+    cond.update(theta, sigma)
+    mean = cond.mean(mu, y)
+    D = 20000
+    draws = cond.batch_sample(
+        np.tile(mean, (D, 1)),
+        np.full(D, theta),
+        np.full(D, sigma),
+        np.random.default_rng(0),
+    )
+    _, ref_cov = _dense_conditional(W, theta, sigma, mu, y, O)
+    np.testing.assert_allclose(ref_cov - np.diag(np.diag(ref_cov)), 0.0, atol=1e-12)
+    np.testing.assert_allclose(draws.mean(0), mean, atol=0.03)
+    np.testing.assert_allclose(np.cov(draws.T), ref_cov, atol=0.02)
