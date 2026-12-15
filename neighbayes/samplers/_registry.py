@@ -131,7 +131,8 @@ def resolve_backend(requested: str, entry: GibbsEntry, *, jax_ok: bool) -> str:
     ValueError
         For an invalid value, or an explicit backend the family does not support.
     ImportError
-        For an explicit ``"jax"`` request when JAX is not installed.
+        For an explicit ``"jax"`` request when JAX, or a package its kernels
+        import, is not installed.
 
     Notes
     -----
@@ -157,7 +158,8 @@ def resolve_backend_for(requested: str, backends, *, jax_ok: bool) -> str:
             f"got {requested!r}"
         )
     if requested == "auto":
-        # JAX when the family supports it and it is importable, else NumPy.
+        # JAX when the family supports it and its kernels' packages are
+        # importable, else NumPy.
         if "jax" in backends and jax_ok:
             return _jax_backend()
         return "numpy" if "numpy" in backends else next(iter(backends))
@@ -167,7 +169,14 @@ def resolve_backend_for(requested: str, backends, *, jax_ok: bool) -> str:
             f"(supported: {sorted(backends)})"
         )
     if requested == "jax" and not jax_ok:
-        raise ImportError("backend='jax' requires JAX. Install with: pip install jax")
+        from .._backends.sampler_helpers import missing_jax_modules
+
+        missing = missing_jax_modules()
+        detail = f" (missing: {', '.join(missing)})" if missing else ""
+        raise ImportError(
+            f"backend='jax' requires JAX and the packages its kernels import{detail}. "
+            "Install with: pip install 'neighbayes[backend]'"
+        )
     return _jax_backend() if requested == "jax" else requested
 
 

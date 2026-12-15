@@ -32,8 +32,8 @@ class SEMLogit(BinaryDesigns, LatentLogitMixin, SpatialModel):
         \varepsilon_i \sim \mathrm{Logistic}(0, 1).
 
     The sweep draws the latent utilities (Albert & Chib 1993), the Kolmogorov
-    scales that make the logistic a normal scale mixture (Holmes & Held 2006;
-    ``augax``), :math:`\lambda` with :math:`\beta` integrated out, then
+    scales that make the logistic a normal scale mixture (Holmes & Held 2006),
+    :math:`\lambda` with :math:`\beta` integrated out, then
     :math:`\beta`, on JAX by default (``backend="numpy"`` for the compiled
     NumPy sweep).  There is no NUTS path, the likelihood being an orthant
     probability.

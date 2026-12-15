@@ -25,12 +25,13 @@ def check_jax_available(*, require_equinox: bool = False) -> None:
     """
     if importlib.util.find_spec("jax") is None:
         raise ImportError(
-            "JAX is required for the JAX Gibbs sampler. Install with: pip install jax"
+            "JAX is required for the JAX Gibbs sampler. "
+            "Install with: pip install 'neighbayes[backend]'"
         )
     if require_equinox and importlib.util.find_spec("equinox") is None:
         raise ImportError(
             "equinox is required for the JAX Gibbs sampler. "
-            "Install with: pip install equinox"
+            "Install with: pip install 'neighbayes[backend]'"
         )
 
 

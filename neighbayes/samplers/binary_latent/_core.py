@@ -20,7 +20,8 @@ sweep is exact (Albert & Chib 1993 for the latent utilities, Holmes & Held
 1. :math:`y^* \mid y, \beta, \rho, m`: Gaussian truncated to the orthant of
    ``y``, one coordinate at a time (Geweke 1991), from the precision ``Q`` and
    linear term ``b`` of the joint (no solve).
-2. :math:`m \mid \varepsilon`: :func:`augax.ks_sample_numpy` (the logit only).
+2. :math:`m \mid \varepsilon`:
+   :func:`~neighbayes.samplers._utils._kolmogorov.ks_scale_sample` (the logit only).
 3. :math:`\rho \mid y^*, m`: slice on the density with :math:`\beta`
    integrated out.  For the SAR :math:`X^\top P X` does not involve
    :math:`\rho`, so each evaluation is a quadratic plus the log-determinant;
@@ -66,6 +67,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from ...models.priors import BinaryGibbsPriors
+from .._utils._kolmogorov import ks_scale_sample
 from .._utils._slice import SliceWidthState, slice_sample_1d, slice_sample_1d_adaptive
 from ..negbin_latent._core import UnitEffects, _unit_sd_step
 
@@ -328,10 +330,8 @@ class LatentBinaryChain:
         )
 
         if self.logit:
-            from augax import ks_sample_numpy
-
             eps = A @ ystar - Xb if self.sar else A @ (ystar - Xb)
-            m = ks_sample_numpy(eps, rng)
+            m = ks_scale_sample(eps, rng)
             p = 1.0 / (m * m)
         z = W @ ystar
         # The SAR's response, less its unit effects.

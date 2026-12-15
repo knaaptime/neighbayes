@@ -1,4 +1,4 @@
-"""Unit tests for ``prepare_compile_kwargs``."""
+"""Unit tests for ``prepare_compile_kwargs`` and the JAX probe."""
 
 from __future__ import annotations
 
@@ -96,3 +96,36 @@ def test_none_sample_kwargs(monkeypatch):
     monkeypatch.setattr(_sampler, "_has_module", lambda name: True)
     out = prepare_compile_kwargs(None, "pymc")
     assert out == {"compile_kwargs": {"mode": "NUMBA"}}
+
+
+def test_jax_without_equinox_is_not_available(monkeypatch):
+    # Other packages bring jax without equinox; the JAX Gibbs kernels import
+    # equinox, so the probe must not report JAX as usable.
+    monkeypatch.setattr(_sampler, "_has_module", lambda name: name != "equinox")
+    assert _sampler.missing_jax_modules() == ("equinox",)
+    assert not _sampler.jax_available()
+
+
+def test_jax_available_with_every_kernel_module(monkeypatch):
+    monkeypatch.setattr(_sampler, "_has_module", lambda name: True)
+    assert _sampler.missing_jax_modules() == ()
+    assert _sampler.jax_available()
+
+
+def test_auto_takes_numpy_when_jax_lacks_equinox(monkeypatch):
+    from neighbayes.samplers._registry import resolve_backend_for
+
+    monkeypatch.setattr(_sampler, "_has_module", lambda name: name != "equinox")
+    jax_ok = _sampler.jax_available()
+    assert resolve_backend_for("auto", {"jax", "numpy"}, jax_ok=jax_ok) == "numpy"
+
+
+def test_explicit_jax_names_the_missing_modules(monkeypatch):
+    from neighbayes.samplers._registry import resolve_backend_for
+
+    monkeypatch.setattr(
+        _sampler, "_has_module", lambda name: name not in ("equinox", "augax")
+    )
+    jax_ok = _sampler.jax_available()
+    with pytest.raises(ImportError, match=r"missing: equinox, augax"):
+        resolve_backend_for("jax", {"jax", "numpy"}, jax_ok=jax_ok)

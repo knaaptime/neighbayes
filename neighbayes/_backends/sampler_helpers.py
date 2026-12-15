@@ -43,8 +43,9 @@ NUTS_BACKENDS = ("pymc", "nutpie", "numpyro", "blackjax")
 def select_backend(sampler: str, backend: str | None, sample_kwargs: dict) -> str:
     """The executor that ``fit(sampler=..., backend=...)`` names.
 
-    A Gibbs sampler runs on ``"auto"`` (the default: JAX when it is installed
-    and the model has a JAX kernel, else NumPy), ``"jax"`` or ``"numpy"``;
+    A Gibbs sampler runs on ``"auto"`` (the default: JAX when
+    :func:`jax_available` and the model has a JAX kernel, else NumPy),
+    ``"jax"`` or ``"numpy"``;
     NUTS on ``"pymc"`` (the default), ``"nutpie"``, ``"numpyro"`` or
     ``"blackjax"``.  ``None`` takes the sampler's default.
     """
@@ -63,14 +64,26 @@ def select_backend(sampler: str, backend: str | None, sample_kwargs: dict) -> st
     return backend
 
 
+#: What the JAX Gibbs kernels import, all declared by the ``backend`` extra.
+JAX_GIBBS_MODULES = ("jax", "equinox", "sparsax", "augax")
+
+
+def missing_jax_modules() -> tuple[str, ...]:
+    """The modules of :data:`JAX_GIBBS_MODULES` that are not importable."""
+    return tuple(name for name in JAX_GIBBS_MODULES if not _has_module(name))
+
+
 def jax_available() -> bool:
-    """Return ``True`` when optional ``jax`` is importable.
+    """Return ``True`` when the JAX Gibbs kernels can import what they need.
 
     Single probe used by every ``fit`` path that resolves a ``"jax"``/
     ``"jax_dense"`` request against JAX availability, so the check lives in
-    exactly one place (results are cached via :func:`_has_module`).
+    exactly one place (results are cached via :func:`_has_module`).  It asks
+    for every module in :data:`JAX_GIBBS_MODULES`, not ``jax`` alone: other
+    packages bring ``jax`` without the rest, and ``backend="auto"`` would then
+    take a kernel that stops on its own imports.
     """
-    return _has_module("jax")
+    return not missing_jax_modules()
 
 
 @lru_cache(maxsize=1)

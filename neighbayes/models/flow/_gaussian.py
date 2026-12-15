@@ -72,7 +72,7 @@ class _ResolventFit:
         backend : str, optional
             For Gibbs, what runs the resolvent estimator of the
             log-determinant (the model's ``logdet_method``): ``"auto"``
-            (default; JAX when it is installed, else NumPy), ``"jax"`` or
+            (default; JAX when the ``backend`` extra is installed, else NumPy), ``"jax"`` or
             ``"numpy"``; the exact trace series runs on NumPy.  For NUTS,
             ``"pymc"`` (the default), ``"nutpie"``, ``"numpyro"`` or
             ``"blackjax"``.
