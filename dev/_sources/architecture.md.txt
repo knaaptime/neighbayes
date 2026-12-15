@@ -201,7 +201,7 @@ know about it:
 
 `backends`
 : Which of `{"jax", "numpy"}` the family supports; `"auto"` takes JAX when the family
-  supports it and JAX is installed. The JAX path solves with sparse
+  supports it and the `backend` extra is installed. The JAX path solves with sparse
   factorizations (sparsax), compiles once per model structure, and draws Pólya–Gamma
   variables exactly (augax), where the NumPy path's draws carry a known bias in the
   `polyagamma` package and warn. The random-effects, count-panel and hurdle families
@@ -241,7 +241,7 @@ identical data — the check the package's own validation notebooks run.
 There is one model code path. Acceleration is selected at run time and degrades to a
 working default rather than an error:
 
-- **JAX** is optional. `backend="auto"` uses it when it is installed and the
+- **JAX** is optional. `backend="auto"` uses it when the `backend` extra is installed and the
   family prefers it, NumPy otherwise. Requesting `"jax"` explicitly without JAX
   installed raises, because a silent downgrade of an explicit request would be
   misleading.

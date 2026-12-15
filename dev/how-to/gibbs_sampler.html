@@ -1612,7 +1612,7 @@ tuning difference — and this is the cheapest validation available.</p>
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (4 chains in 2 jobs)
 NUTS: [rho, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 5 seconds.
+Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 11 seconds.
 </code></pre></div>
 </div>
 <div class="output text_html"><div>
@@ -1646,7 +1646,7 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
     <tr>
       <th>sigma</th>
       <td>10.4985</td>
-      <td>10.4791</td>
+      <td>10.4779</td>
     </tr>
   </tbody>
 </table>
@@ -1693,21 +1693,21 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
   <tbody>
     <tr>
       <th>Gibbs</th>
-      <td>2.258</td>
+      <td>3.704</td>
       <td>7560.816</td>
-      <td>3348.222</td>
+      <td>2041.099</td>
       <td>6275.383</td>
-      <td>2778.983</td>
+      <td>1694.087</td>
       <td>1.000</td>
     </tr>
     <tr>
       <th>NUTS</th>
-      <td>7.251</td>
-      <td>3665.266</td>
-      <td>505.517</td>
-      <td>4829.148</td>
-      <td>666.040</td>
-      <td>1.001</td>
+      <td>14.098</td>
+      <td>4248.126</td>
+      <td>301.333</td>
+      <td>4604.463</td>
+      <td>326.609</td>
+      <td>1.002</td>
     </tr>
   </tbody>
 </table>
@@ -1737,7 +1737,7 @@ timings at realistic sizes see
 </div>
 </div>
 <h2 id="pin-a-backend">Pin a backend<a class="headerlink" href="#pin-a-backend" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">backend</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code>, which takes JAX when it is installed and
+<p><code class="docutils literal notranslate"><span class="pre">backend</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code>, which takes JAX when the <code class="docutils literal notranslate"><span class="pre">backend</span></code> extra is installed and
 falls back to NumPy. Pin it explicitly when you are benchmarking, or when you
 want the NumPy path’s process-level parallelism (<code class="docutils literal notranslate"><span class="pre">n_jobs</span></code>) instead of the JAX
 path’s vectorized chains.</p>
@@ -1785,20 +1785,20 @@ path’s vectorized chains.</p>
   <tbody>
     <tr>
       <th>numpy</th>
-      <td>1.278</td>
+      <td>2.435</td>
       <td>7387.877</td>
-      <td>5781.899</td>
+      <td>3033.619</td>
       <td>6393.722</td>
-      <td>5003.854</td>
+      <td>2625.398</td>
       <td>1.001</td>
     </tr>
     <tr>
       <th>jax</th>
-      <td>0.094</td>
+      <td>0.130</td>
       <td>7560.816</td>
-      <td>80492.077</td>
+      <td>58069.691</td>
       <td>6275.383</td>
-      <td>66807.427</td>
+      <td>48197.124</td>
       <td>1.000</td>
     </tr>
   </tbody>
@@ -1834,11 +1834,11 @@ sampler adapts from there during warmup.</p>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>draws kept per chain with thin=2: 1000
 </code></pre></div>
 </div>
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>seconds             1.573
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>seconds             2.643
 ess rho          4130.204
-ess/sec rho      2626.027
+ess/sec rho      1562.633
 ess sigma        3825.296
-ess/sec sigma    2432.164
+ess/sec sigma    1447.273
 max rhat            1.001
 Name: slice_width=0.25, thin=2, dtype: float64
 </code></pre></div>
@@ -1931,21 +1931,21 @@ On a small problem the exact answer is free, so there is no excuse not to.</p>
       <th>eigenvalue</th>
       <td>0.4076</td>
       <td>0.1249</td>
-      <td>0.0696</td>
+      <td>0.1331</td>
       <td>7560.8158</td>
     </tr>
     <tr>
       <th>cheb on chol</th>
       <td>0.3710</td>
       <td>0.1225</td>
-      <td>1.6170</td>
+      <td>2.9317</td>
       <td>7117.5967</td>
     </tr>
     <tr>
       <th>stochastic</th>
       <td>0.4073</td>
       <td>0.1250</td>
-      <td>1.7788</td>
+      <td>3.1405</td>
       <td>7343.7792</td>
     </tr>
   </tbody>

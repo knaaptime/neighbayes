@@ -666,7 +666,7 @@ $\rho = 0$ is the logit and the GLM suite's LM-Lag is its score test. It has no
 variance parameter, which is why it is identified where the random-effects
 logits were not. The Gibbs sampler is exact: it draws the latent utilities
 (Albert and Chib 1993), the Kolmogorov scales that make the logistic a normal
-scale mixture (Holmes and Held 2006, through `augax`), $\rho$ with $\beta$
+scale mixture (Holmes and Held 2006; `augax` draws them on JAX), $\rho$ with $\beta$
 integrated out, then $\beta$, and ends with a scale move that rescales the
 utilities and $\beta$ together (Liu and Wu 1999), which keeps $\rho$ mixing as
 it nears one (at $\rho = 0.97$ it quadruples its effective draws). It runs on

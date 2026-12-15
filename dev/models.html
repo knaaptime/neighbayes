@@ -3825,7 +3825,7 @@ against 0.5 and the effects’ sd at 6 ± 6, held only by its prior.</p>
 variance parameter, which is why it is identified where the random-effects
 logits were not. The Gibbs sampler is exact: it draws the latent utilities
 (Albert and Chib 1993), the Kolmogorov scales that make the logistic a normal
-scale mixture (Holmes and Held 2006, through <code class="docutils literal notranslate"><span class="pre">augax</span></code>), <span class="math notranslate nohighlight">\(\rho\)</span> with <span class="math notranslate nohighlight">\(\beta\)</span>
+scale mixture (Holmes and Held 2006; <code class="docutils literal notranslate"><span class="pre">augax</span></code> draws them on JAX), <span class="math notranslate nohighlight">\(\rho\)</span> with <span class="math notranslate nohighlight">\(\beta\)</span>
 integrated out, then <span class="math notranslate nohighlight">\(\beta\)</span>, and ends with a scale move that rescales the
 utilities and <span class="math notranslate nohighlight">\(\beta\)</span> together (Liu and Wu 1999), which keeps <span class="math notranslate nohighlight">\(\rho\)</span> mixing as
 it nears one (at <span class="math notranslate nohighlight">\(\rho = 0.97\)</span> it quadruples its effective draws). It runs on

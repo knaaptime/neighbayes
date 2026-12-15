@@ -1844,7 +1844,7 @@ error-only sibling, <span class="math notranslate nohighlight">\(y^* = X\beta +
 both are the plain logit, and neither has a variance parameter to trade off
 against <span class="math notranslate nohighlight">\(\rho\)</span>.</p>
 <p>Both sample by an exact Gibbs sweep over the latent utilities and the
-Kolmogorov scales that make the logistic a normal scale mixture (this needs
+Kolmogorov scales that make the logistic a normal scale mixture (on JAX through
 <code class="docutils literal notranslate"><span class="pre">augax</span></code>). They have no NUTS path; <code class="docutils literal notranslate"><span class="pre">idata_kwargs={&quot;log_likelihood&quot;:</span> <span class="pre">True}</span></code>
 stores each observation’s likelihood with its utility integrated out, for
 LOO.</p>
@@ -2020,7 +2020,7 @@ no single <span class="math notranslate nohighlight">\(\rho\)</span> can produce
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (2 chains in 2 jobs)
 NUTS: [beta]
-Sampling 2 chains for 500 tune and 1_000 draw iterations (1_000 + 2_000 draws total) took 2 seconds.
+Sampling 2 chains for 500 tune and 1_000 draw iterations (1_000 + 2_000 draws total) took 3 seconds.
 We recommend running at least 4 chains for robust computation of convergence diagnostics
 </code></pre></div>
 </div>

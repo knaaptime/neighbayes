@@ -1791,7 +1791,7 @@ lets class-based families keep their own <code class="docutils literal notransla
 internals.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">backends</span></code></dt><dd><p>Which of <code class="docutils literal notranslate"><span class="pre">{&quot;jax&quot;,</span> <span class="pre">&quot;numpy&quot;}</span></code> the family supports; <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> takes JAX when the family
-supports it and JAX is installed. The JAX path solves with sparse
+supports it and the <code class="docutils literal notranslate"><span class="pre">backend</span></code> extra is installed. The JAX path solves with sparse
 factorizations (sparsax), compiles once per model structure, and draws Pólya–Gamma
 variables exactly (augax), where the NumPy path’s draws carry a known bias in the
 <code class="docutils literal notranslate"><span class="pre">polyagamma</span></code> package and warn. The random-effects, count-panel and hurdle families
@@ -1826,7 +1826,7 @@ identical data — the check the package’s own validation notebooks run.</p>
 <p>There is one model code path. Acceleration is selected at run time and degrades to a
 working default rather than an error:</p>
 <ul class="simple">
-<li><p><strong>JAX</strong> is optional. <code class="docutils literal notranslate"><span class="pre">backend=&quot;auto&quot;</span></code> uses it when it is installed and the
+<li><p><strong>JAX</strong> is optional. <code class="docutils literal notranslate"><span class="pre">backend=&quot;auto&quot;</span></code> uses it when the <code class="docutils literal notranslate"><span class="pre">backend</span></code> extra is installed and the
 family prefers it, NumPy otherwise. Requesting <code class="docutils literal notranslate"><span class="pre">&quot;jax&quot;</span></code> explicitly without JAX
 installed raises, because a silent downgrade of an explicit request would be
 misleading.</p></li>
