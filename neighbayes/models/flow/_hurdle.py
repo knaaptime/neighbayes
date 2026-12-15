@@ -149,7 +149,7 @@ class SARHurdleNegBinFlow(FlowCountDesigns, HurdleMixin, _FlowCount, FlowModel):
     ) -> xr.DataTree:
         """Sample the posterior: structured Gibbs (default) or ``sampler="nuts"``.
 
-        ``backend="auto"`` (default) takes JAX when it is installed, else
+        ``backend="auto"`` (default) takes JAX when the ``backend`` extra is installed, else
         NumPy; ``"numpy"`` or ``"jax"`` pins one, and NUTS takes ``"pymc"``
         (its default), ``"nutpie"``, ``"numpyro"`` or ``"blackjax"``.
         ``store_effects`` keeps every draw of both halves' pair effects

@@ -3,8 +3,9 @@
 Registers ``("binary_latent", "cross_section")``, which the latent
 :class:`~neighbayes.models.SARLogit`, :class:`~neighbayes.models.SEMLogit`,
 :class:`~neighbayes.models.SARProbit` and :class:`~neighbayes.models.SEMProbit`
-and their SDEMs share, on the NumPy and JAX (:mod:`._jax`) backends; the
-logit's Kolmogorov scales come from ``augax``.
+and their SDEMs share, on the NumPy and JAX (:mod:`._jax`) backends.  The
+logit's Kolmogorov scales come from ``augax`` on JAX and from
+:mod:`neighbayes.samplers._utils._kolmogorov` on NumPy.
 """
 
 from .._registry import register

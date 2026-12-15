@@ -60,7 +60,7 @@ def make_jax_state_class(
         def __init__(self, *args, **kwargs):
             raise ImportError(
                 "equinox and jax are required for the JAX Gibbs sampler path. "
-                "Install with: pip install equinox jax"
+                "Install with: pip install 'neighbayes[backend]'"
             )
 
         return type(name, (), {"__init__": __init__})

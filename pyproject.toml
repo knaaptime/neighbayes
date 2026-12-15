@@ -48,6 +48,7 @@ dependencies = [
     "pandas>=2.2",
     "polyagamma>=2.0",
     "scikit-sparse>=0.5",
+    "matplotlib>=3.9",  # PyMC's progress bar imports it without declaring it
 ]
 
 [project.urls]

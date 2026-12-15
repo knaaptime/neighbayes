@@ -706,7 +706,7 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
         ``log_likelihood``); set it ``False`` to skip the per-draw resolvent cost
         at very large ``N``.
 
-        ``backend="auto"`` (default) takes JAX when it is installed and the
+        ``backend="auto"`` (default) takes JAX when the ``backend`` extra is installed and the
         configuration has a JAX kernel, else NumPy; NUTS takes ``"pymc"`` (its
         default), ``"nutpie"``, ``"numpyro"`` or ``"blackjax"``.  The unrestricted JAX kernel
         covers the cross-section (``T = 1``) without effects; panels and period
@@ -798,7 +798,7 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
 
         ``backend="jax"`` runs the same structured sweep compiled with JAX,
         chains on threads; ``"numpy"`` runs it on the host; ``"auto"`` (default)
-        takes JAX when it is installed, else NumPy.
+        takes JAX when the ``backend`` extra is installed, else NumPy.
 
         ``cell_mask`` (Gibbs only) removes cells from the count likelihood: a
         bool array of live cells shaped ``(T, n, n)``, ``(T·n·n,)`` or

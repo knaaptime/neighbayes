@@ -626,8 +626,9 @@ class SpatialModel(SharedSpatialMethods, ABC):
             one, else NUTS.
         backend : str, optional
             What executes the sampler.  For Gibbs, ``"auto"`` (the default),
-            ``"jax"`` or ``"numpy"``; ``"auto"`` takes JAX when it is installed
-            and supported by the family, else NumPy.  For NUTS, ``"pymc"`` (the
+            ``"jax"`` or ``"numpy"``; ``"auto"`` takes JAX when the ``backend``
+            extra is installed and the family supports it, else NumPy.  For
+            NUTS, ``"pymc"`` (the
             default), ``"nutpie"``, ``"numpyro"`` or ``"blackjax"``.
         thin : int, default 1
             Keep every ``thin``-th post-warmup Gibbs draw (Gibbs only).

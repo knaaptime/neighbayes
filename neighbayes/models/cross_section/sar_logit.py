@@ -108,8 +108,8 @@ class SARLogit(
 
         whose ρ = 0 member is the logit.  It is sampled by an exact Gibbs sweep
         over the latent utilities and the Kolmogorov scales of the logistic
-        (Albert & Chib 1993; Holmes & Held 2006), which needs ``augax``: on
-        JAX by default, the utilities by colour class, or with
+        (Albert & Chib 1993; Holmes & Held 2006): on JAX by default (the
+        ``backend`` extra), the utilities by colour class, or with
         ``backend="numpy"`` one at a time.  Its impacts are on the latent
         index, ``scale="logodds"``.  As a panel it is the latent SAR only.
     unit_effects : {None, "random", "spatial"}, optional

@@ -46,7 +46,7 @@ class FlowSharedMethods:
         "trace_series"`` or ``None``; a directed ``W``'s falls back on the
         resolvent estimator near the stability wall), else the resolvent
         estimator on ``"jax"`` or ``"numpy"`` (``backend``; ``"auto"`` takes JAX
-        when it is installed).
+        when the ``backend`` extra is installed).
         """
         backend = select_backend("gibbs", backend, sample_kwargs)
         method = self.logdet_method
