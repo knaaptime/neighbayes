@@ -337,6 +337,7 @@ class LatentTwoPartMixin:
             level_shift=self._part_level_shift(zero=False),
             level_shift_zero=self._part_level_shift(zero=True),
             zero_logdet=zero_logdet,
+            offset=getattr(self, "_offset", None),
         )
         if backend == "jax":
             from ...samplers.two_part_latent._jax import run_chains_jax_latent_two_part
@@ -522,7 +523,18 @@ class LatentTwoPartMixin:
             rc = np.asarray(r["rho"], dtype=np.float64)
             e = disturbances(eta, rc, systematic(r, False), W)
             alpha = np.asarray(r["alpha"], dtype=np.float64)
-            count = integrated_loglik(eta, e, y, *cols, rc, alpha, NEGBIN, lgy, kind)
+            count = integrated_loglik(
+                eta,
+                e,
+                y,
+                *cols,
+                rc,
+                alpha,
+                NEGBIN,
+                lgy,
+                kind,
+                getattr(self, "_offset", None),
+            )
             if hurdle:
                 out.append(zero_side(pos.astype(np.float64)) + count)
             else:
@@ -595,13 +607,16 @@ class LatentTwoPartMixin:
                 n_mc=n_mc,
             )
         alpha = post["alpha"].values.reshape(-1)
+        offset = getattr(self, "_offset", None)
         if self._two_part == "zinb":
-            return latent_count_effects(**args, alpha=alpha)
+            return latent_count_effects(**args, alpha=alpha, count_offset=offset)
 
         _, log_moments = log_moment_table(args["W"], par, alpha)
         T = self._latent_T
+        outer = 0.0 if offset is None else offset  # stacked, n T
 
         def weight(m, U, E, d, params):
+            m = m + outer  # the count's offset, outside the filter
             mean = expected_count(
                 m + np.tile(log_moments(np.array([params["draw"]]))[0], T)
             )
@@ -658,6 +673,9 @@ class LatentTwoPartMixin:
             self._part_systematic(False, g)[:, None]
             + log_gamma_noise(rng, float(draw["alpha"]), (n, n_sims)),
         )
+        offset = getattr(self, "_offset", None)
+        if offset is not None:
+            H = H + offset[:, None]
         return U, H
 
     def _latent_average(self, fn, draws: Optional[int], seed: int = 0) -> np.ndarray:

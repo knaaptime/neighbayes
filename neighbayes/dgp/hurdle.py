@@ -21,6 +21,7 @@ from .panel_count import _simulate_panel_count
 from .utils import (
     ensure_rng,
     make_design_matrix,
+    resolve_offset,
     resolve_weights,
     spatial_filter_factor,
 )
@@ -87,6 +88,7 @@ def simulate_sar_hurdle_negbin(
     create_gdf: bool = False,
     geometry_type: str = "polygon",
     latent: bool = True,
+    offset: np.ndarray | None = None,
 ) -> dict:
     r"""Simulate a reduced-form SAR hurdle NB cross-section.
 
@@ -120,8 +122,9 @@ def simulate_sar_hurdle_negbin(
     err_hetero : bool, default False
         Accepted for API parity; the count variance is set by the mean and
         ``alpha``, so it is ignored with a warning.
-    n_side, W, gdf, X_zero, X, W_zero, rng, seed, contiguity, create_gdf, geometry_type
-        As for :func:`~neighbayes.dgp.simulate_sar_zinb`.
+    n_side, W, gdf, X_zero, X, W_zero, rng, seed, contiguity, create_gdf, geometry_type, offset
+        As for :func:`~neighbayes.dgp.simulate_sar_zinb`; ``offset`` enters the
+        count part only.
 
     Returns
     -------
@@ -158,6 +161,8 @@ def simulate_sar_hurdle_negbin(
     )
     _check_rho_stability(rho, name="rho")
     _check_rho_stability(rho_zero, name="rho_zero")
+    off = resolve_offset(offset, n)
+    given = None if offset is None else off
 
     if latent:
         eta_bin, eta_cnt, beta_zero = _latent_parts(
@@ -165,10 +170,11 @@ def simulate_sar_hurdle_negbin(
             target_pi,
         )  # fmt: skip
         d = (eta_bin > 0).astype(np.int64)
-        y = np.where(d == 1, truncated_poisson(rng, eta_cnt), 0)
+        y = np.where(d == 1, truncated_poisson(rng, eta_cnt + off), 0)
         return _hurdle_output(
             y, d, X, X_zero, eta_bin, eta_cnt, Ws, Wg, W_zero_s, W_zero_g,
             rho, rho_zero, beta, beta_zero, alpha, gdf, create_gdf, geometry_type,
+            given,
         )  # fmt: skip
 
     solve_b = spatial_filter_factor(W_zero_s, rho_zero)
@@ -187,17 +193,19 @@ def simulate_sar_hurdle_negbin(
     pos = d == 1
     if pos.any():
         y[pos] = truncated_negative_binomial(
-            rng, np.exp(np.clip(eta_cnt[pos], -30.0, 30.0)), alpha
+            rng, np.exp(np.clip(eta_cnt[pos] + off[pos], -30.0, 30.0)), alpha
         )
     return _hurdle_output(
         y, d, X, X_zero, eta_bin, eta_cnt, Ws, Wg, W_zero_s, W_zero_g,
         rho, rho_zero, beta, beta_zero, alpha, gdf, create_gdf, geometry_type,
+        given,
     )  # fmt: skip
 
 
 def _hurdle_output(
     y, d, X, X_zero, eta_bin, eta_cnt, Ws, Wg, W_zero_s, W_zero_g,
     rho, rho_zero, beta, beta_zero, alpha, gdf, create_gdf, geometry_type,
+    offset=None,
 ) -> dict:  # fmt: skip
     out = {
         "y": y.astype(np.float64),
@@ -218,6 +226,8 @@ def _hurdle_output(
             "alpha": float(alpha),
         },
     }
+    if offset is not None:
+        out["offset"] = offset
     return _attach_optional_gdf(
         out, source_gdf=gdf, create_gdf=create_gdf, geometry_type=geometry_type
     )
@@ -246,6 +256,7 @@ def _simulate_sar_hurdle_negbin_panel_re(
     n_side: int | None = None,
     contiguity: str = "queen",
     latent: bool = True,
+    offset: np.ndarray | None = None,
 ) -> dict:
     r"""Simulate a SAR hurdle NB panel with unit and period effects in both parts.
 
@@ -300,6 +311,7 @@ def _simulate_sar_hurdle_negbin_panel_re(
     out = _simulate_panel_count(
         N, T, rho, beta, alpha, unit_effect_sd, time_effect_sd,
         fe_x_corr, err_hetero, rng, None, W, gdf, n_side, contiguity, latent,
+        offset,
     )  # fmt: skip
     beta_zero = np.asarray([0.5, 1.0] if beta_zero is None else beta_zero, dtype=float)
     Ws_sel = (

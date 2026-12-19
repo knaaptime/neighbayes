@@ -63,6 +63,7 @@ def run_chains_jax_latent_two_part(
     progressbar=False,
     probes=None,
     probes_zero=None,
+    offset=None,
 ):
     """Run the latent ``model`` (``"hurdle"`` or ``"zinb"``) chains; one dict per chain.
 
@@ -146,6 +147,7 @@ def run_chains_jax_latent_two_part(
         kind=kind,
         level_shift=level_shift,
         zero_logdet=zero_logdet,
+        offset=offset,
     )
     n_colours_c = int(data_c["classes"].shape[0])
     alpha_fixed = priors.alpha_fixed is not None
@@ -167,7 +169,11 @@ def run_chains_jax_latent_two_part(
             dz, dc = d["zero"], d["count"]
             if zinb:
                 # q_i = P(y_i = 0 | active) = exp(-e^eta_i).
-                dz = {**dz, "logq": -jnp.exp(st["count"]["eta"].ravel())}
+                # The count's log mean carries the offset.
+                dz = {
+                    **dz,
+                    "logq": -jnp.exp(st["count"]["eta"].ravel() + dc["off"].ravel()),
+                }
             st_z, draws_z = sweep_z(st["zero"], k_z, tuning, dz)
             new = {"zero": st_z}
             if zinb:
@@ -217,7 +223,9 @@ def run_chains_jax_latent_two_part(
     if n_groups_z:
         start_z["c"] = jnp.full(n_groups_z, float(unit_effects_zero.mu))
         start_z["sigma_c"] = jnp.float64(unit_effects_zero.sd_scale)
-    start_c = nb_jax.start_state(y, X, T, priors, slice_width, unit_effects, axes)
+    start_c = nb_jax.start_state(
+        y, X, T, priors, slice_width, unit_effects, axes, offset
+    )
     start = {"zero": start_z, "count": start_c}
     if zinb:
         start.update(

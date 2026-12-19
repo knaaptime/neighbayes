@@ -110,17 +110,18 @@ def _obs(t, y, kind):
 
 
 @njit(cache=True)
-def _mode(i, eta_i, e, indptr, rows, ones, wvals, par, fam, alpha, y, with_obs):
+def _mode(i, eta_i, e, indptr, rows, ones, wvals, par, fam, alpha, y, with_obs, o):
     """Mode and Laplace scale of the conditional (times the observation's term).
 
-    ``with_obs`` is the observation's kind, :data:`UNOBSERVED` for none.
+    ``with_obs`` is the observation's kind, :data:`UNOBSERVED` for none; the
+    observation sees ``t + o``, ``o`` the count's offset.
     """
     t = eta_i
     g2 = -1.0
     for _ in range(50):
         _, g1, g2 = _cond(t, i, eta_i, e, indptr, rows, ones, wvals, par, fam, alpha)
         if with_obs:
-            _, o1, o2 = _obs(t, y, with_obs)
+            _, o1, o2 = _obs(t + o, y, with_obs)
             g1 += o1
             g2 += o2
         step = -g1 / g2
@@ -133,11 +134,11 @@ def _mode(i, eta_i, e, indptr, rows, ones, wvals, par, fam, alpha, y, with_obs):
 
 @njit(cache=True)
 def _log_integral(
-    i, eta_i, e, indptr, rows, ones, wvals, par, fam, alpha, y, with_obs, side
+    i, eta_i, e, indptr, rows, ones, wvals, par, fam, alpha, y, with_obs, side, o
 ):
     """``log ∫ exp(conditional [+ observation])`` over the line (``side=0``) or a half-line."""
     mode, scale = _mode(
-        i, eta_i, e, indptr, rows, ones, wvals, par, fam, alpha, y, with_obs
+        i, eta_i, e, indptr, rows, ones, wvals, par, fam, alpha, y, with_obs, o
     )
     half = side != 0
     u_nodes = _U_HALF if half else _U_FULL
@@ -163,8 +164,8 @@ def _log_integral(
             continue
         g, _, _ = _cond(t, i, eta_i, e, indptr, rows, ones, wvals, par, fam, alpha)
         if with_obs:
-            o, _, _ = _obs(t, y, with_obs)
-            g += o
+            ob, _, _ = _obs(t + o, y, with_obs)
+            g += ob
         v = g + np.log(jac)
         vals[q] = v
         if v > top:
@@ -175,9 +176,27 @@ def _log_integral(
     return top + np.log(acc * _H * scale)
 
 
-@njit(cache=True, parallel=True)
 def integrated_loglik(
-    latent, e, y, indptr, rows, ones, wvals, par, alpha, fam, lgy, kind
+    latent, e, y, indptr, rows, ones, wvals, par, alpha, fam, lgy, kind, offset=None
+):
+    """``log p(y_i | θ, η_{-i})`` for every draw (rows) and observation (columns).
+
+    See :func:`_integrated_loglik`; ``offset`` (``(n,)``) is added to a count's
+    log mean outside the filter.
+    """
+    off = (
+        np.zeros(latent.shape[1])
+        if offset is None
+        else np.ascontiguousarray(offset, dtype=np.float64)
+    )
+    return _integrated_loglik(
+        latent, e, y, indptr, rows, ones, wvals, par, alpha, fam, lgy, kind, off
+    )
+
+
+@njit(cache=True, parallel=True)
+def _integrated_loglik(
+    latent, e, y, indptr, rows, ones, wvals, par, alpha, fam, lgy, kind, off
 ):
     """``log p(y_i | θ, η_{-i})`` for every draw (rows) and observation (columns).
 
@@ -198,12 +217,12 @@ def integrated_loglik(
             continue
         args = (i, latent[d, i], e[d], indptr, rows, ones, wvals, par[d], fam, alpha[d])
         if fam == NEGBIN:
-            z = _log_integral(*args, y[i], UNOBSERVED, 0)
-            out[d, i] = _log_integral(*args, y[i], kind[i], 0) - z - lgy[i]
+            z = _log_integral(*args, y[i], UNOBSERVED, 0, off[i])
+            out[d, i] = _log_integral(*args, y[i], kind[i], 0, off[i]) - z - lgy[i]
         else:
             side = 1 if y[i] > 0 else -1
-            own = _log_integral(*args, y[i], UNOBSERVED, side)
-            other = _log_integral(*args, y[i], UNOBSERVED, -side)
+            own = _log_integral(*args, y[i], UNOBSERVED, side, 0.0)
+            other = _log_integral(*args, y[i], UNOBSERVED, -side, 0.0)
             top = max(own, other)
             out[d, i] = own - top - np.log(np.exp(own - top) + np.exp(other - top))
     return out

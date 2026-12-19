@@ -414,6 +414,7 @@ class LatentMixin:
                     self._latent_family,
                     gammaln(y + 1.0),
                     np.full(y.size, POISSON, dtype=np.int8),
+                    getattr(self, "_offset", None),
                 )  # fmt: skip
             )
         return np.stack(out)

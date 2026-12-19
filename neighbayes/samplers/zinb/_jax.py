@@ -68,6 +68,7 @@ def _make_zinb_gibbs_step(
         """
         w_lam, w_rho = slice_widths
         y_jax, Z_jax, X_jax = data["y"], data["Z"], data["X"]
+        off = data["off"]  # the count's offset, outside the filter
         V0g, mu0g, V0b, mu0b = data["V0g"], data["mu0g"], data["V0b"], data["mu0b"]
         lam_lo, lam_hi = data["rho_lower_zero"], data["rho_upper_zero"]
         rho_lo, rho_hi = data["rho_lower"], data["rho_upper"]
@@ -129,7 +130,7 @@ def _make_zinb_gibbs_step(
         eta_sel = Ztilde @ gamma
 
         # ─────────────────── ZERO ALLOCATION (z draw) ────────────────────
-        eta_cnt = _solve_cnt(rho, X_jax @ beta)
+        eta_cnt = _solve_cnt(rho, X_jax @ beta) + off
         pi = jax.nn.sigmoid(eta_sel)
         mu_cnt = jnp.exp(jnp.clip(eta_cnt, -30.0, 30.0))
         p_nb0 = jnp.power(alpha / (mu_cnt + alpha), alpha)
@@ -165,6 +166,7 @@ def _make_zinb_gibbs_step(
                 dmax,
                 X_jax=X_jax,
                 solve_at=lambda v, rhs: _solve_cnt(v, rhs),
+                off=off,
             ),
             rho,
             rho_lo,
@@ -180,11 +182,11 @@ def _make_zinb_gibbs_step(
             lambda _: _solve_cnt(jnp.clip(rho_new, -0.995, 0.995), X_jax),
             operand=None,
         )
-        log_alpha = jnp.log(alpha)
+        log_alpha = jnp.log(alpha) - off
         working_cnt = 0.5 * (y_for - alpha) + omega_cnt * log_alpha
         beta = _conjugate_normal(Xtilde, omega_cnt, working_cnt, V0b, mu0b, kβ, k)
         rho = rho_new
-        eta_cnt = Xtilde @ beta
+        eta_cnt = Xtilde @ beta + off
 
         # α | y, η_cnt, z  — slice on log α, z-masked NB log-likelihood.
         from jax.scipy.special import gammaln as _gammaln
@@ -234,7 +236,7 @@ def _make_zinb_gibbs_step(
     return gibbs_step
 
 
-def _zinb_data(y, Z, X, sel_arrays, cnt_arrays, priors, krylov_dmax):
+def _zinb_data(y, Z, X, sel_arrays, cnt_arrays, priors, krylov_dmax, offset=None):
     """The ZINB step's ``data``: every data-dependent array and scalar."""
     import jax.numpy as jnp
 
@@ -268,6 +270,9 @@ def _zinb_data(y, Z, X, sel_arrays, cnt_arrays, priors, krylov_dmax):
         "krylov_dmax": jnp.float64(krylov_dmax),
         "sel": sel_arrays,
         "cnt": cnt_arrays,
+        "off": jnp.asarray(
+            np.zeros(X.shape[0]) if offset is None else offset, dtype=jnp.float64
+        ),
     }
 
 
@@ -290,6 +295,7 @@ def run_chains_jax_zinb(
     jax_seeds=None,
     progressbar=True,
     store_log_lik=True,
+    offset=None,
 ):
     """Run the reduced-form ZINB PG-Gibbs sampler (chains in parallel threads).
 
@@ -317,7 +323,7 @@ def run_chains_jax_zinb(
     p = Z.shape[1]
     lu_sel, sel_arrays = _sparse_solve_parts(_build_sparse_ctx(W_zero_sparse, n))
     lu_cnt, cnt_arrays = _sparse_solve_parts(_build_sparse_ctx(W_cnt_sparse, n))
-    data = _zinb_data(y, Z, X, sel_arrays, cnt_arrays, priors, krylov_dmax)
+    data = _zinb_data(y, Z, X, sel_arrays, cnt_arrays, priors, krylov_dmax, offset)
 
     from .._utils._sparsax_lu import set_sparsax_lu_cache_size
 

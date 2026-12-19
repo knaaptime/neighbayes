@@ -279,6 +279,24 @@ def _hetero_scale(X: np.ndarray, sigma: float) -> np.ndarray:
     return sigma * np.sqrt(1.0 + np.sum(X**2, axis=1))
 
 
+def resolve_offset(offset, nobs: int) -> np.ndarray:
+    """A count's offset as ``nobs`` floats, zeros when ``offset`` is ``None``.
+
+    The offset is added to the count's log mean outside any spatial filter
+    (log exposure, such as log population), as the count models take it.
+    """
+    if offset is None:
+        return np.zeros(nobs)
+    o = np.asarray(offset, dtype=np.float64).reshape(-1)
+    if o.size != nobs:
+        raise ValueError(f"offset has {o.size} values; the design has {nobs} units.")
+    if not np.all(np.isfinite(o)):
+        raise ValueError(
+            "offset must be finite (a log exposure, not an exposure of 0)."
+        )
+    return o
+
+
 def make_design_matrix(
     rng: np.random.Generator, n: int, k: int = 1, add_intercept: bool = True
 ) -> np.ndarray:

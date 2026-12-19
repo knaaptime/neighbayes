@@ -134,8 +134,11 @@ def run_chain(
     progress_manager: object | None = None,
     store_log_lik: bool = False,
     store_group_draws: bool = True,
+    offset: Optional[np.ndarray] = None,
 ) -> dict[str, np.ndarray]:
     """One chain of the NB count panel sampler.
+
+    ``offset`` (stacked like ``y``) is added to the log mean outside the filter.
 
     Parameters
     ----------
@@ -183,7 +186,8 @@ def run_chain(
     )
 
     rho = filt.init(rng)
-    theta, c = init_from_counts(y, X, fe, np.ones(y.size, bool), rng)
+    off = np.zeros(y.size) if offset is None else np.asarray(offset, dtype=np.float64)
+    theta, c = init_from_counts(y, X, fe, np.ones(y.size, bool), rng, offset=off)
     eq = MaterializedEquation(
         X, filt, mu0, prec0, fe, theta=theta, c=c, params=rho, rng=rng
     )
@@ -210,19 +214,23 @@ def run_chain(
     for it in range(tune + draws):
         tuning = it < tune
         # --- 1. ω and the Gaussian working response ---
-        omega = _sample_omega(y, alpha, eq.eta - np.log(alpha), rng=rng)
-        z = 0.5 * (y - alpha) / omega + np.log(alpha)
+        # The PG tilt is on the log mean, eta + offset; the equation's working
+        # response is that less the offset.
+        omega = _sample_omega(y, alpha, eq.eta + off - np.log(alpha), rng=rng)
+        z = 0.5 * (y - alpha) / omega + np.log(alpha) - off
 
         # --- 2–3. each ρ, then (θ, c̃) and the effects' sd ---
         eq.update(None, z, omega, rng, tuning)
         # Non-centred again on the exact NB likelihood (no PG layer).
-        eq.exact_sd_move(lambda e: nb_eta_loglik(y, e, alpha), rng)
+        eq.exact_sd_move(lambda e: nb_eta_loglik(y, e + off, alpha), rng)
 
         # --- 4. dispersion (held when alpha_fixed) ---
-        st = _AlphaState(eta=eq.eta, beta=eq.theta, rho=0.0, alpha=alpha, omega=omega)
+        st = _AlphaState(
+            eta=eq.eta + off, beta=eq.theta, rho=0.0, alpha=alpha, omega=omega
+        )
         alpha = _sample_alpha(st, y, alpha_priors, rng=rng)
         if it == max(tune, 1) - 1:
-            out["pg_information_ratio"] = pg_information_ratio(y, eq.eta, alpha)
+            out["pg_information_ratio"] = pg_information_ratio(y, eq.eta + off, alpha)
 
         if not tuning and (it - tune) % thin == 0:
             j = (it - tune) // thin
@@ -237,7 +245,7 @@ def run_chain(
                 if gstore is not None:
                     gstore.add(j, eq.effects())
                 if store_log_lik:
-                    out["log_lik"][j] = _nb_loglik_pointwise(y, eq.eta, alpha)
+                    out["log_lik"][j] = _nb_loglik_pointwise(y, eq.eta + off, alpha)
         if progress_manager is not None:
             progress_manager.update(chain_id, it, tuning=tuning)
 

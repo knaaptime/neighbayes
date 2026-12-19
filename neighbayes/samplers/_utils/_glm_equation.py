@@ -67,9 +67,10 @@ def slice_filter_params(filt, params, density, widths, rng, tuning):
         params[name] = float(new)
 
 
-def init_from_counts(y, X, fe, rows: np.ndarray, rng, jitter: float = 0.1):
-    """Least-squares start on ``log(y + ½)`` over ``rows``; group effects from the residual."""
-    target = np.log(np.asarray(y, dtype=np.float64) + 0.5)
+def init_from_counts(y, X, fe, rows: np.ndarray, rng, jitter: float = 0.1, offset=0.0):
+    """Least-squares start on ``log(y + ½) − offset`` over ``rows``; group effects
+    from the residual."""
+    target = np.log(np.asarray(y, dtype=np.float64) + 0.5) - offset
     D = X if fe.D_tau is None else np.hstack([X, fe.D_tau])
     theta = (
         np.linalg.lstsq(D[rows], target[rows], rcond=None)[0]

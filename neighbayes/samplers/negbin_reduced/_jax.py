@@ -257,8 +257,10 @@ def _rho_log_density_marginal_jax(
     krylov_dmax,
     X_jax=None,
     solve_at=None,
+    off=0.0,
 ):
-    """β-marginalized log-density of ρ for the reduced form.
+    """β-marginalized log-density of ρ for the reduced form.  ``off`` is the
+    offset, added to the log mean outside the filter.
 
     Evaluates U(ρ) via the Krylov basis when |Δρ| ≤ dmax,
     otherwise falls back to a direct sparse sparsax solve (``solve_at``).
@@ -333,8 +335,8 @@ def _rho_log_density_marginal_jax(
     )
     V0_inv_rp, mu0_rp = reparam_prior_jax(V0_inv, mu0, intercept_col, scale, reparam)
 
-    # Working quantities
-    log_alpha = jnp.log(alpha)
+    # Working quantities; psi = eta + off - log(alpha)
+    log_alpha = jnp.log(alpha) - off
     kappa = 0.5 * (y_jax - alpha)
     s = kappa / omega + log_alpha
     r = s - U_rp @ mu0_rp
@@ -392,6 +394,7 @@ def _slice_sample_rho_jax(
     X_jax=None,
     solve_at=None,
     return_steps=False,
+    off=0.0,
 ):
     """1-D slice sampler for ρ using jax.lax.while_loop.
 
@@ -441,6 +444,7 @@ def _slice_sample_rho_jax(
             krylov_dmax,
             X_jax=X_jax,
             solve_at=solve_at,
+            off=off,
         )
 
     log_y0 = log_density(rho_current)
@@ -613,7 +617,7 @@ def _make_reduced_gibbs_step(
         beta = state["beta"]
         rho = state["rho"]
         alpha = state["alpha"]
-        y_jax, X_jax = data["y"], data["X"]
+        y_jax, X_jax, off = data["y"], data["X"], data["off"]
         V0_inv, mu0 = data["V0_inv"], data["mu0"]
         rho_lower_jax, rho_upper_jax = data["rho_lower"], data["rho_upper"]
         alpha_sigma_jax, alpha_nu_jax = data["alpha_sigma"], data["alpha_nu"]
@@ -665,7 +669,7 @@ def _make_reduced_gibbs_step(
         # ── Block 0: ω ~ PG(y + α, η) ──
         key, key_pg = jax.random.split(key)
         h = jnp.maximum(y_jax + alpha, 1e-3)
-        z = jnp.clip(eta - jnp.log(alpha), -20.0, 20.0)
+        z = jnp.clip(eta + off - jnp.log(alpha), -20.0, 20.0)
         omega = _draw_pg(h, z, key_pg)
 
         # ── Block 1: ρ — slice sampling with Krylov basis ──
@@ -693,6 +697,7 @@ def _make_reduced_gibbs_step(
             X_jax=X_jax,
             solve_at=lambda rho_val, rhs: _solve(rho_val, rhs),
             return_steps=True,
+            off=off,
         )
 
         # ── Block 2: β | ρ, ω, α, y — conjugate normal ──
@@ -722,7 +727,7 @@ def _make_reduced_gibbs_step(
         )
 
         kappa = 0.5 * (y_jax - alpha)
-        log_alpha_val = jnp.log(alpha)
+        log_alpha_val = jnp.log(alpha) - off
 
         Xt_omega = Xtilde_rp * omega[:, None]
         Sigma_beta_inv = Xt_omega.T @ Xtilde_rp
@@ -746,7 +751,8 @@ def _make_reduced_gibbs_step(
         )
 
         # ── Block 3: α | y, η — JAX slice sampling ──
-        eta_new = Xtilde @ beta_new
+        # The count's log mean, offset included.
+        eta_new = Xtilde @ beta_new + off
         if not alpha_fixed:
             alpha_new = _sample_alpha_jax_reduced(
                 eta_new, y_jax, alpha, alpha_sigma_jax, alpha_nu_jax, key_alpha
@@ -772,7 +778,7 @@ def _make_reduced_gibbs_step(
     return gibbs_step
 
 
-def _reduced_data(y, X, sparse_arrays, priors, krylov_dmax):
+def _reduced_data(y, X, sparse_arrays, priors, krylov_dmax, offset=None):
     """The reduced-form step's ``data``: every data-dependent array and scalar."""
     import jax.numpy as jnp
 
@@ -793,6 +799,9 @@ def _reduced_data(y, X, sparse_arrays, priors, krylov_dmax):
         "alpha_fixed": jnp.float64(alpha_fixed if alpha_fixed is not None else 1.0),
         "krylov_dmax": jnp.float64(krylov_dmax),
         "sparse": sparse_arrays,
+        "off": jnp.asarray(
+            np.zeros(X.shape[0]) if offset is None else offset, dtype=jnp.float64
+        ),
     }
 
 
@@ -941,8 +950,10 @@ def run_chains_jax_reduced(
     slice_width: float = 0.2,
     krylov_reuse: bool = True,
     store_log_lik=True,
+    offset=None,
 ) -> list[dict]:
-    """Run multiple reduced-form SAR-NB Gibbs chains using JAX.
+    """Run multiple reduced-form SAR-NB Gibbs chains using JAX.  ``offset``
+    is added to the log mean outside the filter.
 
     Chains run in parallel, one thread per chain, each an ordinary ``jax.jit``
     program (see :func:`..._utils._jax_utils.run_chains_chunked`).  PG draws
@@ -984,7 +995,7 @@ def run_chains_jax_reduced(
 
     sparse_ctx = _build_sparse_ctx(W_sparse, n)
     lu_solve, sparse_arrays = _sparse_solve_parts(sparse_ctx)
-    data = _reduced_data(y, X, sparse_arrays, priors, krylov_dmax)
+    data = _reduced_data(y, X, sparse_arrays, priors, krylov_dmax, offset)
 
     # sparsax's LU factor cache must hold at least one factor per chain (each
     # chain has its own ρ) for the Krylov basis to reuse the factorization

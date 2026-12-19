@@ -146,7 +146,7 @@ class _CountPanel(CountPanelFEMixin):
                 b = self._logdet_bounds
                 rho = pm.Uniform("rho", lower=b.rho_min, upper=b.rho_max)
                 eta = SparseSARSolveOp(self._W_sparse_NT)(rho, eta)
-            eta = eta + outer
+            eta = self._with_offset(eta + outer)
             alpha = nb_alpha_rv(
                 nb_alpha_fixed(self.priors),
                 float(self.priors.get("alpha_nu", 3.0)),
@@ -213,6 +213,7 @@ class _CountPanel(CountPanelFEMixin):
                 eta = sol.transpose(0, 2, 1).reshape(idx.size, -1)
             if outer is not None:
                 eta = eta + outer[idx]
+            eta = self._with_offset(eta)
             for i, g in enumerate(idx):
                 out[g] = self._count_draw(rng, eta[i], float(alpha[g]))
         return out
@@ -232,7 +233,7 @@ class _CountPanel(CountPanelFEMixin):
         eta = self._eta_reduced(rho, self._posterior_mean("beta"), inner)
         if self._fe_periods:
             eta = eta + self._D_tau @ self._posterior_mean("time_effect")
-        return np.exp(eta)
+        return np.exp(self._with_offset(eta))
 
     def _compute_impacts_posterior_panel(
         self,

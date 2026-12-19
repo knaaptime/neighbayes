@@ -431,6 +431,7 @@ class CountPanelFEMixin:
                 progress_manager=progress_manager,
                 store_log_lik=log_likelihood,
                 store_group_draws=keep_groups,
+                offset=getattr(self, "_offset", None),
             )
 
         seeds = (

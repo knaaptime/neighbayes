@@ -109,7 +109,7 @@ class NegBin(CountDesigns, _CountPanel, SpatialModel):
         with pm.Model(coords=self._model_coords()) as model:
             beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             alpha = nb_alpha_rv(nb_alpha_fixed(self.priors), alpha_nu, alpha_sigma)
-            mu = pt.exp(pt.dot(X, beta))
+            mu = pt.exp(self._with_offset(pt.dot(X, beta)))
             pm.NegativeBinomial("obs", mu=mu, alpha=alpha, observed=self._y_int)
         return model
 
@@ -129,4 +129,4 @@ class NegBin(CountDesigns, _CountPanel, SpatialModel):
     def _fitted_mean_from_posterior_static(self) -> np.ndarray:
         """Posterior-mean response mean ``exp(X @ E[beta])``."""
         beta = self._posterior_mean("beta")
-        return np.exp(self._X @ beta)
+        return np.exp(self._with_offset(self._X @ beta))

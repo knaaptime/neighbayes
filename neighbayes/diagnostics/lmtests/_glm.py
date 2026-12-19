@@ -231,12 +231,14 @@ def _pg_mean_weight(psi: np.ndarray, b: np.ndarray | float) -> np.ndarray:
 
 
 def _glm_eta_draws(model, beta_draws: np.ndarray) -> np.ndarray:
-    """Linear predictor draws ``eta = X @ beta``.
+    """Linear predictor draws ``eta = X @ beta``, plus a count model's offset.
 
     Shape: ``(draws, n)``.
     """
     X = model._X
-    return beta_draws @ X.T
+    eta = beta_draws @ X.T
+    off = getattr(model, "_offset", None)
+    return eta if off is None else eta + off
 
 
 def _logit_working_response(

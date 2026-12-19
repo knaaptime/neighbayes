@@ -220,6 +220,7 @@ class SARHurdleNegBin(
                 chain_id=chain_id,
                 progress_manager=progress_manager,
                 store_log_lik=log_likelihood,
+                offset=self._offset,
             )
 
         seeds = (
@@ -286,8 +287,10 @@ class SARHurdleNegBin(
             eta_b = SparseSARSolveOp(self._W_zero_sparse)(
                 lam, pt.dot(pt.as_tensor_variable(self._Z), gamma)
             )
-            eta_c = SparseSARSolveOp(self._W_sparse)(
-                rho, pt.dot(pt.as_tensor_variable(self._X), beta)
+            eta_c = self._with_offset(
+                SparseSARSolveOp(self._W_sparse)(
+                    rho, pt.dot(pt.as_tensor_variable(self._X), beta)
+                )
             )
             pm.HurdleNegativeBinomial(
                 "obs",
@@ -310,4 +313,4 @@ class SARHurdleNegBin(
         eta_c = sp.linalg.splu((eye - rho * self._W_sparse).tocsc()).solve(
             self._X @ self._flat_draw("beta")[g]
         )
-        return eta_b, eta_c
+        return eta_b, self._with_offset(eta_c)

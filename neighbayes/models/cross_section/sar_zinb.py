@@ -251,11 +251,12 @@ class SARZINB(
         # reuses the (I - ρW) pattern across the grid.
         pos_mask = y > 0
         n_pos = int(np.sum(pos_mask))
+        _off = np.zeros(n) if self._offset is None else self._offset
         if n_pos > k:
-            _log_y = np.log(y[pos_mask] + 0.5)
+            _log_y = np.log(y[pos_mask] + 0.5) - _off[pos_mask]
         else:
             # Too few positive obs — use all with log(y+0.5)
-            _log_y = np.log(y + 0.5)
+            _log_y = np.log(y + 0.5) - _off
             pos_mask = np.ones(n, dtype=bool)
             n_pos = n
         # The filter mixes every row, zeros included, so the grid filters all
@@ -446,6 +447,7 @@ class SARZINB(
                 jax_seeds=chain_seeds,
                 progressbar=progressbar,
                 store_log_lik=log_likelihood,
+                offset=self._offset,
             )
 
             stacked = {
@@ -578,6 +580,7 @@ class SARZINB(
                 chain_id=progress_chain_id,
                 progress_manager=progress_manager,
                 store_log_lik=log_likelihood,
+                offset=self._offset,
             )
 
         chain_results = run_chains(
@@ -652,8 +655,10 @@ class SARZINB(
             eta_sel = SparseSARSolveOp(self._W_zero_sparse)(
                 lam, pt.dot(pt.as_tensor_variable(self._Z), gamma)
             )
-            eta_cnt = SparseSARSolveOp(self._W_sparse)(
-                rho, pt.dot(pt.as_tensor_variable(self._X), beta)
+            eta_cnt = self._with_offset(
+                SparseSARSolveOp(self._W_sparse)(
+                    rho, pt.dot(pt.as_tensor_variable(self._X), beta)
+                )
             )
             pm.ZeroInflatedNegativeBinomial(
                 "obs",
@@ -681,4 +686,4 @@ class SARZINB(
         eta_cnt = sp.linalg.splu((eye - rho * self._W_sparse).tocsc()).solve(
             self._X @ beta
         )
-        return eta_sel, eta_cnt
+        return eta_sel, self._with_offset(eta_cnt)

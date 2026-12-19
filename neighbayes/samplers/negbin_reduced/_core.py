@@ -825,6 +825,7 @@ def _sample_beta(
     rng: np.random.Generator,
     rho: float = 0.0,
     intercept_col: int = 0,
+    offset: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     r"""Block 2: conjugate Gaussian draw for :math:`\beta`.
 
@@ -876,7 +877,8 @@ def _sample_beta(
     """
     k = Xtilde.shape[1]
     kappa = 0.5 * (y - alpha)
-    log_alpha = np.log(alpha)
+    # psi = eta + offset - log(alpha): the offset shifts log(alpha) unit by unit.
+    log_alpha = np.log(alpha) - (0.0 if offset is None else offset)
 
     # Prior precision (k×k) and mean
     V0_inv, mu0, _ = _prior_precision_and_mean(priors, k)
@@ -981,6 +983,7 @@ def _rho_log_density_marginal(
     krylov_dmax: float = _KRYLOV_DMAX_DEFAULT,
     cholmod_solver: Optional[_CholmodNormalEqSolver] = None,
     intercept_col: int = 0,
+    offset: Optional[np.ndarray] = None,
 ) -> float:
     r"""β-marginalized conditional log-density for the ρ slice.
 
@@ -1031,7 +1034,7 @@ def _rho_log_density_marginal(
         V0_inv_rp, mu0_rp = V0_inv, mu0
 
     # --- Working response and residual ---
-    log_alpha = np.log(alpha)
+    log_alpha = np.log(alpha) - (0.0 if offset is None else offset)
     kappa = 0.5 * (y - alpha)
     s = kappa / omega + log_alpha
     r = s - U @ mu0_rp
@@ -1086,6 +1089,7 @@ def _sample_rho(
     basis: Optional[ReducedKrylovBasis] = None,
     cholmod_solver: Optional[_CholmodNormalEqSolver] = None,
     intercept_col: int = 0,
+    offset: Optional[np.ndarray] = None,
 ) -> tuple[float, float]:
     """Block 3: 1-D adaptive slice on :math:`\\rho` with β marginalized.
 
@@ -1116,6 +1120,7 @@ def _sample_rho(
             krylov_dmax=cache.krylov_dmax,
             cholmod_solver=cholmod_solver,
             intercept_col=intercept_col,
+            offset=offset,
         )
 
     if cache.rho_adaptive_width and cache.rho_slice_width_state is not None:
@@ -1163,6 +1168,7 @@ def run_chain(
     chain_id: int = 0,
     progress_manager: object | None = None,
     store_log_lik: bool = True,
+    offset: np.ndarray | None = None,
 ) -> dict[str, np.ndarray]:
     """Run one chain of the reduced-form SAR-NB PG-Gibbs sampler.
 
@@ -1191,6 +1197,8 @@ def run_chain(
         Index used by ``progress_manager``.
     progress_manager : object, optional
         ``run_chains``-style progress callback.
+    offset : ndarray, shape (n,), optional
+        Added to the log mean outside the filter: ``log mu = offset + eta``.
 
     Returns
     -------
@@ -1206,6 +1214,7 @@ def run_chain(
     n, k = X.shape
     total_iters = tune + draws
     n_keep = draws // thin if thin > 0 else draws
+    off = np.zeros(n) if offset is None else np.asarray(offset, dtype=np.float64)
 
     rho_samples = np.empty(n_keep, dtype=np.float64)
     beta_samples = np.empty((n_keep, k), dtype=np.float64)
@@ -1326,7 +1335,7 @@ def run_chain(
             eta = solver.solve(X @ state.beta)
             basis = None
 
-        psi = eta - np.log(state.alpha)
+        psi = eta + off - np.log(state.alpha)
 
         # --- Block 1+2: (ω, ρ, β) cycles ---
         # At high ρ with large β₀, the ρ conditional is extremely
@@ -1360,6 +1369,7 @@ def run_chain(
                 basis=basis,
                 cholmod_solver=cholmod_solver,
                 intercept_col=intercept_col,
+                offset=off,
             )
 
             # --- β | ρ, ω, α, y ---
@@ -1399,6 +1409,7 @@ def run_chain(
                 rng=rng,
                 rho=state.rho,
                 intercept_col=intercept_col,
+                offset=off,
             )
 
             # η = X̃@β — cheap matvec, no solve needed.
@@ -1408,7 +1419,7 @@ def run_chain(
             # this is the last cycle).  Placed after β so that
             # the next ω uses the correct η.
             if _cycle < _n_cycles - 1:
-                psi = eta - np.log(state.alpha)
+                psi = eta + off - np.log(state.alpha)
                 state.omega = _sample_omega(y, state.alpha, psi, rng=rng)
 
         # --- Block 3 is done: β was drawn in the last cycle ---
@@ -1416,7 +1427,7 @@ def run_chain(
 
         # --- Block 4: α | y, η_new ---
         alpha_state = _StructuralState(
-            eta=eta,
+            eta=eta + off,
             beta=state.beta,
             rho=state.rho,
             alpha=state.alpha,
@@ -1424,7 +1435,7 @@ def run_chain(
         )
         state.alpha = _sample_alpha(alpha_state, y, priors, rng=rng)
         if i == max(tune, 1) - 1:
-            info_ratio = pg_information_ratio(y, eta, state.alpha)
+            info_ratio = pg_information_ratio(y, eta + off, state.alpha)
 
         # --- Store post-warmup draw ---
         if i >= tune and (i - tune) % thin == 0:
@@ -1434,7 +1445,9 @@ def run_chain(
                 beta_samples[idx] = state.beta
                 alpha_samples[idx] = state.alpha
                 if store_log_lik:
-                    log_lik_samples[idx] = _nb_loglik_pointwise(y, eta, state.alpha)
+                    log_lik_samples[idx] = _nb_loglik_pointwise(
+                        y, eta + off, state.alpha
+                    )
 
         if progress_manager is not None:
             progress_manager.update(chain_id, i, tuning=i < tune)

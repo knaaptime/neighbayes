@@ -154,6 +154,7 @@ class _HurdlePanel(CountPanelFEMixin):
                 progress_manager=progress_manager,
                 store_log_lik=log_likelihood,
                 store_group_draws=keep_groups,
+                offset=self._offset,
             )
 
         seeds = (
@@ -209,7 +210,7 @@ class _HurdlePanel(CountPanelFEMixin):
                     sp.kron(sp.eye(self._T, format="csr"), self._W_zero_sparse)
                 )
                 eta_b = SparseSARSolveOp(W_zero_NT)(lam, eta_b)
-            eta_c = eta_c + outer_c
+            eta_c = self._with_offset(eta_c + outer_c)
             eta_b = eta_b + outer_b
             alpha = nb_alpha_rv(a_fixed, a_nu, a_sigma)
             pm.HurdleNegativeBinomial(
@@ -242,7 +243,7 @@ class _HurdlePanel(CountPanelFEMixin):
             eta_c = self._solve_periods(
                 self._W_sparse, float(self._flat_draw("rho")[g]), eta_c
             )
-        return eta_b + outer_b, eta_c + outer_c
+        return eta_b + outer_b, self._with_offset(eta_c + outer_c)
 
 
 class HurdleNegBin(

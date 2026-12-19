@@ -218,7 +218,7 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
 
             _sar_solve_op = SparseSARSolveOp(self._W_sparse)
             Xbeta = pt.dot(self._X, beta)
-            eta = _sar_solve_op(rho, Xbeta)
+            eta = self._with_offset(_sar_solve_op(rho, Xbeta))
             mu = pm.Deterministic("mu", pt.exp(eta))
             pm.NegativeBinomial("obs", mu=mu, alpha=alpha, observed=self._y_int)
 
@@ -343,7 +343,9 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
             chain_seeds = [int(s) for s in rng.integers(0, 2**31, size=chains)]
 
             # Smart initialization (same as NumPy path)
-            _log_y = np.log(self._y + 0.5)
+            _log_y = np.log(self._y + 0.5) - (
+                0.0 if self._offset is None else self._offset
+            )
             from ...samplers._utils._sparsax_utils import (
                 CachedSparseSolver,
                 profile_loglik_rho_grid,
@@ -414,6 +416,7 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
                 slice_width=slice_width,
                 krylov_reuse=krylov_reuse,
                 store_log_lik=log_likelihood,
+                offset=self._offset,
             )
 
             # Stack chains
@@ -499,7 +502,7 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         #      X̃ = (I − ρW)⁻¹ X and OLS β̂ = (X̃ᵀX̃)⁻¹ X̃ᵀ log(y)
         #   2. Pick the (ρ, β) that maximizes the Gaussian log-lik
         #   3. Estimate α from method-of-moments on Pearson residuals
-        _log_y = np.log(self._y + 0.5)
+        _log_y = np.log(self._y + 0.5) - (0.0 if self._offset is None else self._offset)
         from ...samplers._utils._sparsax_utils import (
             CachedSparseSolver,
             profile_loglik_rho_grid,
@@ -581,6 +584,7 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
                 chain_id=chain_id_kw if chain_id_kw is not None else chain_id,
                 progress_manager=progress_manager,
                 store_log_lik=log_likelihood,
+                offset=self._offset,
             )
 
         chain_samples = run_chains(
@@ -649,7 +653,7 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         n = self._X.shape[0]
         A = sp.eye(n, format="csr", dtype=np.float64) - rho * self._W_sparse
         eta = sp.linalg.spsolve(A, self._X @ beta)
-        return np.exp(eta)
+        return np.exp(self._with_offset(eta))
 
     # ------------------------------------------------------------------
     # Impacts (log-mean and count scales)
@@ -721,7 +725,7 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         direct = np.empty((rho.size, len(ni)), dtype=np.float64)
         total = np.empty((rho.size, len(ni)), dtype=np.float64)
         for g in range(rho.size):
-            eta = L[g] @ (SX @ beta[g])
+            eta = self._with_offset(L[g] @ (SX @ beta[g]))
             mu = np.exp(np.clip(eta, -50.0, 50.0))
             direct[g] = np.mean(mu * (L[g] @ diag)) * beta[g, ni]
             total[g] = np.mean(mu * (L[g] @ rows)) * beta[g, ni]

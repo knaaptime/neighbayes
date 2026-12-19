@@ -164,6 +164,7 @@ class _ZINBPanel(CountPanelFEMixin):
                 progress_manager=progress_manager,
                 store_log_lik=log_likelihood,
                 store_group_draws=keep_groups,
+                offset=self._offset,
             )
 
         seeds = (
@@ -214,7 +215,7 @@ class _ZINBPanel(CountPanelFEMixin):
                     sp.kron(sp.eye(self._T, format="csr"), self._W_zero_sparse)
                 )
                 eta_sel = SparseSARSolveOp(W_zero_NT)(lam, eta_sel)
-            eta_cnt = eta_cnt + outer
+            eta_cnt = self._with_offset(eta_cnt + outer)
             alpha = nb_alpha_rv(
                 nb_alpha_fixed(self.priors),
                 float(self.priors.get("alpha_nu", 3.0)),
@@ -260,7 +261,7 @@ class _ZINBPanel(CountPanelFEMixin):
             )
         if self._fe_periods:
             eta_cnt = eta_cnt + self._D_tau @ self._flat_draw("time_effect")[g]
-        return eta_sel, eta_cnt
+        return eta_sel, self._with_offset(eta_cnt)
 
 
 def _run_zinb_panel(

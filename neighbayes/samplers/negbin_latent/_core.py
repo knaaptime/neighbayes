@@ -188,10 +188,11 @@ def _obs_loglik(y: np.ndarray, eta: np.ndarray, kind: np.ndarray) -> float:
 
 
 @numba.njit(cache=True)
-def _eta_logf(t, i, d0, y_i, kind_i, alpha, eps, indptr, rows, aval):
-    """Log density of ``eta_i = t`` given the rest, up to a constant."""
+def _eta_logf(t, i, d0, y_i, kind_i, alpha, eps, indptr, rows, aval, o_i):
+    """Log density of ``eta_i = t`` given the rest, up to a constant; the count's
+    log mean is ``t + o_i``, ``o_i`` the offset."""
     d = t - d0
-    acc = _obs_logf(t, y_i, kind_i)
+    acc = _obs_logf(t + o_i, y_i, kind_i)
     for p in range(indptr[i], indptr[i + 1]):
         e = eps[rows[p]] + aval[p] * d
         acc += alpha * (e - np.exp(e))
@@ -199,7 +200,7 @@ def _eta_logf(t, i, d0, y_i, kind_i, alpha, eps, indptr, rows, aval):
 
 
 @numba.njit(cache=True)
-def _eta_sweep(eta, eps, y, kind, alpha, indptr, rows, aval, rng):
+def _eta_sweep(eta, eps, y, kind, alpha, indptr, rows, aval, off, rng):
     """One Gibbs pass over the log-means, updating ``eps`` alongside.
 
     The slice width of ``eta_i`` is a multiple of its conditional sd at
@@ -207,12 +208,12 @@ def _eta_sweep(eta, eps, y, kind, alpha, indptr, rows, aval, rng):
     """
     for i in range(eta.size):
         x0 = eta[i]
-        y_i, k_i = y[i], kind[i]
+        y_i, k_i, o_i = y[i], kind[i], off[i]
         info = y_i if k_i != UNOBSERVED else 0.0
         for p in range(indptr[i], indptr[i + 1]):
             info += alpha * aval[p] * aval[p]
         w = 2.5 / np.sqrt(info)
-        z = _eta_logf(x0, i, x0, y_i, k_i, alpha, eps, indptr, rows, aval)
+        z = _eta_logf(x0, i, x0, y_i, k_i, alpha, eps, indptr, rows, aval, o_i)
         z -= rng.standard_exponential()
         left = x0 - w * rng.random()
         right = left + w
@@ -220,20 +221,22 @@ def _eta_sweep(eta, eps, y, kind, alpha, indptr, rows, aval, rng):
         k = _ETA_MAX_STEPS - 1 - j
         while (
             j > 0
-            and _eta_logf(left, i, x0, y_i, k_i, alpha, eps, indptr, rows, aval) > z
+            and _eta_logf(left, i, x0, y_i, k_i, alpha, eps, indptr, rows, aval, o_i)
+            > z
         ):
             left -= w
             j -= 1
         while (
             k > 0
-            and _eta_logf(right, i, x0, y_i, k_i, alpha, eps, indptr, rows, aval) > z
+            and _eta_logf(right, i, x0, y_i, k_i, alpha, eps, indptr, rows, aval, o_i)
+            > z
         ):
             right += w
             k -= 1
         x1 = x0
         for _ in range(_ETA_MAX_SHRINKS):
             x = left + rng.random() * (right - left)
-            if _eta_logf(x, i, x0, y_i, k_i, alpha, eps, indptr, rows, aval) > z:
+            if _eta_logf(x, i, x0, y_i, k_i, alpha, eps, indptr, rows, aval, o_i) > z:
                 x1 = x
                 break
             if x < x0:
@@ -492,7 +495,7 @@ def _alpha_step(alpha, e, priors, rng):
     return float(np.exp(la))
 
 
-def _alpha_interweave(alpha, eta, eps, sxb, s1, y, kind, priors, rng):
+def _alpha_interweave(alpha, eta, eps, sxb, s1, y, kind, priors, rng, off=0.0):
     """``alpha`` with ``z = (eps - m_alpha) / s_alpha`` held; returns ``(alpha, eta)``.
 
     With ``eps' = m' + b (eps - m)``, ``b = s'/s``, the log-means move to
@@ -514,7 +517,7 @@ def _alpha_interweave(alpha, eta, eps, sxb, s1, y, kind, priors, rng):
         e, et, ss = move(la)
         s = float(np.sum(e - np.exp(e)))
         return (
-            _obs_loglik(y, et, kind)
+            _obs_loglik(y, et + off, kind)
             + _alpha_log_density(n, s, la, priors)
             + n * np.log(ss)
         )
@@ -525,9 +528,12 @@ def _alpha_interweave(alpha, eta, eps, sxb, s1, y, kind, priors, rng):
     return float(np.exp(la)), move(la)[1]
 
 
-def initial_state(y: np.ndarray, X: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
-    """``eta = log(y + 1/2)``, ``beta`` its least-squares fit, ``alpha`` from the rest."""
-    eta = np.log(y + 0.5)
+def initial_state(
+    y: np.ndarray, X: np.ndarray, offset=0.0
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """``eta = log(y + 1/2) - offset``, ``beta`` its least-squares fit, ``alpha``
+    from the rest."""
+    eta = np.log(y + 0.5) - offset
     beta = np.linalg.lstsq(X, eta, rcond=None)[0]
     var = float(np.var(eta - X @ beta))
     return eta, beta, float(np.clip(1.0 / max(var, 1e-2), 0.2, 50.0))
@@ -610,6 +616,7 @@ class LatentNegBinChain:
         kind: Optional[np.ndarray] = None,
         level_shift: float = 0.0,
         zero_logdet: Optional[Callable[[float], float]] = None,
+        offset: Optional[np.ndarray] = None,
     ):
         nT, k = X.shape
         n = nT // T
@@ -629,6 +636,12 @@ class LatentNegBinChain:
             if kind is None
             else np.asarray(kind, dtype=np.int8).reshape(T, n)
         )
+        # The offset adds to the count's log mean outside the filter.
+        self.off = (
+            np.zeros((T, n))
+            if offset is None
+            else np.asarray(offset, dtype=np.float64).reshape(T, n)
+        )
         self.X = X
         W = sp.csr_matrix(W, dtype=np.float64)
         W.sort_indices()
@@ -644,7 +657,9 @@ class LatentNegBinChain:
         self.width = SliceWidthState(w=slice_width)
 
         self.par = 0.0
-        eta, self.beta, self.alpha = initial_state(self.y.reshape(-1), X)
+        eta, self.beta, self.alpha = initial_state(
+            self.y.reshape(-1), X, self.off.reshape(-1)
+        )
         self.eta = eta.reshape(T, n)
         if self.fixed is not None:
             self.alpha = float(self.fixed)
@@ -739,7 +754,11 @@ class LatentNegBinChain:
             disturbances = alpha * stat
         r = beta - self.b0
         value = (
-            _obs_loglik(self.y.reshape(-1)[Z], eta[Z], self.kind.reshape(-1)[Z])
+            _obs_loglik(
+                self.y.reshape(-1)[Z],
+                eta[Z] + self.off.reshape(-1)[Z],
+                self.kind.reshape(-1)[Z],
+            )
             + self.T * self.logdet_fn(par)
             - self.level_shift * np.log1p(-par)
             - self.zero_logdet(par)
@@ -807,6 +826,7 @@ class LatentNegBinChain:
         """One Gibbs sweep."""
         T, n, X, W, rng, sar = self.T, self.n, self.X, self.W, self.rng, self.sar
         y, kind, priors, fx = self.y, self.kind, self.priors, self.fx
+        off = self.off
         b0, B0inv, lo, hi = self.b0, self.B0inv, self.lo, self.hi
         indptr, rows, ones, wvals = self.cols
         par, eta, beta, alpha = self.par, self.eta, self.beta, self.alpha
@@ -824,7 +844,9 @@ class LatentNegBinChain:
             eps = r - par * lag(r)
         aval = ones - par * wvals
         for t in range(T):
-            _eta_sweep(eta[t], eps[t], y[t], kind[t], alpha, indptr, rows, aval, rng)
+            _eta_sweep(
+                eta[t], eps[t], y[t], kind[t], alpha, indptr, rows, aval, off[t], rng
+            )
 
         # 2. The spatial parameter, given eta.
         Weta = lag(eta)
@@ -919,6 +941,7 @@ class LatentNegBinChain:
                 kind.reshape(-1),
                 priors,
                 rng,
+                off.reshape(-1),
             )
             eta = eta_v.reshape(T, n)
         self.alpha = alpha
@@ -936,8 +959,8 @@ class LatentNegBinChain:
         if lo < prop < hi:
             new = _solve_periods(W, prop, xi, cur)
             yv, kv = y.reshape(-1), kind.reshape(-1)
-            log_ratio = _obs_loglik(yv, (base_eta + new).reshape(-1), kv) - (
-                _obs_loglik(yv, (base_eta + cur).reshape(-1), kv)
+            log_ratio = _obs_loglik(yv, (base_eta + new + off).reshape(-1), kv) - (
+                _obs_loglik(yv, (base_eta + cur + off).reshape(-1), kv)
             )
             if self.level_shift:
                 log_ratio += self.level_shift * (np.log1p(-par) - np.log1p(-prop))

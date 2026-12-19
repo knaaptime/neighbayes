@@ -14,6 +14,7 @@ from .utils import (
     ensure_rng,
     make_design_matrix,
     make_output_geodataframe,
+    resolve_offset,
     resolve_weights,
     spatial_filter_factor,
 )
@@ -252,6 +253,7 @@ def simulate_sar_negbin(
     create_gdf: bool = False,
     geometry_type: str = "polygon",
     latent: bool = True,
+    offset: np.ndarray | None = None,
 ) -> dict:
     r"""Simulate data from the reduced-form SAR-NB2 that :class:`SARNegBin` fits.
 
@@ -298,6 +300,10 @@ def simulate_sar_negbin(
         NB2 dispersion parameter. Must be strictly positive.
     err_hetero : bool, default False
         Scale the latent SAR's disturbances by the norm of each row of ``X``.
+    offset : ndarray, optional
+        Added to the log mean outside the filter, ``mu = exp(offset + eta)``:
+        log exposure, such as log population.  Returned as ``offset``, to pass
+        to the model; ``eta_true`` stays the linear predictor without it.
         The reduced form has no disturbance, so it ignores the flag with a
         warning.
     rng : numpy.random.Generator, optional
@@ -326,7 +332,7 @@ def simulate_sar_negbin(
     if latent:
         return _simulate_latent_negbin(
             "sar", n_side, W, gdf, rho, beta, None, alpha, err_hetero, rng, seed,
-            contiguity, create_gdf, geometry_type,
+            contiguity, create_gdf, geometry_type, offset,
         )  # fmt: skip
     if err_hetero:
         warnings.warn(
@@ -348,8 +354,9 @@ def simulate_sar_negbin(
     solve = spatial_filter_factor(Ws, rho)
 
     eta = solve(X @ beta)
+    off = resolve_offset(offset, nobs)
 
-    mu = np.exp(np.clip(eta, -30.0, 30.0))
+    mu = np.exp(np.clip(eta + off, -30.0, 30.0))
 
     p = alpha / (alpha + mu)
     y = rng.negative_binomial(alpha, p).astype(np.float64)
@@ -364,6 +371,8 @@ def simulate_sar_negbin(
         "W_graph": Wg,
         "params_true": params_true,
     }
+    if offset is not None:
+        out["offset"] = off
     return _attach_optional_gdf(
         out,
         source_gdf=gdf,
@@ -374,7 +383,7 @@ def simulate_sar_negbin(
 
 def _simulate_latent_negbin(
     process, n_side, W, gdf, par, beta, theta, alpha, err_hetero, rng, seed,
-    contiguity, create_gdf, geometry_type,
+    contiguity, create_gdf, geometry_type, offset=None,
 ) -> dict:  # fmt: skip
     """The latent SAR, SEM or SDEM negative binomial: one gamma disturbance each."""
     from ..samplers._utils._latent_loglik import log_gamma_noise
@@ -401,7 +410,8 @@ def _simulate_latent_negbin(
             mean = mean + np.asarray(Ws @ X[:, 1:]) @ theta
             params_true["theta"] = theta
         eta = mean + solve(eps)
-    mu = np.exp(np.clip(eta, -30.0, 30.0))
+    off = resolve_offset(offset, nobs)
+    mu = np.exp(np.clip(eta + off, -30.0, 30.0))
     out = {
         "y": rng.poisson(mu).astype(np.float64),
         "X": X,
@@ -411,6 +421,8 @@ def _simulate_latent_negbin(
         "W_graph": Wg,
         "params_true": params_true,
     }
+    if offset is not None:
+        out["offset"] = off
     return _attach_optional_gdf(
         out, source_gdf=gdf, create_gdf=create_gdf, geometry_type=geometry_type
     )
@@ -430,6 +442,7 @@ def simulate_sem_negbin(
     contiguity: str = "queen",
     create_gdf: bool = False,
     geometry_type: str = "polygon",
+    offset: np.ndarray | None = None,
 ) -> dict:
     r"""Simulate the latent SEM negative binomial that :class:`SEMNegBin` fits.
 
@@ -441,11 +454,11 @@ def simulate_sem_negbin(
 
     so that ``lam = 0`` draws the NB2 of :class:`NegBin`.  Parameters as for
     :func:`simulate_sar_negbin` with ``latent=True``, the spatial parameter
-    being ``lam``; ``eta_true`` is the log-mean.
+    being ``lam``; ``eta_true`` is the log-mean less the ``offset``.
     """
     return _simulate_latent_negbin(
         "sem", n_side, W, gdf, lam, beta, None, alpha, err_hetero, rng, seed,
-        contiguity, create_gdf, geometry_type,
+        contiguity, create_gdf, geometry_type, offset,
     )  # fmt: skip
 
 
@@ -464,6 +477,7 @@ def simulate_sdem_negbin(
     contiguity: str = "queen",
     create_gdf: bool = False,
     geometry_type: str = "polygon",
+    offset: np.ndarray | None = None,
 ) -> dict:
     r"""Simulate the latent SDEM negative binomial that :class:`SDEMNegBin` fits.
 
@@ -472,13 +486,14 @@ def simulate_sdem_negbin(
         \eta = X\beta + WX\theta + (I - \lambda W)^{-1}\varepsilon
 
     with the disturbances of :func:`simulate_sem_negbin`; ``theta`` (default
-    0.5 for each covariate) multiplies the lags of the non-intercept columns.
+    0.5 for each covariate) multiplies the lags of the non-intercept columns;
+    ``offset`` as :func:`simulate_sar_negbin`.
     """
     beta_ = np.array([1.0, 0.6]) if beta is None else np.asarray(beta, dtype=float)
     theta = np.full(len(beta_) - 1, 0.5) if theta is None else np.asarray(theta, float)
     return _simulate_latent_negbin(
         "sem", n_side, W, gdf, lam, beta_, theta, alpha, err_hetero, rng, seed,
-        contiguity, create_gdf, geometry_type,
+        contiguity, create_gdf, geometry_type, offset,
     )  # fmt: skip
 
 

@@ -198,8 +198,14 @@ def _scores(model) -> _Scores:
         eta = beta @ X.T
         eta_bar = X @ beta_bar
 
-    e, h = score_units(family, y, eta, r)
-    omega, tau, kappa = information_units(family, eta_bar, r_bar)
+    # A count's offset enters its mean, not the systematic part whose lag the
+    # scores' directions (W X beta) differentiate.
+    off = getattr(model, "_offset", None)
+    log_mean, log_mean_bar = (
+        (eta, eta_bar) if off is None else (eta + off, eta_bar + off)
+    )
+    e, h = score_units(family, y, log_mean, r)
+    omega, tau, kappa = information_units(family, log_mean_bar, r_bar)
     q = np.einsum("di,di->d", e, (W @ h.T).T)
     out = _Scores(
         family=family,

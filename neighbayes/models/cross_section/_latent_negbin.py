@@ -197,7 +197,17 @@ def log_moment_table(W, rho: np.ndarray, alpha: np.ndarray, **carry):
 
 
 def latent_count_effects(
-    *, par, alpha, beta, offset, W, sar, ni, durbin=None, periods: int = 1
+    *,
+    par,
+    alpha,
+    beta,
+    offset,
+    W,
+    sar,
+    ni,
+    durbin=None,
+    periods: int = 1,
+    count_offset=None,
 ) -> tuple[np.ndarray, np.ndarray]:
     r"""Posterior draws ``(direct, total)`` of the expected count's effects, in closed form.
 
@@ -219,9 +229,12 @@ def latent_count_effects(
     The sum needs every entry of :math:`S(\rho)`, but depends on the parameters
     only through :math:`(\rho, \alpha)`, so it is tabulated on a few of those and
     interpolated (:func:`log_moment_table`); only :math:`m_i` needs a solve per
-    draw.  Arguments as :func:`._latent.latent_outcome_effects`.
+    draw.  Arguments as :func:`._latent.latent_outcome_effects`; ``count_offset``
+    is the model's offset, stacked like the outcome (``n T``), added to the log
+    mean outside the filter.
     """
     G = par.size
+    outer = 0.0 if count_offset is None else count_offset  # stacked, n T
     N = W.shape[0]
     F, log_moments = log_moment_table(W, par, alpha, diag=sar, row_sums=sar)
     L = F.weights(par)
@@ -240,7 +253,7 @@ def latent_count_effects(
             m = sol.transpose(0, 2, 1).reshape(idx.size, -1)
             d = np.tile(L[idx] @ F.values["diag"], periods)
             rows = np.tile(L[idx] @ F.values["row_sums"], periods)
-        w = expected_count(m + np.tile(log_moments(idx), periods))
+        w = expected_count(m + outer + np.tile(log_moments(idx), periods))
         with np.errstate(invalid="ignore"):
             direct[idx], total[idx] = weighted_effects(
                 w, d, rows, beta[idx], ni, durbin
@@ -266,7 +279,8 @@ class LatentNegBinMixin(LatentMixin):
         return {
             "zero_logdet": zero_set_logdet(
                 self._W_sparse, zero, b.method, b.rho_min, b.rho_max
-            )
+            ),
+            "offset": getattr(self, "_offset", None),
         }
 
     @staticmethod
@@ -321,7 +335,9 @@ class LatentNegBinMixin(LatentMixin):
         """
         post = self.inference_data.posterior
         direct, total = latent_count_effects(
-            **self._latent_effect_args(), alpha=post["alpha"].values.reshape(-1)
+            **self._latent_effect_args(),
+            alpha=post["alpha"].values.reshape(-1),
+            count_offset=self._offset,
         )
         return direct, total - direct, total
 
@@ -345,7 +361,8 @@ class LatentNegBinMixin(LatentMixin):
         if self._latent_process == "sar":
             x = solver.solve([-par], period_columns(Xb[:, None], N, T))
             m = stacked_columns(x, N, T).ravel()
-        return expected_count(m + np.tile(log_moments, T))
+        outer = 0.0 if self._offset is None else self._offset
+        return expected_count(m + outer + np.tile(log_moments, T))
 
     def _posterior_predictive_latent(
         self,
@@ -369,6 +386,7 @@ class LatentNegBinMixin(LatentMixin):
         T = n // N
         solver = CachedSparseSolver([self._W_sparse], N)
         sar = self._latent_process == "sar"
+        outer = 0.0 if self._offset is None else self._offset
         chunk = 64
         out = np.empty((total, n))
         for start in range(0, total, chunk):
@@ -383,6 +401,6 @@ class LatentNegBinMixin(LatentMixin):
             sol = solver.solve_batch(-par[idx, None], rhs, pad_to=chunk)
             for i, g in enumerate(idx):
                 x = stacked_columns(sol[i], N, T).ravel()
-                eta = x if sar else systematic[g] + x
+                eta = (x if sar else systematic[g] + x) + outer
                 out[g] = rng.poisson(np.exp(np.clip(eta, -30.0, 30.0)))
         return out

@@ -83,8 +83,12 @@ def run_chain(
     progress_manager: object | None = None,
     store_log_lik: bool = False,
     store_group_draws: bool = True,
+    offset: Optional[np.ndarray] = None,
 ) -> dict[str, np.ndarray]:
     """One chain of the generic ZINB sampler.
+
+    ``offset`` (stacked like ``y``) is added to the count part's log mean
+    outside its filter; the selection part takes none.
 
     Returns
     -------
@@ -128,7 +132,8 @@ def run_chain(
     gamma += rng.normal(0.0, 0.1, size=p)
     # Count start from the positive counts only: the zeros are partly structural.
     rows = positive if positive.sum() > k + n_tau else np.ones(n_rows, bool)
-    theta, c = init_from_counts(y, X, fe, rows, rng)
+    off = np.zeros(n_rows) if offset is None else np.asarray(offset, dtype=np.float64)
+    theta, c = init_from_counts(y, X, fe, rows, rng, offset=off)
     alpha = 1.0 if priors.alpha_fixed is None else float(priors.alpha_fixed)
     z = np.where(positive, 1, rng.binomial(1, 0.5, size=n_rows)).astype(np.int8)
 
@@ -179,20 +184,21 @@ def run_chain(
         sel.update(None, (z - 0.5) / om_s, om_s, rng, tuning)
 
         # --- 2. zero allocation ---
-        z = _sample_z(y, cnt.eta, sel.eta, alpha, rng=rng)
+        z = _sample_z(y, cnt.eta + off, sel.eta, alpha, rng=rng)
         act = z == 1
 
         # --- 3. count, active rows only ---
         if np.any(act):
             ya = y[act]
-            om_c = _sample_omega(ya, alpha, cnt.eta[act] - np.log(alpha), rng=rng)
-            zc = 0.5 * (ya - alpha) / om_c + np.log(alpha)
+            oa = off[act]
+            om_c = _sample_omega(ya, alpha, cnt.eta[act] + oa - np.log(alpha), rng=rng)
+            zc = 0.5 * (ya - alpha) / om_c + np.log(alpha) - oa
             cnt.update(act, zc, om_c, rng, tuning)
             cnt.exact_sd_move(
-                lambda e: zinb_count_eta_loglik(y, sel.eta, e, alpha), rng
+                lambda e: zinb_count_eta_loglik(y, sel.eta, e + off, alpha), rng
             )
             st = _AlphaState(
-                eta=cnt.eta[act],
+                eta=cnt.eta[act] + oa,
                 beta=cnt.theta,
                 rho=0.0,
                 alpha=alpha,
@@ -215,7 +221,7 @@ def run_chain(
                     gstore.add(j, cnt.effects())
                 if store_log_lik:
                     out["log_lik"][j] = _zinb_loglik_pointwise(
-                        y, sel.eta, cnt.eta, alpha
+                        y, sel.eta, cnt.eta + off, alpha
                     )
         if progress_manager is not None:
             progress_manager.update(chain_id, it, tuning=tuning)
