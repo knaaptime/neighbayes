@@ -76,7 +76,14 @@ def _with_periods(X: np.ndarray, priors, D_tau: np.ndarray, fp: dict):
         np.broadcast_to(priors.beta_sigma, (k,)),
         np.full(n_tau, fp["time_effect_sigma"]),
     ]
-    return np.hstack([X, D_tau]), replace(priors, beta_mu=mu, beta_sigma=sd)
+    cov = getattr(priors, "beta_cov", None)
+    if cov is not None:  # the period effects' prior is independent of β's
+        cov = np.block(
+            [[cov, np.zeros((k, n_tau))], [np.zeros((n_tau, k)), np.diag(sd[k:] ** 2)]]
+        )
+    return np.hstack([X, D_tau]), replace(
+        priors, beta_mu=mu, beta_sigma=sd, beta_cov=cov
+    )
 
 
 def _draw_truncated_poisson(rng, lam: np.ndarray) -> np.ndarray:

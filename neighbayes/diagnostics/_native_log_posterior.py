@@ -42,6 +42,8 @@ import numpy as np
 from scipy import sparse
 from scipy.special import expit, gammaln, log_expit
 
+from ..samplers._utils._beta_prior import beta_prior_moments
+
 __all__ = ["native_log_posterior"]
 
 
@@ -127,8 +129,10 @@ def _random_effects_log_posterior(
     y = np.asarray(model._y, dtype=np.float64)
     Z = np.asarray(model._design_matrix(), dtype=np.float64)
     pv = _re_prior_values(model, Z)
-    beta_mu = np.asarray(pv["beta_mu"], dtype=np.float64) * np.ones(Z.shape[1])
-    beta_sd = np.asarray(pv["beta_sigma"], dtype=np.float64) * np.ones(Z.shape[1])
+    beta_mu, beta_cov = beta_prior_moments(
+        pv["beta_mu"], pv["beta_sigma"], pv.get("beta_cov"), Z.shape[1]
+    )
+    beta_L = np.linalg.cholesky(beta_cov)
     ig_alpha = float(pv["sigma2_alpha"])
     ig_beta = float(pv["sigma2_beta"])
     sd_nu = float(pv["unit_effect_sd_nu"])
@@ -175,10 +179,10 @@ def _random_effects_log_posterior(
         s2, sd = np.exp(u_s2), np.exp(u_sd)
         sd2 = sd * sd
 
-        z = (beta - beta_mu) / beta_sd
+        z = np.linalg.solve(beta_L, beta - beta_mu)
         total += float(
             -0.5 * k * np.log(2.0 * np.pi)
-            - np.sum(np.log(beta_sd))
+            - np.sum(np.log(np.diag(beta_L)))
             - 0.5 * float(z @ z)
         )
         total += float(
@@ -278,8 +282,10 @@ def native_log_posterior(
     Z = np.asarray(model._design_matrix(), dtype=np.float64)
     priors = model._gaussian_priors(Z, model._design_names())
 
-    beta_mu = np.asarray(priors["beta_mu"], dtype=np.float64) * np.ones(Z.shape[1])
-    beta_sd = np.asarray(priors["beta_sigma"], dtype=np.float64) * np.ones(Z.shape[1])
+    beta_mu, beta_cov = beta_prior_moments(
+        priors["beta_mu"], priors["beta_sigma"], priors.get("beta_cov"), Z.shape[1]
+    )
+    beta_L = np.linalg.cholesky(beta_cov)
     ig_alpha = float(priors["sigma2_alpha"])
     ig_beta = float(priors["sigma2_beta"])
     k = Z.shape[1]
@@ -352,11 +358,11 @@ def native_log_posterior(
         u_s2 = float(theta_flat[offset])
         sigma2 = np.exp(u_s2)
 
-        # beta ~ Normal(beta_mu, beta_sd), identity transform.
-        z = (beta - beta_mu) / beta_sd
+        # beta ~ Normal(beta_mu, beta_cov), identity transform.
+        z = np.linalg.solve(beta_L, beta - beta_mu)
         total += float(
             -0.5 * k * np.log(2.0 * np.pi)
-            - np.sum(np.log(beta_sd))
+            - np.sum(np.log(np.diag(beta_L)))
             - 0.5 * float(z @ z)
         )
 

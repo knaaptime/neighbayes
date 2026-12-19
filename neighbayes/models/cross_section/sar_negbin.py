@@ -58,6 +58,7 @@ from ...samplers.negbin_reduced._core import (
     warn_pg_information,
 )
 from .._base._nb import nb_alpha_fixed, nb_alpha_rv
+from .._base._shared import beta_prior_rv
 from .._mixins._designs import CountDesigns
 from ..base import SpatialModel
 from ..panel._count import _CountPanel
@@ -203,13 +204,13 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         bounds = self._logdet_bounds
         rho_lower = bounds.rho_min
         rho_upper = bounds.rho_max
-        beta_mu, beta_sigma = self._resolved_beta_prior(link="log")
+        beta_mu, beta_cov = self._resolved_beta_cov(link="log")
         alpha_sigma = self.priors.get("alpha_sigma", 2.5)
         alpha_nu = self.priors.get("alpha_nu", 3.0)
 
         with pm.Model(coords=self._model_coords()) as model:
             rho = pm.Uniform("rho", lower=rho_lower, upper=rho_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             alpha = nb_alpha_rv(nb_alpha_fixed(self.priors), alpha_nu, alpha_sigma)
 
             # Reduced form: η = (I - ρW)⁻¹ Xβ
@@ -317,10 +318,12 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         rho_lower = float(bounds.rho_min)
         rho_upper = float(bounds.rho_max)
 
-        beta_mu, beta_sigma = self._resolved_beta_prior(link="log")
+        beta_mu, beta_cov = self._resolved_beta_cov(link="log")
+        beta_sigma = np.sqrt(np.diag(beta_cov))
         priors = ReducedGibbsPriors(
             beta_mu=beta_mu,
             beta_sigma=beta_sigma,
+            beta_cov=beta_cov,
             alpha_sigma=self.priors.get("alpha_sigma", 2.5),
             alpha_nu=self.priors.get("alpha_nu", 3.0),
             alpha_fixed=nb_alpha_fixed(self.priors),

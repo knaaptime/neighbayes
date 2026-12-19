@@ -105,6 +105,7 @@ import scipy.sparse as sp
 from scipy.special import digamma, gammaln, polygamma
 
 from ...models.priors import ReducedGibbsPriors
+from .._utils._beta_prior import priors_precision
 from .._utils._latent_loglik import POISSON, TRUNCATED, UNOBSERVED, log_positive
 from .._utils._slice import (
     SliceWidthState,
@@ -633,12 +634,7 @@ class LatentNegBinChain:
         W.sort_indices()
         self.W = W
         self.cols = filter_columns(W)
-        self.b0 = np.broadcast_to(
-            np.asarray(priors.beta_mu, dtype=np.float64), (k,)
-        ).copy()
-        self.B0inv = np.diag(
-            1.0 / np.broadcast_to(np.asarray(priors.beta_sigma, float), (k,)) ** 2
-        )
+        self.b0, self.B0inv, _ = priors_precision(priors, k)
         self.lo, self.hi = float(priors.rho_lower), float(priors.rho_upper)
         self.fixed = priors.alpha_fixed
         self.WX = _lag(W, X.reshape(T, n, k)).reshape(nT, k)

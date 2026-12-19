@@ -182,10 +182,12 @@ class ReducedBinaryMixin:
 
         # Link-scale Gelman et al. (2008) default unless overridden.
         link = self._link
-        beta_mu, beta_sigma = self._resolved_beta_prior(link=link)
+        beta_mu, beta_cov = self._resolved_beta_cov(link=link)
+        beta_sigma = np.sqrt(np.diag(beta_cov))
         priors = BinaryGibbsPriors(
             beta_mu=beta_mu,
             beta_sigma=beta_sigma,
+            beta_cov=beta_cov,
             rho_lower=rho_lower,
             rho_upper=rho_upper,
         )

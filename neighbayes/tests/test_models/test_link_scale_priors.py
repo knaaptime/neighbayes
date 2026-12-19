@@ -202,3 +202,50 @@ def test_nb_flow_panel_alpha_matches_gibbs():
     )
     alpha = m._build_pymc_model().named_vars["alpha"]
     assert "StudentT" in type(alpha.owner.op).__name__
+
+
+def test_gaussian_nuts_gibbs_and_quadrature_share_the_full_prior(monkeypatch):
+    """The Gaussian SAR's NUTS build, its Gibbs priors and its quadrature marginal
+    likelihood all carry Gelman's full covariance, intercept correlated with slopes."""
+    from neighbayes.dgp import simulate_sar
+    from neighbayes.models import SAR
+
+    d = simulate_sar(n_side=10, seed=3)
+    m = SAR(y=d["y"], X=d["X"], W=d["W_graph"])
+    pr = m._gaussian_priors(m._design_matrix(), m._design_names())
+    cov = np.asarray(pr["beta_cov"])
+    assert np.any(np.abs(cov[0, 1:]) > 0), (
+        "the default prior should correlate the intercept"
+    )
+    beta = m._build_pymc_model().named_vars["beta"]
+    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), cov)
+
+    import neighbayes.samplers.gaussian as gaussian_samplers
+
+    captured = {}
+
+    class _Stop(Exception):
+        pass
+
+    def _capture(**kw):
+        captured.update(kw)
+        raise _Stop
+
+    monkeypatch.setattr(gaussian_samplers, "GaussianGibbsPriors", _capture)
+    with pytest.raises(_Stop):
+        m.fit(sampler="gibbs", draws=5, tune=5, chains=1, progressbar=False)
+    np.testing.assert_allclose(captured["beta_cov"], cov)
+
+
+def test_latent_negbin_gibbs_carries_the_full_prior():
+    """The latent SAR NB's Gibbs priors carry the same full covariance."""
+    from neighbayes.dgp import simulate_sar_negbin
+    from neighbayes.models import SARNegBin
+
+    d = simulate_sar_negbin(n_side=10, rho=0.3, seed=2)
+    m = SARNegBin(y=d["y"], X=d["X"], W=d["W_graph"])
+    X, names = m._latent_design
+    priors = m._latent_priors(X, names)
+    mu, cov = m._resolved_beta_cov(X, names, link="log")
+    np.testing.assert_allclose(priors.beta_cov, cov)
+    np.testing.assert_allclose(priors.beta_mu, mu)

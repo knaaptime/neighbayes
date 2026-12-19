@@ -27,6 +27,7 @@ import numba
 import numpy as np
 import scipy.sparse as sp
 
+from .._utils._beta_prior import priors_precision
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
 from ..negbin_latent._core import filter_columns
 
@@ -173,9 +174,7 @@ def _latent_data(
     W = sp.csr_matrix(W)
     coo = W.tocoo()
     k = X.shape[1]
-    beta_sigma = np.broadcast_to(np.asarray(priors.beta_sigma, float), (k,))
-    B0inv = np.diag(1.0 / beta_sigma**2)
-    b0 = np.broadcast_to(np.asarray(priors.beta_mu, float), (k,))
+    b0, B0inv, _ = priors_precision(priors, k)
     if sign is None:
         sign = np.where(np.asarray(y) > 0, 1.0, -1.0)
     R, O, V = column_table(W)

@@ -51,12 +51,14 @@ class LatentBinaryMixin(LatentMixin):
 
     def _latent_priors(self, X, names) -> BinaryGibbsPriors:
         bounds = self._logdet_bounds
-        beta_mu, beta_sigma = self._resolved_beta_prior(
+        beta_mu, beta_cov = self._resolved_beta_cov(
             design=X, feature_names=names, link=self._link
         )
+        beta_sigma = np.sqrt(np.diag(beta_cov))
         return BinaryGibbsPriors(
             beta_mu=beta_mu,
             beta_sigma=beta_sigma,
+            beta_cov=beta_cov,
             rho_lower=float(bounds.rho_min),
             rho_upper=float(bounds.rho_max),
         )

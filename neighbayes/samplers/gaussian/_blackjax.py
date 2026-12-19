@@ -51,6 +51,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from ..._jax_dispatch import ensure_x64
+from .._utils._beta_prior import beta_prior_moments
 
 
 def _check_blackjax_available() -> None:
@@ -148,12 +149,13 @@ def make_sar_joint_logdensity(
         Wy_j = jnp.asarray(np.asarray(Wy, dtype=np.float64))
 
     # Prior hyperparameters as JAX constants (broadcast β prior to length k).
-    beta_mu = jnp.broadcast_to(
-        jnp.asarray(np.asarray(priors.beta_mu, dtype=np.float64)), (k,)
+    _mu, _cov = beta_prior_moments(
+        priors.beta_mu, priors.beta_sigma, getattr(priors, "beta_cov", None), k
     )
-    beta_sigma = jnp.broadcast_to(
-        jnp.asarray(np.asarray(priors.beta_sigma, dtype=np.float64)), (k,)
-    )
+    beta_mu = jnp.asarray(_mu)
+    _L = np.linalg.cholesky(_cov)
+    beta_Linv = jnp.asarray(np.linalg.solve(_L, np.eye(k)))
+    beta_logdet_half = jnp.float64(np.sum(np.log(np.diag(_L))))
     a0 = jnp.float64(priors.sigma2_alpha)
     b0 = jnp.float64(priors.sigma2_beta)
     lo = jnp.float64(rho_lower)
@@ -190,10 +192,9 @@ def make_sar_joint_logdensity(
         )
 
         # Priors.
-        log_prior_beta = jnp.sum(
-            -half_log_2pi
-            - jnp.log(beta_sigma)
-            - 0.5 * ((beta - beta_mu) / beta_sigma) ** 2
+        z_beta = beta_Linv @ (beta - beta_mu)
+        log_prior_beta = (
+            -k * half_log_2pi - beta_logdet_half - 0.5 * jnp.dot(z_beta, z_beta)
         )
         # InverseGamma(a0, b0) on σ².
         log_prior_sigma2 = (

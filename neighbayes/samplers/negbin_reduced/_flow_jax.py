@@ -287,7 +287,7 @@ def _flow_sweep(
             omega=omega,
             y_jax=data["y"],
             alpha=alpha,
-            V0_inv_diag=data["V0_inv_diag"],
+            V0_inv=data["V0_inv_diag"],
             mu0=data["mu0"],
             intercept_col=-1,
             rho_lower=lo,

@@ -145,6 +145,15 @@ def gelman_default_beta_cov(
     return mu, T @ np.diag(s**2) @ T.T
 
 
+def beta_prior_rv(name: str, mu: np.ndarray, cov: np.ndarray, dims=None):
+    """The PyMC coefficient prior: ``Normal`` when ``cov`` is diagonal (a user's
+    ``beta_sigma``), ``MvNormal`` for the default's full covariance."""
+    cov = np.asarray(cov, dtype=np.float64)
+    if np.allclose(cov, np.diag(np.diag(cov))):
+        return pm.Normal(name, mu=mu, sigma=np.sqrt(np.diag(cov)), dims=dims)
+    return pm.MvNormal(name, mu=mu, cov=cov, dims=dims)
+
+
 def gelman_default_beta_prior(
     y: np.ndarray,
     design: np.ndarray,
@@ -1068,6 +1077,36 @@ class SharedSpatialMethods(metaclass=ABCMeta):
             np.asarray(self.priors.get("beta_sigma", sd), dtype=np.float64), (k,)
         ).copy()
         return mu, sd
+
+    def _resolved_beta_cov(
+        self,
+        design: np.ndarray | None = None,
+        feature_names: list[str] | None = None,
+        link: str = "identity",
+        y: np.ndarray | None = None,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """``(beta_mu, beta_cov)``: the full prior a model's NUTS build and Gibbs
+        sampler share.  Gelman et al.'s default (:func:`gelman_default_beta_cov`)
+        unless the user set ``beta_sigma``, which gives ``diag(beta_sigma**2)``;
+        a user's ``beta_mu`` replaces the mean either way.  ``design`` defaults
+        to ``X`` and ``y`` to the model's outcome."""
+        if design is None:
+            design = self._X
+        if feature_names is None:
+            feature_names = list(self._feature_names)
+        mu, cov = gelman_default_beta_cov(
+            self._y if y is None else y, design, feature_names, link=link
+        )
+        k = design.shape[1]
+        mu = np.broadcast_to(
+            np.asarray(self.priors.get("beta_mu", mu), dtype=np.float64), (k,)
+        ).copy()
+        if self.priors.get("beta_sigma") is not None:
+            sd = np.broadcast_to(
+                np.asarray(self.priors["beta_sigma"], dtype=np.float64), (k,)
+            )
+            cov = np.diag(sd**2)
+        return mu, cov
 
     @cached_property
     def _W_eigs(self) -> np.ndarray | None:

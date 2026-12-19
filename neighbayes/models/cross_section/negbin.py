@@ -18,6 +18,7 @@ import pytensor.tensor as pt
 
 from ..._lazy_deps import pm
 from .._base._nb import nb_alpha_fixed, nb_alpha_rv
+from .._base._shared import beta_prior_rv
 from .._mixins._designs import CountDesigns
 from ..base import SpatialModel
 from ..panel._count import _CountPanel
@@ -101,16 +102,12 @@ class NegBin(CountDesigns, _CountPanel, SpatialModel):
     def _build_pymc_model_static(self) -> pm.Model:
         X = self._X
         names = list(self._feature_names)
-        default_beta_mu, default_beta_sigma = self._gelman_default_beta_prior(
-            X, names, link="log"
-        )
-        beta_mu = self.priors.get("beta_mu", default_beta_mu)
-        beta_sigma = self.priors.get("beta_sigma", default_beta_sigma)
+        beta_mu, beta_cov = self._resolved_beta_cov(X, names, link="log")
         alpha_sigma = self.priors.get("alpha_sigma", 2.5)
         alpha_nu = self.priors.get("alpha_nu", 3.0)
 
         with pm.Model(coords=self._model_coords()) as model:
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             alpha = nb_alpha_rv(nb_alpha_fixed(self.priors), alpha_nu, alpha_sigma)
             mu = pt.exp(pt.dot(X, beta))
             pm.NegativeBinomial("obs", mu=mu, alpha=alpha, observed=self._y_int)

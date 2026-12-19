@@ -93,6 +93,31 @@ class HurdleMixin(TwoPartMixin):
         )
         return mu.copy(), sd.copy()
 
+    def _hurdle_cov(self, y, X, names, link, mu_key, sigma_key):
+        """``(mu, cov)``: Gelman et al.'s full prior on one part, or the user's
+        diagonal ``sigma_key`` prior; a user's ``mu_key`` replaces the mean."""
+        from .._base._shared import gelman_default_beta_cov
+
+        k = X.shape[1]
+        mu, cov = gelman_default_beta_cov(y, X, list(names), link=link)
+        mu = np.broadcast_to(
+            np.asarray(self.priors.get(mu_key, mu), float), (k,)
+        ).copy()
+        if self.priors.get(sigma_key) is not None:
+            sd = np.broadcast_to(np.asarray(self.priors[sigma_key], float), (k,))
+            cov = np.diag(sd**2)
+        return mu, cov
+
+    def _hurdle_beta_cov(self, X, names) -> tuple[np.ndarray, np.ndarray]:
+        """Count part's ``(mu, cov)``, the full form of :meth:`_hurdle_beta_prior`."""
+        y = np.full(X.shape[0], self._positive_mean)
+        return self._hurdle_cov(y, X, names, "log", "beta_mu", "beta_sigma")
+
+    def _hurdle_gamma_cov(self, Z, names) -> tuple[np.ndarray, np.ndarray]:
+        """Zero part's ``(mu, cov)``, the full form of :meth:`_hurdle_gamma_prior`."""
+        d = (np.asarray(self._y) > 0).astype(np.float64)
+        return self._hurdle_cov(d, Z, names, "logit", "beta_mu_zero", "beta_sigma_zero")
+
     def _hurdle_alpha(self) -> tuple[float, float, Optional[float]]:
         """``(alpha_sigma, alpha_nu, alpha_fixed)`` of the truncated count."""
         from .._base._nb import nb_alpha_fixed

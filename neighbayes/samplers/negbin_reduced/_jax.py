@@ -40,6 +40,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..._jax_dispatch import ensure_x64
+from .._utils._beta_prior import beta_prior_precision
 
 # Safety factor applied to the estimated radius of convergence.
 # Matches _SERIES_RADIUS_SAFETY in _spatial_normal.py.
@@ -148,21 +149,25 @@ def _make_sparse_solvers(sparse_ctx):
     return _bind_sparse_solvers(*_sparse_solve_parts(sparse_ctx))
 
 
-def prior_precision_and_mean(mu, sigma, dim):
-    """``(1/σ², μ)`` as length-``dim`` float64 arrays from scalar or vector priors."""
+def prior_precision_and_mean(mu, sigma, dim, cov=None):
+    """``(V₀⁻¹, μ)``: the prior precision as a ``dim × dim`` float64 matrix (the
+    inverse of ``cov`` when given, else ``diag(1/σ²)``) and the mean."""
     import jax.numpy as jnp
 
-    prec = (
-        jnp.full(dim, 1.0 / float(sigma) ** 2)
-        if np.isscalar(sigma)
-        else 1.0 / jnp.asarray(sigma, dtype=jnp.float64) ** 2
-    )
-    mean = (
-        jnp.full(dim, float(mu))
-        if np.isscalar(mu)
-        else jnp.asarray(mu, dtype=jnp.float64)
-    )
-    return prec, mean
+    mean, prec, _ = beta_prior_precision(mu, sigma, cov, dim)
+    return jnp.asarray(prec, dtype=jnp.float64), jnp.asarray(mean, dtype=jnp.float64)
+
+
+def reparam_prior_jax(V0, mu0, intercept_col, scale, reparam):
+    """The prior on δ when the intercept is drawn as δ₀ = β₀/scale: β = Dδ with D
+    the identity but ``scale`` at the intercept, so precision D V₀⁻¹ D and mean
+    D⁻¹μ₀.  A 1-D ``V0`` is read as a diagonal precision."""
+    import jax.numpy as jnp
+
+    V0 = jnp.diag(V0) if V0.ndim == 1 else V0
+    k = V0.shape[0]
+    d = jnp.where(reparam & (jnp.arange(k) == intercept_col), scale, 1.0)
+    return V0 * d[:, None] * d[None, :], mu0 / d
 
 
 def _build_krylov_basis_jax(solve1, X_jax, matvec_W, n, k, degree):
@@ -246,7 +251,7 @@ def _rho_log_density_marginal_jax(
     omega,
     y_jax,
     alpha,
-    V0_inv_diag,
+    V0_inv,
     mu0,
     intercept_col,
     krylov_dmax,
@@ -326,16 +331,7 @@ def _rho_log_density_marginal_jax(
         U.at[:, intercept_col].set(1.0),
         U,
     )
-    V0_inv_diag_rp = jnp.where(
-        reparam,
-        V0_inv_diag.at[intercept_col].set(V0_inv_diag[intercept_col] * scale * scale),
-        V0_inv_diag,
-    )
-    mu0_rp = jnp.where(
-        reparam,
-        mu0.at[intercept_col].set(mu0[intercept_col] / scale),
-        mu0,
-    )
+    V0_inv_rp, mu0_rp = reparam_prior_jax(V0_inv, mu0, intercept_col, scale, reparam)
 
     # Working quantities
     log_alpha = jnp.log(alpha)
@@ -346,7 +342,7 @@ def _rho_log_density_marginal_jax(
     # M = V₀⁻¹ + UᵀΩU  (k × k)
     Uw = U_rp * omega[:, None]  # (n, k)
     M = U_rp.T @ Uw
-    M = M + jnp.diag(V0_inv_diag_rp)
+    M = M + V0_inv_rp
 
     v = Uw.T @ r  # UᵀΩr
 
@@ -385,7 +381,7 @@ def _slice_sample_rho_jax(
     omega,
     y_jax,
     alpha,
-    V0_inv_diag,
+    V0_inv,
     mu0,
     intercept_col,
     rho_lower,
@@ -404,7 +400,7 @@ def _slice_sample_rho_jax(
     rho_current : jax.numpy.ndarray (scalar)
         Current ρ value.
     V_stack, rho_basis : Krylov basis at current ρ.
-    omega, y_jax, alpha, V0_inv_diag, mu0, intercept_col :
+    omega, y_jax, alpha, V0_inv, mu0, intercept_col :
         Passed to the log-density.
     rho_lower, rho_upper : float
         Support bounds.
@@ -439,7 +435,7 @@ def _slice_sample_rho_jax(
             omega,
             y_jax,
             alpha,
-            V0_inv_diag,
+            V0_inv,
             mu0,
             intercept_col,
             krylov_dmax,
@@ -618,7 +614,7 @@ def _make_reduced_gibbs_step(
         rho = state["rho"]
         alpha = state["alpha"]
         y_jax, X_jax = data["y"], data["X"]
-        V0_inv_diag, mu0 = data["V0_inv_diag"], data["mu0"]
+        V0_inv, mu0 = data["V0_inv"], data["mu0"]
         rho_lower_jax, rho_upper_jax = data["rho_lower"], data["rho_upper"]
         alpha_sigma_jax, alpha_nu_jax = data["alpha_sigma"], data["alpha_nu"]
         _krylov_dmax = data["krylov_dmax"]
@@ -686,7 +682,7 @@ def _make_reduced_gibbs_step(
             omega=omega,
             y_jax=y_jax,
             alpha=alpha,
-            V0_inv_diag=V0_inv_diag,
+            V0_inv=V0_inv,
             mu0=mu0,
             intercept_col=_intercept_col,
             rho_lower=rho_lower_jax,
@@ -721,17 +717,8 @@ def _make_reduced_gibbs_step(
             Xtilde.at[:, _intercept_col].set(1.0),
             Xtilde,
         )
-        V0_inv_diag_rp_beta = jnp.where(
-            reparam_beta,
-            V0_inv_diag.at[_intercept_col].set(
-                V0_inv_diag[_intercept_col] * scale_beta * scale_beta
-            ),
-            V0_inv_diag,
-        )
-        mu0_rp_beta = jnp.where(
-            reparam_beta,
-            mu0.at[_intercept_col].set(mu0[_intercept_col] / scale_beta),
-            mu0,
+        V0_inv_rp_beta, mu0_rp_beta = reparam_prior_jax(
+            V0_inv, mu0, _intercept_col, scale_beta, reparam_beta
         )
 
         kappa = 0.5 * (y_jax - alpha)
@@ -739,11 +726,10 @@ def _make_reduced_gibbs_step(
 
         Xt_omega = Xtilde_rp * omega[:, None]
         Sigma_beta_inv = Xt_omega.T @ Xtilde_rp
-        Sigma_beta_inv = Sigma_beta_inv + jnp.diag(V0_inv_diag_rp_beta)
+        Sigma_beta_inv = Sigma_beta_inv + V0_inv_rp_beta
 
         rhs = (
-            Xtilde_rp.T @ (kappa + omega * log_alpha_val)
-            + V0_inv_diag_rp_beta * mu0_rp_beta
+            Xtilde_rp.T @ (kappa + omega * log_alpha_val) + V0_inv_rp_beta @ mu0_rp_beta
         )
 
         Sigma_beta_inv_reg = Sigma_beta_inv + 1e-10 * jnp.eye(k)
@@ -791,12 +777,14 @@ def _reduced_data(y, X, sparse_arrays, priors, krylov_dmax):
     import jax.numpy as jnp
 
     k = X.shape[1]
-    V0_inv_diag, mu0 = prior_precision_and_mean(priors.beta_mu, priors.beta_sigma, k)
+    V0_inv, mu0 = prior_precision_and_mean(
+        priors.beta_mu, priors.beta_sigma, k, getattr(priors, "beta_cov", None)
+    )
     alpha_fixed = getattr(priors, "alpha_fixed", None)
     return {
         "y": jnp.asarray(y, dtype=jnp.float64),
         "X": jnp.asarray(X, dtype=jnp.float64),
-        "V0_inv_diag": V0_inv_diag,
+        "V0_inv": V0_inv,
         "mu0": mu0,
         "rho_lower": jnp.float64(priors.rho_lower),
         "rho_upper": jnp.float64(priors.rho_upper),

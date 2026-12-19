@@ -73,6 +73,7 @@ def _check_jax_available() -> None:
 # ---------------------------------------------------------------------------
 
 from ..._jax_dispatch import ensure_x64
+from .._utils._beta_prior import priors_precision
 from .._utils._jax_base import make_jax_state_class
 
 JAXGaussianGibbsState = make_jax_state_class(
@@ -205,10 +206,8 @@ def _gaussian_data(y, X, Wy, W_sparse, priors, is_sar):
         y_jax=jnp.asarray(y, dtype=jnp.float64),
         X_jax=jnp.asarray(X, dtype=jnp.float64),
         XtX_jax=jnp.asarray(np.asarray(X).T @ np.asarray(X), dtype=jnp.float64),
-        beta_mu=jnp.broadcast_to(jnp.asarray(priors.beta_mu, dtype=jnp.float64), (k,)),
-        beta_sigma2=jnp.broadcast_to(
-            jnp.asarray(priors.beta_sigma, dtype=jnp.float64) ** 2, (k,)
-        ),
+        beta_prec=jnp.asarray(priors_precision(priors, k)[1], dtype=jnp.float64),
+        beta_prec_mu=jnp.asarray(priors_precision(priors, k)[2], dtype=jnp.float64),
         sigma2_alpha=jnp.float64(priors.sigma2_alpha),
         sigma2_beta=jnp.float64(priors.sigma2_beta),
     )
@@ -264,8 +263,7 @@ def _make_gaussian_step_core(
         yty, yTWy, WyTWy = data["yty"], data["yTWy"], data["WyTWy"]
         XTy, XTWy, WXTy, WXTWy = data["XTy"], data["XTWy"], data["WXTy"], data["WXTWy"]
         XtWX, WXtWX = data["XtWX"], data["WXtWX"]
-        beta_mu_jax, beta_sigma2_jax = data["beta_mu"], data["beta_sigma2"]
-        beta_prior_prec = jnp.diag(1.0 / beta_sigma2_jax)
+        beta_prior_prec, beta_prior_prec_mu = data["beta_prec"], data["beta_prec_mu"]
         sigma2_alpha_jax, sigma2_beta_jax = data["sigma2_alpha"], data["sigma2_beta"]
 
         # The interpolant and the ρ support are read from the state, so a
@@ -341,7 +339,7 @@ def _make_gaussian_step_core(
             # reduce b(ρ)ᵀP⁻¹b(ρ), b(ρ) = b0 − ρ b1, to a quadratic in ρ.
             P = XtX_m / sigma2_new + beta_prior_prec
             L_P = jnp.linalg.cholesky(P)
-            b0 = XTy_m / sigma2_new + beta_mu_jax / beta_sigma2_jax
+            b0 = XTy_m / sigma2_new + beta_prior_prec_mu
             b1 = XTWy_m / sigma2_new
             m0 = jax.scipy.linalg.cho_solve((L_P, True), b0)
             m1 = jax.scipy.linalg.cho_solve((L_P, True), b1)
@@ -367,7 +365,7 @@ def _make_gaussian_step_core(
                 Xty_star = XTy_m - param_val * (XTWy_m + WXTy_m) + p2 * WXTWy_m
                 yty_star = yty_m - 2.0 * param_val * yTWy_m + p2 * WyTWy_m
                 L_P = jnp.linalg.cholesky(XtX_star / sigma2_new + beta_prior_prec)
-                b = Xty_star / sigma2_new + beta_mu_jax / beta_sigma2_jax
+                b = Xty_star / sigma2_new + beta_prior_prec_mu
                 return L_P, b, yty_star
 
             def log_density_spatial(param_val):
@@ -451,10 +449,8 @@ def _make_gaussian_gibbs_step(
         "Wy_jax": Wy_jax, "WX_jax": WX_jax,
         "yty": yty, "yTWy": yTWy, "WyTWy": WyTWy, "XTy": XTy, "XTWy": XTWy,
         "WXTy": WXTy, "WXTWy": WXTWy, "XtWX": XtWX, "WXtWX": WXtWX,
-        "beta_mu": jnp.broadcast_to(jnp.asarray(priors.beta_mu, dtype=jnp.float64), (k,)),
-        "beta_sigma2": jnp.broadcast_to(
-            jnp.asarray(priors.beta_sigma, dtype=jnp.float64) ** 2, (k,)
-        ),
+        "beta_prec": jnp.asarray(priors_precision(priors, k)[1], dtype=jnp.float64),
+        "beta_prec_mu": jnp.asarray(priors_precision(priors, k)[2], dtype=jnp.float64),
         "sigma2_alpha": jnp.float64(priors.sigma2_alpha),
         "sigma2_beta": jnp.float64(priors.sigma2_beta),
     }  # fmt: skip

@@ -401,6 +401,12 @@ def _weighted_moments(U, r, omega, proj):
     return proj.gram(U, S_U), proj.cross(U, r, S_U), proj.quad(r)
 
 
+def _as_precision(prec0: np.ndarray) -> np.ndarray:
+    """A prior precision given as its diagonal (1-D) or as the matrix (2-D)."""
+    prec0 = np.asarray(prec0, dtype=np.float64)
+    return np.diag(prec0) if prec0.ndim == 1 else prec0
+
+
 def collapsed_log_density(
     U: np.ndarray,
     z: np.ndarray,
@@ -409,7 +415,8 @@ def collapsed_log_density(
     prec0: np.ndarray,
     proj: GroupProjector | None = None,
 ) -> float:
-    r"""``log p(z | U, ω)`` with ``θ ~ N(μ₀, diag(prec₀)⁻¹)`` and ``c`` integrated out.
+    r"""``log p(z | U, ω)`` with ``θ ~ N(μ₀, P₀⁻¹)`` and ``c`` integrated out, ``P₀``
+    the prior precision as a matrix or its diagonal ``prec₀``.
 
     Up to terms constant in ρ: ``−½ log|M| − ½ (rᵀΩ̃r − vᵀM⁻¹v)`` with
     ``r = z − m − Uμ₀``, ``M = diag(prec₀) + UᵀΩ̃U`` and ``v = UᵀΩ̃r``, less
@@ -421,7 +428,7 @@ def collapsed_log_density(
     m = proj.row_mean if proj is not None else 0.0
     r = z - m - U @ mu0
     M, v, quad = _weighted_moments(U, r, omega, proj)
-    M[np.diag_indices_from(M)] += prec0
+    M = M + _as_precision(prec0)
     try:
         L = np.linalg.cholesky(M)
     except np.linalg.LinAlgError:
@@ -448,8 +455,9 @@ def draw_collapsed(
     """
     m = proj.row_mean if proj is not None else 0.0
     G, h, _ = _weighted_moments(U, z - m, omega, proj)
-    G[np.diag_indices_from(G)] += prec0
-    h = h + prec0 * mu0
+    P0 = _as_precision(prec0)
+    G = G + P0
+    h = h + P0 @ mu0
     L = np.linalg.cholesky(G)
     mean = np.linalg.solve(L.T, np.linalg.solve(L, h))
     theta = mean + np.linalg.solve(L.T, rng.standard_normal(mean.size))

@@ -83,6 +83,7 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
 from ...models.priors import ReducedGibbsPriors
+from .._utils._beta_prior import priors_precision
 from .._utils._polyagamma import sample_polyagamma
 from .._utils._slice import (
     SliceWidthState,
@@ -877,17 +878,8 @@ def _sample_beta(
     kappa = 0.5 * (y - alpha)
     log_alpha = np.log(alpha)
 
-    # Prior precision and mean
-    beta_mu = priors.beta_mu
-    beta_sigma = priors.beta_sigma
-    if np.isscalar(beta_sigma):
-        V0_inv_diag = np.full(k, 1.0 / (float(beta_sigma) ** 2))
-    else:
-        V0_inv_diag = 1.0 / (np.asarray(beta_sigma, dtype=np.float64) ** 2)
-    if np.isscalar(beta_mu):
-        mu0 = np.full(k, float(beta_mu))
-    else:
-        mu0 = np.asarray(beta_mu, dtype=np.float64)
+    # Prior precision (k×k) and mean
+    V0_inv, mu0, _ = _prior_precision_and_mean(priors, k)
 
     # --- Intercept reparameterization: δ₀ = β₀/(1−ρ) ---
     # Replace the intercept column of Xtilde (which is 1/(1−ρ) · 1)
@@ -900,24 +892,19 @@ def _sample_beta(
         scale = 1.0 - rho
         Xtilde_rp = Xtilde.copy()
         Xtilde_rp[:, intercept_col] = 1.0  # replace 1/(1−ρ)·1 with 1·1
-        # Adjust prior for δ₀ = β₀/(1−ρ)
-        V0_inv_diag_rp = V0_inv_diag.copy()
-        V0_inv_diag_rp[intercept_col] = V0_inv_diag[intercept_col] * scale * scale
-        mu0_rp = mu0.copy()
-        mu0_rp[intercept_col] = mu0[intercept_col] / scale
+        # Adjust prior for δ₀ = β₀/(1−ρ): β = Dδ, so δ's precision is D V₀⁻¹ D
+        V0_inv_rp, mu0_rp = _reparam_prior(V0_inv, mu0, intercept_col, scale)
     else:
         Xtilde_rp = Xtilde
-        V0_inv_diag_rp = V0_inv_diag
-        mu0_rp = mu0
+        V0_inv_rp, mu0_rp = V0_inv, mu0
 
-    V0_inv_mu0 = V0_inv_diag_rp * mu0_rp
+    V0_inv_mu0 = V0_inv_rp @ mu0_rp
 
     # Σ_β^{-1} = X̃ᵀ Ω X̃ + V₀⁻¹
     # rhs = X̃ᵀ (κ + ω log α) + V₀⁻¹ μ₀
     Xt_omega = Xtilde_rp * omega[:, None]  # (n, k)
     Sigma_beta_inv = Xt_omega.T @ Xtilde_rp
-    # Add prior precision on the diagonal
-    Sigma_beta_inv.flat[:: k + 1] += V0_inv_diag_rp
+    Sigma_beta_inv += V0_inv_rp
 
     rhs = Xtilde_rp.T @ (kappa + omega * log_alpha) + V0_inv_mu0
 
@@ -956,25 +943,25 @@ def _sample_beta(
 def _prior_precision_and_mean(
     priors: ReducedGibbsPriors, k: int
 ) -> tuple[np.ndarray, np.ndarray, float]:
-    """Return ``(V0_inv_diag, mu0, log_det_V0)`` for the β prior.
+    """Return ``(V0_inv, mu0, log_det_V0)`` for the β prior, ``V0_inv`` its
+    k×k precision (the full covariance when the priors carry one).
 
-    ``log_det_V0`` is currently unused by the ρ slice (constant in
-    :math:`\\rho`) but returned for completeness.
+    ``log_det_V0`` is unused by the ρ slice (constant in :math:`\\rho`) but
+    returned for completeness.
     """
-    beta_sigma = priors.beta_sigma
-    if np.isscalar(beta_sigma):
-        V0_inv_diag = np.full(k, 1.0 / (float(beta_sigma) ** 2))
-        log_det_V0 = 2.0 * k * np.log(float(beta_sigma))
-    else:
-        sigma = np.asarray(beta_sigma, dtype=np.float64)
-        V0_inv_diag = 1.0 / (sigma**2)
-        log_det_V0 = 2.0 * float(np.sum(np.log(sigma)))
-    beta_mu = priors.beta_mu
-    if np.isscalar(beta_mu):
-        mu0 = np.full(k, float(beta_mu))
-    else:
-        mu0 = np.asarray(beta_mu, dtype=np.float64)
-    return V0_inv_diag, mu0, log_det_V0
+    mu0, V0_inv, _ = priors_precision(priors, k)
+    log_det_V0 = -float(np.linalg.slogdet(V0_inv)[1])
+    return V0_inv, mu0, log_det_V0
+
+
+def _reparam_prior(V0_inv, mu0, intercept_col, scale):
+    """The prior on δ, β = Dδ with D = I but ``scale`` at the intercept:
+    precision D V₀⁻¹ D and mean D⁻¹μ₀."""
+    d = np.ones(V0_inv.shape[0])
+    d[intercept_col] = scale
+    mu0_rp = mu0.copy()
+    mu0_rp[intercept_col] = mu0[intercept_col] / scale
+    return V0_inv * d[:, None] * d[None, :], mu0_rp
 
 
 def _rho_log_density_marginal(
@@ -985,7 +972,7 @@ def _rho_log_density_marginal(
     W_csc: sp.csc_matrix,
     n: int,
     alpha: float,
-    V0_inv_diag: np.ndarray,
+    V0_inv: np.ndarray,
     mu0: np.ndarray,
     rho_lower: float,
     rho_upper: float,
@@ -1039,13 +1026,9 @@ def _rho_log_density_marginal(
         scale = 1.0 - rho
         U = U.copy()
         U[:, intercept_col] = 1.0  # replace 1/(1−ρ)·1 with 1·1
-        V0_inv_diag_rp = V0_inv_diag.copy()
-        V0_inv_diag_rp[intercept_col] = V0_inv_diag[intercept_col] * scale * scale
-        mu0_rp = mu0.copy()
-        mu0_rp[intercept_col] = mu0[intercept_col] / scale
+        V0_inv_rp, mu0_rp = _reparam_prior(V0_inv, mu0, intercept_col, scale)
     else:
-        V0_inv_diag_rp = V0_inv_diag
-        mu0_rp = mu0
+        V0_inv_rp, mu0_rp = V0_inv, mu0
 
     # --- Working response and residual ---
     log_alpha = np.log(alpha)
@@ -1057,7 +1040,7 @@ def _rho_log_density_marginal(
     Uw = U * omega[:, None]
     M = U.T @ Uw
     k = M.shape[0]
-    M.flat[:: k + 1] += V0_inv_diag_rp
+    M += V0_inv_rp
 
     v = Uw.T @ r  # = U^T Ω r
 
@@ -1114,7 +1097,7 @@ def _sample_rho(
     n, k = X.shape
     rho_lower = cache.rho_lower
     rho_upper = cache.rho_upper
-    V0_inv_diag, mu0, _ = _prior_precision_and_mean(priors, k)
+    V0_inv, mu0, _ = _prior_precision_and_mean(priors, k)
 
     def log_density(rho: float) -> float:
         return _rho_log_density_marginal(
@@ -1125,7 +1108,7 @@ def _sample_rho(
             W_csc=cache.W_csc,
             n=n,
             alpha=state.alpha,
-            V0_inv_diag=V0_inv_diag,
+            V0_inv=V0_inv,
             mu0=mu0,
             rho_lower=rho_lower,
             rho_upper=rho_upper,

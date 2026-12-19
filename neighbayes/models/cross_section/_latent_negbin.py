@@ -277,12 +277,14 @@ class LatentNegBinMixin(LatentMixin):
 
     def _latent_priors(self, X, names) -> ReducedGibbsPriors:
         bounds = self._logdet_bounds
-        beta_mu, beta_sigma = self._resolved_beta_prior(
+        beta_mu, beta_cov = self._resolved_beta_cov(
             design=X, feature_names=names, link="log"
         )
+        beta_sigma = np.sqrt(np.diag(beta_cov))
         return ReducedGibbsPriors(
             beta_mu=beta_mu,
             beta_sigma=beta_sigma,
+            beta_cov=beta_cov,
             alpha_sigma=self.priors.get("alpha_sigma", 2.5),
             alpha_nu=self.priors.get("alpha_nu", 3.0),
             alpha_fixed=nb_alpha_fixed(self.priors),

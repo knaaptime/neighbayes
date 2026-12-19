@@ -52,6 +52,7 @@ import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve, solve_triangular
 
 from ...models.priors import GaussianGibbsPriors
+from .._utils._beta_prior import priors_precision
 from .._utils._slice import (
     SliceWidthState,
     slice_sample_1d_adaptive,
@@ -192,14 +193,11 @@ def _sample_beta_conjugate(
         New draw from the conditional posterior.
     """
     k = X.shape[1]
-    beta_sigma_arr = np.broadcast_to(np.asarray(priors.beta_sigma, dtype=float), (k,))
-    beta_mu_arr = np.broadcast_to(np.asarray(priors.beta_mu, dtype=float), (k,))
-    prior_prec_diag = 1.0 / beta_sigma_arr**2
+    _, P0, P0mu = priors_precision(priors, k)
 
-    post_prec = XtX / sigma2
-    post_prec[np.diag_indices_from(post_prec)] += prior_prec_diag
+    post_prec = XtX / sigma2 + P0
     Xtr = X.T @ r
-    rhs = Xtr / sigma2 + prior_prec_diag * beta_mu_arr
+    rhs = Xtr / sigma2 + P0mu
 
     # Cholesky factorization: post_prec = L Lᵀ (SPD, lower-triangular L)
     # post_mean = post_prec⁻¹ @ rhs via two triangular solves
@@ -299,10 +297,9 @@ def _sample_sigma2(
 
 
 def _beta_prior(priors: GaussianGibbsPriors, k: int) -> tuple[np.ndarray, np.ndarray]:
-    """Return the prior mean and diagonal prior precision of β as length-k arrays."""
-    mu = np.broadcast_to(np.asarray(priors.beta_mu, dtype=float), (k,))
-    s = np.broadcast_to(np.asarray(priors.beta_sigma, dtype=float), (k,))
-    return mu, 1.0 / s**2
+    """Return β's prior precision matrix ``Λ₀⁻¹`` (k×k) and ``Λ₀⁻¹μ₀`` (k)."""
+    _, P0, P0mu = priors_precision(priors, k)
+    return P0, P0mu
 
 
 @dataclass
@@ -327,11 +324,10 @@ def _sar_sweep_terms(
 ) -> SarSweepTerms:
     """Factor ``P`` once per sweep and reduce ``bᵀP⁻¹b`` to a quadratic in ρ."""
     k = cache.XtX.shape[0]
-    mu, pprec = _beta_prior(priors, k)
-    P = cache.XtX / sigma2
-    P[np.diag_indices_from(P)] += pprec
+    P0, P0mu = _beta_prior(priors, k)
+    P = cache.XtX / sigma2 + P0
     P_cho = cho_factor(P, lower=True)
-    b0 = cache.XTy / sigma2 + pprec * mu
+    b0 = cache.XTy / sigma2 + P0mu
     b1 = cache.XTWy / sigma2
     m0 = cho_solve(P_cho, b0)
     m1 = cho_solve(P_cho, b1)
@@ -381,14 +377,13 @@ def _sem_precision_terms(
     quadratics in λ from the λ-independent terms on the cache.
     """
     k = cache.XtX.shape[0]
-    mu, pprec = _beta_prior(priors, k)
+    P0, P0mu = _beta_prior(priors, k)
     lam2 = lam * lam
     XtX_star = cache.XtX - lam * (cache.XtWX + cache.XtWX.T) + lam2 * cache.WXtWX
     Xty_star = cache.XTy - lam * (cache.XTWy + cache.WXTy) + lam2 * cache.WXTWy
     yty_star = cache.yty - 2.0 * lam * cache.yTWy + lam2 * cache.WyTWy
-    P = XtX_star / sigma2
-    P[np.diag_indices_from(P)] += pprec
-    return cho_factor(P, lower=True), Xty_star / sigma2 + pprec * mu, yty_star
+    P = XtX_star / sigma2 + P0
+    return cho_factor(P, lower=True), Xty_star / sigma2 + P0mu, yty_star
 
 
 def _sem_log_density_given_sigma2(

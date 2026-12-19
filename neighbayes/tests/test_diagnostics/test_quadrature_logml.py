@@ -46,7 +46,7 @@ def _brute_force_logml(model):
     pr = model._gaussian_priors(Z, model._design_names())
     n, k = Z.shape
     mu = np.full(k, 1.0) * pr["beta_mu"]
-    L0 = np.diag((np.full(k, 1.0) * pr["beta_sigma"]) ** 2)
+    L0 = np.asarray(pr["beta_cov"])  # the model's own prior, Gelman's full covariance
     a0, b0 = pr["sigma2_alpha"], pr["sigma2_beta"]
     kind = model._jacobian_param
     Wd = model._W_sparse.toarray()

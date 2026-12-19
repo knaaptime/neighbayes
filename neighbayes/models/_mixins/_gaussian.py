@@ -36,6 +36,7 @@ import numpy as np
 from ..._backends.sampler_helpers import use_jax_likelihood
 from ..._lazy_deps import pm
 from ...samplers._registry import register
+from .._base._shared import beta_prior_rv
 
 
 class GaussianLikelihoodMixin:
@@ -100,14 +101,16 @@ class GaussianLikelihoodMixin:
         Returns
         -------
         dict
-            Keys: ``beta_mu``, ``beta_sigma``, ``sigma2_alpha``, ``sigma2_beta``,
+            Keys: ``beta_mu``, ``beta_sigma`` (the marginal sds), ``beta_cov``,
+            ``sigma2_alpha``, ``sigma2_beta``,
             plus any spatial-param priors (``rho_lower``, ``rho_upper``,
             ``lam_lower``, ``lam_upper``).
         """
-        default_beta_mu, default_beta_sigma = self._gelman_default_beta_prior(Z, names)
+        beta_mu, beta_cov = self._resolved_beta_cov(Z, names)
         return {
-            "beta_mu": self.priors.get("beta_mu", default_beta_mu),
-            "beta_sigma": self.priors.get("beta_sigma", default_beta_sigma),
+            "beta_mu": beta_mu,
+            "beta_sigma": np.sqrt(np.diag(beta_cov)),
+            "beta_cov": beta_cov,
             "sigma2_alpha": self.priors.get("sigma2_alpha", 2.0),
             "sigma2_beta": self.priors.get("sigma2_beta", float(np.var(self._y))),
             "rho_lower": self.priors.get("rho_lower", -1.0),
@@ -218,11 +221,8 @@ class GaussianLikelihoodMixin:
         priors = self._gaussian_priors(Z, names)
 
         with pm.Model(coords=self._model_coords()) as model:
-            beta = pm.Normal(
-                "beta",
-                mu=priors["beta_mu"],
-                sigma=priors["beta_sigma"],
-                dims="coefficient",
+            beta = beta_prior_rv(
+                "beta", priors["beta_mu"], priors["beta_cov"], dims="coefficient"
             )
             sigma2 = pm.InverseGamma(
                 "sigma2",
@@ -287,11 +287,8 @@ class GaussianLikelihoodMixin:
                 lower=priors["rho_lower"],
                 upper=priors["rho_upper"],
             )
-            beta = pm.Normal(
-                "beta",
-                mu=priors["beta_mu"],
-                sigma=priors["beta_sigma"],
-                dims="coefficient",
+            beta = beta_prior_rv(
+                "beta", priors["beta_mu"], priors["beta_cov"], dims="coefficient"
             )
             sigma2 = pm.InverseGamma(
                 "sigma2",
@@ -409,11 +406,8 @@ class GaussianLikelihoodMixin:
                 lower=priors["lam_lower"],
                 upper=priors["lam_upper"],
             )
-            beta = pm.Normal(
-                "beta",
-                mu=priors["beta_mu"],
-                sigma=priors["beta_sigma"],
-                dims="coefficient",
+            beta = beta_prior_rv(
+                "beta", priors["beta_mu"], priors["beta_cov"], dims="coefficient"
             )
             sigma2 = pm.InverseGamma(
                 "sigma2",

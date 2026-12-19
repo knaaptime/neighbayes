@@ -15,6 +15,7 @@ import numpy as np
 import pytensor.tensor as pt
 
 from ..._lazy_deps import pm
+from .._base._shared import beta_prior_rv
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel
 from ..priors import SARLogitPriors
@@ -66,14 +67,10 @@ class Logit(BinaryDesigns, SpatialModel):
     def _build_pymc_model(self) -> pm.Model:
         X = self._X
         names = list(self._feature_names)
-        default_beta_mu, default_beta_sigma = self._gelman_default_beta_prior(
-            X, names, link="logit"
-        )
-        beta_mu = self.priors.get("beta_mu", default_beta_mu)
-        beta_sigma = self.priors.get("beta_sigma", default_beta_sigma)
+        beta_mu, beta_cov = self._resolved_beta_cov(X, names, link="logit")
 
         with pm.Model(coords=self._model_coords()) as model:
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             eta = pt.dot(X, beta)
             pm.Bernoulli("obs", logit_p=eta, observed=self._y)
         return model

@@ -242,19 +242,19 @@ def test_reduced_nuts_uses_the_resolved_beta_prior():
     data = simulate_sar_negbin(n_side=15, rho=0.4, seed=1, latent=False)
     model = SARNegBin(y=data["y"], X=data["X"], W=data["W_graph"], latent=False)
     # The default lives on the log scale of the linear predictor, and the
-    # Gibbs path resolves the same one.
-    expected_mu, expected_sigma = model._resolved_beta_prior(link="log")
+    # Gibbs path resolves the same one: Gelman et al.'s prior, a full covariance.
+    expected_mu, expected_cov = model._resolved_beta_cov(link="log")
 
     pymc_model = model._build_pymc_model()
     beta = pymc_model.named_vars["beta"]
-    sigma = beta.owner.inputs[-1].eval()
+    cov = beta.owner.inputs[-1].eval()
     mu = beta.owner.inputs[-2].eval()
 
     np.testing.assert_allclose(np.broadcast_to(mu, expected_mu.shape), expected_mu)
-    np.testing.assert_allclose(
-        np.broadcast_to(sigma, expected_sigma.shape), expected_sigma, rtol=1e-8
+    np.testing.assert_allclose(cov, expected_cov, rtol=1e-8)
+    assert np.all(np.sqrt(np.diag(cov)) < 1e5), (
+        "beta prior fell back to the near-improper default"
     )
-    assert np.all(sigma < 1e5), "beta prior fell back to the near-improper default"
 
 
 def test_pg_information_ratio_grows_as_alpha_leaves_the_counts_scale():

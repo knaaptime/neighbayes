@@ -816,6 +816,7 @@ class GibbsBasePriors:
     beta_sigma: np.ndarray | float = 1e6
     rho_lower: float = -0.999
     rho_upper: float = 0.999
+    beta_cov: np.ndarray | None = None  # full prior covariance; overrides beta_sigma
 
 
 @dataclass
@@ -850,6 +851,7 @@ class GaussianGibbsPriors:
     sigma2_beta: float = 1.0
     rho_lower: float = -0.999
     rho_upper: float = 0.999
+    beta_cov: np.ndarray | None = None  # full prior covariance; overrides beta_sigma
 
 
 @dataclass
@@ -866,6 +868,7 @@ class ReducedGibbsPriors:
     alpha_fixed: float | None = None  # hold α here instead of sampling it
     rho_lower: float = -0.999
     rho_upper: float = 0.999
+    beta_cov: np.ndarray | None = None  # full prior covariance; overrides beta_sigma
 
 
 @dataclass
@@ -879,6 +882,7 @@ class FlowReducedGibbsPriors:
     alpha_fixed: float | None = None
     rho_lower: float = -0.999
     rho_upper: float = 0.999
+    beta_cov: np.ndarray | None = None  # full prior covariance; overrides beta_sigma
 
 
 @dataclass
@@ -902,6 +906,8 @@ class ZINBGibbsPriors:
     alpha_sigma: float = 2.5
     alpha_nu: float = 3.0
     alpha_fixed: float | None = None  # hold α here instead of sampling it
+    gamma_cov: np.ndarray | None = None  # full prior covariances; override the sigmas
+    beta_cov: np.ndarray | None = None
 
 
 @dataclass

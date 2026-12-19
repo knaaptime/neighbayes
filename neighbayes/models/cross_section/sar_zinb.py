@@ -324,29 +324,35 @@ class SARZINB(
         the count equation; logit for the latent selection, centred at even
         odds because the structural zeros are not observed.
         """
-        from .._base._shared import gelman_default_beta_prior
+        from .._base._shared import gelman_default_beta_cov
 
         bounds = self._logdet_bounds
         rho_lower, rho_upper = float(bounds.rho_min), float(bounds.rho_max)
-        beta_mu, beta_sigma = self._resolved_beta_prior(link="log")
-        g_mu, g_sd = gelman_default_beta_prior(
+        beta_mu, beta_cov = self._resolved_beta_cov(link="log")
+        g_mu, g_cov = gelman_default_beta_cov(
             np.full(self._Z.shape[0], 0.5),
             self._Z,
             list(self._sel_feature_names),
             link="logit",
         )
         p = self._Z.shape[1]
+        g_mu = np.broadcast_to(
+            np.asarray(self.priors.get("beta_mu_zero", g_mu), dtype=float), (p,)
+        ).copy()
+        if self.priors.get("beta_sigma_zero") is not None:
+            g_cov = np.diag(
+                np.broadcast_to(np.asarray(self.priors["beta_sigma_zero"], float), (p,))
+                ** 2
+            )
         return ZINBGibbsPriors(
-            gamma_mu=np.broadcast_to(
-                np.asarray(self.priors.get("beta_mu_zero", g_mu), dtype=float), (p,)
-            ).copy(),
-            gamma_sigma=np.broadcast_to(
-                np.asarray(self.priors.get("beta_sigma_zero", g_sd), dtype=float), (p,)
-            ).copy(),
+            gamma_mu=g_mu,
+            gamma_sigma=np.sqrt(np.diag(g_cov)),
+            gamma_cov=g_cov,
             lam_lower=float(self.priors.get("rho_lower_zero", rho_lower)),
             lam_upper=float(self.priors.get("rho_upper_zero", rho_upper)),
             beta_mu=beta_mu,
-            beta_sigma=beta_sigma,
+            beta_sigma=np.sqrt(np.diag(beta_cov)),
+            beta_cov=beta_cov,
             rho_lower=float(self.priors.get("rho_lower", rho_lower)),
             rho_upper=float(self.priors.get("rho_upper", rho_upper)),
             alpha_sigma=float(self.priors.get("alpha_sigma", 2.5)),
@@ -632,20 +638,16 @@ class SARZINB(
 
         from ..._lazy_deps import pm
         from ..._ops import SparseSARSolveOp
+        from .._base._shared import beta_prior_rv
 
         pv = self._zinb_priors()
         with pm.Model(coords=self._model_coords(self._zinb_coords())) as model:
             lam = pm.Uniform("rho_zero", lower=pv.lam_lower, upper=pv.lam_upper)
-            gamma = pm.Normal(
-                "beta_zero",
-                mu=pv.gamma_mu,
-                sigma=pv.gamma_sigma,
-                dims="coefficient_zero",
+            gamma = beta_prior_rv(
+                "beta_zero", pv.gamma_mu, pv.gamma_cov, dims="coefficient_zero"
             )
             rho = pm.Uniform("rho", lower=pv.rho_lower, upper=pv.rho_upper)
-            beta = pm.Normal(
-                "beta", mu=pv.beta_mu, sigma=pv.beta_sigma, dims="coefficient"
-            )
+            beta = beta_prior_rv("beta", pv.beta_mu, pv.beta_cov, dims="coefficient")
             alpha = nb_alpha_rv(pv.alpha_fixed, pv.alpha_nu, pv.alpha_sigma)
             eta_sel = SparseSARSolveOp(self._W_zero_sparse)(
                 lam, pt.dot(pt.as_tensor_variable(self._Z), gamma)

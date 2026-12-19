@@ -241,9 +241,14 @@ def _zinb_data(y, Z, X, sel_arrays, cnt_arrays, priors, krylov_dmax):
     from ..negbin_reduced._jax import prior_precision_and_mean
 
     V0g, mu0g = prior_precision_and_mean(
-        priors.gamma_mu, priors.gamma_sigma, Z.shape[1]
+        priors.gamma_mu,
+        priors.gamma_sigma,
+        Z.shape[1],
+        getattr(priors, "gamma_cov", None),
     )
-    V0b, mu0b = prior_precision_and_mean(priors.beta_mu, priors.beta_sigma, X.shape[1])
+    V0b, mu0b = prior_precision_and_mean(
+        priors.beta_mu, priors.beta_sigma, X.shape[1], getattr(priors, "beta_cov", None)
+    )
     alpha_fixed = getattr(priors, "alpha_fixed", None)
     return {
         "y": jnp.asarray(y, dtype=jnp.float64),

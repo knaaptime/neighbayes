@@ -56,6 +56,7 @@ from ..negbin_reduced._core import (
     _eval_U_from_basis,
     _make_solver,
     _prior_precision_and_mean,
+    _reparam_prior,
     make_sar_solver,
 )
 
@@ -125,7 +126,7 @@ def _rho_log_density_marginal(
     X: np.ndarray,
     W_csc: sp.csc_matrix,
     n: int,
-    V0_inv_diag: np.ndarray,
+    V0_inv: np.ndarray,
     mu0: np.ndarray,
     rho_lower: float,
     rho_upper: float,
@@ -168,13 +169,9 @@ def _rho_log_density_marginal(
         scale = 1.0 - rho
         U = U.copy()
         U[:, intercept_col] = 1.0
-        V0_inv_diag_rp = V0_inv_diag.copy()
-        V0_inv_diag_rp[intercept_col] = V0_inv_diag[intercept_col] * scale * scale
-        mu0_rp = mu0.copy()
-        mu0_rp[intercept_col] = mu0[intercept_col] / scale
+        V0_inv_rp, mu0_rp = _reparam_prior(V0_inv, mu0, intercept_col, scale)
     else:
-        V0_inv_diag_rp = V0_inv_diag
-        mu0_rp = mu0
+        V0_inv_rp, mu0_rp = V0_inv, mu0
 
     # The working response s = κ/ω (no log-α offset).
     s = kappa / omega
@@ -183,7 +180,7 @@ def _rho_log_density_marginal(
     Uw = U * omega[:, None]
     M = U.T @ Uw
     k = M.shape[0]
-    M.flat[:: k + 1] += V0_inv_diag_rp
+    M += V0_inv_rp
     v = Uw.T @ r
 
     try:
@@ -227,26 +224,22 @@ def _sample_beta(
     :math:`m_\beta = \Sigma_\beta(\tilde X^\top \kappa + V_0^{-1}\mu_0)`.
     """
     k = Xtilde.shape[1]
-    V0_inv_diag, mu0, _ = _prior_precision_and_mean(priors, k)
+    V0_inv, mu0, _ = _prior_precision_and_mean(priors, k)
 
     reparam = intercept_col >= 0 and abs(rho) > 1e-8
     if reparam:
         scale = 1.0 - rho
         Xtilde_rp = Xtilde.copy()
         Xtilde_rp[:, intercept_col] = 1.0
-        V0_inv_diag_rp = V0_inv_diag.copy()
-        V0_inv_diag_rp[intercept_col] = V0_inv_diag[intercept_col] * scale * scale
-        mu0_rp = mu0.copy()
-        mu0_rp[intercept_col] = mu0[intercept_col] / scale
+        V0_inv_rp, mu0_rp = _reparam_prior(V0_inv, mu0, intercept_col, scale)
     else:
         Xtilde_rp = Xtilde
-        V0_inv_diag_rp = V0_inv_diag
-        mu0_rp = mu0
+        V0_inv_rp, mu0_rp = V0_inv, mu0
 
     Xt_omega = Xtilde_rp * omega[:, None]
     Sigma_beta_inv = Xt_omega.T @ Xtilde_rp
-    Sigma_beta_inv.flat[:: k + 1] += V0_inv_diag_rp
-    rhs = Xtilde_rp.T @ kappa + V0_inv_diag_rp * mu0_rp
+    Sigma_beta_inv += V0_inv_rp
+    rhs = Xtilde_rp.T @ kappa + V0_inv_rp @ mu0_rp
 
     try:
         L = np.linalg.cholesky(Sigma_beta_inv)
@@ -285,7 +278,7 @@ def _sample_rho(
     n, k = X.shape
     rho_lower = cache.rho_lower
     rho_upper = cache.rho_upper
-    V0_inv_diag, mu0, _ = _prior_precision_and_mean(priors, k)
+    V0_inv, mu0, _ = _prior_precision_and_mean(priors, k)
 
     def log_density(rho: float) -> float:
         return _rho_log_density_marginal(
@@ -295,7 +288,7 @@ def _sample_rho(
             X=X,
             W_csc=cache.W_csc,
             n=n,
-            V0_inv_diag=V0_inv_diag,
+            V0_inv=V0_inv,
             mu0=mu0,
             rho_lower=rho_lower,
             rho_upper=rho_upper,

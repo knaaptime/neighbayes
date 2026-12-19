@@ -67,6 +67,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from ...models.priors import BinaryGibbsPriors
+from .._utils._beta_prior import priors_precision
 from .._utils._kolmogorov import ks_scale_sample
 from .._utils._slice import SliceWidthState, slice_sample_1d, slice_sample_1d_adaptive
 from ..negbin_latent._core import UnitEffects, _unit_sd_step
@@ -207,11 +208,7 @@ class LatentBinaryChain:
         self.eye = sp.identity(n, format="csr")
         self.logdet_fn = logdet_fn
         self.level_shift = float(level_shift)
-        self.b0 = np.broadcast_to(np.asarray(priors.beta_mu, dtype=np.float64), (k,))
-        self.B0inv = np.diag(
-            1.0 / np.broadcast_to(np.asarray(priors.beta_sigma, float), (k,)) ** 2
-        )
-        self.B0inv_b0 = self.B0inv @ self.b0
+        self.b0, self.B0inv, self.B0inv_b0 = priors_precision(priors, k)
         self.lo, self.hi = float(priors.rho_lower), float(priors.rho_upper)
         self.WX = np.asarray(self.W @ X)
         self.width = SliceWidthState(w=slice_width)

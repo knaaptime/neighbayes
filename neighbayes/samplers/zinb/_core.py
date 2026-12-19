@@ -357,12 +357,14 @@ def run_zinb_chain(
     sel_priors = BinaryGibbsPriors(
         beta_mu=priors.gamma_mu,
         beta_sigma=priors.gamma_sigma,
+        beta_cov=getattr(priors, "gamma_cov", None),
         rho_lower=priors.lam_lower,
         rho_upper=priors.lam_upper,
     )
     cnt_priors = ReducedGibbsPriors(
         beta_mu=priors.beta_mu,
         beta_sigma=priors.beta_sigma,
+        beta_cov=getattr(priors, "beta_cov", None),
         rho_lower=priors.rho_lower,
         rho_upper=priors.rho_upper,
         alpha_sigma=priors.alpha_sigma,

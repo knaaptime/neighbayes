@@ -16,6 +16,7 @@ import pytensor.tensor as pt
 from scipy.special import ndtr
 
 from ..._lazy_deps import pm
+from .._base._shared import beta_prior_rv
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel
 from ..priors import ProbitPriors
@@ -64,10 +65,10 @@ class Probit(BinaryDesigns, SpatialModel):
 
     def _build_pymc_model(self) -> pm.Model:
         X = self._X
-        beta_mu, beta_sigma = self._resolved_beta_prior(link="probit")
+        beta_mu, beta_cov = self._resolved_beta_cov(link="probit")
 
         with pm.Model(coords=self._model_coords()) as model:
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             eta = pt.dot(X, beta)
             pm.Bernoulli("obs", p=pm.math.invprobit(eta), observed=self._y)
         return model

@@ -25,6 +25,7 @@ from __future__ import annotations
 import numpy as np
 import scipy.sparse as sp
 
+from .._utils._beta_prior import priors_precision
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
 from .._utils._latent_loglik import POISSON, TRUNCATED, UNOBSERVED
 from ..binary_latent._jax import class_table, colour_classes, column_table
@@ -107,7 +108,7 @@ def _latent_data(
         if fx is not None
         else {}
     )
-    beta_sigma = np.broadcast_to(np.asarray(priors.beta_sigma, float), (k,))
+    b0, B0inv, _ = priors_precision(priors, k)
     R, O, V = column_table(W)
     Wc, Wv = _row_table(W)
     # A W similar to a symmetric matrix by D^{1/2} gets that matrix's values
@@ -145,8 +146,8 @@ def _latent_data(
         "colones": jnp.asarray(O),
         "colw": jnp.asarray(V),
         "classes": jnp.asarray(class_table(colour_classes(W))),
-        "b0": jnp.asarray(np.broadcast_to(np.asarray(priors.beta_mu, float), (k,))),
-        "B0inv": jnp.asarray(np.diag(1.0 / beta_sigma**2)),
+        "b0": jnp.asarray(b0),
+        "B0inv": jnp.asarray(B0inv),
         "lo": jnp.float64(priors.rho_lower),
         "hi": jnp.float64(priors.rho_upper),
         "alpha_nu": jnp.float64(priors.alpha_nu),

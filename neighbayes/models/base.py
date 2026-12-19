@@ -985,12 +985,11 @@ class SpatialModel(SharedSpatialMethods, ABC):
             feature_names = list(self._feature_names)
 
         # --- Build priors ---
-        default_beta_mu, default_beta_sigma = self._gelman_default_beta_prior(
-            Z, feature_names
-        )
+        beta_mu, beta_cov = self._resolved_beta_cov(Z, feature_names)
         priors = GaussianGibbsPriors(
-            beta_mu=self.priors.get("beta_mu", default_beta_mu),
-            beta_sigma=self.priors.get("beta_sigma", default_beta_sigma),
+            beta_mu=beta_mu,
+            beta_sigma=np.sqrt(np.diag(beta_cov)),
+            beta_cov=beta_cov,
             sigma2_alpha=self.priors.get("sigma2_alpha", 2.0),
             sigma2_beta=self.priors.get("sigma2_beta", float(np.var(self._y))),
             rho_lower=self._logdet_bounds.rho_min,

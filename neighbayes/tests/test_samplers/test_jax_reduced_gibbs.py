@@ -251,7 +251,7 @@ class TestSliceSampleRho:
             omega=omega,
             y_jax=y_jax,
             alpha=alpha,
-            V0_inv_diag=V0_inv_diag,
+            V0_inv=V0_inv_diag,
             mu0=mu0,
             intercept_col=0,
             rho_lower=jnp.float64(-0.999),
