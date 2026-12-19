@@ -71,8 +71,9 @@ class SARProbit(
     priors : dict or SARProbitPriors, optional
         ``rho_lower``, ``rho_upper`` (default -0.999, 0.999): the Uniform
         prior on :math:`\rho`; ``beta_mu``, ``beta_sigma`` (default Gelman et
-        al. 2008 on the probit scale: intercept at ``Φ⁻¹(mean(y))``, scale
-        ``2.5 / 1.6``; slopes ``(2.5 / 1.6) / sd(x_j)``).
+        al. 2008 on the probit scale, :func:`~neighbayes.models._base._shared.gelman_default_beta_cov`: inputs centred, the centred
+        intercept at scale ``10 / 1.6``, a numeric slope at
+        ``(2.5 / 1.6) / (2 sd(x_j))``).
     logdet_method, logdet_decomp
         As for :class:`~neighbayes.models.SAR`; the reduced form has no
         log-determinant.

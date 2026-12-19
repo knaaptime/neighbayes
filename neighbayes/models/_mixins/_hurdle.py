@@ -67,7 +67,7 @@ class HurdleMixin(TwoPartMixin):
         return float(np.mean(np.asarray(self._y) > 0))
 
     def _hurdle_beta_prior(self, X, names) -> tuple[np.ndarray, np.ndarray]:
-        """Count part: Gelman et al. (2008) on the log scale, at ``log mean(y | y > 0)``."""
+        """Count part: the Normal form of Gelman et al. (2008) on the log scale."""
         from .._base._shared import gelman_default_beta_prior
 
         k = X.shape[1]
@@ -79,7 +79,7 @@ class HurdleMixin(TwoPartMixin):
         return mu.copy(), sd.copy()
 
     def _hurdle_gamma_prior(self, Z, names) -> tuple[np.ndarray, np.ndarray]:
-        """Zero part: Gelman et al. (2008) on the logit scale, at ``logit(mean d)``."""
+        """Zero part: the Normal form of Gelman et al. (2008) on the logit scale."""
         from .._base._shared import gelman_default_beta_prior
 
         p = Z.shape[1]

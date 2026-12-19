@@ -77,7 +77,7 @@ class SARLogit(
         - ``rho_upper`` (float, default 0.999): Upper bound of the
           Uniform prior on :math:`\\rho`.
         - ``beta_mu``, ``beta_sigma`` (float or array, default Gelman et al.
-          2008): Normal prior on :math:`\\beta`, on the logit scale (intercept at ``logit(mean(y))``, scale 2.5; slopes ``2.5 / sd(x_j)``).
+          2008, :func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): Normal prior on :math:`\\beta`, on the logit scale (inputs centred, the centred intercept at scale 10, a numeric slope at ``2.5 / (2 sd(x_j))``).
 
     logdet_method : {"eigenvalue", "cheb", "aaa", "spline", "stochastic"}, optional
         How ``log|I - rho*W|`` is computed over rho: summed over the

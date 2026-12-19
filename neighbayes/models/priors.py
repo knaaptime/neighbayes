@@ -64,11 +64,14 @@ class BasePriors:
     ----------
     beta_mu, beta_sigma
         Normal prior on regression coefficients.  Both default to ``None``,
-        which means the model resolves a *weakly-informative, data-scaled*
-        Gelman et al. (2008) prior at construction:
-
-        * Intercept columns get ``mu = mean(y)`` and ``sigma = 2.5 * sd(y)``.
-        * Slope columns get ``mu = 0`` and ``sigma = 2.5 * sd(y) / sd(x_j)``.
+        which means the model resolves the Normal form of Gelman et al.'s
+        (2008) default at construction (:func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): every input centred, a numeric
+        input's coefficient at scale ``2.5 u / (2 sd(x_j))``, a binary input's
+        at ``2.5 u / |b - a|``, and the centred intercept, the linear predictor
+        at average inputs, at ``10 u`` about ``mean(y)`` (identity link) or 0,
+        with ``u = 2 sd(y)`` for an identity link, 1 for log and logit, 1/1.6
+        for probit.  On the design's own coefficients that prior correlates
+        the intercept with each slope through its input's mean.
 
         Either field may be set explicitly as a scalar (broadcast to all
         coefficients) or as a vector of length ``p`` matching the design

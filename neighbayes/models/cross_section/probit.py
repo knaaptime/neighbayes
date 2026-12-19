@@ -49,8 +49,8 @@ class Probit(BinaryDesigns, SpatialModel):
         post-hoc Bayesian LM spatial diagnostics.
     priors : dict or ProbitPriors, optional
         ``beta_mu``, ``beta_sigma`` (default Gelman et al. 2008 on the probit
-        scale: intercept at ``Φ⁻¹(mean(y))``, scale ``2.5 / 1.6``; slopes
-        ``(2.5 / 1.6) / sd(x_j)``).
+        scale, :func:`~neighbayes.models._base._shared.gelman_default_beta_cov`: inputs centred, the centred intercept at scale
+        ``10 / 1.6``, a numeric slope at ``(2.5 / 1.6) / (2 sd(x_j))``).
     """
 
     _priors_cls = ProbitPriors

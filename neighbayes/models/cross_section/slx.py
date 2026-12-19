@@ -61,13 +61,10 @@ class SLX(
         Override default priors. Supported keys:
 
         - ``beta_mu`` (array or float, optional): Normal prior mean for
-          coefficients :math:`[\beta, \theta]`. Default is Gelman et al.
-          (2008) weakly-informative mean (``mean(y)`` for intercept/constant
-          columns, 0 for slopes).
+          coefficients :math:`[\beta, \theta]`.
         - ``beta_sigma`` (array or float, optional): Normal prior std for
-          coefficients. Default is Gelman et al. (2008) weakly-informative
-          scale: ``2.5 * sd(y)`` for intercept/constant columns and
-          ``2.5 * sd(y) / sd(x_j)`` for each slope.
+          coefficients. Both default to the Normal form of Gelman et al.'s
+          (2008) prior (:func:`~neighbayes.models._base._shared.gelman_default_beta_cov`).
         - ``sigma2_alpha`` (float, default 2.0): Shape of the
           InverseGamma prior on :math:`\\sigma^2`.
         - ``sigma2_beta`` (float, default ``Var(y)``): Scale of the

@@ -207,14 +207,17 @@ class TestDispersionCheck:
         assert 0.6 < idata.attrs["pearson_dispersion"] < 1.5
 
     def test_overdispersed_data_warns(self):
+        """Counts large enough (mean about 22 a cell) that NB overdispersion at
+        alpha = 0.5 is unambiguous: at a mean near 0.3 a Poisson fit's Pearson
+        dispersion is about 1 + 2 mu whatever alpha is, and sits on the threshold."""
         from neighbayes.dgp import simulate_sar_negbin_flow
 
         data = simulate_sar_negbin_flow(
             n=10,
-            seed=5,
+            seed=6,
             alpha=0.5,
-            beta_d=[0.3, 0.3],
-            beta_o=[0.3, 0.3],
+            beta_d=[1.0, 1.0],
+            beta_o=[1.0, 1.0],
             separable=True,
         )
         with pytest.warns(UserWarning, match="Pearson dispersion"):

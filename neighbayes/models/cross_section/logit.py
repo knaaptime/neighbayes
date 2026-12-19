@@ -48,12 +48,10 @@ class Logit(BinaryDesigns, SpatialModel):
         Override default priors.  Supported keys:
 
         - ``beta_mu`` (array or float, optional): Prior mean for
-          :math:`\beta`.  Default uses the Gelman et al. (2008)
-          weakly-informative mean (``mean(y)`` for intercept-like
-          columns, 0 for slopes).
+          :math:`\beta`.
         - ``beta_sigma`` (array or float, optional): Prior std for
-          :math:`\beta`.  Default uses the Gelman et al. (2008)
-          weakly-informative scale.
+          :math:`\beta`.  Both default to the Normal form of Gelman et al.'s
+          (2008) prior on the logit scale (:func:`~neighbayes.models._base._shared.gelman_default_beta_cov`).
     """
 
     _priors_cls = SARLogitPriors

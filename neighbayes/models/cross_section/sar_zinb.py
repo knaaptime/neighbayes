@@ -112,8 +112,9 @@ class SARZINB(
         - ``rho_lower_zero``, ``rho_upper_zero`` (float, default -0.999 and
           0.999): bounds for ``rho_zero``.
         - ``beta_mu``, ``beta_sigma`` (float or array, default Gelman et al.
-          2008 on the log scale): Normal prior on β, intercept at
-          ``log(mean(y))`` with scale 2.5 and slopes ``2.5 / sd(x_j)``.
+          2008 on the log scale, :func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): Normal prior on β, inputs centred,
+          the centred intercept at scale 10, a numeric slope at
+          ``2.5 / (2 sd(x_j))``.
         - ``rho_lower`` (float, default -0.999): Lower bound for ρ.
         - ``rho_upper`` (float, default 0.999): Upper bound for ρ.
         - ``alpha_sigma``, ``alpha_nu`` (float, default 2.5 and 3.0):
