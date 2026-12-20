@@ -73,6 +73,7 @@ def run_chain_hurdle_flow_structured(
     progress_manager: object | None = None,
     store_log_lik: bool = False,
     store_group_draws: bool = True,
+    offset: Optional[np.ndarray] = None,
 ) -> dict[str, np.ndarray]:
     """One chain of the structured separable hurdle flow sampler.
 
@@ -100,6 +101,9 @@ def run_chain_hurdle_flow_structured(
         raise ValueError("A hurdle model needs at least one positive count.")
     d = pos.astype(np.float64)
     y_pos = y[pos]
+    # The offset adds to the count part's log mean after its filter.
+    off = np.zeros(y.size) if offset is None else np.asarray(offset, dtype=np.float64)
+    off_pos = off[pos]
     alpha_fixed = getattr(priors, "alpha_fixed", None)
     alpha = 1.0 if alpha_fixed is None else float(alpha_fixed)
 
@@ -108,7 +112,7 @@ def run_chain_hurdle_flow_structured(
 
     g0, Cb0 = _start_logits(d, n, T, Z, sel_pair_effects is not None)
     rows = pos if pos.sum() > X.shape[1] else np.ones(y.size, bool)
-    b0 = np.linalg.lstsq(X[rows], np.log(y[rows] + 0.5), rcond=None)[0]
+    b0 = np.linalg.lstsq(X[rows], np.log(y[rows] + 0.5) - off[rows], rcond=None)[0]
     Cc0 = None
     if pair_effects is not None:
         Y = y.reshape(shape)
@@ -176,17 +180,19 @@ def run_chain_hurdle_flow_structured(
         om_c = np.zeros(y.size)
         z_c = np.zeros(y.size)
         om_c[pos], z_c[pos] = truncated_working_data(
-            y_pos, count.eta.ravel()[pos], alpha, rng
+            y_pos, count.eta.ravel()[pos] + off_pos, alpha, rng
         )
+        z_c[pos] -= off_pos  # the equation's response: the log mean's less the offset
         count.update(om_c.reshape(shape), z_c.reshape(shape), rng, tuning)
         count.exact_sd_move(
-            lambda e: truncated_nb_eta_loglik(y_pos, e.ravel()[pos], alpha), rng
+            lambda e: truncated_nb_eta_loglik(y_pos, e.ravel()[pos] + off_pos, alpha),
+            rng,
         )
 
         # level and dispersion jointly
         if mover is not None:
             level = count.level_direction(level_col, level_val)
-            eta_pos = count.eta.ravel()[pos]
+            eta_pos = count.eta.ravel()[pos] + off_pos
             if level is None:
                 alpha = sample_alpha_truncated(
                     alpha, y_pos, eta_pos, alpha_sigma=priors.alpha_sigma,
@@ -222,7 +228,7 @@ def run_chain_hurdle_flow_structured(
                     store_c.add(j, count.effects().ravel())
                 if store_log_lik:
                     out["log_lik"][j] = hurdle_loglik_pointwise(
-                        y, binary.eta.ravel(), count.eta.ravel(), alpha
+                        y, binary.eta.ravel(), count.eta.ravel() + off, alpha
                     )
         if progress_manager is not None:
             progress_manager.update(chain_id, it, tuning=tuning)

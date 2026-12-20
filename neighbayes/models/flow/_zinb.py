@@ -239,6 +239,7 @@ class SARZINBFlow(FlowCountDesigns, ZINBMixin, _FlowCount, FlowModel):
                 jax_seeds=int_seeds,
                 store_log_lik=log_likelihood,
                 progressbar=progressbar,
+                offset=self._offset,
             )
             return self._assemble_count_idata(
                 results, scalars, keep_groups, log_likelihood, extra=extra
@@ -265,6 +266,7 @@ class SARZINBFlow(FlowCountDesigns, ZINBMixin, _FlowCount, FlowModel):
                 progress_manager=progress_manager,
                 store_log_lik=log_likelihood,
                 store_group_draws=keep_groups,
+                offset=self._offset,
             )
 
         seeds = (
@@ -321,7 +323,7 @@ class SARZINBFlow(FlowCountDesigns, ZINBMixin, _FlowCount, FlowModel):
                 KroneckerFlowSolveMatrixOp(self._W_zero_sparse, n)(lam_d, lam_o, Zg).T,
                 (N * T,),
             )
-            eta_cnt = eta_cnt + outer
+            eta_cnt = self._with_offset(eta_cnt + outer)
             alpha = nb_alpha_rv(pr.alpha_fixed, pr.alpha_nu, pr.alpha_sigma)
             pm.ZeroInflatedNegativeBinomial(
                 "obs",
@@ -369,7 +371,7 @@ class SARZINBFlow(FlowCountDesigns, ZINBMixin, _FlowCount, FlowModel):
         )
         if self._fe_periods:
             eta_cnt = eta_cnt + self._D_tau @ f("time_effect")[g]
-        return eta_sel, eta_cnt
+        return eta_sel, self._with_offset(eta_cnt)
 
     def _compute_impacts_posterior(self, draws: Optional[int] = None) -> dict:
         if self._idata is None:

@@ -359,6 +359,11 @@ def _run_chain(
     separable = cache.separable
 
     state = init if init is not None else _init_state(X, y, design, separable, rng)
+    # The offset (``cache.offset``) adds to log λ outside the filter: the
+    # augmentation is drawn on the log mean and its working response, which
+    # targets that mean, gives back the offset on each augmented row.
+    off = np.zeros(y.size) if cache.offset is None else cache.offset
+    off_rows = off[design.rows]
 
     n_keep = draws // thin
     k = X.shape[1]
@@ -421,7 +426,8 @@ def _run_chain(
         eta = U @ state.beta
 
         # Block 1 — auxiliary mixture augmentation.
-        state.s, state.omega = draw_augmentation(y, eta, design, rng=rng)
+        state.s, state.omega = draw_augmentation(y, eta + off, design, rng=rng)
+        state.s = state.s - off_rows
 
         # Block 2 — adaptive slice on each ρ, β marginalized.
         #
@@ -465,7 +471,7 @@ def _run_chain(
             out["rho_w"][idx] = rho_w_new
             if store_log_lik:
                 eta_f = U @ state.beta
-                out["log_lik"][idx] = _poisson_loglik_pointwise(y, eta_f)
+                out["log_lik"][idx] = _poisson_loglik_pointwise(y, eta_f + off)
             idx += 1
 
     return out

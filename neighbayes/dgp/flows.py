@@ -28,6 +28,7 @@ from .utils import (
     _resolve_flow_geometry,
     _time_effects,
     pairwise_distance_matrix,
+    resolve_offset,
     spatial_filter_factor,
 )
 
@@ -511,8 +512,14 @@ def simulate_sar_negbin_flow(
     knn_k: int = 4,
     origin_effect_sd: float | None = None,
     destination_effect_sd: float | None = None,
+    offset: np.ndarray | None = None,
 ) -> dict:
     r"""Generate synthetic O-D flow counts from an NB2 SAR flow DGP.
+
+    ``offset`` (``n²`` values, or ``(n, n)`` as ``y_mat``) adds to each log
+    mean after the filter, ``lambda = exp(eta + offset)``: log exposure, such
+    as the log of origin times destination population.  It is returned as
+    ``offset``; ``eta_vec`` stays the predictor without it.
 
     The data-generating process follows:
 
@@ -672,10 +679,13 @@ def simulate_sar_negbin_flow(
         levels["destination_effect"] = destination_effect_sd * rng.standard_normal(n)
         eta_vec = eta_vec + np.tile(levels["destination_effect"], n)
 
-    lambda_vec = np.exp(eta_vec)
+    off = resolve_offset(None if offset is None else np.ravel(offset), n * n)
+    lambda_vec = np.exp(eta_vec + off)
     p_nb = alpha / (alpha + lambda_vec)
     y_vec = rng.negative_binomial(alpha, p_nb).astype(np.int64)
     y_mat = y_vec.reshape(n, n)
+    if offset is not None:
+        levels["offset"] = off
 
     return {
         "y_vec": y_vec,
@@ -951,8 +961,12 @@ def _simulate_sar_negbin_flow_panel_re(
     pair_effect_sd: float = 0.0,
     time_effect_sd: float = 0.0,
     fe_x_corr: float = 0.0,
+    offset: np.ndarray | None = None,
 ) -> dict:
     r"""Generate panel NB2 flow counts from a spatial autoregressive DGP.
+
+    ``offset`` (``n² T`` values, time-first) adds to each log mean after the
+    filter and is returned as ``offset``.
 
     For each period :math:`t = 1, \dots, T`, generates :math:`N = n^2`
     flow counts from:
@@ -1085,6 +1099,7 @@ def _simulate_sar_negbin_flow_panel_re(
     if time_effect_sd > 0.0 and T > 1:
         time_effect[1:] = time_effect_sd * rng.standard_normal(T - 1)
 
+    off = resolve_offset(None if offset is None else np.ravel(offset), n * n * T)
     for t in range(T):
         # Generate fresh regional attributes each period
         Xd_raw = rng.standard_normal((n, k_d_val))
@@ -1112,7 +1127,7 @@ def _simulate_sar_negbin_flow_panel_re(
 
         # Solve A eta = Xbeta + c  (reduced form: no sigma, no noise)
         eta_t = solve_A(Xbeta + pair_effect) + time_effect[t]
-        lambda_t = np.exp(eta_t)
+        lambda_t = np.exp(eta_t + off[t * n * n : (t + 1) * n * n])
         p_nb = alpha / (alpha + lambda_t)
         y_t = rng.negative_binomial(alpha, p_nb).astype(np.int64)
 
@@ -1125,6 +1140,7 @@ def _simulate_sar_negbin_flow_panel_re(
     X = np.vstack(X_list)  # (N*T, p)
 
     return {
+        **({} if offset is None else {"offset": off}),
         "y": y,
         "lambda": lambda_vec,
         "X": X,
@@ -1861,9 +1877,10 @@ def _poissonize_flow(out: dict, mean_count: float, seed: int) -> dict:
     lets the target mean be set without disturbing the spatial parameters.
     """
     eta = out["eta_vec"]
-    eta = eta + (np.log(mean_count) - np.log(np.exp(eta).mean()))
+    off = out.get("offset", 0.0)  # the counts' mean is set with the offset in
+    eta = eta + (np.log(mean_count) - np.log(np.exp(eta + off).mean()))
     rng = np.random.default_rng(seed)
-    lam = np.exp(eta)
+    lam = np.exp(eta + off)
     y = rng.poisson(lam).astype(np.int64)
     n = int(np.sqrt(y.size))
     out = dict(out)

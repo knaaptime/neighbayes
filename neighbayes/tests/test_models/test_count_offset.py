@@ -311,3 +311,136 @@ def test_latent_offset_reaches_the_fitted_counts_and_the_log_likelihood():
     # Without the offset the same draws would put the counts far off their means.
     m._offset = None
     assert m._fitted_mean_from_posterior().mean() / y.mean() < 0.5
+
+
+# ---------------------------------------------------------------------------
+# Flows
+# ---------------------------------------------------------------------------
+
+
+def _flow_data(n=10, seed=5):
+    from neighbayes.dgp import simulate_sar_negbin_flow
+
+    o = _exposure(seed, 0.3, 5.0, n=n * n)
+    d = simulate_sar_negbin_flow(
+        n=n, rho_d=0.3, rho_o=0.2, rho_w=-0.06, alpha=3.0, seed=seed, offset=o
+    )
+    return d, n
+
+
+def test_flow_offset_is_checked_and_shaped_like_y():
+    from neighbayes.models import NegBinFlow, SARNegBinFlow, SARPoissonFlow
+
+    for cls in (NegBinFlow, SARNegBinFlow, SARPoissonFlow):
+        assert "offset" in inspect.signature(cls).parameters, cls.__name__
+    d, n = _flow_data()
+    kw = dict(
+        y=d["y_mat"], X=d["X"], W=d["G"], col_names=d["col_names"], separable=True
+    )
+    m = SARNegBinFlow(offset=d["offset"].reshape(n, n), **kw)
+    np.testing.assert_allclose(m._offset, d["offset"])
+    with pytest.raises(ValueError, match="offset must have shape"):
+        SARNegBinFlow(offset=d["offset"][:-1], **kw)
+
+
+def test_flow_simulator_scales_the_mean_by_the_exposure():
+    from neighbayes.dgp import simulate_sar_negbin_flow
+
+    d, n = _flow_data()
+    plain = simulate_sar_negbin_flow(
+        n=n, rho_d=0.3, rho_o=0.2, rho_w=-0.06, alpha=3.0, seed=5
+    )
+    np.testing.assert_allclose(
+        d["lambda_vec"], plain["lambda_vec"] * np.exp(d["offset"])
+    )
+    np.testing.assert_allclose(d["eta_vec"], plain["eta_vec"])
+
+
+def test_flow_nuts_likelihood_is_the_nb_at_the_offset_mean():
+    from neighbayes.models import SARNegBinFlow
+
+    d, n = _flow_data()
+    m = SARNegBinFlow(
+        y=d["y_vec"], X=d["X"], W=d["G"], col_names=d["col_names"], separable=True,
+        offset=d["offset"],
+    )  # fmt: skip
+    model = m._build_pymc_model()
+    k = d["X"].shape[1]
+    beta = np.linspace(-0.2, 0.4, k)
+    rho_d, rho_o, alpha = 0.25, 0.15, 2.5
+    point = model.initial_point()
+    point["beta"] = beta
+    point["alpha_log__"] = np.log(alpha)
+    lo, hi = m.priors.get("rho_lower", -0.999), m.priors.get("rho_upper", 0.999)
+    for name, v in (("rho_d", rho_d), ("rho_o", rho_o)):
+        point[f"{name}_interval__"] = np.log((v - lo) / (hi - v))
+    eta = m._eta_reduced({"rho_d": rho_d, "rho_o": rho_o}, beta)
+    mu = np.exp(d["offset"] + eta)
+    expected = stats.nbinom.logpmf(d["y_vec"], alpha, alpha / (alpha + mu)).sum()
+    got = model.compile_fn(model.observedlogp)(point)
+    np.testing.assert_allclose(got, expected, rtol=1e-10)
+
+
+def test_poisson_flow_dispersion_sees_the_offset():
+    """The dispersion check is near 1 with the offset; it would not be without."""
+    from neighbayes.dgp import simulate_sar_poisson_flow
+    from neighbayes.models import SARPoissonFlow
+
+    n = 10
+    o = _exposure(6, 0.3, 5.0, n=n * n)
+    d = simulate_sar_poisson_flow(n=n, seed=6, offset=o)
+    m = SARPoissonFlow(
+        y=d["y_vec"], X=d["X"], W=d["G"], col_names=d["col_names"], separable=True,
+        offset=d["offset"],
+    )  # fmt: skip
+    idata = m.fit(**_FIT)
+    assert 0.6 < idata.attrs["pearson_dispersion"] < 1.6
+    assert (
+        m.posterior_predictive(n_draws=20, random_seed=0).mean()
+        > 0.6 * d["y_vec"].mean()
+    )
+
+
+@pytest.mark.requires_jax
+def test_flow_exact_backends_agree_with_an_offset():
+    from neighbayes.models import SARNegBinFlow
+
+    d, n = _flow_data(n=12)
+    kw = dict(
+        y=d["y_vec"], X=d["X"], W=d["G"], col_names=d["col_names"], separable=True,
+        offset=d["offset"],
+    )  # fmt: skip
+    fit = dict(_FIT, draws=1000, tune=1000)
+    numpy = SARNegBinFlow(**kw).fit(**fit)
+    jax = SARNegBinFlow(**kw).fit(backend="jax", **fit)
+    _agree(numpy, jax, ["rho_d", "rho_o", "alpha"])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("family", ["negbin", "zinb", "hurdle"])
+def test_flow_gibbs_and_nuts_agree_with_an_offset(family):
+    from neighbayes.dgp import simulate_sar_hurdle_negbin_flow, simulate_sar_zinb_flow
+    from neighbayes.models import SARHurdleNegBinFlow, SARNegBinFlow, SARZINBFlow
+
+    n = 16
+    o = _exposure(7, 0.3, 5.0, n=n * n)
+    if family == "negbin":
+        d, _ = _flow_data(n=n, seed=7)
+        cls, y = SARNegBinFlow, d["y_vec"]
+    else:
+        sim = (
+            simulate_sar_zinb_flow
+            if family == "zinb"
+            else simulate_sar_hurdle_negbin_flow
+        )
+        cls = SARZINBFlow if family == "zinb" else SARHurdleNegBinFlow
+        d = sim(n=n, seed=7, separable=True, offset=o)
+        y = d["y"]
+    kw = dict(
+        y=y, X=d["X"], W=d["G"], col_names=d["col_names"], separable=True,
+        offset=d["offset"],
+    )  # fmt: skip
+    fit = dict(_FIT, draws=1500, tune=1500)
+    gibbs = cls(**kw).fit(**fit)
+    nuts = cls(**kw).fit(sampler="nuts", **fit)
+    _agree(gibbs, nuts, ["rho_d", "rho_o", "alpha"])

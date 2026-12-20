@@ -687,16 +687,41 @@ class FlowCountDesigns(FlowDesigns):
             if self._takes_levels
             else {}
         )
+        offset = kwargs.pop("offset", None)
         name = type(self).__name__
         y_arr = require_counts(y, name)
         if self._needs_positive and not np.any(y_arr > 0):
             raise ValueError(f"{name} needs at least one positive count.")
         # The effects are parameters of the count model, not a within transform.
         super()._construct(y_arr.astype(np.float64), X, W, **kwargs)
+        self._offset = self._resolve_flow_offset(offset)
         if zero is not None:
             # Before the count effects drop the columns they absorb from X.
             self._init_flow_zero_part(**zero)
         self._finish_count_init(y_arr, effects, mundlak, **levels)
+
+    def _resolve_flow_offset(self, offset):
+        """The flows' offset, shaped as ``y`` may be and flattened as it is.
+
+        Added to each flow's log mean outside the filter (log exposure, such as
+        the log of the origin's and destination's populations).
+        """
+        if offset is None:
+            return None
+        try:
+            o = self._flow_vector(offset)
+        except ValueError as err:
+            raise ValueError(str(err).replace("y must", "offset must", 1)) from None
+        if not np.all(np.isfinite(o)):
+            raise ValueError(
+                "offset must be finite (a log exposure, not an exposure of 0)."
+            )
+        return o
+
+    def _with_offset(self, eta):
+        """``eta`` plus the offset (an array or a PyTensor graph); ``eta`` when none."""
+        o = getattr(self, "_offset", None)
+        return eta if o is None else eta + o
 
     def _init_flow_zero_part(self, X_zero=None, W_zero=None) -> None:
         """The zero part's design ``_Z`` (default ``X``) and weights (default ``W``)."""
@@ -736,6 +761,7 @@ class FlowCountDesigns(FlowDesigns):
             (("mundlak",) if cls._has_panel and cls._pair_effects == "random" else ())
             + (("X_zero", "W_zero") if cls._zero_part else ())
             + (("origin_effects", "destination_effects") if cls._takes_levels else ())
+            + ("offset",)
         )
 
 

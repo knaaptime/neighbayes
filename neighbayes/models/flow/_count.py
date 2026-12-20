@@ -479,7 +479,7 @@ class _FlowCount(CountPanelFEMixin):
                     solve = SparseFlowSolveMatrixOp(self._Wd, self._Wo, self._Ww)
                     eta_mat = solve(*rho, Xb_mat)
                 eta = pt.reshape(eta_mat.T, (N * T,))
-            lam = pm.Deterministic("lambda", pt.exp(eta + outer))
+            lam = pm.Deterministic("lambda", pt.exp(self._with_offset(eta + outer)))
             alpha = nb_alpha_rv(pv["alpha_fixed"], pv["alpha_nu"], pv["alpha_sigma"])
             pm.NegativeBinomial("obs", mu=lam, alpha=alpha, observed=self._y_int_vec)
             # No |A| Jacobian: y is not transformed, the filter acts on the mean.
@@ -551,7 +551,7 @@ class _FlowCount(CountPanelFEMixin):
             if outer is not None:
                 eta = eta + outer[g]
             out[g] = self._count_draw(
-                rng, eta, None if alpha is None else float(alpha[g])
+                rng, self._with_offset(eta), None if alpha is None else float(alpha[g])
             )
         return out
 
@@ -995,7 +995,11 @@ class _PoissonFlowMixin:
         post = idata.posterior
         mean = {k: float(post[k].mean()) for k in ("rho_d", "rho_o", "rho_w")}
         beta = post["beta"].mean(("chain", "draw")).values
-        mu = np.exp(np.clip(self._poisson_eta(**mean, beta=beta), -50.0, 50.0))
+        mu = np.exp(
+            np.clip(
+                self._with_offset(self._poisson_eta(**mean, beta=beta)), -50.0, 50.0
+            )
+        )
         y = self._y_int_vec.astype(np.float64)
         phi = float(np.sum((y - mu) ** 2 / mu) / max(y.size - beta.size, 1))
         idata.attrs["pearson_dispersion"] = phi
@@ -1054,6 +1058,7 @@ class SARPoissonFlow(FlowCountDesigns, _PoissonFlowMixin, _FlowCount, FlowModel)
             eta = self._eta_reduced(
                 {k: float(v[g]) for k, v in rho.items()}, beta_draws[g]
             )
+            eta = self._with_offset(eta)
             out[g] = rng.poisson(np.exp(np.clip(eta, -50.0, 50.0))).astype(np.float64)
         return out
 

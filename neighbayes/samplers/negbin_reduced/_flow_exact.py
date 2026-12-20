@@ -293,8 +293,15 @@ class ExactFlowChain:
         rho_upper: float = 0.999,
         levels: Optional[FlowLevels] = None,
         cell_mask: Optional[np.ndarray] = None,
+        offset: Optional[np.ndarray] = None,
     ):
         self.y = np.asarray(y, dtype=np.float64)
+        # The offset adds to every log mean after the filter, a fixed level.
+        self.off = (
+            np.zeros(self.y.size)
+            if offset is None
+            else np.asarray(offset, dtype=np.float64).ravel()
+        )
         self.struct = struct
         self.n, self.T, self.k = struct.n, struct.T, struct.k
         T, n = self.T, self.n
@@ -359,8 +366,10 @@ class ExactFlowChain:
         return cols * np.exp(-(self.a + self.b))
 
     def _eta_at(self, a: float, b: float, theta: np.ndarray) -> np.ndarray:
-        """``η = A⁻¹Xθ/m`` plus the levels at ``(a, b)``, flat over the periods."""
-        return (self._filtered_at(a, b, theta) + self._level_sum(self.lev)).ravel()
+        """``η = A⁻¹Xθ/m`` plus the levels and the offset at ``(a, b)``, flat."""
+        return (
+            self._filtered_at(a, b, theta) + self._level_sum(self.lev)
+        ).ravel() + self.off
 
     def _filtered_at(self, a: float, b: float, theta: np.ndarray) -> np.ndarray:
         """``A⁻¹Xθ/m`` at ``(a, b)``, ``(T, n, n)``."""
@@ -528,7 +537,9 @@ class ExactFlowChain:
         # 2. (a, b) with θ sheared along G, the Jacobian e^{-(k+1)(a+b)}, each
         # level's total held.
         k1 = k + 1
-        F0 = eta.reshape(self.T, self.n, self.n) - self._level_sum(self.lev)
+        F0 = (eta - self.off).reshape(self.T, self.n, self.n) - self._level_sum(
+            self.lev
+        )
         hold = [v + part for v, part in zip(self.lev, self._level_parts(F0))]
 
         def g(z):
@@ -540,7 +551,7 @@ class ExactFlowChain:
             except FACTORIZATION_ERRORS:
                 return -np.inf, None  # ρ at the edge of its support
             lz = [h - part for h, part in zip(hold, self._level_parts(F))]
-            e = (F + self._level_sum(lz)).ravel()
+            e = (F + self._level_sum(lz)).ravel() + self.off
             val = _nb_ll(y, e, alpha, live) + self._log_prior(th, a + b) - k1 * (a + b)
             val += self._level_log_prior(lz)
             return (val, (e, lz)) if np.isfinite(val) else (-np.inf, None)
@@ -632,8 +643,10 @@ def run_chain_separable_exact(
     levels: Optional[FlowLevels] = None,
     cell_mask: Optional[np.ndarray] = None,
     keep_pair_draws: bool = True,
+    offset: Optional[np.ndarray] = None,
 ) -> dict[str, np.ndarray]:
-    """One chain of the exact separable NB flow sampler.
+    """One chain of the exact separable NB flow sampler.  ``offset`` (stacked
+    like ``y``) adds to each log mean after the filter.
 
     ``y`` and ``X`` are stacked time-first over ``T`` periods of ``n²`` flows.
     Pass ``struct`` (from :func:`classify_flow_design`) to share the
@@ -647,7 +660,7 @@ def run_chain_separable_exact(
     struct = classify_flow_design(X, n, T) if struct is None else struct
     chain = ExactFlowChain(
         y, struct, W_csc, priors, init, tune, rng, rho_lower, rho_upper, levels,
-        cell_mask,
+        cell_mask, offset,
     )  # fmt: skip
     n_keep = draws // thin if thin > 0 else draws
     first = chain.draw()

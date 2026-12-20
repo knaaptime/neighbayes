@@ -133,7 +133,7 @@ def build_flow_ctx(Wd, Wo, Ww, N) -> dict:
     return ctx
 
 
-def _flow_data(y, X, ctx, priors, krylov_dmax):
+def _flow_data(y, X, ctx, priors, krylov_dmax, offset=None):
     """Host side of the unrestricted flow sweep: ``(lu_solve, data)``.
 
     ``lu_solve`` is sparsax's KLU or UMFPACK solve, as
@@ -177,6 +177,10 @@ def _flow_data(y, X, ctx, priors, krylov_dmax):
         "alpha_nu": jnp.float64(priors.alpha_nu),
         "alpha_fixed": jnp.float64(alpha_fixed if alpha_fixed is not None else 1.0),
         "dmax": jnp.float64(krylov_dmax),
+        # Added to the log mean outside the filter.
+        "off": jnp.asarray(
+            np.zeros(X.shape[0]) if offset is None else offset, dtype=jnp.float64
+        ),
     }
     return lu_solve, data
 
@@ -241,7 +245,7 @@ def _flow_sweep(
     def _draw_beta(Xtilde, omega, alpha, key, data):
         V0_inv_diag, mu0 = data["V0_inv_diag"], data["mu0"]
         kappa = 0.5 * (data["y"] - alpha)
-        log_alpha = jnp.log(alpha)
+        log_alpha = jnp.log(alpha) - data["off"]
         Xt_omega = Xtilde * omega[:, None]
         Sig_inv = Xt_omega.T @ Xtilde + jnp.diag(V0_inv_diag) + 1e-10 * jnp.eye(k)
         rhs = Xtilde.T @ (kappa + omega * log_alpha) + V0_inv_diag * mu0
@@ -298,18 +302,19 @@ def _flow_sweep(
             X_jax=data["X"],
             solve_at=lambda v, rhs: solve(*_with_candidate(v), rhs),
             return_steps=True,
+            off=data["off"],
         )
         return rho_new, (steps_left, steps_right)
 
     def sweep(st, key, tuning, data):
-        y, X = data["y"], data["X"]
+        y, X, off = data["y"], data["X"], data["off"]
         solve = _solver(data)
         w_d, w_o, w_w = st["slice_widths"]
         beta = st["beta"]
         rd, ro, rw = st["rho_d"], st["rho_o"], st["rho_w"]
         alpha = st["alpha"]
 
-        eta = solve(rd, ro, rw, X @ beta)
+        eta = solve(rd, ro, rw, X @ beta) + off  # the log mean
         key, kpg = jax.random.split(key)
         omega = _draw_omega(y, alpha, eta, kpg)
 
@@ -337,7 +342,7 @@ def _flow_sweep(
             # all three moved, so no single basis covers it — one direct solve.
             Xtilde = solve(rd, ro, rw, X)
             beta = _draw_beta(Xtilde, omega, alpha, kb, data)
-            eta = Xtilde @ beta
+            eta = Xtilde @ beta + off
             if cyc < n_cycles - 1:
                 key, kpg2 = jax.random.split(key)
                 omega = _draw_omega(y, alpha, eta, kpg2)
@@ -395,6 +400,7 @@ def run_chains_jax_flow(
     progressbar=False,
     slice_width=0.4,
     store_log_lik=True,
+    offset=None,
 ):
     """Run the unrestricted flow NB Gibbs sampler on the JAX backend.
 
@@ -418,7 +424,7 @@ def run_chains_jax_flow(
     ensure_x64()
     N, k = X.shape
     ctx = build_flow_ctx(Wd, Wo, Ww, N)
-    lu_solve, data = _flow_data(y, X, ctx, priors, krylov_dmax)
+    lu_solve, data = _flow_data(y, X, ctx, priors, krylov_dmax, offset)
     static = (
         N, k, lu_solve, int(krylov_degree), bool(positive), int(n_cycles),
         getattr(priors, "alpha_fixed", None) is not None, bool(store_log_lik),

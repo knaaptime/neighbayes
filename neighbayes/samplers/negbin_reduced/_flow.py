@@ -140,8 +140,11 @@ class FlowReducedGibbsCache:
         n_rho_omega_cycles: int = 1,
         positive: bool = False,
         T: int = 1,
+        offset: np.ndarray | None = None,
     ):
         self.Wd = Wd
+        # Added to the log mean outside the filter, stacked like y.
+        self.offset = None if offset is None else np.asarray(offset, dtype=np.float64)
         self.Wo = Wo
         self.Ww = Ww
         self.W_csc = W_csc
@@ -589,7 +592,8 @@ def _rho_log_density_marginal_flow(
     n = cache.n
     omega = state.omega
     alpha = state.alpha
-    log_alpha = np.log(alpha)
+    # psi = eta + offset - log(alpha): the offset shifts log(alpha) cell by cell.
+    log_alpha = np.log(alpha) - (0.0 if cache.offset is None else cache.offset)
     kappa = 0.5 * (y - alpha)
 
     # Prior precision and mean
@@ -782,6 +786,7 @@ def run_chain_unrestricted(
     """
     if rng is None:
         rng = np.random.default_rng()
+    off = np.zeros(len(y)) if cache.offset is None else cache.offset
 
     N, k = X.shape
     total_iters = tune + draws
@@ -831,7 +836,7 @@ def run_chain_unrestricted(
         eta = _compute_eta_unrestricted(
             state.rho_d, state.rho_o, state.rho_w, Xbeta, cache
         )
-        psi = eta - np.log(state.alpha)
+        psi = eta + off - np.log(state.alpha)
 
         # --- Block 1: ω ---
         state.omega = _sample_omega(y, state.alpha, psi, rng=rng)
@@ -925,6 +930,7 @@ def run_chain_unrestricted(
                 rng=rng,
                 rho=0.0,  # no single-ρ intercept reparam for flow
                 intercept_col=-1,  # disable intercept reparam
+                offset=off,
             )
 
             # η = X̃ @ β
@@ -932,12 +938,12 @@ def run_chain_unrestricted(
 
             # Draw ω for next cycle
             if _cycle < _n_cycles - 1:
-                psi = eta - np.log(state.alpha)
+                psi = eta + off - np.log(state.alpha)
                 state.omega = _sample_omega(y, state.alpha, psi, rng=rng)
 
         # --- Block 4: α | y, η ---
         alpha_state = _StructuralState(
-            eta=eta,
+            eta=eta + off,
             beta=state.beta,
             rho=state.rho_d,
             alpha=state.alpha,
@@ -955,7 +961,9 @@ def run_chain_unrestricted(
                 beta_samples[idx] = state.beta
                 alpha_samples[idx] = state.alpha
                 if store_log_lik:
-                    log_lik_samples[idx] = _nb_loglik_pointwise(y, eta, state.alpha)
+                    log_lik_samples[idx] = _nb_loglik_pointwise(
+                        y, eta + off, state.alpha
+                    )
 
         if progress_manager is not None:
             progress_manager.update(chain_id, i, tuning=i < tune)

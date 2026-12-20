@@ -42,6 +42,7 @@ def _exact_parts(
     levels=None,
     cell_mask=None,
     keep_pair_draws=True,
+    offset=None,
 ):
     """Host side of the sweep: ``(static, data)``.
 
@@ -71,6 +72,11 @@ def _exact_parts(
     sets = levels.sets
     data = {
         "y": jnp.asarray(y_np),
+        # The offset adds to every log mean after the filter, a fixed level.
+        "off": jnp.asarray(
+            np.zeros(y_np.size) if offset is None else np.ravel(offset),
+            dtype=jnp.float64,
+        ),
         "live": jnp.asarray(live),
         "n_obs": jnp.float64(live.sum()),
         "lev_mu": jnp.asarray([st.mu for st in sets], dtype=jnp.float64),
@@ -145,7 +151,7 @@ def _exact_fns(
         return jnp.expand_dims(v, ax)
 
     def bind(data):
-        y = data["y"]
+        y, off = data["y"], data["off"]
         F, U, V = data["F"], data["U"], data["V"]
         mu0, prec0 = data["mu0"], data["prec0"]
         ui, vi, f_idx = data["ui"], data["vi"], data["f_idx"]
@@ -379,7 +385,7 @@ def _exact_fns(
             # 1. θ | a, b, α along the Fisher information's eigenvectors, the
             # levels following the parts of the moved column they absorb.
             cols = columns(a, b)
-            eta = (jnp.tensordot(theta, cols, axes=1) + level_sum(lev)).ravel()
+            eta = (jnp.tensordot(theta, cols, axes=1) + level_sum(lev)).ravel() + off
             parts = level_parts(cols)
             for part, ax in zip(parts, axes):
                 cols = cols - grow(part, ax)
@@ -439,7 +445,7 @@ def _exact_fns(
             # each level's total held.
             k1 = k + 1.0
             here = jnp.concatenate([jnp.stack([a, b]), theta])
-            F0 = eta.reshape(T, n, n) - level_sum(lev)
+            F0 = (eta - off).reshape(T, n, n) - level_sum(lev)
             hold = [v + part for v, part in zip(lev, level_parts(F0))]
 
             def g(z, carry):
@@ -447,7 +453,7 @@ def _exact_fns(
                 z = jnp.where(inside, z, here)
                 Fz = filtered_at(z[0], z[1], z[2:])
                 lz = tuple(h - part for h, part in zip(hold, level_parts(Fz)))
-                e = (Fz + level_sum(lz)).ravel()
+                e = (Fz + level_sum(lz)).ravel() + off
                 s_ = z[0] + z[1]
                 val = nb_ll(e, alpha) + log_prior(z[2:], s_) - k1 * s_
                 val = val + level_log_prior(lz, tau)
@@ -627,6 +633,7 @@ def run_chains_jax_flow_exact(
     levels: FlowLevels | None = None,
     cell_mask=None,
     keep_pair_draws=True,
+    offset=None,
 ):
     """Run the exact separable NB flow sampler on the JAX backend.
 
@@ -651,7 +658,7 @@ def run_chains_jax_flow_exact(
         jax_seeds = list(range(chains))
     set_sparsax_lu_cache_size(max(32, 8 * chains))
     static, data = _exact_parts(
-        y, W_csc, struct, priors, tune, levels, cell_mask, keep_pair_draws
+        y, W_csc, struct, priors, tune, levels, cell_mask, keep_pair_draws, offset
     )
 
     def build():

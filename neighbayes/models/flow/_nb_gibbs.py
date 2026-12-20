@@ -97,6 +97,7 @@ def run_negbin_flow_gibbs(
         rho_lower=model.priors.get("rho_lower", -0.999),
         rho_upper=model.priors.get("rho_upper", 0.999),
         T=T,
+        offset=getattr(model, "_offset", None),
     )
     if not separable:
         cache_kwargs["positive"] = model.nonnegative_dependence
@@ -194,6 +195,7 @@ def run_negbin_flow_gibbs(
                 levels=levels,
                 keep_pair_draws=keep_pair_draws,
                 cell_mask=cell_mask,
+                offset=cache.offset,
             )
         return run_chain_unrestricted(
             Wd=model._Wd, Wo=model._Wo, Ww=model._Ww, **common
@@ -233,6 +235,7 @@ def run_negbin_flow_gibbs(
                 levels=levels,
                 keep_pair_draws=keep_pair_draws,
                 cell_mask=cell_mask,
+                offset=cache.offset,
             )
         else:
             from ...samplers.negbin_reduced._flow_jax import run_chains_jax_flow
@@ -252,6 +255,7 @@ def run_negbin_flow_gibbs(
                 jax_seeds=seeds,
                 progressbar=progressbar,
                 store_log_lik=log_likelihood,
+                offset=cache.offset,
             )
     else:
         from ...samplers._utils._seeds import spawn_chain_seeds
