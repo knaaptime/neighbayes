@@ -9,7 +9,7 @@
     "\n",
     "You have flows between places — trade, migration, commuting, foot traffic — and\n",
     "you want to know whether a flow into one destination depends on flows into its\n",
-    "neighbours, on flows out of neighbouring origins, or both.\n",
+    "neighbors, on flows out of neighboring origins, or both.\n",
     "\n",
     "`SARFlow` estimates all three spatial parameters freely; `SARFlow(separable=True)`\n",
     "pins $\\rho_w = -\\rho_d\\rho_o$, which removes a weakly-identified ridge and is\n",
@@ -65,7 +65,7 @@
     "\n",
     "We simulate flow data on $n = 12$ spatial units, giving $N = 144$ O-D pairs.\n",
     "When neither `G` nor `gdf` is supplied, `simulate_sar_flow`\n",
-    "synthesises a point grid, builds a row-standardised KNN graph\n",
+    "synthesizes a point grid, builds a row-standardized KNN graph\n",
     "(`knn_k=4` by default) and computes the pairwise distance matrix used\n",
     "for the gravity-style `log_distance` regressor.\n",
     "\n",
@@ -144,7 +144,7 @@
     "y_vec = np.log(y_obs)  # latent SAR scale (DGP default is lognormal)\n",
     "X = data[\"X\"]  # (N, p) design matrix (incl. log_distance column)\n",
     "col_names = data[\"col_names\"]\n",
-    "G = data[\"G\"].transform(\"r\")  # row-standardised KNN graph synthesised by the DGP\n",
+    "G = data[\"G\"].transform(\"r\")  # row-standardized KNN graph synthesized by the DGP\n",
     "gdf = data[\"gdf\"]  # synthetic point GeoDataFrame\n",
     "\n",
     "print(f\"Flow observations: N = {N}  ({n}×{n})\")\n",
@@ -167,7 +167,7 @@
     "> **Note — lognormal default (since v0.2)**.  `simulate_sar_flow` now returns strictly-positive flows by default, drawn from\n",
     "> $y = \\exp(\\eta)$ where $\\eta = A^{-1}(X\\beta + \\varepsilon)$ is the latent SAR-filtered linear predictor (also exposed as\n",
     "> ``data[\"eta_vec\"]``).  The Gaussian-likelihood flow models in this notebook (`OLSFlow`, and `SARFlow` unrestricted or separable) operate on\n",
-    "> the latent scale, so we fit on `np.log(data[\"y_vec\"])`.  Pass `distribution=\"normal\"` to recover the legacy Gaussian-on-y behaviour."
+    "> the latent scale, so we fit on `np.log(data[\"y_vec\"])`.  Pass `distribution=\"normal\"` to recover the legacy Gaussian-on-y behavior."
    ]
   },
   {
@@ -184,7 +184,7 @@
    },
    "outputs": [],
    "source": [
-    "# Visualise the flow matrix (observed scale) and the latent log-scale histogram\n",
+    "# Visualize the flow matrix (observed scale) and the latent log-scale histogram\n",
     "fig, axes = plt.subplots(1, 2, figsize=(10, 4))\n",
     "\n",
     "im = axes[0].imshow(y_obs.reshape(n, n), cmap=\"YlOrRd\")\n",
@@ -531,7 +531,7 @@
     "\n",
     "By default the DGP appends a `log_distance` column built from\n",
     "$\\log(1 + d_{ij})$ and assigns it the coefficient `gamma_dist=-0.5`\n",
-    "(set `gamma_dist=0.0` to neutralise the effect). When you build a\n",
+    "(set `gamma_dist=0.0` to neutralize the effect). When you build a\n",
     "design matrix by hand via `flow_design_matrix`, pass `dist=...`\n",
     "together with `log_distance=True` to include the same column.\n",
     "\n",
@@ -807,7 +807,7 @@
     "### Spatial-parameter adequacy\n",
     "\n",
     "Flow models have *three* spatial scalars ($\\rho_d$, $\\rho_o$, $\\rho_w$),\n",
-    "and each is prone to the slow-mixing behaviour discussed in Wolf,\n",
+    "and each is prone to the slow-mixing behavior discussed in Wolf,\n",
     "Anselin & Arribas-Bel (2018) {cite:p}`wolf2018StochasticEfficiency`.\n",
     "The `spatial_mcmc_diagnostic` helper auto-detects all three and reports\n",
     "ESS, sampler yield, $\\hat{R}$, and HPDI stability.\n"

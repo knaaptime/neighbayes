@@ -23,6 +23,7 @@
 
    .. autosummary::
    
+      ~BinaryGibbsPriors.beta_cov
       ~BinaryGibbsPriors.beta_mu
       ~BinaryGibbsPriors.beta_sigma
       ~BinaryGibbsPriors.rho_lower

@@ -113,7 +113,7 @@
     "- `W`: spatial weights for the count part\n",
     "- `W_zero`: spatial weights for the zero part (defaults to `W`)\n",
     "\n",
-    "The `fit()` method runs a 9-block Gibbs sampler with profile-log-likelihood initialisation."
+    "The `fit()` method runs a 9-block Gibbs sampler with profile-log-likelihood initialization."
    ]
   },
   {
@@ -293,7 +293,7 @@
     "ax.set_xlabel(\"Estimated P(active)\")\n",
     "ax.set_ylabel(\"Observed count y\")\n",
     "ax.set_title(\"Activation Probability vs Observed Count\")\n",
-    "ax.axhline(0, color=\"grey\", linestyle=\"--\", alpha=0.5)\n",
+    "ax.axhline(0, color=\"gray\", linestyle=\"--\", alpha=0.5)\n",
     "plt.tight_layout()\n",
     "plt.show()"
    ]

@@ -30,6 +30,7 @@
     "import time\n",
     "\n",
     "import arviz as az\n",
+    "import numpy as np\n",
     "\n",
     "from neighbayes.dgp import simulate_sar_negbin\n",
     "from neighbayes.models import SARNegBin"
@@ -121,6 +122,54 @@
   },
   {
    "cell_type": "markdown",
+   "id": "8",
+   "metadata": {},
+   "source": [
+    "## Account for exposure with an offset\n",
+    "\n",
+    "Counts from places of different sizes need an exposure: the population at risk, the\n",
+    "hours observed. Pass its logarithm as `offset`, an array in the rows' order or the\n",
+    "name of a column of `data`. It is added to the log mean with no coefficient, outside\n",
+    "the spatial filter, so the model describes the rate and a neighbor's population does\n",
+    "not spill over."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "9",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "population = np.random.default_rng(0).lognormal(mean=8, sigma=1, size=len(y))\n",
+    "rates = simulate_sar_negbin(\n",
+    "    n_side=25, rho=RHO_TRUE, seed=1, latent=False, offset=np.log(population / 1000)\n",
+    ")\n",
+    "\n",
+    "idata_rate, _ = fit_timed(\n",
+    "    SARNegBin(\n",
+    "        y=rates[\"y\"],\n",
+    "        X=rates[\"X\"],\n",
+    "        W=rates[\"W_graph\"],\n",
+    "        latent=False,\n",
+    "        offset=np.log(population / 1000),\n",
+    "    ),\n",
+    "    **COMMON,\n",
+    ")\n",
+    "az.summary(idata_rate, var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "10",
+   "metadata": {},
+   "source": [
+    "The coefficients are those of the log rate per 1,000 people. A different unit moves\n",
+    "the intercept and leaves the other coefficients alone."
+   ]
+  },
+  {
+   "cell_type": "markdown",
    "id": "15",
    "metadata": {},
    "source": [
@@ -200,7 +249,7 @@
     "\n",
     ":::{caution} Do not approximate a Poisson by fixing `alpha` large\n",
     "It is tempting to reach for a big fixed `alpha` when you want Poisson\n",
-    "behaviour. That is the one regime where PG augmentation degenerates: the\n",
+    "behavior. That is the one regime where PG augmentation degenerates: the\n",
     "working precision $E[\\omega]$ diverges while the marginal Fisher information\n",
     "stays at $\\mu$, and effective sample size collapses — measured here as ESS on\n",
     "$\\beta$ falling from 57 at $\\alpha = 10$ to 3 at $\\alpha = 10^4$, with\n",
