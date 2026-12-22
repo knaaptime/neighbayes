@@ -2,7 +2,7 @@ r"""JAX port of the structured separable flow equation with pair and period effe
 
 The twin of :class:`._flow_structured_fe.StructuredEquation` (read it first):
 :func:`make_structured_equation` returns the equation's compiled update — ρ_d →
-ρ_o, centred then non-centred → ``(β, τ)`` jointly → the pair effects by
+ρ_o, centered then non-centered → ``(β, τ)`` jointly → the pair effects by
 conjugate gradients → the time-invariant block move → their sd — which the
 two-part flow samplers (:mod:`neighbayes.samplers.zinb`,
 :mod:`neighbayes.samplers.hurdle`) run inside their compiled sweeps.
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from .._utils._beta_prior import beta_prior_precision
 from ._flow_structured import FlowDesignStructure
 
 #: Relative residual of the pair-effect CG solve (see ``_flow_structured_fe``).
@@ -77,7 +78,7 @@ def _time_invariant_columns(struct: FlowDesignStructure):
 
 def _equation_parts(
     W_csc, struct: FlowDesignStructure, beta_mu, beta_sigma, *, rho_bounds,
-    pair_effects=None, period_effects=None, prefix: str = "",
+    pair_effects=None, period_effects=None, prefix: str = "", beta_cov=None,
 ):  # fmt: skip
     """Host side of one structured equation: ``(static, data)``.
 
@@ -94,8 +95,8 @@ def _equation_parts(
     cc = np.asarray(struct.cheap_cols, dtype=np.int32)
     fc = np.asarray(struct.full_cols, dtype=np.int32)
     k_e = len(fc)
-    mu0 = np.broadcast_to(np.asarray(beta_mu, dtype=np.float64), (k,)).copy()
-    sd0 = np.broadcast_to(np.asarray(beta_sigma, dtype=np.float64), (k,))
+    # The prior precision: the full covariance when one is given.
+    mu0, P0, _ = beta_prior_precision(beta_mu, beta_sigma, beta_cov, k)
     has_pairs = pair_effects is not None
     m_pair, s_pair = (
         (float(pair_effects[0]), float(pair_effects[1])) if has_pairs else (0.0, 1.0)
@@ -135,7 +136,7 @@ def _equation_parts(
         "U": jnp.asarray(struct.U),
         "V": jnp.asarray(struct.V),
         "mu0": jnp.asarray(mu0),
-        "prec0": jnp.asarray(1.0 / sd0**2),
+        "P0": jnp.asarray(P0),
         "rho_lo": jnp.float64(rho_bounds[0]),
         "rho_hi": jnp.float64(rho_bounds[1]),
         "m_pair": jnp.float64(m_pair),
@@ -181,8 +182,8 @@ def _equation_fns(
         def pre(name):
             return data[prefix + name]
 
-        mu0, prec0 = pre("mu0"), pre("prec0")
-        mu_o, prec_o = mu0[order], prec0[order]
+        mu0, P0 = pre("mu0"), pre("P0")
+        mu_o, prec_o = mu0[order], P0[order][:, order]
         rho_lo, rho_hi = pre("rho_lo"), pre("rho_hi")
         m_pair, s_pair, sd_scale = pre("m_pair"), pre("s_pair"), pre("sd_scale")
         mu_tau, s_tau = pre("mu_tau"), pre("s_tau")
@@ -216,7 +217,8 @@ def _equation_fns(
         def moments(cols_of, resid_of, kx, prec_x, Om_all, mu_x=None):
             r"""``(M, v, quad)`` over ``[x-cols, τ]`` (see ``_gram_block``).
 
-            ``mu_x`` is taken off each period's residual along its columns.
+            ``mu_x`` is taken off each period's residual along its columns;
+            ``prec_x`` is the x-columns' prior precision or its diagonal.
             """
             K = kx + n_tau
 
@@ -248,7 +250,9 @@ def _equation_fns(
                 v = v.at[kx:].add(omr_sum[t0:])
                 if kx:
                     M = M.at[:kx, kx:].add(cross[t0:].T).at[kx:, :kx].add(cross[t0:])
-            M = M + jnp.diag(jnp.concatenate([prec_x, prec_tau]))
+            M = M.at[:kx, :kx].add(prec_x if prec_x.ndim == 2 else jnp.diag(prec_x))
+            if n_tau:
+                M = M.at[kx:, kx:].add(jnp.diag(prec_tau))
             return M, v, quad
 
         def collapsed_density(M, v, quad):
@@ -339,7 +343,7 @@ def _equation_fns(
                     n * (logdet(ro_) + logdet(rd_)) - 0.5 * jnp.sum(dev**2) / s_cur**2
                 )
 
-            # Centred: C̃ held, its ρ-dependent prior in the density.
+            # Centered: C̃ held, its ρ-dependent prior in the density.
             Zc = Z_all - C[None]
             P, A_fix = solve_left(ro, F_all, U)
 
@@ -361,7 +365,7 @@ def _equation_fns(
             )
             widths_nc = (w_dn, w_on)
             if has_pairs:
-                # Non-centred: the effects held, C̃ = A(ρ)⁻¹C moving with ρ.
+                # Non-centered: the effects held, C̃ = A(ρ)⁻¹C moving with ρ.
                 C_in = apply_A(C, rd, ro)
                 P, A_fix = solve_left(ro, F_all, U)
                 fixed = solve(ro, C_in)
@@ -398,7 +402,7 @@ def _equation_fns(
 
             Zc = Z_all - C[None]
             M, h, _ = moments(cols, lambda t: Zc[t], k, prec_o, Om_all)
-            h = h + jnp.concatenate([prec_o * mu_o, prec_tau * mu_tau])
+            h = h + jnp.concatenate([prec_o @ mu_o, prec_tau * mu_tau])
             Lg = jnp.linalg.cholesky(M)
             mean = jax.scipy.linalg.cho_solve((Lg, True), h)
             theta = mean + solve_triangular(
@@ -446,13 +450,12 @@ def _equation_fns(
                         ]
                     )
                     J = np.asarray(ti_J, dtype=np.int32)
-                    prec_J = prec0[J]
                     Q = (
-                        jnp.diag(prec_J)
+                        P0[J][:, J]
                         + jnp.tensordot(Zti, Zti, axes=([1, 2], [1, 2])) / s_cur**2
                     )
                     hJ = (
-                        -prec_J * (beta[J] - mu0[J])
+                        -P0[J] @ (beta - mu0)
                         + jnp.tensordot(Zti, apply_A(C, rd, ro) - m_pair, axes=2)
                         / s_cur**2
                     )
@@ -480,7 +483,7 @@ def _equation_fns(
             if has_pairs:
                 out["cg_resid"] = cg_resid
             if learn_sd:
-                # Centred σ | C, then non-centred σ | C/σ (interweaving).
+                # Centered σ | C, then non-centered σ | C/σ (interweaving).
                 dev2 = jnp.sum((apply_A(C, rd, ro) - m_pair) ** 2)
                 g = float(n * n)
                 nu = 3.0
@@ -526,7 +529,7 @@ def _equation_fns(
             return eta_of(beta, tau, C, Ufull, A, B)
 
         def exact_sd_move(eq, loglik, key):
-            """Non-centred pair-effect sd on the exact likelihood ``loglik(eta)``.
+            """Non-centered pair-effect sd on the exact likelihood ``loglik(eta)``.
 
             ``(C̃ − μA⁻¹1)/σ`` held; returns ``eq`` unchanged unless the sd is
             learned.  See :func:`.._utils._group_effects.exact_noncentered_sd`.
@@ -601,6 +604,7 @@ def make_structured_equation(
     pair_effects=None,
     period_effects=None,
     prefix: str = "",
+    beta_cov=None,
 ):
     """One separable flow equation for the compiled sweeps.
 
@@ -613,8 +617,8 @@ def make_structured_equation(
     * ``update(eq, Om_all, Z_all, key, tuning, data) -> eq`` — draw ρ_d, ρ_o,
       then ``(β, τ)``, then the working pair effects ``C`` (``A⁻¹`` of the
       effects) from ``(T, n, n)`` working data, where ``eq`` holds ``beta, tau,
-      C, rho_d, rho_o, eta, slice_widths`` (four widths: centred and
-      non-centred ρ_d, ρ_o);
+      C, rho_d, rho_o, eta, slice_widths`` (four widths: centered and
+      non-centered ρ_d, ρ_o);
     * ``initial_eta(beta, tau, C, rd, ro, data)`` (compiled),
       ``exact_sd_move(eq, loglik, key, data)``, ``level_vector(rd, ro, data)``
       and ``effects(eq, data)``, the pair effects ``A C``;
@@ -630,6 +634,7 @@ def make_structured_equation(
     static, data = _equation_parts(
         W_csc, struct, beta_mu, beta_sigma, rho_bounds=rho_bounds,
         pair_effects=pair_effects, period_effects=period_effects, prefix=prefix,
+        beta_cov=beta_cov,
     )  # fmt: skip
     fns = cached_sweep(("flow_equation", *static), lambda: _equation_fns(*static))
     k = struct.k
@@ -638,8 +643,7 @@ def make_structured_equation(
         (float(pair_effects[0]), float(pair_effects[1])) if has_pairs else (0.0, 1.0)
     )
     mu_tau, s_tau, n_tau = period_effects if period_effects is not None else (0, 1, 0)
-    mu0 = np.broadcast_to(np.asarray(beta_mu, dtype=np.float64), (k,)).copy()
-    sd0 = np.broadcast_to(np.asarray(beta_sigma, dtype=np.float64), (k,))
+    mu0, P0, _ = beta_prior_precision(beta_mu, beta_sigma, beta_cov, k)
 
     from types import SimpleNamespace
 
@@ -660,7 +664,7 @@ def make_structured_equation(
         s_pair=float(s_pair),
         learn_sd=static[6],
         mu0=mu0,
-        prec0=1.0 / sd0**2,
+        P0=P0,
         has_pairs=has_pairs,
     )
 

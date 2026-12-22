@@ -1,6 +1,6 @@
 """Shared JAX utility helpers for Gibbs samplers.
 
-Centralises small boilerplate — JAX/equinox availability checks, BCOO
+Centralizes small boilerplate — JAX/equinox availability checks, BCOO
 construction, Pólya-Gamma draw factories, and the conjugate-normal β
 draw — that was previously copy-pasted across six sampler sub-packages.
 
@@ -41,7 +41,7 @@ def build_w_bcoo(W_sparse):
     Parameters
     ----------
     W_sparse : scipy.sparse.spmatrix
-        Row-standardised spatial weights matrix.
+        Row-standardized spatial weights matrix.
 
     Returns
     -------
@@ -552,7 +552,7 @@ def make_pg_draw():
     Returns
     -------
     callable
-        ``draw_pg(h, z, key) -> jnp.ndarray`` — vectorised PG draw.
+        ``draw_pg(h, z, key) -> jnp.ndarray`` — vectorized PG draw.
     """
     try:
         import augax
@@ -616,8 +616,8 @@ def conjugate_normal(Ut, omega, working, V0, mu0, key, dim):
         Pólya-Gamma precision weights.
     working : jnp.ndarray, shape (n,)
         Working response (z = κ/ω or similar).
-    V0 : jnp.ndarray, shape (dim,)
-        Prior precision vector (diagonal of V₀⁻¹).
+    V0 : jnp.ndarray, shape (dim,) or (dim, dim)
+        Prior precision: the matrix V₀⁻¹, or its diagonal.
     mu0 : jnp.ndarray, shape (dim,)
         Prior mean vector.
     key : jax.Array
@@ -634,9 +634,10 @@ def conjugate_normal(Ut, omega, working, V0, mu0, key, dim):
     import jax.numpy as jnp
     from jax.scipy.linalg import cho_solve, solve_triangular
 
+    V0m = jnp.diag(V0) if V0.ndim == 1 else V0
     Uw = Ut * omega[:, None]
-    Sig_inv = Uw.T @ Ut + jnp.diag(V0) + 1e-10 * jnp.eye(dim)
-    rhs = Ut.T @ working + V0 * mu0
+    Sig_inv = Uw.T @ Ut + V0m + 1e-10 * jnp.eye(dim)
+    rhs = Ut.T @ working + V0m @ mu0
     L = jnp.linalg.cholesky(Sig_inv)
     m = cho_solve((L, True), rhs)
     zc = jax.random.normal(key, shape=(dim,), dtype=jnp.float64)

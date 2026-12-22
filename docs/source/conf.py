@@ -111,10 +111,10 @@ html_theme_options = {
         "repo": "fontawesome/brands/github",
         "edit": "material/file-code",
     },
-    "site_url": "https://pysal.org/neighbayes",
-    "repo_url": "https://github.com/pysal/neighbayes/",
+    "site_url": "https://knaaptime.com/neighbayes",
+    "repo_url": "https://github.com/knaaptime/neighbayes/",
     "edit_uri": "blob/main/docs",
-    "repo_name": "pysal/neighbayes",
+    "repo_name": "knaaptime/neighbayes",
     "features": [
         # "navigation.expand",
         # "navigation.tabs",
@@ -168,7 +168,7 @@ html_theme_options = {
         },
     ],
     "version_dropdown": True,
-    "version_json": "https://pysal.org/neighbayes/versions.json",
+    "version_json": "https://knaaptime.com/neighbayes/versions.json",
 }
 nb_execution_mode = "force"
 nb_execution_timeout = -1
@@ -200,4 +200,4 @@ def linkcode_resolve(domain, info):
     except Exception:
         filename = info["module"].replace(".", "/") + ".py"
     tag = "main" if "dev" in release else ("v" + release)
-    return f"https://github.com/pysal/neighbayes/blob/{tag}/{filename}"
+    return f"https://github.com/knaaptime/neighbayes/blob/{tag}/{filename}"

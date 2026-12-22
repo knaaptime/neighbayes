@@ -352,7 +352,7 @@ def _run_iterative_scheme(
     l1 = q11 - q12
     l2 = q21 - q22
 
-    # Stabilise: subtract median before exponentiating (like R's lstar)
+    # Stabilize: subtract median before exponentiating (like R's lstar)
     lstar = np.median(l1)
 
     # Effective sample size for weighting

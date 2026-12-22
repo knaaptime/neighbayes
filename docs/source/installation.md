@@ -4,19 +4,7 @@ Currently, neighbayes supports Python >= [3.12]. Please make sure that you are o
 
 ## Installing a released version
 
-`neighbayes` is available on both conda and pip, and can be installed with any of
-
-```bash
-conda install -c conda-forge neighbayes
-```
-
-or
-
-```bash
-pixi add neighbayes
-```
-
-or
+`neighbayes` is on PyPI:
 
 ```bash
 pip install neighbayes

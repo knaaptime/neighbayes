@@ -22,6 +22,7 @@ from libpysal.graph import Graph
 from ..._backends.sampler_helpers import (
     prepare_compile_kwargs,
     prepare_idata_kwargs,
+    prepare_mp_context,
     use_jax_likelihood,
 )
 from ..._lazy_deps import pm, xr
@@ -33,26 +34,53 @@ from ..._logdet import (
 )
 
 
-def gelman_default_beta_prior(
+def _gelman_link_unit(y: np.ndarray, link: str) -> tuple[float, float]:
+    """The outcome unit ``u`` and the centered intercept's center on a link's scale."""
+    if link == "identity":
+        sd_y = float(np.std(y))
+        return 2.0 * (sd_y if sd_y > 0.0 else 1.0), float(np.mean(y))
+    if link in ("log", "logit"):
+        return 1.0, 0.0
+    if link == "probit":
+        return 1.0 / 1.6, 0.0
+    raise ValueError(
+        f"link must be 'identity', 'log', 'logit' or 'probit', got {link!r}"
+    )
+
+
+def gelman_default_beta_cov(
     y: np.ndarray,
     design: np.ndarray,
     feature_names: list[str],
     scale: float = 2.5,
+    intercept_scale: float = 10.0,
     link: str = "identity",
 ) -> tuple[np.ndarray, np.ndarray]:
-    r"""Weakly-informative default prior on regression coefficients.
+    r"""Gelman, Jakulin, Pittau & Su's (2008) default prior, in its Normal form.
 
-    Follows Gelman, Jakulin, Pittau & Su (2008) by setting per-column
-    prior scales from the outcome's scale and ``sd(x_j)``.  The outcome's
-    scale is ``sd(y)`` for an identity link and the unit scale of the linear
-    predictor otherwise (Gelman et al.'s 2.5 is already on the logit scale;
-    the probit scale is that divided by 1.6).  For each column ``j`` of
-    ``design``, with ``s_y`` that scale and ``g`` the link:
+    The paper shifts every input to mean 0, scales a numeric input to standard
+    deviation 0.5 and a binary one so its two values differ by 1, puts
+    independent priors of scale 2.5 on the coefficients and a weaker scale 10
+    on the intercept, which the centering makes the linear predictor at average
+    inputs (abstract; sections 2.1-2.2; section 3 and its footnote 2). For an
+    identity link the outcome is rescaled too, to mean 0 and standard deviation
+    0.5 (section 3.2). The paper recommends the Cauchy member of the t family;
+    this is the Normal member, which keeps every Gibbs block conjugate and the
+    Gaussian models' marginal likelihood in closed form. Each design column is
+    standardized as an input of its own, spatial lags ``WX`` included, where the
+    paper standardizes inputs rather than the predictors built from them.
 
-    * **Intercept-like** (named ``"intercept"`` or numerically constant):
-      ``mu_j = g(mean(y))``, ``sigma_j = scale * s_y``.
-    * **Slope**:
-      ``mu_j = 0``, ``sigma_j = scale * s_y / sd(x_j)``.
+    On the design's own coefficients, with :math:`u` the outcome unit
+    (:math:`2\,\mathrm{sd}(y)` for an identity link, 1 for log and logit links,
+    :math:`1/1.6` for probit, the logit scale divided by 1.6), a numeric
+    column's coefficient has scale :math:`2.5u/(2\,\mathrm{sd}(x_j))`, a binary
+    column's (values :math:`a, b`) :math:`2.5u/|b - a|`, and the centered
+    intercept :math:`\theta_0` scale :math:`10u` about :math:`\mathrm{mean}(y)`
+    for an identity link and 0 otherwise. The design's intercept is the linear
+    predictor at zero inputs, :math:`\beta_0 = \theta_0 - \sum_j \bar x_j
+    \beta_j`, so the prior is :math:`N(Tm, TDT')`: exact, the intercept
+    correlated with each coefficient through its column's mean. Without an
+    intercept column nothing is centered and the covariance is diagonal.
 
     Parameters
     ----------
@@ -62,18 +90,17 @@ def gelman_default_beta_prior(
         Effective design matrix used by ``beta`` in the model
         (i.e. ``X`` for SAR/SEM/OLS; ``[X, WX]`` for SDM/SDEM/SLX).
     feature_names : list[str]
-        Column labels aligned with ``design``.  Used to detect
-        intercept-like columns named ``"intercept"``.
-    scale : float, default 2.5
-        Multiplier on the standardized prior scale.
+        Column labels aligned with ``design``. The intercept is the column
+        named ``"intercept"``, or else the first numerically constant one.
+    scale, intercept_scale : float, default 2.5 and 10
+        The paper's scales on the standardized inputs.
     link : {"identity", "log", "logit", "probit"}, default "identity"
-        Link between ``E[y]`` and the linear predictor ``X beta``.  Count
-        models use ``"log"``; binary models ``"logit"`` or ``"probit"``.
+        Link between ``E[y]`` and the linear predictor ``X beta``.
 
     Returns
     -------
     beta_mu : ndarray, shape (p,)
-    beta_sigma : ndarray, shape (p,)
+    beta_cov : ndarray, shape (p, p)
 
     References
     ----------
@@ -83,44 +110,63 @@ def gelman_default_beta_prior(
     1360-1383.
     """
     y = np.asarray(y, dtype=np.float64)
-    if link == "identity":
-        sd_y = float(np.std(y))
-        if sd_y <= 0.0:
-            sd_y = 1.0
-        mean_y = float(np.mean(y))
-    elif link == "log":
-        sd_y = 1.0
-        # Half a count over the sample keeps an all-zero response finite.
-        mean_y = float(np.log(max(float(np.mean(y)), 0.5 / max(y.size, 1))))
-    elif link in ("logit", "probit"):
-        from scipy.special import logit, ndtri
-
-        eps = 0.5 / max(y.size, 1)
-        p_bar = float(np.clip(np.mean(y), eps, 1.0 - eps))
-        sd_y, mean_y = (
-            (1.0, float(logit(p_bar)))
-            if link == "logit"
-            else (1.0 / 1.6, float(ndtri(p_bar)))
-        )
-    else:
-        raise ValueError(
-            f"link must be 'identity', 'log', 'logit' or 'probit', got {link!r}"
-        )
+    design = np.asarray(design, dtype=np.float64)
+    u, center = _gelman_link_unit(y, link)
     p = design.shape[1]
-    beta_mu = np.zeros(p, dtype=np.float64)
-    beta_sigma = np.empty(p, dtype=np.float64)
+    names = [
+        str(feature_names[j]).lower() if j < len(feature_names) else ""
+        for j in range(p)
+    ]
+    constant = [bool(np.allclose(design[:, j], design[0, j])) for j in range(p)]
+    named = [j for j in range(p) if names[j] == "intercept" and constant[j]]
+    icpt = named[0] if named else next((j for j in range(p) if constant[j]), None)
+    s = np.empty(p, dtype=np.float64)
+    means = np.zeros(p, dtype=np.float64)
     for j in range(p):
         col = design[:, j]
-        name = feature_names[j] if j < len(feature_names) else ""
-        is_named_intercept = name.lower() == "intercept"
-        is_constant = np.allclose(col, col[0])
-        if is_named_intercept or is_constant:
-            beta_mu[j] = mean_y
-            beta_sigma[j] = scale * sd_y
+        if j == icpt:
+            s[j] = intercept_scale * u
+        elif constant[j]:
+            s[j] = scale * u
         else:
-            sd_col = float(np.std(col))
-            beta_sigma[j] = scale * sd_y / sd_col if sd_col > 0.0 else scale * sd_y
-    return beta_mu, beta_sigma
+            values = np.unique(col)
+            s[j] = (
+                scale * u / abs(values[1] - values[0])
+                if values.size == 2
+                else scale * u / (2.0 * float(np.std(col)))
+            )
+            means[j] = float(np.mean(col))
+    mu = np.zeros(p, dtype=np.float64)
+    if icpt is None:
+        return mu, np.diag(s**2)
+    mu[icpt] = center
+    T = np.eye(p)
+    T[icpt, :] -= means
+    T[icpt, icpt] = 1.0
+    return mu, T @ np.diag(s**2) @ T.T
+
+
+def beta_prior_rv(name: str, mu: np.ndarray, cov: np.ndarray, dims=None):
+    """The PyMC coefficient prior: ``Normal`` when ``cov`` is diagonal (a user's
+    ``beta_sigma``, or the default without an intercept), ``MvNormal`` for the
+    default's full covariance.  Diagonal means exact zeros off the diagonal,
+    which both of those have: a tolerance would read a covariance on a small
+    scale as diagonal and drop its correlations."""
+    import pytensor
+
+    cov = np.asarray(cov, dtype=np.float64)
+    if not np.any(cov[~np.eye(cov.shape[0], dtype=bool)]):
+        return pm.Normal(name, mu=mu, sigma=np.sqrt(np.diag(cov)), dims=dims)
+    # As shared variables the mean and covariance leave the coefficients'
+    # length unknown to the graph, as a Normal declared by ``dims`` does: a
+    # CustomDist that takes ``beta`` beside another vector parameter (the
+    # Tobit's censored gaps, say) would otherwise broadcast the two lengths.
+    return pm.MvNormal(
+        name,
+        mu=pytensor.shared(np.asarray(mu, dtype=np.float64)),
+        cov=pytensor.shared(cov),
+        dims=dims,
+    )
 
 
 _ROW_STD_ATOL = 1e-6
@@ -570,7 +616,7 @@ class SharedSpatialMethods(metaclass=ABCMeta):
     # ------------------------------------------------------------------
     # Shared impacts helpers
     # ------------------------------------------------------------------
-    # These centralise the repeated direct/indirect/total effects formulas
+    # These centralize the repeated direct/indirect/total effects formulas
     # used by SAR, SEM, SLX/SDEM, and SDM models (cross-section and panel).
     # Each returns ``(direct, indirect, total)`` arrays of shape ``(G, k)``.
 
@@ -812,6 +858,7 @@ class SharedSpatialMethods(metaclass=ABCMeta):
         idata_kwargs = prepare_idata_kwargs(idata_kwargs, model, nuts_sampler)
         compute_log_likelihood = bool(idata_kwargs.get("log_likelihood", False))
         sample_kwargs = prepare_compile_kwargs(sample_kwargs, nuts_sampler)
+        sample_kwargs = prepare_mp_context(sample_kwargs, nuts_sampler)
 
         with model:
             self._idata = pm.sample(
@@ -993,46 +1040,39 @@ class SharedSpatialMethods(metaclass=ABCMeta):
         """
         return self._structure.spatial_lag(X)
 
-    def _gelman_default_beta_prior(
-        self,
-        design: np.ndarray,
-        feature_names: list[str],
-        scale: float = 2.5,
-        link: str = "identity",
-    ) -> tuple[np.ndarray, np.ndarray]:
-        r"""Weakly-informative default prior on regression coefficients.
-
-        Thin wrapper around :func:`gelman_default_beta_prior` that uses
-        ``self._y`` as the response.  See that function for details.
-        """
-        return gelman_default_beta_prior(
-            self._y, design, feature_names, scale=scale, link=link
-        )
-
-    def _resolved_beta_prior(
+    def _resolved_beta_cov(
         self,
         design: np.ndarray | None = None,
         feature_names: list[str] | None = None,
         link: str = "identity",
+        y: np.ndarray | None = None,
+        mu_key: str = "beta_mu",
+        sigma_key: str = "beta_sigma",
     ) -> tuple[np.ndarray, np.ndarray]:
-        """``(beta_mu, beta_sigma)``: user overrides over the Gelman default.
-
-        One resolution shared by a model's NUTS build and its Gibbs sampler, so
-        both place the same prior on ``beta``.  ``design`` defaults to ``X``.
-        """
+        """``(mu, cov)``: the full prior a model's NUTS build and Gibbs sampler
+        share.  Gelman et al.'s default (:func:`gelman_default_beta_cov`) unless
+        the user set ``priors[sigma_key]``, which gives ``diag(sigma**2)``; a
+        user's ``priors[mu_key]`` replaces the mean either way.  ``design``
+        defaults to ``X`` and ``y`` to the model's outcome; the keys default to
+        ``beta_mu`` and ``beta_sigma`` (``beta_mu_zero`` and
+        ``beta_sigma_zero`` for a zero part, say)."""
         if design is None:
             design = self._X
         if feature_names is None:
             feature_names = list(self._feature_names)
-        mu, sd = self._gelman_default_beta_prior(design, feature_names, link=link)
+        mu, cov = gelman_default_beta_cov(
+            self._y if y is None else y, design, list(feature_names), link=link
+        )
         k = design.shape[1]
         mu = np.broadcast_to(
-            np.asarray(self.priors.get("beta_mu", mu), dtype=np.float64), (k,)
+            np.asarray(self.priors.get(mu_key, mu), dtype=np.float64), (k,)
         ).copy()
-        sd = np.broadcast_to(
-            np.asarray(self.priors.get("beta_sigma", sd), dtype=np.float64), (k,)
-        ).copy()
-        return mu, sd
+        if self.priors.get(sigma_key) is not None:
+            sd = np.broadcast_to(
+                np.asarray(self.priors[sigma_key], dtype=np.float64), (k,)
+            )
+            cov = np.diag(sd**2)
+        return mu, cov
 
     @cached_property
     def _W_eigs(self) -> np.ndarray | None:

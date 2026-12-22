@@ -3,7 +3,7 @@
 A cross-section is the ``T = 1`` panel, so one class serves both: the spatial
 lag, the batched lag of residual draws, the ``(N*T)×(N*T)`` operator
 ``I_T ⊗ W`` and the ``W`` operand handed to the log-determinant factory.
-Everything else that is behaviour-identical across designs lives in
+Everything else that is behavior-identical across designs lives in
 :class:`neighbayes.models._base._shared.SharedSpatialMethods`.
 """
 

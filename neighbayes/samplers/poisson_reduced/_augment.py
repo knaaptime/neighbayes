@@ -178,7 +178,7 @@ def _mixture_working_data(
     lp -= lp.max(axis=1, keepdims=True)
     p = np.exp(lp)
     p /= p.sum(axis=1, keepdims=True)
-    # Vectorised categorical draw via the inverse-CDF trick.
+    # Vectorized categorical draw via the inverse-CDF trick.
     idx = (p.cumsum(axis=1) < rng.random((resid.shape[0], 1))).sum(axis=1)
     idx = np.clip(idx, 0, w.shape[0] - 1)
     return z - m[idx], 1.0 / v[idx]
@@ -192,7 +192,7 @@ def _mixture_working_data_by_shape(
 ) -> tuple[np.ndarray, np.ndarray]:
     """As :func:`_mixture_working_data`, with a per-observation shape.
 
-    Groups by integer shape so each distinct ``y`` value costs one vectorised
+    Groups by integer shape so each distinct ``y`` value costs one vectorized
     mixture step.  Counts above the tabulated cutoff use the single-normal
     limit, which needs no indicator draw at all.
     """

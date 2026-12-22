@@ -73,11 +73,14 @@ def run_chain_hurdle_flow_structured(
     progress_manager: object | None = None,
     store_log_lik: bool = False,
     store_group_draws: bool = True,
+    offset: Optional[np.ndarray] = None,
 ) -> dict[str, np.ndarray]:
     """One chain of the structured separable hurdle flow sampler.
 
     ``priors`` carries ``beta_mu``, ``beta_sigma``, ``gamma_mu``,
-    ``gamma_sigma``, ``alpha_sigma``, ``alpha_nu`` and ``alpha_fixed``.
+    ``gamma_sigma``, ``alpha_sigma``, ``alpha_nu`` and ``alpha_fixed``, and
+    may carry ``beta_cov`` and ``gamma_cov``, full prior covariances that
+    override the sigmas.
 
     Returns
     -------
@@ -100,6 +103,9 @@ def run_chain_hurdle_flow_structured(
         raise ValueError("A hurdle model needs at least one positive count.")
     d = pos.astype(np.float64)
     y_pos = y[pos]
+    # The offset adds to the count part's log mean after its filter.
+    off = np.zeros(y.size) if offset is None else np.asarray(offset, dtype=np.float64)
+    off_pos = off[pos]
     alpha_fixed = getattr(priors, "alpha_fixed", None)
     alpha = 1.0 if alpha_fixed is None else float(alpha_fixed)
 
@@ -108,7 +114,7 @@ def run_chain_hurdle_flow_structured(
 
     g0, Cb0 = _start_logits(d, n, T, Z, sel_pair_effects is not None)
     rows = pos if pos.sum() > X.shape[1] else np.ones(y.size, bool)
-    b0 = np.linalg.lstsq(X[rows], np.log(y[rows] + 0.5), rcond=None)[0]
+    b0 = np.linalg.lstsq(X[rows], np.log(y[rows] + 0.5) - off[rows], rcond=None)[0]
     Cc0 = None
     if pair_effects is not None:
         Y = y.reshape(shape)
@@ -122,12 +128,14 @@ def run_chain_hurdle_flow_structured(
         init_beta=g0 + rng.normal(0.0, 0.1, size=g0.size), init_rho=jitter(),
         pair_effects=sel_pair_effects, period_effects=sel_period_effects,
         rho_lower=lam_bounds[0], rho_upper=lam_bounds[1], C_init=Cb0,
+        beta_cov=getattr(priors, "gamma_cov", None),
     )  # fmt: skip
     count = StructuredEquation(
         X, W_csc, n, T, priors.beta_mu, priors.beta_sigma,
         init_beta=b0 + rng.normal(0.0, 0.1, size=b0.size), init_rho=jitter(),
         pair_effects=pair_effects, period_effects=period_effects,
         rho_lower=rho_bounds[0], rho_upper=rho_bounds[1], C_init=Cc0,
+        beta_cov=getattr(priors, "beta_cov", None),
     )  # fmt: skip
     level_col, level_val = _const_col(X)
     mover = (
@@ -176,17 +184,19 @@ def run_chain_hurdle_flow_structured(
         om_c = np.zeros(y.size)
         z_c = np.zeros(y.size)
         om_c[pos], z_c[pos] = truncated_working_data(
-            y_pos, count.eta.ravel()[pos], alpha, rng
+            y_pos, count.eta.ravel()[pos] + off_pos, alpha, rng
         )
+        z_c[pos] -= off_pos  # the equation's response: the log mean's less the offset
         count.update(om_c.reshape(shape), z_c.reshape(shape), rng, tuning)
         count.exact_sd_move(
-            lambda e: truncated_nb_eta_loglik(y_pos, e.ravel()[pos], alpha), rng
+            lambda e: truncated_nb_eta_loglik(y_pos, e.ravel()[pos] + off_pos, alpha),
+            rng,
         )
 
         # level and dispersion jointly
         if mover is not None:
             level = count.level_direction(level_col, level_val)
-            eta_pos = count.eta.ravel()[pos]
+            eta_pos = count.eta.ravel()[pos] + off_pos
             if level is None:
                 alpha = sample_alpha_truncated(
                     alpha, y_pos, eta_pos, alpha_sigma=priors.alpha_sigma,
@@ -222,7 +232,7 @@ def run_chain_hurdle_flow_structured(
                     store_c.add(j, count.effects().ravel())
                 if store_log_lik:
                     out["log_lik"][j] = hurdle_loglik_pointwise(
-                        y, binary.eta.ravel(), count.eta.ravel(), alpha
+                        y, binary.eta.ravel(), count.eta.ravel() + off, alpha
                     )
         if progress_manager is not None:
             progress_manager.update(chain_id, it, tuning=tuning)

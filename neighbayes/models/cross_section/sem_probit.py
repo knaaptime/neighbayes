@@ -34,9 +34,11 @@ from libpysal.graph import Graph
 from ..._backends.sampler_helpers import (
     prepare_compile_kwargs,
     prepare_idata_kwargs,
+    prepare_mp_context,
     select_backend,
 )
 from ..._lazy_deps import pm, xr
+from .._base._shared import beta_prior_rv
 from .._design import _is_panel, _pop_design
 from .._mixins._designs import BinaryDesigns, _by_design, _constructor_signature
 from ..base import SpatialModel
@@ -308,7 +310,7 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
             raise ValueError("X must contain at least one predictor.")
         lam_lower = self.priors.get("lam_lower", -0.95)
         lam_upper = self.priors.get("lam_upper", 0.95)
-        beta_mu, beta_sigma = self._resolved_beta_prior(link="probit")
+        beta_mu, beta_cov = self._resolved_beta_cov(link="probit")
         sd_sigma = self.priors.get("unit_effect_sd_sigma", 2.0)
 
         W_pt = pt.as_tensor_variable(self._W_dense)
@@ -316,7 +318,7 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
 
         with pm.Model(coords=self._model_coords()) as model:
             lam = pm.Uniform("lam", lower=lam_lower, upper=lam_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sd = pm.HalfNormal("unit_effect_sd", sigma=sd_sigma)
 
             c_raw = pm.Normal("unit_effect_raw", mu=0.0, sigma=1.0, dims="unit")
@@ -358,6 +360,7 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
                 sample_kwargs["idata_kwargs"], model, nuts_sampler
             )
         sample_kwargs = prepare_compile_kwargs(sample_kwargs, nuts_sampler)
+        sample_kwargs = prepare_mp_context(sample_kwargs, nuts_sampler)
         with model:
             self._idata = pm.sample(
                 draws=draws,

@@ -133,10 +133,29 @@ def effects_design(M, names, n_groups: int, T: int, effects: int, mundlak, W=Non
     return M_new, names_new, (keep if absorbed.any() else None), mundlak_names, slopes
 
 
-def has_level_column(M: np.ndarray) -> bool:
-    """Whether a design has a constant non-zero column (an intercept)."""
-    M = np.asarray(M)
-    return bool(M.shape[1]) and bool(np.any(np.all(M == M[:1], axis=0) & (M[0] != 0)))
+def carries_level(M: np.ndarray) -> bool:
+    """Whether a design spans the constant: an intercept, or dummies summing to one."""
+    M = np.asarray(M, dtype=np.float64)
+    if not M.shape[1]:
+        return False
+    if np.any(np.all(M == M[:1], axis=0) & (M[0] != 0)):
+        return True
+    scale = np.linalg.norm(M, axis=0)
+    M = M / np.where(scale > 0, scale, 1.0)
+    one = np.ones(M.shape[0])
+    rest = one - M @ np.linalg.lstsq(M, one, rcond=None)[0]
+    return bool(np.linalg.norm(rest) < 1e-8 * np.sqrt(one.size))
+
+
+def log_rate(y, offset=None) -> float:
+    """``log(mean(y) / mean(exposure))``, the level of a count's log mean net of
+    its ``offset`` (a log exposure): ``log(mean(y))`` without one."""
+    level = float(np.log(max(float(np.mean(y)), 1e-3)))
+    if offset is None:
+        return level
+    o = np.asarray(offset, dtype=np.float64)
+    top = float(o.max())  # the exposure's units may overflow exp
+    return level - top - float(np.log(np.mean(np.exp(o - top))))
 
 
 def pop_mundlak(kwargs: dict) -> bool:
@@ -222,6 +241,7 @@ class CountPanelFEMixin:
             )
 
         self._fe_groups = effects in (1, 3)
+        self._require_level(self._X)
         self._fe_periods = effects in (2, 3) and T > 1
         self._row_group = (
             np.tile(np.arange(n_groups, dtype=np.intp), T) if self._fe_groups else None
@@ -255,6 +275,23 @@ class CountPanelFEMixin:
                     stacklevel=3,
                 )
 
+    def _require_level(self, design, zero: bool = False) -> None:
+        """Refuse pooled effects whose design leaves the level to them.
+
+        Their mean is a constant, not a parameter.  Inside a spatial filter ρ
+        then takes up whatever level it misses, with no sign in the fit.
+        """
+        key = self._effect_name("_mu", zero)
+        if not self._fe_groups or carries_level(design):
+            return
+        if self.priors.get(key) is None:
+            part = "zero part's design" if zero else "design"
+            raise ValueError(
+                f"Random {self._effect_index} effects have mean zero, so the {part} "
+                "must carry the level: add an intercept column, or set the "
+                f"effects' mean with priors={{{key!r}: ...}}."
+            )
+
     @property
     def _nonintercept_indices(self) -> list[int]:
         """Non-constant design columns, without the Mundlak group means."""
@@ -286,25 +323,25 @@ class CountPanelFEMixin:
         """Unit (pair) and period effect priors on the log scale.
 
         ``unit_effect ~ N(μ, σ²)``, σ learned under a half-t(3,
-        ``unit_effect_sd_scale``) prior (default scale 1); ``μ`` defaults to 0
-        when the design keeps an intercept (it carries the level), else
-        ``log mean(y)``.  ``time_effect ~ N(0, 2.5²)`` when it measures a shift
-        from the baseline period (unit effects present), ``N(log mean(y),
-        2.5²)`` when it is each period's level.  Override with
+        ``unit_effect_sd_scale``) prior (default scale 1); ``μ`` defaults to 0,
+        the design carrying the level (:meth:`_require_level`).
+        ``time_effect ~ N(0, 2.5²)`` when it measures a shift from the baseline
+        period (unit effects present), ``N(log mean(y), 2.5²)`` when it is each
+        period's level, net of the offset (:func:`log_rate`).  Override with
         ``unit_effect_mu``, ``unit_effect_sd_scale``, ``time_effect_mu`` and
         ``time_effect_sigma`` (``pair_effect_*`` in the flow panels).
         """
-        ybar = float(np.mean(self._count_y()))
-        return self._effect_priors(float(np.log(max(ybar, 1e-3))), self._X)
+        return self._effect_priors(
+            log_rate(self._count_y(), getattr(self, "_offset", None))
+        )
 
-    def _effect_priors(self, level: float, design, zero: bool = False) -> dict:
+    def _effect_priors(self, level: float, zero: bool = False) -> dict:
         """The effect priors under their public keys (the zero part's end in
         ``_zero``), returned under the index-free keys the samplers read."""
         p = self.priors
-        effect_mu = 0.0 if has_level_column(design) else level
         time_mu = 0.0 if self._fe_groups else level
         return {
-            "effect_mu": float(p.get(self._effect_name("_mu", zero), effect_mu)),
+            "effect_mu": float(p.get(self._effect_name("_mu", zero), 0.0)),
             "effect_sd_scale": float(p.get(self._effect_name("_sd_scale", zero), 1.0)),
             "time_effect_mu": float(p.get(self._time_name("_mu", zero), time_mu)),
             "time_effect_sigma": float(p.get(self._time_name("_sigma", zero), 2.5)),
@@ -376,6 +413,7 @@ class CountPanelFEMixin:
         *,
         beta_mu: np.ndarray,
         beta_sigma: np.ndarray,
+        beta_cov: Optional[np.ndarray] = None,
         alpha_sigma: float = 2.5,
         alpha_nu: float = 3.0,
         alpha_fixed: Optional[float] = None,
@@ -392,6 +430,7 @@ class CountPanelFEMixin:
         thin: int = 1,
     ) -> xr.DataTree:
         """Run :func:`~neighbayes.samplers.count_panel.run_chain` over chains."""
+        from ...samplers._utils._beta_prior import append_independent
         from ...samplers._utils._seeds import spawn_chain_seeds
         from ...samplers.count_panel import CountPanelPriors, run_chain
         from ...samplers.gaussian._chain_runner import run_chains
@@ -405,6 +444,9 @@ class CountPanelFEMixin:
             ),
             theta_sigma=np.concatenate(
                 [np.asarray(beta_sigma, float), np.full(n_tau, fp["time_effect_sigma"])]
+            ),
+            theta_cov=append_independent(
+                beta_cov, np.full(n_tau, fp["time_effect_sigma"])
             ),
             alpha_sigma=alpha_sigma,
             alpha_nu=alpha_nu,
@@ -431,6 +473,7 @@ class CountPanelFEMixin:
                 progress_manager=progress_manager,
                 store_log_lik=log_likelihood,
                 store_group_draws=keep_groups,
+                offset=getattr(self, "_offset", None),
             )
 
         seeds = (
@@ -554,7 +597,7 @@ class CountPanelFEMixin:
         fp = self._count_fe_priors() if fe_priors is None else fe_priors
         inner = outer = 0.0
         if self._fe_groups:
-            # Pooled effects, non-centred: c = μ + σ·z keeps NUTS off the funnel.
+            # Pooled effects, non-centered: c = μ + σ·z keeps NUTS off the funnel.
             index = self._effect_index
             sd = pm.HalfStudentT(
                 self._effect_name("_sd", zero), nu=3.0, sigma=fp["effect_sd_scale"]

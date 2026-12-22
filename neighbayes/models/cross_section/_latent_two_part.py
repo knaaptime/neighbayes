@@ -68,6 +68,8 @@ def _with_periods(X: np.ndarray, priors, D_tau: np.ndarray, fp: dict):
     """``X`` with the period dummies appended, under their own prior."""
     from dataclasses import replace
 
+    from ...samplers._utils._beta_prior import append_independent
+
     k, n_tau = X.shape[1], D_tau.shape[1]
     mu = np.r_[
         np.broadcast_to(priors.beta_mu, (k,)), np.full(n_tau, fp["time_effect_mu"])
@@ -76,7 +78,11 @@ def _with_periods(X: np.ndarray, priors, D_tau: np.ndarray, fp: dict):
         np.broadcast_to(priors.beta_sigma, (k,)),
         np.full(n_tau, fp["time_effect_sigma"]),
     ]
-    return np.hstack([X, D_tau]), replace(priors, beta_mu=mu, beta_sigma=sd)
+    # The period effects' prior is independent of β's.
+    cov = append_independent(getattr(priors, "beta_cov", None), sd[k:])
+    return np.hstack([X, D_tau]), replace(
+        priors, beta_mu=mu, beta_sigma=sd, beta_cov=cov
+    )
 
 
 def _draw_truncated_poisson(rng, lam: np.ndarray) -> np.ndarray:
@@ -330,6 +336,7 @@ class LatentTwoPartMixin:
             level_shift=self._part_level_shift(zero=False),
             level_shift_zero=self._part_level_shift(zero=True),
             zero_logdet=zero_logdet,
+            offset=getattr(self, "_offset", None),
         )
         if backend == "jax":
             from ...samplers.two_part_latent._jax import run_chains_jax_latent_two_part
@@ -515,7 +522,18 @@ class LatentTwoPartMixin:
             rc = np.asarray(r["rho"], dtype=np.float64)
             e = disturbances(eta, rc, systematic(r, False), W)
             alpha = np.asarray(r["alpha"], dtype=np.float64)
-            count = integrated_loglik(eta, e, y, *cols, rc, alpha, NEGBIN, lgy, kind)
+            count = integrated_loglik(
+                eta,
+                e,
+                y,
+                *cols,
+                rc,
+                alpha,
+                NEGBIN,
+                lgy,
+                kind,
+                getattr(self, "_offset", None),
+            )
             if hurdle:
                 out.append(zero_side(pos.astype(np.float64)) + count)
             else:
@@ -588,13 +606,16 @@ class LatentTwoPartMixin:
                 n_mc=n_mc,
             )
         alpha = post["alpha"].values.reshape(-1)
+        offset = getattr(self, "_offset", None)
         if self._two_part == "zinb":
-            return latent_count_effects(**args, alpha=alpha)
+            return latent_count_effects(**args, alpha=alpha, count_offset=offset)
 
         _, log_moments = log_moment_table(args["W"], par, alpha)
         T = self._latent_T
+        outer = 0.0 if offset is None else offset  # stacked, n T
 
         def weight(m, U, E, d, params):
+            m = m + outer  # the count's offset, outside the filter
             mean = expected_count(
                 m + np.tile(log_moments(np.array([params["draw"]]))[0], T)
             )
@@ -651,6 +672,9 @@ class LatentTwoPartMixin:
             self._part_systematic(False, g)[:, None]
             + log_gamma_noise(rng, float(draw["alpha"]), (n, n_sims)),
         )
+        offset = getattr(self, "_offset", None)
+        if offset is not None:
+            H = H + offset[:, None]
         return U, H
 
     def _latent_average(self, fn, draws: Optional[int], seed: int = 0) -> np.ndarray:
@@ -724,17 +748,16 @@ class LatentHurdleMixin(LatentTwoPartMixin):
     def _latent_two_part_priors(self):
         from ..priors import BinaryGibbsPriors, ReducedGibbsPriors
 
-        beta_mu, beta_sigma = self._hurdle_beta_prior(self._X, self._feature_names)
-        gamma_mu, gamma_sigma = self._hurdle_gamma_prior(
-            self._Z, self._sel_feature_names
-        )
+        beta_mu, beta_cov = self._hurdle_beta_cov(self._X, self._feature_names)
+        gamma_mu, gamma_cov = self._hurdle_gamma_cov(self._Z, self._sel_feature_names)
         a_sigma, a_nu, a_fixed = self._hurdle_alpha()
         lo, hi = self._bounds()
         lo_z, hi_z = self._bounds(zero=True)
         return (
             ReducedGibbsPriors(
                 beta_mu=beta_mu,
-                beta_sigma=beta_sigma,
+                beta_sigma=np.sqrt(np.diag(beta_cov)),
+                beta_cov=beta_cov,
                 alpha_sigma=a_sigma,
                 alpha_nu=a_nu,
                 alpha_fixed=a_fixed,
@@ -743,7 +766,8 @@ class LatentHurdleMixin(LatentTwoPartMixin):
             ),
             BinaryGibbsPriors(
                 beta_mu=gamma_mu,
-                beta_sigma=gamma_sigma,
+                beta_sigma=np.sqrt(np.diag(gamma_cov)),
+                beta_cov=gamma_cov,
                 rho_lower=lo_z,
                 rho_upper=hi_z,
             ),
@@ -777,6 +801,7 @@ class LatentZINBMixin(LatentTwoPartMixin):
             ReducedGibbsPriors(
                 beta_mu=p.beta_mu,
                 beta_sigma=p.beta_sigma,
+                beta_cov=p.beta_cov,
                 alpha_sigma=p.alpha_sigma,
                 alpha_nu=p.alpha_nu,
                 alpha_fixed=p.alpha_fixed,
@@ -786,6 +811,7 @@ class LatentZINBMixin(LatentTwoPartMixin):
             BinaryGibbsPriors(
                 beta_mu=p.gamma_mu,
                 beta_sigma=p.gamma_sigma,
+                beta_cov=p.gamma_cov,
                 rho_lower=p.lam_lower,
                 rho_upper=p.lam_upper,
             ),

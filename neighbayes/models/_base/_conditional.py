@@ -123,7 +123,7 @@ def _student_t_kernel(E, indptr, rows, ident, opvals, par, sigma, nu):
 
     ``y_i`` enters the innovations of column ``i`` of ``D``; the conditional is
     their product over its integral along ``y_i``, whose normalizing constants
-    cancel.  The integral runs on sinh nodes about the Gaussian-weighted centre.
+    cancel.  The integral runs on sinh nodes about the Gaussian-weighted center.
     """
     S, T, N = E.shape
     K = opvals.shape[0]
@@ -146,11 +146,11 @@ def _student_t_kernel(E, indptr, rows, ident, opvals, par, sigma, nu):
                     num -= half * np.log1p(ek * ek / scale)
                     sdd += d[p] * d[p]
                     sde += d[p] * ek
-                centre = -sde / sdd
+                center = -sde / sdd
                 width = sigma[s] / np.sqrt(sdd)
                 top = -np.inf
                 for j in range(_U.size):
-                    x = centre + width * np.sinh(_U[j])
+                    x = center + width * np.sinh(_U[j])
                     f = 0.0
                     for p in range(lo, hi):
                         z = E[s, t, rows[p]] + d[p] * x

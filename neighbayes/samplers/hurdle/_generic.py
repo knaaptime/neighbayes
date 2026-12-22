@@ -37,6 +37,7 @@ from typing import Optional
 
 import numpy as np
 
+from .._utils._beta_prior import beta_prior_precision
 from .._utils._glm_equation import MaterializedEquation, init_from_counts
 from ..count_panel._core import CountPanelFE, _GroupStore
 
@@ -56,6 +57,10 @@ class HurdlePriors:
     alpha_sigma: float = 2.5
     alpha_nu: float = 3.0
     alpha_fixed: Optional[float] = None
+    gamma_cov: Optional[np.ndarray] = (
+        None  # full prior covariances; override the sigmas
+    )
+    theta_cov: Optional[np.ndarray] = None
 
 
 def _init_binary(d, Z, fe: CountPanelFE, rng):
@@ -93,8 +98,12 @@ def run_chain(
     progress_manager: object | None = None,
     store_log_lik: bool = False,
     store_group_draws: bool = True,
+    offset: Optional[np.ndarray] = None,
 ) -> dict[str, np.ndarray]:
     """One chain of the generic hurdle sampler.
+
+    ``offset`` is added to the count part's log mean outside its filter; the
+    binary part takes none.
 
     Returns
     -------
@@ -126,6 +135,8 @@ def run_chain(
         raise ValueError("A hurdle model needs at least one positive count.")
     d = pos.astype(np.float64)
     y_pos = y[pos]
+    off = np.zeros(n_rows) if offset is None else np.asarray(offset, dtype=np.float64)
+    off_pos = off[pos]
     gmu = np.asarray(priors.gamma_mu, dtype=np.float64)
     mu0 = np.asarray(priors.theta_mu, dtype=np.float64)
     if gmu.size != p + fe_bin.n_tau or mu0.size != k + fe_cnt.n_tau:
@@ -136,14 +147,14 @@ def run_chain(
     rho = filt_cnt.init(rng)
     theta_b, c_b = _init_binary(pos, Z, fe_bin, rng)
     rows = pos if pos.sum() > k + fe_cnt.n_tau else np.ones(n_rows, bool)
-    theta_c, c_c = init_from_counts(y, X, fe_cnt, rows, rng)
+    theta_c, c_c = init_from_counts(y, X, fe_cnt, rows, rng, offset=off)
     alpha = 1.0 if priors.alpha_fixed is None else float(priors.alpha_fixed)
 
     binary = MaterializedEquation(
         Z,
         filt_bin,
         gmu,
-        1.0 / np.asarray(priors.gamma_sigma, dtype=np.float64) ** 2,
+        beta_prior_precision(gmu, priors.gamma_sigma, priors.gamma_cov, len(gmu))[1],
         fe_bin,
         theta=theta_b,
         c=c_b,
@@ -154,7 +165,7 @@ def run_chain(
         X,
         filt_cnt,
         mu0,
-        1.0 / np.asarray(priors.theta_sigma, dtype=np.float64) ** 2,
+        beta_prior_precision(mu0, priors.theta_sigma, priors.theta_cov, len(mu0))[1],
         fe_cnt,
         theta=theta_c,
         c=c_c,
@@ -207,10 +218,12 @@ def run_chain(
         binary.exact_sd_move(lambda e: bernoulli_logit_loglik(d, e), rng)
 
         # --- 2. count half, positive rows (truncation augmented) ---
-        om_c, z_c = truncated_working_data(y_pos, count.eta[pos], alpha, rng)
-        count.update(pos, z_c, om_c, rng, tuning)
+        # The PG tilt and working response are on the log mean, eta + offset;
+        # the equation's own response is that less the offset.
+        om_c, z_c = truncated_working_data(y_pos, count.eta[pos] + off_pos, alpha, rng)
+        count.update(pos, z_c - off_pos, om_c, rng, tuning)
         count.exact_sd_move(
-            lambda e: truncated_nb_eta_loglik(y_pos, e[pos], alpha), rng
+            lambda e: truncated_nb_eta_loglik(y_pos, e[pos] + off_pos, alpha), rng
         )
 
         # --- 3. dispersion, jointly with the level when one is carried ---
@@ -220,7 +233,7 @@ def run_chain(
                 alpha = sample_alpha_truncated(
                     alpha,
                     y_pos,
-                    count.eta[pos],
+                    count.eta[pos] + off_pos,
                     alpha_sigma=priors.alpha_sigma,
                     alpha_nu=priors.alpha_nu,
                     rng=rng,
@@ -228,7 +241,7 @@ def run_chain(
             else:
                 v, log_prior, apply = level
                 t, alpha = mover.step(
-                    it, y_pos, count.eta[pos], v[pos], log_prior, alpha, rng
+                    it, y_pos, count.eta[pos] + off_pos, v[pos], log_prior, alpha, rng
                 )
                 apply(t)
 
@@ -254,7 +267,7 @@ def run_chain(
                     store_c.add(j, count.effects())
                 if store_log_lik:
                     out["log_lik"][j] = hurdle_loglik_pointwise(
-                        y, binary.eta, count.eta, alpha
+                        y, binary.eta, count.eta + off, alpha
                     )
         if progress_manager is not None:
             progress_manager.update(chain_id, it, tuning=tuning)

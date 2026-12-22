@@ -1,21 +1,22 @@
 """Gelman et al. (2008) default priors on each family's link scale.
 
-The default ``beta`` prior scales with the outcome: ``sd(y)`` for Gaussian
-models, the unit scale of the linear predictor for log, logit and probit
-links.  Count and binary models used to take the Gaussian formula on the count
-or 0/1 scale, which centres a log-link intercept on ``mean(y)``.  The Tobit
-models used fixed-scale priors and a proper prior on the censored gap, a
-second density on data the regression already describes.
+The default ``beta`` prior is the paper's, in its Normal form: inputs centered,
+a numeric input's coefficient at scale 2.5u/(2 sd(x)), a binary input's at
+2.5u/|b - a|, and the centered intercept (the linear predictor at average
+inputs) at scale 10u, with u = 2 sd(y) for an identity link, 1 for log and
+logit links and 1/1.6 for probit.  On the design's own coefficients the prior
+is therefore correlated: the intercept at zero inputs carries each input's
+mean.  The Tobit models used fixed-scale priors and a proper prior on the
+censored gap, a second density on data the regression already describes.
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
-from scipy.special import logit, ndtri
 
 from neighbayes.models import SARNegBinFlow
-from neighbayes.models._base._shared import gelman_default_beta_prior
+from neighbayes.models._base._shared import gelman_default_beta_cov
 from neighbayes.tests.helpers import flow_form
 
 sar_negbin_separable = flow_form(SARNegBinFlow, separable=True)
@@ -28,36 +29,59 @@ def _design(n=400, seed=0):
 
 
 @pytest.mark.parametrize(
-    "link, centre, unit",
-    [
-        ("log", lambda y: np.log(y.mean()), 1.0),
-        ("logit", lambda y: logit(y.mean()), 1.0),
-        ("probit", lambda y: ndtri(y.mean()), 1 / 1.6),
-    ],
+    "link, unit",
+    [("log", 1.0), ("logit", 1.0), ("probit", 1 / 1.6), ("identity", None)],
 )
-def test_link_scale_defaults(link, centre, unit):
+def test_link_scale_defaults(link, unit):
+    """The centered intercept has scale 10u and no prior correlation with the
+    slope; the slope has scale 2.5u/(2 sd(x))."""
     X, names, x = _design()
     rng = np.random.default_rng(1)
-    y = rng.poisson(40.0, 400) if link == "log" else rng.binomial(1, 0.3, 400)
-    mu, sd = gelman_default_beta_prior(y, X, names, link=link)
-    np.testing.assert_allclose(mu, [centre(y), 0.0])
-    np.testing.assert_allclose(sd, [2.5 * unit, 2.5 * unit / x.std()])
+    if link == "log":
+        y = rng.poisson(40.0, 400)
+    elif link == "identity":
+        y = rng.normal(5.0, 3.0, 400)
+    else:
+        y = rng.binomial(1, 0.3, 400)
+    u = 2.0 * y.std() if link == "identity" else unit
+    mu, cov = gelman_default_beta_cov(y, X, names, link=link)
+    np.testing.assert_allclose(mu, [y.mean() if link == "identity" else 0.0, 0.0])
+    t = np.array([1.0, x.mean()])  # theta0 = beta0 + xbar beta1
+    np.testing.assert_allclose(t @ cov @ t, (10.0 * u) ** 2)
+    np.testing.assert_allclose(cov[1] @ t, 0.0, atol=1e-12)
+    np.testing.assert_allclose(np.sqrt(cov[1, 1]), 2.5 * u / (2.0 * x.std()))
+
+
+def test_binary_input_scale_and_no_intercept():
+    """A binary input's scale is 2.5u over the gap between its two values;
+    without an intercept nothing is centered and the covariance is diagonal."""
+    rng = np.random.default_rng(3)
+    b = 2.0 * rng.binomial(1, 0.3, 400)
+    x = rng.normal(2.0, 3.0, 400)
+    y = rng.binomial(1, 0.4, 400)
+    _, cov = gelman_default_beta_cov(
+        y, np.column_stack([b, x]), ["b", "x"], link="logit"
+    )
+    np.testing.assert_allclose(
+        np.sqrt(np.diag(cov)), [2.5 / 2.0, 2.5 / (2.0 * x.std())]
+    )
+    np.testing.assert_allclose(cov[0, 1], 0.0)
 
 
 def test_log_link_is_free_of_the_count_scale():
-    """Scaling the counts moves only the intercept's centre, by log of the factor."""
+    """The log-link prior does not depend on the counts at all."""
     X, names, _ = _design()
     y = np.random.default_rng(2).poisson(5.0, 400) + 1
-    mu1, sd1 = gelman_default_beta_prior(y, X, names, link="log")
-    mu2, sd2 = gelman_default_beta_prior(1000 * y, X, names, link="log")
-    np.testing.assert_allclose(sd1, sd2)
-    np.testing.assert_allclose(mu2 - mu1, [np.log(1000), 0.0])
+    mu1, cov1 = gelman_default_beta_cov(y, X, names, link="log")
+    mu2, cov2 = gelman_default_beta_cov(1000 * y, X, names, link="log")
+    np.testing.assert_allclose(cov1, cov2)
+    np.testing.assert_allclose(mu1, mu2)
 
 
 def test_unknown_link_raises():
     X, names, _ = _design()
     with pytest.raises(ValueError, match="link"):
-        gelman_default_beta_prior(np.ones(400), X, names, link="cloglog")
+        gelman_default_beta_cov(np.ones(400), X, names, link="cloglog")
 
 
 # -- Tobit -------------------------------------------------------------------
@@ -85,9 +109,10 @@ def test_tobit_priors_are_gaussian_and_gap_is_flat():
     assert "sigma2" in free and "sigma" in [v.name for v in model.deterministics]
     gap = free["y_cens_gap"]
     assert gap.owner.op.__class__.__name__.startswith("HalfFlat")
-    mu, sd = m._resolved_beta_prior(m._X, list(m._model_coords()["coefficient"]))
+    mu, cov = m._resolved_beta_cov(m._X, list(m._model_coords()["coefficient"]))
     beta = model.named_vars["beta"]
-    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), sd)
+    assert beta.owner.op.__class__.__name__.startswith("MvNormal")
+    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), cov)
 
 
 @pytest.mark.slow
@@ -133,11 +158,14 @@ def test_nb_flow_nuts_and_gibbs_resolve_the_same_priors(monkeypatch):
         logdet_method="eigenvalue",
     )
     pv = m._flow_count_priors()
-    np.testing.assert_allclose(pv["beta_sigma"][1:], 2.5 / m._X[:, 1:].std(0))
+    gaps = [
+        np.ptp(c) if np.unique(c).size == 2 else 2.0 * c.std() for c in m._X[:, 1:].T
+    ]
+    np.testing.assert_allclose(pv["beta_sigma"][1:], 2.5 / np.asarray(gaps))
 
     model = m._build_pymc_model()
     beta = model.named_vars["beta"]
-    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), pv["beta_sigma"])
+    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), pv["beta_cov"])
     np.testing.assert_allclose(beta.owner.inputs[-2].eval(), pv["beta_mu"])
 
     captured = {}
@@ -153,6 +181,7 @@ def test_nb_flow_nuts_and_gibbs_resolve_the_same_priors(monkeypatch):
     with pytest.raises(_Stop):
         m.fit(sampler="gibbs", draws=5, tune=5, chains=1, progressbar=False)
     np.testing.assert_array_equal(captured["beta_sigma"], pv["beta_sigma"])
+    np.testing.assert_array_equal(captured["beta_cov"], pv["beta_cov"])
     np.testing.assert_array_equal(captured["beta_mu"], pv["beta_mu"])
     assert captured["alpha_sigma"] == pv["alpha_sigma"]
     assert captured["alpha_nu"] == pv["alpha_nu"]
@@ -168,3 +197,50 @@ def test_nb_flow_panel_alpha_matches_gibbs():
     )
     alpha = m._build_pymc_model().named_vars["alpha"]
     assert "StudentT" in type(alpha.owner.op).__name__
+
+
+def test_gaussian_nuts_gibbs_and_quadrature_share_the_full_prior(monkeypatch):
+    """The Gaussian SAR's NUTS build, its Gibbs priors and its quadrature marginal
+    likelihood all carry Gelman's full covariance, intercept correlated with slopes."""
+    from neighbayes.dgp import simulate_sar
+    from neighbayes.models import SAR
+
+    d = simulate_sar(n_side=10, seed=3)
+    m = SAR(y=d["y"], X=d["X"], W=d["W_graph"])
+    pr = m._gaussian_priors(m._design_matrix(), m._design_names())
+    cov = np.asarray(pr["beta_cov"])
+    assert np.any(np.abs(cov[0, 1:]) > 0), (
+        "the default prior should correlate the intercept"
+    )
+    beta = m._build_pymc_model().named_vars["beta"]
+    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), cov)
+
+    import neighbayes.samplers.gaussian as gaussian_samplers
+
+    captured = {}
+
+    class _Stop(Exception):
+        pass
+
+    def _capture(**kw):
+        captured.update(kw)
+        raise _Stop
+
+    monkeypatch.setattr(gaussian_samplers, "GaussianGibbsPriors", _capture)
+    with pytest.raises(_Stop):
+        m.fit(sampler="gibbs", draws=5, tune=5, chains=1, progressbar=False)
+    np.testing.assert_allclose(captured["beta_cov"], cov)
+
+
+def test_latent_negbin_gibbs_carries_the_full_prior():
+    """The latent SAR NB's Gibbs priors carry the same full covariance."""
+    from neighbayes.dgp import simulate_sar_negbin
+    from neighbayes.models import SARNegBin
+
+    d = simulate_sar_negbin(n_side=10, rho=0.3, seed=2)
+    m = SARNegBin(y=d["y"], X=d["X"], W=d["W_graph"])
+    X, names = m._latent_design
+    priors = m._latent_priors(X, names)
+    mu, cov = m._resolved_beta_cov(X, names, link="log")
+    np.testing.assert_allclose(priors.beta_cov, cov)
+    np.testing.assert_allclose(priors.beta_mu, mu)

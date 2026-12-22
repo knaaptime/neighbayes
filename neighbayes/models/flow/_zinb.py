@@ -22,6 +22,7 @@ from ..._backends.sampler_helpers import select_backend
 from ..._lazy_deps import pm, xr
 from ..._ops import kron_solve_matrix
 from .._base._nb import nb_alpha_rv
+from .._base._shared import beta_prior_rv
 from .._mixins._designs import FlowCountDesigns
 from .._mixins._zinb import ZINBMixin
 from ._count import _FlowCount
@@ -88,27 +89,23 @@ class SARZINBFlow(FlowCountDesigns, ZINBMixin, _FlowCount, FlowModel):
     def _zinb_flow_priors(self):
         from types import SimpleNamespace
 
-        from .._base._shared import gelman_default_beta_prior
-
         pv = self._flow_count_priors()
-        p = self._Z.shape[1]
-        g_mu, g_sd = gelman_default_beta_prior(
-            np.full(self._Z.shape[0], 0.5),
+        # Logit scale, centered at even odds: the structural zeros are unobserved.
+        gamma_mu, gamma_cov = self._resolved_beta_cov(
             self._Z,
-            list(self._sel_feature_names),
+            self._sel_feature_names,
             link="logit",
+            y=np.full(self._Z.shape[0], 0.5),
+            mu_key="beta_mu_zero",
+            sigma_key="beta_sigma_zero",
         )
-        gamma_mu = np.broadcast_to(
-            np.asarray(self.priors.get("beta_mu_zero", g_mu), dtype=float), (p,)
-        ).copy()
-        gamma_sigma = np.broadcast_to(
-            np.asarray(self.priors.get("beta_sigma_zero", g_sd), dtype=float), (p,)
-        ).copy()
         return SimpleNamespace(
             beta_mu=pv["beta_mu"],
             beta_sigma=pv["beta_sigma"],
+            beta_cov=pv["beta_cov"],
             gamma_mu=gamma_mu,
-            gamma_sigma=gamma_sigma,
+            gamma_sigma=np.sqrt(np.diag(gamma_cov)),
+            gamma_cov=gamma_cov,
             alpha_sigma=pv["alpha_sigma"],
             alpha_nu=pv["alpha_nu"],
             alpha_fixed=pv["alpha_fixed"],
@@ -239,6 +236,7 @@ class SARZINBFlow(FlowCountDesigns, ZINBMixin, _FlowCount, FlowModel):
                 jax_seeds=int_seeds,
                 store_log_lik=log_likelihood,
                 progressbar=progressbar,
+                offset=self._offset,
             )
             return self._assemble_count_idata(
                 results, scalars, keep_groups, log_likelihood, extra=extra
@@ -265,6 +263,7 @@ class SARZINBFlow(FlowCountDesigns, ZINBMixin, _FlowCount, FlowModel):
                 progress_manager=progress_manager,
                 store_log_lik=log_likelihood,
                 store_group_draws=keep_groups,
+                offset=self._offset,
             )
 
         seeds = (
@@ -301,14 +300,9 @@ class SARZINBFlow(FlowCountDesigns, ZINBMixin, _FlowCount, FlowModel):
             lam_d = pm.Uniform("rho_d_zero", *pr.lam_bounds)
             lam_o = pm.Uniform("rho_o_zero", *pr.lam_bounds)
             pm.Deterministic("rho_w_zero", -lam_d * lam_o)
-            beta = pm.Normal(
-                "beta", mu=pr.beta_mu, sigma=pr.beta_sigma, dims="coefficient"
-            )
-            gamma = pm.Normal(
-                "beta_zero",
-                mu=pr.gamma_mu,
-                sigma=pr.gamma_sigma,
-                dims="coefficient_zero",
+            beta = beta_prior_rv("beta", pr.beta_mu, pr.beta_cov, dims="coefficient")
+            gamma = beta_prior_rv(
+                "beta_zero", pr.gamma_mu, pr.gamma_cov, dims="coefficient_zero"
             )
             inner, outer = self._pymc_fe_terms()
             Xb = pt.reshape(pt.dot(X_t, beta) + inner, (T, N)).T
@@ -321,7 +315,7 @@ class SARZINBFlow(FlowCountDesigns, ZINBMixin, _FlowCount, FlowModel):
                 KroneckerFlowSolveMatrixOp(self._W_zero_sparse, n)(lam_d, lam_o, Zg).T,
                 (N * T,),
             )
-            eta_cnt = eta_cnt + outer
+            eta_cnt = self._with_offset(eta_cnt + outer)
             alpha = nb_alpha_rv(pr.alpha_fixed, pr.alpha_nu, pr.alpha_sigma)
             pm.ZeroInflatedNegativeBinomial(
                 "obs",
@@ -369,7 +363,7 @@ class SARZINBFlow(FlowCountDesigns, ZINBMixin, _FlowCount, FlowModel):
         )
         if self._fe_periods:
             eta_cnt = eta_cnt + self._D_tau @ f("time_effect")[g]
-        return eta_sel, eta_cnt
+        return eta_sel, self._with_offset(eta_cnt)
 
     def _compute_impacts_posterior(self, draws: Optional[int] = None) -> dict:
         if self._idata is None:

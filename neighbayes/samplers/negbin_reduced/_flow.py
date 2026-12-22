@@ -38,6 +38,7 @@ import scipy.sparse.linalg as spla
 
 from ..._ops._backend import _make_cached_sparse_solver
 from ...models.priors import FlowReducedGibbsPriors
+from .._utils._beta_prior import priors_precision
 from .._utils._slice import (
     SliceWidthState,
     slice_sample_1d_adaptive,
@@ -109,7 +110,7 @@ class FlowReducedGibbsCache:
         Krylov basis degree for the separable variant.  Default 8.
         Ignored for the unrestricted variant.
     krylov_dmax : float
-        Largest |Δρ| from a Krylov basis's centre at which its series is
+        Largest |Δρ| from a Krylov basis's center at which its series is
         evaluated; farther candidates take a direct solve.
     n_rho_omega_cycles : int
         Number of (ω, ρ, β) Gibbs cycles per sweep.  Default 1.
@@ -140,8 +141,11 @@ class FlowReducedGibbsCache:
         n_rho_omega_cycles: int = 1,
         positive: bool = False,
         T: int = 1,
+        offset: np.ndarray | None = None,
     ):
         self.Wd = Wd
+        # Added to the log mean outside the filter, stacked like y.
+        self.offset = None if offset is None else np.asarray(offset, dtype=np.float64)
         self.Wo = Wo
         self.Ww = Ww
         self.W_csc = W_csc
@@ -191,7 +195,7 @@ def real_spectrum_bounds(W) -> tuple[float, float]:
 
     ``eigsh`` assumes a symmetric matrix and misreads a row-standardized
     ``W``, which is not one: it put λ_max at 1.0101 on a 6 × 6 rook grid,
-    where it is exactly 1, and λ_min at −0.61 on a 4-nearest-neighbour graph,
+    where it is exactly 1, and λ_min at −0.61 on a 4-nearest-neighbor graph,
     where it is −0.56.  Small ``W`` is decomposed densely; larger ``W`` goes to
     ARPACK's non-symmetric driver, and if that does not converge, to the
     Gershgorin bound ``±max_i Σ_j |W_ij|``, which is valid but loose.
@@ -219,7 +223,7 @@ def flow_system_is_invertible(
 ) -> bool:
     r"""Spectral admissibility test for :math:`A = I - \rho_d W_d - \rho_o W_o - \rho_w W_w`.
 
-    With ``W`` diagonalisable with real spectrum, the eigenvalues of ``A`` are
+    With ``W`` diagonalizable with real spectrum, the eigenvalues of ``A`` are
 
     .. math::
         1 - \rho_d \lambda_b - \rho_o \lambda_a - \rho_w \lambda_a \lambda_b
@@ -352,7 +356,7 @@ def _build_kron_krylov_basis(
     Parameters
     ----------
     rho_d_c, rho_o_c : float
-        Centre values at which ``A_c`` is factored.
+        Center values at which ``A_c`` is factored.
     X : ndarray, shape (N, k)
         Design matrix on the flow lattice (N = n²).
     W_csc : csc_matrix, shape (n, n)
@@ -462,7 +466,7 @@ def build_unrestricted_krylov_basis(
     Parameters
     ----------
     rho_d_c, rho_o_c, rho_w_c : float
-        Centre point at which ``A_c`` is factored.
+        Center point at which ``A_c`` is factored.
     X : ndarray, shape (N, k)
         Design matrix on the flow lattice.
     Wd, Wo, Ww : sparse
@@ -483,7 +487,7 @@ def build_unrestricted_krylov_basis(
     if direction not in ops:
         raise ValueError(f"Unknown direction: {direction!r}")
     Wk = ops[direction]
-    centres = {"rho_d": rho_d_c, "rho_o": rho_o_c, "rho_w": rho_w_c}
+    centers = {"rho_d": rho_d_c, "rho_o": rho_o_c, "rho_w": rho_w_c}
 
     N = X.shape[0]
     A_c = _assemble_A_unrestricted(rho_d_c, rho_o_c, rho_w_c, Wd, Wo, Ww, N)
@@ -498,7 +502,7 @@ def build_unrestricted_krylov_basis(
         V_stack[j + 1] = solver.solve(Wk @ V_stack[j])
 
     return ReducedKrylovBasis(
-        rho_basis=centres[direction],
+        rho_basis=centers[direction],
         solver=solver,
         V_stack=V_stack,
         degree=m,
@@ -589,20 +593,12 @@ def _rho_log_density_marginal_flow(
     n = cache.n
     omega = state.omega
     alpha = state.alpha
-    log_alpha = np.log(alpha)
+    # psi = eta + offset - log(alpha): the offset shifts log(alpha) cell by cell.
+    log_alpha = np.log(alpha) - (0.0 if cache.offset is None else cache.offset)
     kappa = 0.5 * (y - alpha)
 
-    # Prior precision and mean
-    beta_sigma = priors.beta_sigma
-    if np.isscalar(beta_sigma):
-        V0_inv_diag = np.full(k, 1.0 / (float(beta_sigma) ** 2))
-    else:
-        V0_inv_diag = 1.0 / (np.asarray(beta_sigma, dtype=np.float64) ** 2)
-    beta_mu = priors.beta_mu
-    if np.isscalar(beta_mu):
-        mu0 = np.full(k, float(beta_mu))
-    else:
-        mu0 = np.asarray(beta_mu, dtype=np.float64)
+    # Prior precision and mean (the full covariance when the priors carry one)
+    mu0, V0_inv, _ = priors_precision(priors, k)
 
     # Compute U = A⁻¹X at the candidate ρ (per period for panels)
     try:
@@ -643,8 +639,7 @@ def _rho_log_density_marginal_flow(
 
     # M = V0^{-1} + U^T Ω U  (k x k)
     Uw = U * omega[:, None]
-    M = U.T @ Uw
-    M.flat[:: k + 1] += V0_inv_diag
+    M = U.T @ Uw + V0_inv
 
     v = Uw.T @ r
 
@@ -782,6 +777,7 @@ def run_chain_unrestricted(
     """
     if rng is None:
         rng = np.random.default_rng()
+    off = np.zeros(len(y)) if cache.offset is None else cache.offset
 
     N, k = X.shape
     total_iters = tune + draws
@@ -818,6 +814,7 @@ def run_chain_unrestricted(
     core_priors = ReducedGibbsPriors(
         beta_mu=priors.beta_mu,
         beta_sigma=priors.beta_sigma,
+        beta_cov=getattr(priors, "beta_cov", None),
         alpha_sigma=priors.alpha_sigma,
         alpha_nu=priors.alpha_nu,
         alpha_fixed=getattr(priors, "alpha_fixed", None),
@@ -831,7 +828,7 @@ def run_chain_unrestricted(
         eta = _compute_eta_unrestricted(
             state.rho_d, state.rho_o, state.rho_w, Xbeta, cache
         )
-        psi = eta - np.log(state.alpha)
+        psi = eta + off - np.log(state.alpha)
 
         # --- Block 1: ω ---
         state.omega = _sample_omega(y, state.alpha, psi, rng=rng)
@@ -925,6 +922,7 @@ def run_chain_unrestricted(
                 rng=rng,
                 rho=0.0,  # no single-ρ intercept reparam for flow
                 intercept_col=-1,  # disable intercept reparam
+                offset=off,
             )
 
             # η = X̃ @ β
@@ -932,12 +930,12 @@ def run_chain_unrestricted(
 
             # Draw ω for next cycle
             if _cycle < _n_cycles - 1:
-                psi = eta - np.log(state.alpha)
+                psi = eta + off - np.log(state.alpha)
                 state.omega = _sample_omega(y, state.alpha, psi, rng=rng)
 
         # --- Block 4: α | y, η ---
         alpha_state = _StructuralState(
-            eta=eta,
+            eta=eta + off,
             beta=state.beta,
             rho=state.rho_d,
             alpha=state.alpha,
@@ -955,7 +953,9 @@ def run_chain_unrestricted(
                 beta_samples[idx] = state.beta
                 alpha_samples[idx] = state.alpha
                 if store_log_lik:
-                    log_lik_samples[idx] = _nb_loglik_pointwise(y, eta, state.alpha)
+                    log_lik_samples[idx] = _nb_loglik_pointwise(
+                        y, eta + off, state.alpha
+                    )
 
         if progress_manager is not None:
             progress_manager.update(chain_id, i, tuning=i < tune)

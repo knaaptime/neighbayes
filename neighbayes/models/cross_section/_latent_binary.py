@@ -51,12 +51,14 @@ class LatentBinaryMixin(LatentMixin):
 
     def _latent_priors(self, X, names) -> BinaryGibbsPriors:
         bounds = self._logdet_bounds
-        beta_mu, beta_sigma = self._resolved_beta_prior(
+        beta_mu, beta_cov = self._resolved_beta_cov(
             design=X, feature_names=names, link=self._link
         )
+        beta_sigma = np.sqrt(np.diag(beta_cov))
         return BinaryGibbsPriors(
             beta_mu=beta_mu,
             beta_sigma=beta_sigma,
+            beta_cov=beta_cov,
             rho_lower=float(bounds.rho_min),
             rho_upper=float(bounds.rho_max),
         )
@@ -83,14 +85,14 @@ class LatentBinaryMixin(LatentMixin):
     def _count_fe_priors(self) -> dict:
         """A panel's effect priors on the latent index (:class:`PanelBinaryPriors`).
 
-        Where the design has no intercept the level is the link's quantile of
-        ``mean(y)``, not the count panels' ``log mean(y)``.
+        Period effects that carry the level are centered on the link's quantile
+        of ``mean(y)``, not the count panels' ``log mean(y)``.
         """
         from scipy.special import logit, ndtri
 
         ybar = float(np.clip(np.mean(self._y), 1e-3, 1.0 - 1e-3))
         level = float(ndtri(ybar) if self._link == "probit" else logit(ybar))
-        return self._effect_priors(level, self._X)
+        return self._effect_priors(level)
 
 
 class LatentLogitMixin(LatentBinaryMixin):

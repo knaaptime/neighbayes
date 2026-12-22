@@ -130,6 +130,8 @@ class LatentMixin:
         """
         from dataclasses import replace
 
+        from ...samplers._utils._beta_prior import append_independent
+
         X, names = self._latent_design
         priors = self._latent_priors(X, names)
         if not self._latent_periods:
@@ -143,7 +145,11 @@ class LatentMixin:
             np.broadcast_to(priors.beta_sigma, (k,)),
             np.full(n_tau, fp["time_effect_sigma"]),
         ]
-        return np.hstack([X, self._D_tau]), replace(priors, beta_mu=mu, beta_sigma=sd)
+        # The period effects' prior is independent of β's.
+        cov = append_independent(getattr(priors, "beta_cov", None), sd[k:])
+        return np.hstack([X, self._D_tau]), replace(
+            priors, beta_mu=mu, beta_sigma=sd, beta_cov=cov
+        )
 
     @property
     def _latent_logdet_fn(self):
@@ -242,7 +248,7 @@ class LatentMixin:
         """Sample by the family's latent Gibbs sweep.
 
         ``backend="numpy"`` updates the latent index one coordinate at a time
-        (a compiled loop); ``"jax"`` updates it by colour class, on the device.
+        (a compiled loop); ``"jax"`` updates it by color class, on the device.
         ``slice_width`` is the initial width of the spatial parameter's slice,
         adapted in warmup.  ``log_likelihood`` stores each observation's
         likelihood with its latent value integrated out,
@@ -404,6 +410,7 @@ class LatentMixin:
                     self._latent_family,
                     gammaln(y + 1.0),
                     np.full(y.size, POISSON, dtype=np.int8),
+                    getattr(self, "_offset", None),
                 )  # fmt: skip
             )
         return np.stack(out)

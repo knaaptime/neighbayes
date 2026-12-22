@@ -7,7 +7,7 @@ PyMC supports several NUTS samplers via the ``nuts_sampler`` keyword:
 * ``"numpyro"`` — also JAX-backed; uses NumPyro's NUTS.
 * ``"nutpie"``  — Rust-backed.
 
-This module provides three small helpers used by ``fit()`` methods:
+This module provides four small helpers used by ``fit()`` methods:
 
 * :func:`enforce_c_backend` — for models whose custom :class:`pytensor.graph.op.Op`
   has no JAX dispatch (e.g. NB sparse-flow models that wrap
@@ -17,11 +17,15 @@ This module provides three small helpers used by ``fit()`` methods:
   on potential-only models where PyMC's JAX path would crash.
 * :func:`prepare_compile_kwargs` — auto-inject ``compile_kwargs={"mode": "NUMBA"}``
   when the resolved sampler is ``"pymc"`` and ``numba`` is importable.
+* :func:`prepare_mp_context` — keep ``pm.sample`` from forking a process that
+  has loaded JAX.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import multiprocessing
+import sys
 import warnings
 from functools import lru_cache
 
@@ -211,7 +215,7 @@ def prepare_compile_kwargs(
     rather than serially.  Caller overrides (including an explicit
     ``None`` or any other ``chain_method`` value) are preserved.
 
-    Behaviour:
+    Behavior:
 
     * ``"pymc"`` sampler:
         - ``"compile_kwargs"`` already present → unchanged.
@@ -256,6 +260,26 @@ def prepare_compile_kwargs(
         )
         return out
     out["compile_kwargs"] = {"mode": "NUMBA"}
+    return out
+
+
+def prepare_mp_context(sample_kwargs: dict | None, nuts_sampler: str) -> dict:
+    """Default ``mp_ctx="forkserver"`` for the PyMC sampler once JAX is loaded.
+
+    JAX runs threads, and a fork copies their locks but not the threads, so a
+    chain's worker can wait forever on one.  PyMC forks its workers on Linux
+    before Python 3.14, and avoids it only when the model itself compiles to
+    JAX; a Gibbs fit on the JAX backend earlier in the process is enough to
+    hang it.  A caller's ``mp_ctx`` is kept.  Never mutates the input.
+    """
+    out = dict(sample_kwargs or {})
+    if (
+        nuts_sampler == "pymc"
+        and "mp_ctx" not in out
+        and "jax" in sys.modules
+        and "forkserver" in multiprocessing.get_all_start_methods()
+    ):
+        out["mp_ctx"] = "forkserver"
     return out
 
 

@@ -80,9 +80,9 @@ def _dense_log_marginal(m, rho, sig2):
     for ell in range(m.L, -1, -1):
         r = m._levels[ell]
         J = len(r.ids)
-        mu_b, sd_b = m._beta_prior(ell)
+        mu_b, cov_b = m._beta_cov(ell)
         m_l = r.X @ mu_b if r.X.shape[1] else np.zeros(J)
-        V_l = (r.X * sd_b**2) @ r.X.T if r.X.shape[1] else np.zeros((J, J))
+        V_l = r.X @ cov_b @ r.X.T if r.X.shape[1] else np.zeros((J, J))
         if ell < m.L:
             D = np.zeros((J, len(mean)))
             D[np.arange(J), r.parent] = 1.0
@@ -129,7 +129,8 @@ def test_precision_matches_its_residual_definition():
     st = MultilevelStructure(m._y, m._level_specs())
     rho, sig2 = np.array([0.3, -0.4, 0.6]), np.array([0.7, 0.5, 1.3])
     P = st.precision(rho, sig2).toarray()
-    # direct: Σ R_ℓᵀR_ℓ/σ_ℓ² + (A_0C)ᵀ(A_0C)/σ_0² + Λ
+    # direct: Σ R_ℓᵀR_ℓ/σ_ℓ² + (A_0C)ᵀ(A_0C)/σ_0² + Λ, Λ the β priors'
+    # precision, a full block per level
     A0C = st.C - rho[0] * (m._levels[0].W @ st.C)
     direct = (A0C.T @ A0C).toarray() / sig2[0]
     for ell in (1, 2):
@@ -139,8 +140,7 @@ def test_precision_matches_its_residual_definition():
         k = st.k[ell]
         if k:
             sl = slice(st.off_b[ell], st.off_b[ell] + k)
-            idx = np.arange(sl.start, sl.stop)
-            direct[idx, idx] += 1.0 / m._beta_prior(ell)[1] ** 2
+            direct[sl, sl] += np.linalg.inv(m._beta_cov(ell)[1])
     np.testing.assert_allclose(P, direct, rtol=1e-12, atol=1e-12)
 
 
@@ -268,7 +268,7 @@ def test_level_without_graph_when_aspatial():
 
 @pytest.mark.parametrize("backend", ["numpy", "jax"])
 @pytest.mark.parametrize(
-    "parametrization", ["collapsed", "interweave", "centred", "noncentred"]
+    "parametrization", ["collapsed", "interweave", "centered", "noncentered"]
 )
 def test_parametrizations_run_and_name_by_level(parametrization, backend):
     d = _data(n_side=8, blocks=(2, 2), seed=5)

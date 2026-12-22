@@ -10,7 +10,7 @@ likelihood
 
 reduces to a two-dimensional integral that can be computed to quadrature
 precision, with no Monte Carlo error.  The model's own priors are used
-unchanged: β ~ N(μ₀, diag(s²)), σ² ~ InvGamma(a, b), ρ ~ Uniform(lo, hi).
+unchanged: β ~ N(μ₀, Λ₀), σ² ~ InvGamma(a, b), ρ ~ Uniform(lo, hi).
 
 **β, analytically.**  With A = I − ρW, the filtered response ``Ay``
 (SAR/SDM) or ``Ay`` with filtered design ``AX`` (SEM/SDEM) is Gaussian given
@@ -20,7 +20,7 @@ unchanged: β ~ N(μ₀, diag(s²)), σ² ~ InvGamma(a, b), ρ ~ Uniform(lo, hi)
 
     p(y \mid \rho, \sigma^2) = |A|\; \mathcal N\!\left(r;\, 0,\,
         \sigma^2 I + G G^\top\right),
-    \qquad r = y^* - X^*\mu_0,\quad G = X^* \operatorname{diag}(s).
+    \qquad r = y^* - X^*\mu_0,\quad G = X^* L,\quad \Lambda_0 = LL^\top.
 
 ``GGᵀ`` has rank k, so with the thin SVD ``G = U S Vᵀ`` the covariance's
 log-determinant is ``(n−k) log σ² + Σ log(σ² + s_j²)`` and the quadratic form
@@ -51,6 +51,8 @@ from typing import Callable
 import numpy as np
 from scipy import integrate, optimize
 from scipy.special import gammaln
+
+from ..samplers._utils._beta_prior import beta_prior_moments
 
 __all__ = ["quadrature_log_marginal_likelihood"]
 
@@ -83,8 +85,10 @@ class _GaussianEvidence:
         Z = np.asarray(model._design_matrix(), dtype=np.float64)
         priors = model._gaussian_priors(Z, model._design_names())
         n, k = Z.shape
-        mu = np.asarray(priors["beta_mu"], dtype=np.float64) * np.ones(k)
-        s = np.asarray(priors["beta_sigma"], dtype=np.float64) * np.ones(k)
+        mu, cov = beta_prior_moments(
+            priors["beta_mu"], priors["beta_sigma"], priors.get("beta_cov"), k
+        )
+        L = np.linalg.cholesky(cov)  # Λ₀ = L Lᵀ; G = X* L
 
         self.n, self.k = n, k
         self.a0 = float(priors["sigma2_alpha"])
@@ -112,15 +116,15 @@ class _GaussianEvidence:
 
         if jacobian_param == "lam":
             # X*(λ) = Z − λWZ: keep the λ-independent pieces of X*ᵀX* and X*ᵀr.
-            self.s = s
+            self.L = L
             self.ZtZ = Z.T @ Z
             self.ZtWZ = Z.T @ WZ
             self.WZtWZ = WZ.T @ WZ
             self.Zta, self.Ztc = Z.T @ a, Z.T @ c
             self.WZta, self.WZtc = WZ.T @ a, WZ.T @ c
         else:
-            # X* = Z for every ρ: one thin SVD of G = Z diag(s).
-            U, sv, _ = np.linalg.svd(Z * s, full_matrices=False)
+            # X* = Z for every ρ: one thin SVD of G = Z L.
+            U, sv, _ = np.linalg.svd(Z @ L, full_matrices=False)
             self.s2_fixed = sv * sv
             self.Uta, self.Utc = U.T @ a, U.T @ c
 
@@ -131,10 +135,10 @@ class _GaussianEvidence:
         lam = rho
         XtX = self.ZtZ - lam * (self.ZtWZ + self.ZtWZ.T) + lam * lam * self.WZtWZ
         Xtr = self.Zta - lam * (self.Ztc + self.WZta) + lam * lam * self.WZtc
-        s2, V = np.linalg.eigh(self.s[:, None] * XtX * self.s[None, :])
+        s2, V = np.linalg.eigh(self.L.T @ XtX @ self.L)
         s2 = np.maximum(s2, 1e-300)
-        # Uᵀr = S⁻¹ Vᵀ Gᵀr with Gᵀr = diag(s) X*ᵀr.
-        return s2, (V.T @ (self.s * Xtr)) / np.sqrt(s2)
+        # Uᵀr = S⁻¹ Vᵀ Gᵀr with Gᵀr = Lᵀ X*ᵀr.
+        return s2, (V.T @ (self.L.T @ Xtr)) / np.sqrt(s2)
 
     def log_integrand_t(self, rho: float) -> Callable[[np.ndarray], np.ndarray]:
         """``t ↦ log p(y | ρ, σ²=eᵗ) + log p(σ²) + t`` (the dσ² = eᵗ dt Jacobian)."""

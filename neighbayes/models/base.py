@@ -53,7 +53,7 @@ class SpatialModel(SharedSpatialMethods, ABC):
         panel.
     X : array-like, optional
         Predictor matrix. Required in matrix mode. If a DataFrame, column
-        names are preserved for labelling.
+        names are preserved for labeling.
     W : libpysal.graph.Graph or scipy.sparse matrix
         Spatial weights matrix of shape ``(N, N)`` (for a panel, also the full
         ``(N*T, N*T)`` block matrix). Accepts a
@@ -248,7 +248,7 @@ class SpatialModel(SharedSpatialMethods, ABC):
         self._W_sparse, self._is_row_std = resolve_W(W, self._N, self._T)
         self._structure = SpatialStructure(self._W_sparse, self._N, self._T)
         # Resolve the logdet method and rho/lambda bounds exactly once, passing
-        # W so auto-selection can honour graph directedness.  Eigenvalues stay
+        # W so auto-selection can honor graph directedness.  Eigenvalues stay
         # lazy (see the ``_logdet_eigs`` cached property) so init never pays
         # the O(n³) eigendecomposition for methods that do not need it.  For
         # row-standardized W the spectral stability interval is approximately
@@ -418,7 +418,7 @@ class SpatialModel(SharedSpatialMethods, ABC):
         nbytes = n_nt * n_nt * 8
         if nbytes > int(self._DENSE_W_WARN_BYTES):
             warnings.warn(
-                f"Materialising a dense panel weight matrix of size {n_nt}x{n_nt} "
+                f"Materializing a dense panel weight matrix of size {n_nt}x{n_nt} "
                 f"(~{nbytes / 1024**2:.0f} MB).",
                 ResourceWarning,
                 stacklevel=2,
@@ -985,12 +985,11 @@ class SpatialModel(SharedSpatialMethods, ABC):
             feature_names = list(self._feature_names)
 
         # --- Build priors ---
-        default_beta_mu, default_beta_sigma = self._gelman_default_beta_prior(
-            Z, feature_names
-        )
+        beta_mu, beta_cov = self._resolved_beta_cov(Z, feature_names)
         priors = GaussianGibbsPriors(
-            beta_mu=self.priors.get("beta_mu", default_beta_mu),
-            beta_sigma=self.priors.get("beta_sigma", default_beta_sigma),
+            beta_mu=beta_mu,
+            beta_sigma=np.sqrt(np.diag(beta_cov)),
+            beta_cov=beta_cov,
             sigma2_alpha=self.priors.get("sigma2_alpha", 2.0),
             sigma2_beta=self.priors.get("sigma2_beta", float(np.var(self._y))),
             rho_lower=self._logdet_bounds.rho_min,

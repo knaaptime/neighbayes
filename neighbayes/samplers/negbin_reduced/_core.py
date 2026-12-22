@@ -83,6 +83,7 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
 from ...models.priors import ReducedGibbsPriors
+from .._utils._beta_prior import priors_precision
 from .._utils._polyagamma import sample_polyagamma
 from .._utils._slice import (
     SliceWidthState,
@@ -824,6 +825,7 @@ def _sample_beta(
     rng: np.random.Generator,
     rho: float = 0.0,
     intercept_col: int = 0,
+    offset: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     r"""Block 2: conjugate Gaussian draw for :math:`\beta`.
 
@@ -875,19 +877,11 @@ def _sample_beta(
     """
     k = Xtilde.shape[1]
     kappa = 0.5 * (y - alpha)
-    log_alpha = np.log(alpha)
+    # psi = eta + offset - log(alpha): the offset shifts log(alpha) unit by unit.
+    log_alpha = np.log(alpha) - (0.0 if offset is None else offset)
 
-    # Prior precision and mean
-    beta_mu = priors.beta_mu
-    beta_sigma = priors.beta_sigma
-    if np.isscalar(beta_sigma):
-        V0_inv_diag = np.full(k, 1.0 / (float(beta_sigma) ** 2))
-    else:
-        V0_inv_diag = 1.0 / (np.asarray(beta_sigma, dtype=np.float64) ** 2)
-    if np.isscalar(beta_mu):
-        mu0 = np.full(k, float(beta_mu))
-    else:
-        mu0 = np.asarray(beta_mu, dtype=np.float64)
+    # Prior precision (k×k) and mean
+    V0_inv, mu0, _ = _prior_precision_and_mean(priors, k)
 
     # --- Intercept reparameterization: δ₀ = β₀/(1−ρ) ---
     # Replace the intercept column of Xtilde (which is 1/(1−ρ) · 1)
@@ -900,24 +894,19 @@ def _sample_beta(
         scale = 1.0 - rho
         Xtilde_rp = Xtilde.copy()
         Xtilde_rp[:, intercept_col] = 1.0  # replace 1/(1−ρ)·1 with 1·1
-        # Adjust prior for δ₀ = β₀/(1−ρ)
-        V0_inv_diag_rp = V0_inv_diag.copy()
-        V0_inv_diag_rp[intercept_col] = V0_inv_diag[intercept_col] * scale * scale
-        mu0_rp = mu0.copy()
-        mu0_rp[intercept_col] = mu0[intercept_col] / scale
+        # Adjust prior for δ₀ = β₀/(1−ρ): β = Dδ, so δ's precision is D V₀⁻¹ D
+        V0_inv_rp, mu0_rp = _reparam_prior(V0_inv, mu0, intercept_col, scale)
     else:
         Xtilde_rp = Xtilde
-        V0_inv_diag_rp = V0_inv_diag
-        mu0_rp = mu0
+        V0_inv_rp, mu0_rp = V0_inv, mu0
 
-    V0_inv_mu0 = V0_inv_diag_rp * mu0_rp
+    V0_inv_mu0 = V0_inv_rp @ mu0_rp
 
     # Σ_β^{-1} = X̃ᵀ Ω X̃ + V₀⁻¹
     # rhs = X̃ᵀ (κ + ω log α) + V₀⁻¹ μ₀
     Xt_omega = Xtilde_rp * omega[:, None]  # (n, k)
     Sigma_beta_inv = Xt_omega.T @ Xtilde_rp
-    # Add prior precision on the diagonal
-    Sigma_beta_inv.flat[:: k + 1] += V0_inv_diag_rp
+    Sigma_beta_inv += V0_inv_rp
 
     rhs = Xtilde_rp.T @ (kappa + omega * log_alpha) + V0_inv_mu0
 
@@ -956,25 +945,25 @@ def _sample_beta(
 def _prior_precision_and_mean(
     priors: ReducedGibbsPriors, k: int
 ) -> tuple[np.ndarray, np.ndarray, float]:
-    """Return ``(V0_inv_diag, mu0, log_det_V0)`` for the β prior.
+    """Return ``(V0_inv, mu0, log_det_V0)`` for the β prior, ``V0_inv`` its
+    k×k precision (the full covariance when the priors carry one).
 
-    ``log_det_V0`` is currently unused by the ρ slice (constant in
-    :math:`\\rho`) but returned for completeness.
+    ``log_det_V0`` is unused by the ρ slice (constant in :math:`\\rho`) but
+    returned for completeness.
     """
-    beta_sigma = priors.beta_sigma
-    if np.isscalar(beta_sigma):
-        V0_inv_diag = np.full(k, 1.0 / (float(beta_sigma) ** 2))
-        log_det_V0 = 2.0 * k * np.log(float(beta_sigma))
-    else:
-        sigma = np.asarray(beta_sigma, dtype=np.float64)
-        V0_inv_diag = 1.0 / (sigma**2)
-        log_det_V0 = 2.0 * float(np.sum(np.log(sigma)))
-    beta_mu = priors.beta_mu
-    if np.isscalar(beta_mu):
-        mu0 = np.full(k, float(beta_mu))
-    else:
-        mu0 = np.asarray(beta_mu, dtype=np.float64)
-    return V0_inv_diag, mu0, log_det_V0
+    mu0, V0_inv, _ = priors_precision(priors, k)
+    log_det_V0 = -float(np.linalg.slogdet(V0_inv)[1])
+    return V0_inv, mu0, log_det_V0
+
+
+def _reparam_prior(V0_inv, mu0, intercept_col, scale):
+    """The prior on δ, β = Dδ with D = I but ``scale`` at the intercept:
+    precision D V₀⁻¹ D and mean D⁻¹μ₀."""
+    d = np.ones(V0_inv.shape[0])
+    d[intercept_col] = scale
+    mu0_rp = mu0.copy()
+    mu0_rp[intercept_col] = mu0[intercept_col] / scale
+    return V0_inv * d[:, None] * d[None, :], mu0_rp
 
 
 def _rho_log_density_marginal(
@@ -985,7 +974,7 @@ def _rho_log_density_marginal(
     W_csc: sp.csc_matrix,
     n: int,
     alpha: float,
-    V0_inv_diag: np.ndarray,
+    V0_inv: np.ndarray,
     mu0: np.ndarray,
     rho_lower: float,
     rho_upper: float,
@@ -994,6 +983,7 @@ def _rho_log_density_marginal(
     krylov_dmax: float = _KRYLOV_DMAX_DEFAULT,
     cholmod_solver: Optional[_CholmodNormalEqSolver] = None,
     intercept_col: int = 0,
+    offset: Optional[np.ndarray] = None,
 ) -> float:
     r"""β-marginalized conditional log-density for the ρ slice.
 
@@ -1039,16 +1029,12 @@ def _rho_log_density_marginal(
         scale = 1.0 - rho
         U = U.copy()
         U[:, intercept_col] = 1.0  # replace 1/(1−ρ)·1 with 1·1
-        V0_inv_diag_rp = V0_inv_diag.copy()
-        V0_inv_diag_rp[intercept_col] = V0_inv_diag[intercept_col] * scale * scale
-        mu0_rp = mu0.copy()
-        mu0_rp[intercept_col] = mu0[intercept_col] / scale
+        V0_inv_rp, mu0_rp = _reparam_prior(V0_inv, mu0, intercept_col, scale)
     else:
-        V0_inv_diag_rp = V0_inv_diag
-        mu0_rp = mu0
+        V0_inv_rp, mu0_rp = V0_inv, mu0
 
     # --- Working response and residual ---
-    log_alpha = np.log(alpha)
+    log_alpha = np.log(alpha) - (0.0 if offset is None else offset)
     kappa = 0.5 * (y - alpha)
     s = kappa / omega + log_alpha
     r = s - U @ mu0_rp
@@ -1057,7 +1043,7 @@ def _rho_log_density_marginal(
     Uw = U * omega[:, None]
     M = U.T @ Uw
     k = M.shape[0]
-    M.flat[:: k + 1] += V0_inv_diag_rp
+    M += V0_inv_rp
 
     v = Uw.T @ r  # = U^T Ω r
 
@@ -1103,6 +1089,7 @@ def _sample_rho(
     basis: Optional[ReducedKrylovBasis] = None,
     cholmod_solver: Optional[_CholmodNormalEqSolver] = None,
     intercept_col: int = 0,
+    offset: Optional[np.ndarray] = None,
 ) -> tuple[float, float]:
     """Block 3: 1-D adaptive slice on :math:`\\rho` with β marginalized.
 
@@ -1114,7 +1101,7 @@ def _sample_rho(
     n, k = X.shape
     rho_lower = cache.rho_lower
     rho_upper = cache.rho_upper
-    V0_inv_diag, mu0, _ = _prior_precision_and_mean(priors, k)
+    V0_inv, mu0, _ = _prior_precision_and_mean(priors, k)
 
     def log_density(rho: float) -> float:
         return _rho_log_density_marginal(
@@ -1125,7 +1112,7 @@ def _sample_rho(
             W_csc=cache.W_csc,
             n=n,
             alpha=state.alpha,
-            V0_inv_diag=V0_inv_diag,
+            V0_inv=V0_inv,
             mu0=mu0,
             rho_lower=rho_lower,
             rho_upper=rho_upper,
@@ -1133,6 +1120,7 @@ def _sample_rho(
             krylov_dmax=cache.krylov_dmax,
             cholmod_solver=cholmod_solver,
             intercept_col=intercept_col,
+            offset=offset,
         )
 
     if cache.rho_adaptive_width and cache.rho_slice_width_state is not None:
@@ -1180,6 +1168,7 @@ def run_chain(
     chain_id: int = 0,
     progress_manager: object | None = None,
     store_log_lik: bool = True,
+    offset: np.ndarray | None = None,
 ) -> dict[str, np.ndarray]:
     """Run one chain of the reduced-form SAR-NB PG-Gibbs sampler.
 
@@ -1208,6 +1197,8 @@ def run_chain(
         Index used by ``progress_manager``.
     progress_manager : object, optional
         ``run_chains``-style progress callback.
+    offset : ndarray, shape (n,), optional
+        Added to the log mean outside the filter: ``log mu = offset + eta``.
 
     Returns
     -------
@@ -1223,6 +1214,7 @@ def run_chain(
     n, k = X.shape
     total_iters = tune + draws
     n_keep = draws // thin if thin > 0 else draws
+    off = np.zeros(n) if offset is None else np.asarray(offset, dtype=np.float64)
 
     rho_samples = np.empty(n_keep, dtype=np.float64)
     beta_samples = np.empty((n_keep, k), dtype=np.float64)
@@ -1343,7 +1335,7 @@ def run_chain(
             eta = solver.solve(X @ state.beta)
             basis = None
 
-        psi = eta - np.log(state.alpha)
+        psi = eta + off - np.log(state.alpha)
 
         # --- Block 1+2: (ω, ρ, β) cycles ---
         # At high ρ with large β₀, the ρ conditional is extremely
@@ -1377,6 +1369,7 @@ def run_chain(
                 basis=basis,
                 cholmod_solver=cholmod_solver,
                 intercept_col=intercept_col,
+                offset=off,
             )
 
             # --- β | ρ, ω, α, y ---
@@ -1416,6 +1409,7 @@ def run_chain(
                 rng=rng,
                 rho=state.rho,
                 intercept_col=intercept_col,
+                offset=off,
             )
 
             # η = X̃@β — cheap matvec, no solve needed.
@@ -1425,7 +1419,7 @@ def run_chain(
             # this is the last cycle).  Placed after β so that
             # the next ω uses the correct η.
             if _cycle < _n_cycles - 1:
-                psi = eta - np.log(state.alpha)
+                psi = eta + off - np.log(state.alpha)
                 state.omega = _sample_omega(y, state.alpha, psi, rng=rng)
 
         # --- Block 3 is done: β was drawn in the last cycle ---
@@ -1433,7 +1427,7 @@ def run_chain(
 
         # --- Block 4: α | y, η_new ---
         alpha_state = _StructuralState(
-            eta=eta,
+            eta=eta + off,
             beta=state.beta,
             rho=state.rho,
             alpha=state.alpha,
@@ -1441,7 +1435,7 @@ def run_chain(
         )
         state.alpha = _sample_alpha(alpha_state, y, priors, rng=rng)
         if i == max(tune, 1) - 1:
-            info_ratio = pg_information_ratio(y, eta, state.alpha)
+            info_ratio = pg_information_ratio(y, eta + off, state.alpha)
 
         # --- Store post-warmup draw ---
         if i >= tune and (i - tune) % thin == 0:
@@ -1451,7 +1445,9 @@ def run_chain(
                 beta_samples[idx] = state.beta
                 alpha_samples[idx] = state.alpha
                 if store_log_lik:
-                    log_lik_samples[idx] = _nb_loglik_pointwise(y, eta, state.alpha)
+                    log_lik_samples[idx] = _nb_loglik_pointwise(
+                        y, eta + off, state.alpha
+                    )
 
         if progress_manager is not None:
             progress_manager.update(chain_id, i, tuning=i < tune)

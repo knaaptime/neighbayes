@@ -30,7 +30,7 @@ def test_cholmod_backends_agree(cholmod_backend):
     """Solve, logdet and refactor match dense algebra on either backend.
 
     The refactor uses a sub-pattern (an explicit zero dropped by sparse
-    arithmetic), which must scatter into the analysed pattern.
+    arithmetic), which must scatter into the analyzed pattern.
     """
     n = 50
     G = sp.random(n, n, density=0.08, random_state=3)
@@ -114,7 +114,7 @@ class TestCholmodFactor:
         )
 
     def test_permutation_covariance(self, rng, cholmod_backend):
-        """Sampling honours CHOLMOD's fill-reducing permutation.
+        """Sampling honors CHOLMOD's fill-reducing permutation.
 
         Regression test for the permutation.  CHOLMOD factors a permuted
         matrix ``P_perm P P_perm^T = L L^T``; a naive ``L^{-T} z`` draw

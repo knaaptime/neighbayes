@@ -306,7 +306,7 @@ def probit_driver(
 #
 # 1. Stale deviations.  The sweep keeps z = y* - mu between iterations while
 #    mu = (I - rho W)^-1 X beta changes, so each single-site pass starts from
-#    utilities shifted by mu_new - mu_old.  Recentring z on the stored
+#    utilities shifted by mu_new - mu_old.  Recentering z on the stored
 #    utilities first restores the Gibbs step; without it the beta posterior
 #    is about 12% too wide.
 # 2. Step order.  beta is drawn given the current rho, then rho with beta
@@ -335,7 +335,7 @@ def write_sarp_g_repaired(toolbox: Path, workdir: Path) -> str:
             raise ValueError(f"sarp_g.m: {len(hits)} lines match the {what} anchor")
         return hits[0]
 
-    # 1. recentre the deviations on the stored utilities before each pass
+    # 1. recenter the deviations on the stored utilities before each pass
     sweep = only(lambda s: s == "for initer=1:nsample;", "latent-sweep")
     lines.insert(sweep, "          if iter > 1, z = y - mu; end;")
     # 2. draw rho, then beta given it

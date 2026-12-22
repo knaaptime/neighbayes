@@ -48,7 +48,7 @@ default_gibbs_theme = Theme(
 def _announcement(chains: int, tune: int, draws: int, model_type: str) -> str:
     """Line printed *before* the bars, telling the user what is starting.
 
-    Mirrors PyMC, which announces the run up front; the previous behaviour
+    Mirrors PyMC, which announces the run up front; the previous behavior
     printed this only on exit, by which point it could no longer inform
     anyone about what they had been waiting on.
     """

@@ -73,9 +73,8 @@ class SARHurdleNegBin(
         Zero-part weights. Default: ``W``.
     priors : dict, optional
         ``beta_mu``/``beta_sigma`` (default Gelman et al. 2008 on the log
-        scale, the intercept at ``log mean(y | y > 0)``), ``beta_mu_zero``/
-        ``beta_sigma_zero`` (logit scale, the intercept at
-        ``logit(mean(y > 0))``), ``rho_lower``/``rho_upper``,
+        scale), ``beta_mu_zero``/``beta_sigma_zero`` (the same on the logit
+        scale), ``rho_lower``/``rho_upper``,
         ``rho_lower_zero``/``rho_upper_zero``,
         ``alpha_sigma``/``alpha_nu`` and ``alpha_fixed``.  See
         :class:`~neighbayes.models.priors.SARHurdlePriors`.
@@ -183,16 +182,16 @@ class SARHurdleNegBin(
         from ...samplers.gaussian._chain_runner import run_chains
         from ...samplers.hurdle._generic import HurdlePriors, run_chain
 
-        beta_mu, beta_sigma = self._hurdle_beta_prior(self._X, self._feature_names)
-        gamma_mu, gamma_sigma = self._hurdle_gamma_prior(
-            self._Z, self._sel_feature_names
-        )
+        beta_mu, beta_cov = self._hurdle_beta_cov(self._X, self._feature_names)
+        gamma_mu, gamma_cov = self._hurdle_gamma_cov(self._Z, self._sel_feature_names)
         a_sigma, a_nu, a_fixed = self._hurdle_alpha()
         priors = HurdlePriors(
             gamma_mu=gamma_mu,
-            gamma_sigma=gamma_sigma,
+            gamma_sigma=np.sqrt(np.diag(gamma_cov)),
             theta_mu=beta_mu,
-            theta_sigma=beta_sigma,
+            theta_sigma=np.sqrt(np.diag(beta_cov)),
+            gamma_cov=gamma_cov,
+            theta_cov=beta_cov,
             alpha_sigma=a_sigma,
             alpha_nu=a_nu,
             alpha_fixed=a_fixed,
@@ -220,6 +219,7 @@ class SARHurdleNegBin(
                 chain_id=chain_id,
                 progress_manager=progress_manager,
                 store_log_lik=log_likelihood,
+                offset=self._offset,
             )
 
         seeds = (
@@ -270,25 +270,26 @@ class SARHurdleNegBin(
 
         from ..._lazy_deps import pm
         from ..._ops import SparseSARSolveOp
+        from .._base._shared import beta_prior_rv
 
-        beta_mu, beta_sigma = self._hurdle_beta_prior(self._X, self._feature_names)
-        gamma_mu, gamma_sigma = self._hurdle_gamma_prior(
-            self._Z, self._sel_feature_names
-        )
+        beta_mu, beta_cov = self._hurdle_beta_cov(self._X, self._feature_names)
+        gamma_mu, gamma_cov = self._hurdle_gamma_cov(self._Z, self._sel_feature_names)
         a_sigma, a_nu, a_fixed = self._hurdle_alpha()
         with pm.Model(coords=self._model_coords()) as model:
             lam = pm.Uniform("rho_zero", *self._bounds(zero=True))
-            gamma = pm.Normal(
-                "beta_zero", mu=gamma_mu, sigma=gamma_sigma, dims="coefficient_zero"
+            gamma = beta_prior_rv(
+                "beta_zero", gamma_mu, gamma_cov, dims="coefficient_zero"
             )
             rho = pm.Uniform("rho", *self._bounds())
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             alpha = nb_alpha_rv(a_fixed, a_nu, a_sigma)
             eta_b = SparseSARSolveOp(self._W_zero_sparse)(
                 lam, pt.dot(pt.as_tensor_variable(self._Z), gamma)
             )
-            eta_c = SparseSARSolveOp(self._W_sparse)(
-                rho, pt.dot(pt.as_tensor_variable(self._X), beta)
+            eta_c = self._with_offset(
+                SparseSARSolveOp(self._W_sparse)(
+                    rho, pt.dot(pt.as_tensor_variable(self._X), beta)
+                )
             )
             pm.HurdleNegativeBinomial(
                 "obs",
@@ -311,4 +312,4 @@ class SARHurdleNegBin(
         eta_c = sp.linalg.splu((eye - rho * self._W_sparse).tocsc()).solve(
             self._X @ self._flat_draw("beta")[g]
         )
-        return eta_b, eta_c
+        return eta_b, self._with_offset(eta_c)

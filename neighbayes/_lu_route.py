@@ -2,7 +2,7 @@ r"""KLU or UMFPACK, decided by the sparsity pattern alone.
 
 SuiteSparse offers two sparse LU factorizations for ``A = I − ρW`` and its
 relatives, with the same results up to rounding.  KLU's left-looking
-factorization is faster on the sparse graphs of contiguity and few-neighbour
+factorization is faster on the sparse graphs of contiguity and few-neighbor
 KNN weights; UMFPACK's multifrontal factorization, which hands dense frontal
 matrices to BLAS, is faster once those fronts grow.  One number decides
 between them: KLU's work per factor entry,
@@ -27,7 +27,7 @@ which KLU's threshold pivoting keeps the diagonal and the factor's structure
 is the symbolic one.
 
 **Thresholds.**  Measured on an Apple M3 Max (Accelerate BLAS) over 40
-patterns — rook and queen grids to ``n = 25,600``, KNN with 4-96 neighbours at
+patterns — rook and queen grids to ``n = 25,600``, KNN with 4-96 neighbors at
 ``n`` = 400, 1,600 and 6,400, and flow Kronecker patterns to ``N = 10,000``:
 
 ============================  ==============  ==============  ==========

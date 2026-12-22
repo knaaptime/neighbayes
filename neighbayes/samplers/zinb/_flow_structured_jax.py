@@ -37,8 +37,12 @@ def make_zinb_flow_sweep(
     period_effects=None,
     keep_group_draws: bool = True,
     store_eta: bool = False,
+    offset=None,
 ):
     """Build ``sweep(state, key, tuning, data) -> (state, trace)`` for one chain.
+
+    ``offset`` (stacked like ``y``) adds to the count part's log mean after its
+    filter; the traced ``eta_cnt`` carries it.
 
     ``trace`` is ``(lam_d, lam_o, gamma, rho_d, rho_o, beta, tau, alpha[, C]
     [, eta_sel, eta_cnt])``.  Returns ``(sweep, sel, cnt, data)`` with the two
@@ -57,6 +61,7 @@ def make_zinb_flow_sweep(
         priors.gamma_sigma,
         rho_bounds=priors.lam_bounds,
         prefix="s_",
+        beta_cov=getattr(priors, "gamma_cov", None),
     )
     cnt = make_structured_equation(
         W_csc,
@@ -67,10 +72,15 @@ def make_zinb_flow_sweep(
         pair_effects=pair_effects,
         period_effects=period_effects,
         prefix="c_",
+        beta_cov=getattr(priors, "beta_cov", None),
     )
     alpha_fixed = getattr(priors, "alpha_fixed", None)
     data = {
         "y": jnp.asarray(np.asarray(y, dtype=np.float64)),
+        "off": jnp.asarray(
+            np.zeros(np.size(y)) if offset is None else np.ravel(offset),
+            dtype=jnp.float64,
+        ),
         "alpha_sigma": jnp.float64(priors.alpha_sigma),
         "alpha_nu": jnp.float64(priors.alpha_nu),
         "alpha_fixed": jnp.float64(alpha_fixed if alpha_fixed is not None else 1.0),
@@ -115,7 +125,7 @@ def _zinb_sweep(s_static, c_static, has_alpha_fixed, keep_group_draws, store_eta
         return log_a + jnp.sum(act * ll) + prior
 
     def sweep(state, key, tuning, data):
-        y_j = data["y"]
+        y_j, off = data["y"], data["off"]
         alpha, z = state["alpha"], state["z"]
         k_ps, k_s, k_z, k_pc, k_c, k_a, k_sd = jax.random.split(key, 7)
 
@@ -133,7 +143,7 @@ def _zinb_sweep(s_static, c_static, has_alpha_fixed, keep_group_draws, store_eta
 
         # zero allocation
         eta_s = sel_new["eta"].ravel()
-        eta_c = state["cnt"]["eta"].ravel()
+        eta_c = state["cnt"]["eta"].ravel() + off  # the count's log mean
         mu = jnp.exp(jnp.clip(eta_c, -30.0, 30.0))
         pi = jax.nn.sigmoid(eta_s)
         nb0 = jnp.exp(jnp.clip(alpha * jnp.log(alpha / (mu + alpha)), -700.0, 0.0))
@@ -149,7 +159,7 @@ def _zinb_sweep(s_static, c_static, has_alpha_fixed, keep_group_draws, store_eta
         )
         om_c = om_raw * z
         safe = jnp.where(z > 0, om_raw, 1.0)
-        zc = jnp.where(z > 0, 0.5 * (y_j - alpha) / safe + jnp.log(alpha), 0.0)
+        zc = jnp.where(z > 0, 0.5 * (y_j - alpha) / safe + jnp.log(alpha) - off, 0.0)
         cnt_new = cnt.update(
             state["cnt"], om_c.reshape(shape), zc.reshape(shape), k_c, tuning, data
         )
@@ -160,6 +170,7 @@ def _zinb_sweep(s_static, c_static, has_alpha_fixed, keep_group_draws, store_eta
             la_ = jnp.log(alpha)
 
             def zinb_ll(e):
+                e = e + off.reshape(shape)
                 lma = jnp.logaddexp(e, la_)
                 lp0 = alpha * (la_ - lma)
                 ll = jnp.where(
@@ -171,7 +182,7 @@ def _zinb_sweep(s_static, c_static, has_alpha_fixed, keep_group_draws, store_eta
 
             cnt_new = cnt.exact_sd_move(cnt_new, zinb_ll, k_sd, data)
 
-        eta_c = cnt_new["eta"].ravel()
+        eta_c = cnt_new["eta"].ravel() + off
         mu = jnp.exp(jnp.clip(eta_c, -30.0, 30.0))
         if not has_alpha_fixed:
             log_alpha, _ = jax_slice_sample_1d(
@@ -205,7 +216,7 @@ def _zinb_sweep(s_static, c_static, has_alpha_fixed, keep_group_draws, store_eta
         if c_pairs and keep_group_draws:
             trace = trace + (c_effects,)
         if store_eta:
-            trace = trace + (sel_new["eta"], cnt_new["eta"])
+            trace = trace + (sel_new["eta"], cnt_new["eta"] + off.reshape(shape))
         return new, trace
 
     return sweep
@@ -230,6 +241,7 @@ def run_chains_jax_zinb_flow_structured(
     slice_width: float = 0.4,
     store_log_lik: bool = False,
     progressbar=False,
+    offset=None,
 ):
     """Run the structured separable ZINB flow sampler on JAX, one dict per chain.
 
@@ -260,6 +272,7 @@ def run_chains_jax_zinb_flow_structured(
         period_effects=period_effects,
         keep_group_draws=keep_group_draws,
         store_eta=store_log_lik,
+        offset=offset,
     )
     init_sel, init_cnt = sel.initial_eta, cnt.initial_eta
     y_np = np.asarray(y, dtype=np.float64)
@@ -267,7 +280,10 @@ def run_chains_jax_zinb_flow_structured(
     positive = y_np > 0
     share = float(np.clip(positive.mean() * 1.5, 0.05, 0.95))
     rows = positive if positive.sum() > X.shape[1] else np.ones(y_np.size, bool)
-    b0 = np.linalg.lstsq(X[rows], np.log(y_np[rows] + 0.5), rcond=None)[0]
+    off_np = np.zeros(y_np.size) if offset is None else np.ravel(offset)
+    b0 = np.linalg.lstsq(X[rows], np.log(y_np[rows] + 0.5) - off_np[rows], rcond=None)[
+        0
+    ]
     const = np.flatnonzero(np.all(Z == Z[:1], axis=0) & (Z[0] != 0))
     C0 = np.zeros((n, n))
     if cnt.has_pairs:

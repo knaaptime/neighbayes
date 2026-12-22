@@ -28,22 +28,22 @@ with a sparse precision ``P`` whose values are a quadratic polynomial in each
    * ``"collapsed"`` (default): each from its conditional with ``z``
      integrated out, ``log|A_ℓ| − J_ℓ log σ_ℓ − ½ log|P| + ½ qᵀP⁻¹q`` — one
      CHOLMOD refactorization per evaluation.  Run before step 4.
-   * ``"centred"``: given ``z``, ``σ_ℓ`` under its half-t prior (Huang &
+   * ``"centered"``: given ``z``, ``σ_ℓ`` under its half-t prior (Huang &
      Wand 2013 mixture) and ``ρ_ℓ`` by slice (``log|A_ℓ|`` plus a
      quadratic).  Run after step 4.
-   * ``"noncentred"``: with ``ε̃_ℓ = e_ℓ/σ_ℓ`` held, ``θ_ℓ`` is rebuilt from
+   * ``"noncentered"``: with ``ε̃_ℓ = e_ℓ/σ_ℓ`` held, ``θ_ℓ`` is rebuilt from
      ``(ρ_ℓ, σ_ℓ, ε̃_ℓ)`` and the likelihood is level ``ℓ−1``'s equation;
      ``ρ_ℓ`` moves by slice with no Jacobian, ``σ_ℓ`` exactly (``θ_ℓ`` is
      affine in it).  One ``J_ℓ`` solve per evaluation.  Run after step 4.
-   * ``"interweave"``: the centred then the non-centred moves (Yu & Meng
+   * ``"interweave"``: the centered then the non-centered moves (Yu & Meng
      2011).
 4. ``z | everything`` — one CHOLMOD draw, straight after the collapsed moves.
 
-The collapsed moves need the Gaussian likelihood; the centred, non-centred
+The collapsed moves need the Gaussian likelihood; the centered, non-centered
 and interwoven ones need only the conditional of ``z`` and carry over to
 count likelihoods.  On a three-level lag model with 16 units per group
 (n = 576) the collapsed scheme gave 7–14× the ESS of interweaving for the
-upper levels' ρ and σ and the best ESS per second; non-centred alone mixed
+upper levels' ρ and σ and the best ESS per second; non-centered alone mixed
 worst, as expected when each group's data are informative.
 
 This module is the NumPy reference.  :mod:`._jax` compiles the same sweep,
@@ -75,12 +75,13 @@ from typing import Callable
 import numpy as np
 import scipy.sparse as sp
 
+from .._utils._beta_prior import beta_prior_precision
 from .._utils._group_effects import noncentered_effect_sd
 from .._utils._slice import SliceWidthState, slice_sample_1d_adaptive
 from .._utils._spatial_normal import CholmodFactor, NotPositiveDefiniteError
 
 PROCESSES = ("lag", "error", "none")
-PARAMETRIZATIONS = ("collapsed", "interweave", "centred", "noncentred")
+PARAMETRIZATIONS = ("collapsed", "interweave", "centered", "noncentered")
 
 
 @dataclass
@@ -98,6 +99,8 @@ class LevelSpec:
         Index of each row's group at the next level; ``None`` at the top.
     beta_mu, beta_sigma : ndarray of shape (k,)
         Normal prior on ``β_ℓ``.
+    beta_cov : ndarray of shape (k, k) or None
+        Its full covariance, which overrides ``beta_sigma`` when given.
     rho_lower, rho_upper : float
         Uniform prior support of ``ρ_ℓ`` (or ``λ_ℓ``).
     logdet : callable or None
@@ -120,6 +123,7 @@ class LevelSpec:
     logdet: Callable[[float], float] | None = None
     logdet_method: str | None = None
     logdet_jax: tuple | None = None
+    beta_cov: np.ndarray | None = None
 
     @property
     def spatial(self) -> bool:
@@ -264,14 +268,20 @@ class MultilevelStructure:
             unit_trio = (CtC, None, None)
         terms.extend(t for t in unit_trio if t is not None)
 
-        lam_diag = np.zeros(dim)
+        # The β priors' precision, block-diagonal over the levels (each block
+        # full when its prior carries a covariance), on the pattern as a term.
         q_mu = np.zeros(dim)
+        lam = sp.lil_matrix((dim, dim))
         for ell, lv in enumerate(levels):
             if self.k[ell]:
                 sl = slice(self.off_b[ell], self.off_b[ell] + self.k[ell])
-                prec = 1.0 / np.asarray(lv.beta_sigma, dtype=np.float64) ** 2
-                lam_diag[sl] = prec
-                q_mu[sl] = prec * np.asarray(lv.beta_mu, dtype=np.float64)
+                _, P0, P0_mu = beta_prior_precision(
+                    lv.beta_mu, lv.beta_sigma, lv.beta_cov, self.k[ell]
+                )
+                lam[sl, sl] = P0
+                q_mu[sl] = P0_mu
+        lam = lam.tocsr()
+        terms.append(lam)
         self.q_mu = q_mu
 
         S = sp.csr_matrix((dim, dim))
@@ -293,10 +303,9 @@ class MultilevelStructure:
             for ell, trio in self._level_terms.items()
         }
         self._unit_vals = tuple(on_pattern(t) for t in unit_trio)
-        diag_mask = rows == cols
-        self._lam_vals = np.where(diag_mask, lam_diag[cols], 0.0)
+        self._lam_vals = on_pattern(lam)
 
-        # --- pieces for the non-centred moves (ℓ ≥ 1) ---
+        # --- pieces for the non-centered moves (ℓ ≥ 1) ---
         # θ_ℓ enters level ℓ−1's residual as −G D θ_ℓ with G D = GD0 + ρ GD1.
         self._parent_K: dict[int, tuple] = {}
         self._parent_GD: dict[int, tuple] = {}
@@ -663,7 +672,7 @@ def _collapsed_level(
     state.sig2[ell] = sd * sd
 
 
-def _centred_level(
+def _centered_level(
     st: MultilevelStructure,
     state: MultilevelState,
     ell: int,
@@ -700,7 +709,7 @@ def _centred_level(
     )
 
 
-def _noncentred_level(
+def _noncentered_level(
     st: MultilevelStructure,
     state: MultilevelState,
     ell: int,
@@ -836,8 +845,8 @@ def run_multilevel_chain(
         rng = np.random.default_rng()
     levels, L = st.levels, st.L
     collapsed = parametrization == "collapsed"
-    centred = parametrization in ("interweave", "centred")
-    noncentred = parametrization in ("interweave", "noncentred")
+    centered = parametrization in ("interweave", "centered")
+    noncentered = parametrization in ("interweave", "noncentered")
 
     state = (
         initialize(st, priors, rng)
@@ -885,12 +894,12 @@ def run_multilevel_chain(
             for ell in range(1, L + 1):
                 _collapsed_level(st, state, ell, priors, factor, widths_c[ell], rng)
         _draw_z(st, state, factor, rng)
-        if centred:
+        if centered:
             for ell in range(1, L + 1):
-                _centred_level(st, state, ell, priors, widths_c[ell], rng)
-        if noncentred:
+                _centered_level(st, state, ell, priors, widths_c[ell], rng)
+        if noncentered:
             for ell in range(1, L + 1):
-                _noncentred_level(
+                _noncentered_level(
                     st, state, ell, priors, solvers[ell], widths_nc[ell], rng
                 )
 

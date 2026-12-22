@@ -12,6 +12,7 @@ from .cross_sectional import (
 from .utils import (
     ensure_rng,
     make_design_matrix,
+    resolve_offset,
     resolve_weights,
     spatial_filter_factor,
 )
@@ -38,6 +39,7 @@ def simulate_sar_zinb(
     create_gdf: bool = False,
     geometry_type: str = "polygon",
     latent: bool = True,
+    offset: np.ndarray | None = None,
 ) -> dict:
     r"""Simulate data from a zero-inflated SAR-NB DGP.
 
@@ -126,6 +128,10 @@ def simulate_sar_zinb(
         Whether to attach a GeoDataFrame to the output.
     geometry_type : str, default "polygon"
         Type of geometry for the GeoDataFrame.
+    offset : ndarray, optional
+        Added to the count part's log mean outside its filter (log exposure);
+        the zero part takes none.  Returned as ``offset``; ``eta_cnt`` stays
+        the count's linear predictor without it.
 
     Returns
     -------
@@ -179,6 +185,7 @@ def simulate_sar_zinb(
 
     _check_rho_stability(rho, name="rho")
     _check_rho_stability(rho_zero, name="rho_zero")
+    off = resolve_offset(offset, nobs)
 
     if latent:
         eta_sel, eta_cnt, beta_zero = _latent_parts(
@@ -186,11 +193,12 @@ def simulate_sar_zinb(
             target_pi,
         )  # fmt: skip
         d = (eta_sel > 0).astype(np.float64)
-        mu = np.exp(np.clip(eta_cnt, -30.0, 30.0))
+        mu = np.exp(np.clip(eta_cnt + off, -30.0, 30.0))
         y = np.where(d == 1, rng.poisson(mu), 0).astype(np.float64)
         return _zinb_output(
             y, d, X, X_zero, eta_cnt, eta_sel, Ws, Wg, W_zero_s, W_zero_g,
             rho, rho_zero, beta, beta_zero, alpha, gdf, create_gdf, geometry_type,
+            offset if offset is None else off,
         )  # fmt: skip
 
     # --- Selection equation: SAR-logit ---
@@ -229,7 +237,7 @@ def simulate_sar_zinb(
     eta_cnt = spatial_filter_factor(Ws, rho)(X @ beta)
 
     # --- ZINB observation ---
-    mu = np.exp(np.clip(eta_cnt, -30.0, 30.0))
+    mu = np.exp(np.clip(eta_cnt + off, -30.0, 30.0))
     p_nb = alpha / (alpha + mu)
     y_nb = rng.negative_binomial(alpha, p_nb).astype(np.float64)
 
@@ -238,12 +246,14 @@ def simulate_sar_zinb(
     return _zinb_output(
         y, d, X, X_zero, eta_cnt, eta_sel, Ws, Wg, W_zero_s, W_zero_g,
         rho, rho_zero, beta, beta_zero, alpha, gdf, create_gdf, geometry_type,
+        offset if offset is None else off,
     )  # fmt: skip
 
 
 def _zinb_output(
     y, d, X, X_zero, eta_cnt, eta_sel, Ws, Wg, W_zero_s, W_zero_g,
     rho, rho_zero, beta, beta_zero, alpha, gdf, create_gdf, geometry_type,
+    offset=None,
 ) -> dict:  # fmt: skip
     params_true = {
         "rho": rho,
@@ -266,6 +276,8 @@ def _zinb_output(
         "W_zero_graph": W_zero_g,
         "params_true": params_true,
     }
+    if offset is not None:
+        out["offset"] = offset
     return _attach_optional_gdf(
         out,
         source_gdf=gdf,

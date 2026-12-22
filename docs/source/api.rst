@@ -327,9 +327,9 @@ Data Generating Processes
 
    The flow DGPs below take ``G`` (libpysal Graph), ``gdf``, ``n``, and
    ``knn_k`` instead.  All four are optional: when none is supplied the
-   DGP synthesises a point grid via
+   DGP synthesizes a point grid via
    :func:`~neighbayes.dgp.utils.synth_point_geodataframe` and builds a
-   row-standardised KNN graph automatically.
+   row-standardized KNN graph automatically.
 
    Each simulator draws from the model class it is named for and takes the
    same design arguments: ``T`` (with ``N``) for a panel, ``unit_effects`` and
@@ -384,7 +384,7 @@ Each flow simulator takes ``separable``, ``T``, ``pair_effects``, and
 ``y = exp(eta)`` where ``eta`` is the latent SAR-filtered linear
 predictor (also exposed in the result dict as ``"eta_vec"`` /
 ``"eta"``).  Pass ``distribution="normal"`` to recover the legacy
-Gaussian-on-y behaviour.  The Gaussian-likelihood flow models in
+Gaussian-on-y behavior.  The Gaussian-likelihood flow models in
 ``neighbayes.models.flow`` operate on the latent scale, so fit on
 ``np.log(y)`` to recover the SAR parameters.  The Negative
 Binomial DGPs are unchanged.

@@ -89,10 +89,12 @@ def test_rho_gradient_matches_finite_difference():
 
 
 def _dense_marginal(tgt, A_of, X_of, rho, sigma2):
-    """``J log|A| + log N(Ay; AX b0, σ² I + AX B0 X'A')``, β integrated densely."""
+    """``J log|A| + log N(Ay; AX b0, σ² I + AX B0 X'A')``, β integrated densely
+    under the target's own prior covariance ``B0`` (the default's is full)."""
     A = A_of(rho)
     Xt = X_of(A)
-    S = sigma2 * np.eye(A.shape[0]) + Xt @ np.diag(tgt.beta_sigma**2) @ Xt.T
+    B0 = np.linalg.inv(tgt.prior_prec)
+    S = sigma2 * np.eye(A.shape[0]) + Xt @ B0 @ Xt.T
     r = A @ tgt.y - Xt @ tgt.beta_mu
     _, logdet_S = np.linalg.slogdet(S)
     _, logdet_A = np.linalg.slogdet(A)

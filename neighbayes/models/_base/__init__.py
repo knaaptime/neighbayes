@@ -7,11 +7,13 @@ from ._shared import (
     _parse_W,
     _pointwise_gaussian_loglik,
     _write_log_likelihood_to_idata,
-    gelman_default_beta_prior,
+    beta_prior_rv,
+    gelman_default_beta_cov,
 )
 
 __all__ = [
-    "gelman_default_beta_prior",
+    "beta_prior_rv",
+    "gelman_default_beta_cov",
     "_check_row_standardization",
     "_is_row_standardized_csr",
     "_isolate_mask_csr",

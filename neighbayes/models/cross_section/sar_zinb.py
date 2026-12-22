@@ -107,13 +107,14 @@ class SARZINB(
         Override default priors. Supported keys:
 
         - ``beta_mu_zero``, ``beta_sigma_zero`` (float or array, default
-          Gelman et al. 2008 on the logit scale, centred at even odds): Normal
+          Gelman et al. 2008 on the logit scale, centered at even odds): Normal
           prior on ``beta_zero``.
         - ``rho_lower_zero``, ``rho_upper_zero`` (float, default -0.999 and
           0.999): bounds for ``rho_zero``.
         - ``beta_mu``, ``beta_sigma`` (float or array, default Gelman et al.
-          2008 on the log scale): Normal prior on β, intercept at
-          ``log(mean(y))`` with scale 2.5 and slopes ``2.5 / sd(x_j)``.
+          2008 on the log scale, :func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): Normal prior on β, inputs centered,
+          the centered intercept at scale 10, a numeric slope at
+          ``2.5 / (2 sd(x_j))``.
         - ``rho_lower`` (float, default -0.999): Lower bound for ρ.
         - ``rho_upper`` (float, default 0.999): Upper bound for ρ.
         - ``alpha_sigma``, ``alpha_nu`` (float, default 2.5 and 3.0):
@@ -250,11 +251,12 @@ class SARZINB(
         # reuses the (I - ρW) pattern across the grid.
         pos_mask = y > 0
         n_pos = int(np.sum(pos_mask))
+        _off = np.zeros(n) if self._offset is None else self._offset
         if n_pos > k:
-            _log_y = np.log(y[pos_mask] + 0.5)
+            _log_y = np.log(y[pos_mask] + 0.5) - _off[pos_mask]
         else:
             # Too few positive obs — use all with log(y+0.5)
-            _log_y = np.log(y + 0.5)
+            _log_y = np.log(y + 0.5) - _off
             pos_mask = np.ones(n, dtype=bool)
             n_pos = n
         # The filter mixes every row, zeros included, so the grid filters all
@@ -320,32 +322,29 @@ class SARZINB(
         """Resolved priors, shared by the Gibbs and NUTS paths.
 
         Gelman et al. (2008) defaults on each equation's link scale: log for
-        the count equation; logit for the latent selection, centred at even
+        the count equation; logit for the latent selection, centered at even
         odds because the structural zeros are not observed.
         """
-        from .._base._shared import gelman_default_beta_prior
-
         bounds = self._logdet_bounds
         rho_lower, rho_upper = float(bounds.rho_min), float(bounds.rho_max)
-        beta_mu, beta_sigma = self._resolved_beta_prior(link="log")
-        g_mu, g_sd = gelman_default_beta_prior(
-            np.full(self._Z.shape[0], 0.5),
+        beta_mu, beta_cov = self._resolved_beta_cov(link="log")
+        g_mu, g_cov = self._resolved_beta_cov(
             self._Z,
-            list(self._sel_feature_names),
+            self._sel_feature_names,
             link="logit",
+            y=np.full(self._Z.shape[0], 0.5),
+            mu_key="beta_mu_zero",
+            sigma_key="beta_sigma_zero",
         )
-        p = self._Z.shape[1]
         return ZINBGibbsPriors(
-            gamma_mu=np.broadcast_to(
-                np.asarray(self.priors.get("beta_mu_zero", g_mu), dtype=float), (p,)
-            ).copy(),
-            gamma_sigma=np.broadcast_to(
-                np.asarray(self.priors.get("beta_sigma_zero", g_sd), dtype=float), (p,)
-            ).copy(),
+            gamma_mu=g_mu,
+            gamma_sigma=np.sqrt(np.diag(g_cov)),
+            gamma_cov=g_cov,
             lam_lower=float(self.priors.get("rho_lower_zero", rho_lower)),
             lam_upper=float(self.priors.get("rho_upper_zero", rho_upper)),
             beta_mu=beta_mu,
-            beta_sigma=beta_sigma,
+            beta_sigma=np.sqrt(np.diag(beta_cov)),
+            beta_cov=beta_cov,
             rho_lower=float(self.priors.get("rho_lower", rho_lower)),
             rho_upper=float(self.priors.get("rho_upper", rho_upper)),
             alpha_sigma=float(self.priors.get("alpha_sigma", 2.5)),
@@ -439,6 +438,7 @@ class SARZINB(
                 jax_seeds=chain_seeds,
                 progressbar=progressbar,
                 store_log_lik=log_likelihood,
+                offset=self._offset,
             )
 
             stacked = {
@@ -571,6 +571,7 @@ class SARZINB(
                 chain_id=progress_chain_id,
                 progress_manager=progress_manager,
                 store_log_lik=log_likelihood,
+                offset=self._offset,
             )
 
         chain_results = run_chains(
@@ -631,26 +632,24 @@ class SARZINB(
 
         from ..._lazy_deps import pm
         from ..._ops import SparseSARSolveOp
+        from .._base._shared import beta_prior_rv
 
         pv = self._zinb_priors()
         with pm.Model(coords=self._model_coords(self._zinb_coords())) as model:
             lam = pm.Uniform("rho_zero", lower=pv.lam_lower, upper=pv.lam_upper)
-            gamma = pm.Normal(
-                "beta_zero",
-                mu=pv.gamma_mu,
-                sigma=pv.gamma_sigma,
-                dims="coefficient_zero",
+            gamma = beta_prior_rv(
+                "beta_zero", pv.gamma_mu, pv.gamma_cov, dims="coefficient_zero"
             )
             rho = pm.Uniform("rho", lower=pv.rho_lower, upper=pv.rho_upper)
-            beta = pm.Normal(
-                "beta", mu=pv.beta_mu, sigma=pv.beta_sigma, dims="coefficient"
-            )
+            beta = beta_prior_rv("beta", pv.beta_mu, pv.beta_cov, dims="coefficient")
             alpha = nb_alpha_rv(pv.alpha_fixed, pv.alpha_nu, pv.alpha_sigma)
             eta_sel = SparseSARSolveOp(self._W_zero_sparse)(
                 lam, pt.dot(pt.as_tensor_variable(self._Z), gamma)
             )
-            eta_cnt = SparseSARSolveOp(self._W_sparse)(
-                rho, pt.dot(pt.as_tensor_variable(self._X), beta)
+            eta_cnt = self._with_offset(
+                SparseSARSolveOp(self._W_sparse)(
+                    rho, pt.dot(pt.as_tensor_variable(self._X), beta)
+                )
             )
             pm.ZeroInflatedNegativeBinomial(
                 "obs",
@@ -678,4 +677,4 @@ class SARZINB(
         eta_cnt = sp.linalg.splu((eye - rho * self._W_sparse).tocsc()).solve(
             self._X @ beta
         )
-        return eta_sel, eta_cnt
+        return eta_sel, self._with_offset(eta_cnt)

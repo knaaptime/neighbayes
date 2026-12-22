@@ -64,11 +64,14 @@ class BasePriors:
     ----------
     beta_mu, beta_sigma
         Normal prior on regression coefficients.  Both default to ``None``,
-        which means the model resolves a *weakly-informative, data-scaled*
-        Gelman et al. (2008) prior at construction:
-
-        * Intercept columns get ``mu = mean(y)`` and ``sigma = 2.5 * sd(y)``.
-        * Slope columns get ``mu = 0`` and ``sigma = 2.5 * sd(y) / sd(x_j)``.
+        which means the model resolves the Normal form of Gelman et al.'s
+        (2008) default at construction (:func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): every input centered, a numeric
+        input's coefficient at scale ``2.5 u / (2 sd(x_j))``, a binary input's
+        at ``2.5 u / |b - a|``, and the centered intercept, the linear predictor
+        at average inputs, at ``10 u`` about ``mean(y)`` (identity link) or 0,
+        with ``u = 2 sd(y)`` for an identity link, 1 for log and logit, 1/1.6
+        for probit.  On the design's own coefficients that prior correlates
+        the intercept with each slope through its input's mean.
 
         Either field may be set explicitly as a scalar (broadcast to all
         coefficients) or as a vector of length ``p`` matching the design
@@ -190,7 +193,7 @@ class SARZINBPriors(NegBinPriors):
     ----------
     beta_mu_zero, beta_sigma_zero
         Normal prior on the zero part's coefficients; default Gelman et al.
-        (2008) on the logit scale, centred at even odds.
+        (2008) on the logit scale, centered at even odds.
     rho_lower, rho_upper, rho_lower_zero, rho_upper_zero
         Uniform bounds on the count and zero parts' ρ; default the stability
         bounds of the weights.
@@ -214,11 +217,10 @@ class SARHurdlePriors(NegBinPriors):
     ----------
     beta_mu, beta_sigma
         Normal prior on the count coefficients β; default Gelman et al. (2008)
-        on the log scale, the intercept centred at ``log mean(y | y > 0)``.
+        on the log scale, centered at 0 at average inputs.
     beta_mu_zero, beta_sigma_zero
         Normal prior on the zero part's coefficients; default Gelman et al.
-        (2008) on the logit scale, the intercept centred at
-        ``logit(mean(y > 0))``.
+        (2008) on the logit scale, centered at even odds.
     rho_lower, rho_upper, rho_lower_zero, rho_upper_zero
         Uniform bounds on the count and zero parts' ρ; default the stability
         bounds of the weights.
@@ -550,7 +552,8 @@ class _PanelCountBasePriors(PanelSARPriors):
     time_effect_mu, time_effect_sigma
         Normal prior on each period effect; the mean defaults to zero beside
         unit (pair) effects (a shift from the baseline period) and to
-        ``log(mean(y))`` without them (each period's level).
+        ``log(mean(y))``, or with an offset ``log(mean(y) / mean(exposure))``,
+        without them (each period's level).
 
     The ``sigma2_*`` and ``nu`` fields inherited from the Gaussian panels are
     unused.
@@ -573,8 +576,8 @@ class PanelCountPriors(_PanelCountBasePriors):
     Attributes
     ----------
     unit_effect_mu
-        Mean of the unit effects: 0 when the design keeps an intercept (it
-        carries the level), else ``log(mean(y))``.
+        Mean of the unit effects, a constant: 0, the design carrying the
+        level.  A design without an intercept is refused unless this is set.
     unit_effect_sd_scale
         Scale of the half-Student-t(3) prior on the effects' sd, which is
         learned (the effects are partially pooled).  Default 1.
@@ -596,7 +599,7 @@ class PanelZINBPriors(PanelCountPriors):
     ----------
     beta_mu_zero, beta_sigma_zero
         Normal prior on the zero part's coefficients; default Gelman et al.
-        (2008) on the logit scale, centred at even odds.
+        (2008) on the logit scale, centered at even odds.
     rho_lower_zero, rho_upper_zero
         Uniform bounds on the zero part's ρ; default the count part's.
     """
@@ -612,21 +615,20 @@ class PanelHurdlePriors(PanelCountPriors):
     """Priors for the hurdle panels (:class:`neighbayes.models.SARHurdleNegBin` & co).
 
     The count part takes the priors of :class:`PanelCountPriors` (β, ρ, α,
-    the unit and period effects), centred on the positive counts: the
-    intercept defaults to ``log mean(y | y > 0)``.  The zero part's are named
-    as the count part's with a ``_zero`` suffix:
+    the unit and period effects); period effects that carry the level are
+    centered on the positive counts, ``log mean(y | y > 0)``.  The zero part's
+    are named as the count part's with a ``_zero`` suffix:
 
     Attributes
     ----------
     beta_mu_zero, beta_sigma_zero
         Normal prior on the zero part's coefficients; default Gelman et al.
-        (2008) on the logit scale, the intercept centred at
-        ``logit(mean(y > 0))``.
+        (2008) on the logit scale, centered at even odds.
     rho_lower_zero, rho_upper_zero
         Uniform bounds on the zero part's ρ; default the count part's.
     unit_effect_mu_zero, unit_effect_sd_scale_zero
-        Mean of the zero part's unit effects (0 when its design keeps an
-        intercept, else ``logit(mean(y > 0))``) and the scale of the half-t(3)
+        Mean of the zero part's unit effects (0; its design must carry the
+        level unless this is set) and the scale of the half-t(3)
         prior on their learned sd (default 1).
     time_effect_mu_zero, time_effect_sigma_zero
         Normal prior on each of the zero part's period effects: mean zero
@@ -813,6 +815,7 @@ class GibbsBasePriors:
     beta_sigma: np.ndarray | float = 1e6
     rho_lower: float = -0.999
     rho_upper: float = 0.999
+    beta_cov: np.ndarray | None = None  # full prior covariance; overrides beta_sigma
 
 
 @dataclass
@@ -847,6 +850,7 @@ class GaussianGibbsPriors:
     sigma2_beta: float = 1.0
     rho_lower: float = -0.999
     rho_upper: float = 0.999
+    beta_cov: np.ndarray | None = None  # full prior covariance; overrides beta_sigma
 
 
 @dataclass
@@ -863,6 +867,7 @@ class ReducedGibbsPriors:
     alpha_fixed: float | None = None  # hold α here instead of sampling it
     rho_lower: float = -0.999
     rho_upper: float = 0.999
+    beta_cov: np.ndarray | None = None  # full prior covariance; overrides beta_sigma
 
 
 @dataclass
@@ -876,6 +881,7 @@ class FlowReducedGibbsPriors:
     alpha_fixed: float | None = None
     rho_lower: float = -0.999
     rho_upper: float = 0.999
+    beta_cov: np.ndarray | None = None  # full prior covariance; overrides beta_sigma
 
 
 @dataclass
@@ -899,6 +905,8 @@ class ZINBGibbsPriors:
     alpha_sigma: float = 2.5
     alpha_nu: float = 3.0
     alpha_fixed: float | None = None  # hold α here instead of sampling it
+    gamma_cov: np.ndarray | None = None  # full prior covariances; override the sigmas
+    beta_cov: np.ndarray | None = None
 
 
 @dataclass

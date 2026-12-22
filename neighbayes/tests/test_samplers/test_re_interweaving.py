@@ -1,8 +1,8 @@
 """Interweaving of σ_α in the random-effects panel Gibbs sampler.
 
-The centred σ_α | α update alone mixes at ~1% of draws when the unit effects
+The centered σ_α | α update alone mixes at ~1% of draws when the unit effects
 are small against σ/√T (the usual large-N, small-T spatial panel); the
-non-centred σ_α | α̃ step fixes that.  These tests pin the posterior against
+non-centered σ_α | α̃ step fixes that.  These tests pin the posterior against
 NUTS in that regime and guard the mixing.
 """
 
@@ -37,7 +37,7 @@ def test_sigma_alpha_mixes_with_weak_effects():
         random_seed=1,
     ).posterior  # fmt: skip
     x = post["unit_effect_sd"].values
-    # Centred-only sampling gave ~1% of draws here.
+    # Centered-only sampling gave ~1% of draws here.
     assert float(az.ess(x)) > 0.05 * x.size
 
 

@@ -46,8 +46,12 @@ def make_hurdle_flow_sweep(
     sel_period_effects=None,
     keep_group_draws: bool = True,
     store_eta: bool = False,
+    offset=None,
 ):
     """Build ``sweep(state, key, tuning, data) -> (state, trace)`` for one chain.
+
+    ``offset`` (stacked like ``y``) adds to the count part's log mean after its
+    filter; the traced ``eta_c`` carries it.
 
     ``trace`` is ``(lam_d, lam_o, gamma, sel_tau, rho_d, rho_o, beta, tau,
     alpha[, C_b, C_c][, eta_b, eta_c])``.  Returns ``(sweep, binary, count,
@@ -67,6 +71,7 @@ def make_hurdle_flow_sweep(
         pair_effects=sel_pair_effects,
         period_effects=sel_period_effects,
         prefix="b_",
+        beta_cov=getattr(priors, "gamma_cov", None),
     )
     count = make_structured_equation(
         W_csc,
@@ -77,6 +82,7 @@ def make_hurdle_flow_sweep(
         pair_effects=pair_effects,
         period_effects=period_effects,
         prefix="c_",
+        beta_cov=getattr(priors, "beta_cov", None),
     )
     alpha_fixed = getattr(priors, "alpha_fixed", None)
     level_col, level_val = _const_col(np.asarray(X, dtype=np.float64))
@@ -93,6 +99,10 @@ def make_hurdle_flow_sweep(
     y_np = np.asarray(y, dtype=np.float64)
     data = {
         "y": jnp.asarray(y_np),
+        "off": jnp.asarray(
+            np.zeros(y_np.size) if offset is None else np.ravel(offset),
+            dtype=jnp.float64,
+        ),
         "pos": jnp.asarray(y_np > 0),
         "a_sigma": jnp.float64(priors.alpha_sigma),
         "a_nu": jnp.float64(priors.alpha_nu),
@@ -147,7 +157,8 @@ def _hurdle_sweep(
                 / data["c_s_tau"] ** 2
             )
         j = level_col
-        return -0.5 * data["c_prec0"][j] * (eq["beta"][j] + t - data["c_mu0"][j]) ** 2
+        d = (eq["beta"] - data["c_mu0"]).at[j].add(t)
+        return -0.5 * d @ data["c_P0"] @ d
 
     def apply_shift(eq, t, v):
         eq = dict(eq)
@@ -179,7 +190,11 @@ def _hurdle_sweep(
         a_sigma, a_nu = data["a_sigma"], data["a_nu"]
         t, la = th[0], th[1]
         a = jnp.exp(la)
-        eta = eq["eta"].ravel() + t * jnp.broadcast_to(v[None], shape).ravel()
+        eta = (
+            eq["eta"].ravel()
+            + data["off"]
+            + t * jnp.broadcast_to(v[None], shape).ravel()
+        )
         prior = -0.5 * (a_nu + 1.0) * jnp.log1p(a * a / (a_nu * a_sigma**2))
         val = tnb_loglik(y_j, pos, eta, a) + carrier_log_prior(eq, t, data) + la + prior
         inside = (la > -10.0) & (la < 10.0)
@@ -197,7 +212,7 @@ def _hurdle_sweep(
         return {prefix + "count": cnt, prefix + "mean": mean, prefix + "m2": m2}
 
     def sweep(state, key, tuning, data):
-        y_j, pos = data["y"], data["pos"]
+        y_j, pos, off = data["y"], data["pos"], data["off"]
         d = pos.astype(jnp.float64)
         alpha = state["alpha"]
         k_pb, k_b, k_tc, k_c, k_lv, k_sb, k_sc = jax.random.split(key, 7)
@@ -221,14 +236,18 @@ def _hurdle_sweep(
 
         # count: positive cells, truncation augmented; Ω = 0 elsewhere
         om_c, z_c = working_data(
-            y_j, state["cnt"]["eta"].ravel(), pos, alpha, k_tc, draw_pg
+            y_j, state["cnt"]["eta"].ravel() + off, pos, alpha, k_tc, draw_pg
         )
+        z_c = z_c - jnp.where(pos, off, 0.0)  # the equation's response
         cnt_new = count.update(
             state["cnt"], om_c.reshape(shape), z_c.reshape(shape), k_c, tuning, data
         )
         y3, pos3 = y_j.reshape(shape), pos.reshape(shape)
         cnt_new = count.exact_sd_move(
-            cnt_new, lambda e: tnb_loglik(y3, pos3, e, alpha), k_sc, data
+            cnt_new,
+            lambda e: tnb_loglik(y3, pos3, e + off.reshape(shape), alpha),
+            k_sc,
+            data,
         )
 
         new = dict(state)
@@ -285,7 +304,7 @@ def _hurdle_sweep(
             )
         elif one_d:
             alpha = alpha_update_1d(
-                alpha, y_j, cnt_new["eta"].ravel(), pos, k_lv, data["a_sigma"],
+                alpha, y_j, cnt_new["eta"].ravel() + off, pos, k_lv, data["a_sigma"],
                 data["a_nu"],
             )  # fmt: skip
         new["cnt"] = cnt_new
@@ -317,7 +336,7 @@ def _hurdle_sweep(
             if c_pairs:
                 trace = trace + (c_effects,)
         if store_eta:
-            trace = trace + (bin_new["eta"], cnt_new["eta"])
+            trace = trace + (bin_new["eta"], cnt_new["eta"] + off.reshape(shape))
         return new, trace
 
     return sweep
@@ -344,6 +363,7 @@ def run_chains_jax_hurdle_flow_structured(
     slice_width: float = 0.4,
     store_log_lik: bool = False,
     progressbar=False,
+    offset=None,
 ):
     """Run the structured separable hurdle flow sampler on JAX, one dict per chain.
 
@@ -365,7 +385,7 @@ def run_chains_jax_hurdle_flow_structured(
         y, X, Z, W_csc, W_zero_csc, n, T, priors,
         pair_effects=pair_effects, period_effects=period_effects,
         sel_pair_effects=sel_pair_effects, sel_period_effects=sel_period_effects,
-        keep_group_draws=keep_group_draws, store_eta=store_log_lik,
+        keep_group_draws=keep_group_draws, store_eta=store_log_lik, offset=offset,
     )  # fmt: skip
     init_b, init_c = binary.initial_eta, count.initial_eta
     y_np = np.asarray(y, dtype=np.float64)
@@ -375,7 +395,10 @@ def run_chains_jax_hurdle_flow_structured(
     target = np.where(pos, np.log(3.0), -np.log(3.0))
     g0 = np.linalg.lstsq(Z, target, rcond=None)[0]
     rows = pos if pos.sum() > X.shape[1] else np.ones(y_np.size, bool)
-    b0 = np.linalg.lstsq(X[rows], np.log(y_np[rows] + 0.5), rcond=None)[0]
+    off_np = np.zeros(y_np.size) if offset is None else np.ravel(offset)
+    b0 = np.linalg.lstsq(X[rows], np.log(y_np[rows] + 0.5) - off_np[rows], rcond=None)[
+        0
+    ]
     Cb0 = (target - Z @ g0).reshape(shape).mean(axis=0) if binary.has_pairs else None
     Cc0 = np.zeros((n, n))
     if count.has_pairs:

@@ -17,7 +17,7 @@ def enable_compile_cache(path: str | Path | None = None) -> Path:
     """Enable persistent on-disk compile caches for JAX and PyTensor.
 
     JAX-backed NUTS samplers (``"numpyro"``, ``"blackjax"``) and the
-    PyTensor-compiled PyMC sampler can both reuse compiled artefacts
+    PyTensor-compiled PyMC sampler can both reuse compiled artifacts
     across processes when given a stable cache directory. This helper
     sets:
 

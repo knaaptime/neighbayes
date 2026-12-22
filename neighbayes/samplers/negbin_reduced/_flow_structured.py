@@ -159,9 +159,3 @@ class _FilterSolver:
 def _low_rank(A, B, u_idx, v_idx, coef):
     """``Σ_j coef_j a_j b_jᵀ`` as an ``n × n`` array."""
     return (A[:, u_idx] * coef) @ B[:, v_idx].T
-
-
-def _prior_arrays(priors, k):
-    mu = np.broadcast_to(np.asarray(priors.beta_mu, dtype=np.float64), (k,)).copy()
-    sd = np.broadcast_to(np.asarray(priors.beta_sigma, dtype=np.float64), (k,))
-    return mu, 1.0 / sd**2

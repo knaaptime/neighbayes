@@ -18,7 +18,6 @@ import pytest
 
 from neighbayes.dgp import simulate_sar_negbin_flow
 from neighbayes.models import SARNegBinFlow
-from neighbayes.models._base._shared import gelman_default_beta_prior
 from neighbayes.models.priors import FlowReducedGibbsPriors
 from neighbayes.samplers.negbin_reduced._flow import FlowReducedGibbsState
 from neighbayes.tests.helpers import separable_flow_pg_reference
@@ -42,11 +41,13 @@ def _model(data):
 
 
 def _pg_reference(m, n, T=1):
-    """The Pólya–Gamma reference: exact Kronecker solves at every slice candidate."""
-    mu, sd = gelman_default_beta_prior(m._y, m._X, list(m._feature_names))
+    """The Pólya–Gamma reference, under the model's own prior: exact Kronecker
+    solves at every slice candidate."""
+    pv = m._flow_count_priors()
     priors = FlowReducedGibbsPriors(
-        beta_mu=mu,
-        beta_sigma=sd,
+        beta_mu=pv["beta_mu"],
+        beta_sigma=pv["beta_sigma"],
+        beta_cov=pv["beta_cov"],
         alpha_sigma=2.5,
         alpha_nu=3.0,
         rho_lower=-0.999,

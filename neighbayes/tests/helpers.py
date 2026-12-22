@@ -883,6 +883,7 @@ def separable_flow_pg_reference(y, X, W_csc, n, priors, init, draws, tune, rng, 
     core = ReducedGibbsPriors(
         beta_mu=priors.beta_mu,
         beta_sigma=priors.beta_sigma,
+        beta_cov=getattr(priors, "beta_cov", None),
         alpha_sigma=priors.alpha_sigma,
         alpha_nu=priors.alpha_nu,
         alpha_fixed=getattr(priors, "alpha_fixed", None),

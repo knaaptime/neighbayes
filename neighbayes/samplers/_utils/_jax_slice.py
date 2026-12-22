@@ -80,7 +80,7 @@ def jax_slice_sample_1d(
     log_u = log_y0 + jnp.log(jax.random.uniform(key_u))
 
     # --- Stepping out ---
-    # Initialise interval [L, R] around x0
+    # Initialize interval [L, R] around x0
     u_L = jax.random.uniform(key_Lu)
     L = jnp.maximum(x0 - u_L * w, lower)
     R = jnp.minimum(L + w, upper)

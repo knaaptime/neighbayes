@@ -66,7 +66,7 @@ class ReducedBinaryMixin:
 
         For each ρ on a coarse grid, computes X̃ = (I − ρW)⁻¹X and the OLS
         estimate β̂ = (X̃ᵀX̃)⁻¹X̃ᵀy (linear probability proxy), then picks the
-        (ρ, β) maximising the Gaussian log-likelihood on y, and jitters β by
+        (ρ, β) maximizing the Gaussian log-likelihood on y, and jitters β by
         ``init_jitter`` and ρ by at most 0.02.  Returns a
         :class:`ReducedBinaryGibbsState` (β, ρ, ω) — no latent η field.  The
         logit's ω is drawn from PG(1, η) at the profile η; the probit's is one.
@@ -182,10 +182,12 @@ class ReducedBinaryMixin:
 
         # Link-scale Gelman et al. (2008) default unless overridden.
         link = self._link
-        beta_mu, beta_sigma = self._resolved_beta_prior(link=link)
+        beta_mu, beta_cov = self._resolved_beta_cov(link=link)
+        beta_sigma = np.sqrt(np.diag(beta_cov))
         priors = BinaryGibbsPriors(
             beta_mu=beta_mu,
             beta_sigma=beta_sigma,
+            beta_cov=beta_cov,
             rho_lower=rho_lower,
             rho_upper=rho_upper,
         )

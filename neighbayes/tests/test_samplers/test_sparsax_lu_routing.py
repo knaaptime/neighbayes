@@ -24,7 +24,7 @@ def _rook(side):
 
 
 def _system(side=12, rho=0.4):
-    """``I − ρW`` for row-standardised rook contiguity, as COO plus dense."""
+    """``I − ρW`` for row-standardized rook contiguity, as COO plus dense."""
     A = (sp.identity(side * side) - rho * _rook(side)).tocoo()
     return (
         A.row.astype(np.int32),

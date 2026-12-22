@@ -34,7 +34,7 @@ class SDEMNegBin(CountDesigns, LatentNegBinMixin, SpatialModel):
         \gamma_i \sim \mathrm{Gamma}(\alpha, \alpha).
 
     It is :class:`SEMNegBin` on the design ``[X, WX]``; ``beta`` carries both
-    blocks, the ``WX`` coefficients labelled ``W*{name}``.
+    blocks, the ``WX`` coefficients labeled ``W*{name}``.
 
     Parameters
     ----------

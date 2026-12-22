@@ -53,7 +53,7 @@ def test_fe_dimensions(cls, unit, time, jac_T, shift, n_eff):
 @pytest.mark.slow
 @pytest.mark.parametrize("sampler", ["nuts", "gibbs"])
 def test_unit_fe_recovers_sigma2_at_short_T(sampler):
-    """At ``T = 3`` the uncorrected posterior centres σ² near 2/3."""
+    """At ``T = 3`` the uncorrected posterior centers σ² near 2/3."""
     N, T = 300, 3
     W = make_line_W(N)
     y, X, _ = make_panel_sar_data(

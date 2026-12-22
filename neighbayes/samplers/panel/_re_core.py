@@ -8,14 +8,14 @@ RE panel models.  Each sweep draws
 3. σ_α² | α                 — conjugate inverse-gamma
 4. ρ/λ | β, σ², σ_α², y     — 1-D slice sampling with α integrated out
 5. α | β, σ², σ_α², ρ/λ, y  — conjugate normal
-6. σ_α | α̃, β, σ², ρ/λ, y  — the non-centred half (α̃ = α/σ_α held, α rescaled)
+6. σ_α | α̃, β, σ², ρ/λ, y  — the non-centered half (α̃ = α/σ_α held, α rescaled)
 
 Step 4 marginalizes α, so step 5 must redraw α straight after it; the
 stored state is then a draw from the joint posterior.  Integrating α out of
 the ρ/λ update removes the α–ρ/λ correlation that would otherwise slow it.
 
-Steps 3 and 6 interweave the centred and non-centred updates of σ_α (Yu &
-Meng 2011).  The centred step alone mixes badly when each unit's periods say
+Steps 3 and 6 interweave the centered and non-centered updates of σ_α (Yu &
+Meng 2011).  The centered step alone mixes badly when each unit's periods say
 little about its effect — small σ_α against σ/√T, the usual large-N, small-T
 spatial panel (ESS ~1% of draws at N = 900, T = 3, σ_α = 0.3σ).  Given α̃ the
 likelihood is Gaussian in σ_α, so step 6 is exact.
@@ -101,6 +101,7 @@ from scipy.linalg import cho_factor, cho_solve, solve_triangular
 
 from ...models.priors import REGibbsPriors
 from .._utils._base import GibbsBaseState
+from .._utils._beta_prior import priors_precision
 from .._utils._slice import (
     SliceWidthState,
     slice_sample_1d_adaptive,
@@ -282,14 +283,11 @@ def _sample_beta_conjugate(
           β̂ = Σ_β (X^T r / σ² + Λ₀⁻¹ μ₀)
     """
     k = X.shape[1]
-    beta_sigma_arr = np.broadcast_to(np.asarray(priors.beta_sigma, dtype=float), (k,))
-    beta_mu_arr = np.broadcast_to(np.asarray(priors.beta_mu, dtype=float), (k,))
-    prior_prec_diag = 1.0 / beta_sigma_arr**2
+    _, P0, P0_mu = priors_precision(priors, k)
 
-    post_prec = XtX / sigma2
-    post_prec[np.diag_indices_from(post_prec)] += prior_prec_diag
+    post_prec = XtX / sigma2 + P0
     Xtr = X.T @ r
-    rhs = Xtr / sigma2 + prior_prec_diag * beta_mu_arr
+    rhs = Xtr / sigma2 + P0_mu
 
     # Cholesky factorization: post_prec = L Lᵀ (SPD, lower-triangular L)
     # Must request lower=True so that solve_triangular(L, z, trans='T')
@@ -391,7 +389,7 @@ def _sem_re_alpha_structure(
     counts = np.bincount(unit_idx, minlength=N).astype(np.float64)
 
     # Union pattern with a diagonally dominant, hence SPD, value set for the
-    # symbolic analysis.  abs() keeps entries from cancelling to zero.
+    # symbolic analysis.  abs() keeps entries from canceling to zero.
     S = (abs(M1s) + abs(M2)).tocsr()
     pattern = (S + sp.diags(np.asarray(S.sum(axis=1)).ravel() + 1.0)).tocsc()
     pattern.sort_indices()
@@ -899,7 +897,7 @@ def run_re_chain(
             factor,
         )
 
-        # --- Block 6: σ_α | α̃, rest — non-centred, interwoven with block 3 ---
+        # --- Block 6: σ_α | α̃, rest — non-centered, interwoven with block 3 ---
         _noncentered_sigma_alpha(state, cache, y, X, priors, rng)
 
         # Store post-warmup draws

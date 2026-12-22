@@ -292,8 +292,10 @@ def run_zinb_chain(
     chain_id: int = 0,
     progress_manager: object | None = None,
     store_log_lik: bool = True,
+    offset: np.ndarray | None = None,
 ) -> dict[str, np.ndarray]:
-    """Run one chain of the ZINB SAR Gibbs sampler.
+    """Run one chain of the ZINB SAR Gibbs sampler.  ``offset`` is added to the
+    count's log mean outside the filter; the zero part takes none.
 
     Parameters
     ----------
@@ -343,6 +345,7 @@ def run_zinb_chain(
     k = X.shape[1]
     total_iters = tune + draws
     n_keep = draws // thin if thin > 0 else draws
+    off = np.zeros(len(y)) if offset is None else np.asarray(offset, dtype=np.float64)
 
     # Pre-allocate storage
     lam_samples = np.empty(n_keep, dtype=np.float64)
@@ -357,12 +360,14 @@ def run_zinb_chain(
     sel_priors = BinaryGibbsPriors(
         beta_mu=priors.gamma_mu,
         beta_sigma=priors.gamma_sigma,
+        beta_cov=getattr(priors, "gamma_cov", None),
         rho_lower=priors.lam_lower,
         rho_upper=priors.lam_upper,
     )
     cnt_priors = ReducedGibbsPriors(
         beta_mu=priors.beta_mu,
         beta_sigma=priors.beta_sigma,
+        beta_cov=getattr(priors, "beta_cov", None),
         rho_lower=priors.rho_lower,
         rho_upper=priors.rho_upper,
         alpha_sigma=priors.alpha_sigma,
@@ -506,9 +511,9 @@ def run_zinb_chain(
                 n,
                 cholmod_solver=cholmod_solver,
             )
-            eta_cnt = solver.solve(X @ state.beta)
+            eta_cnt = solver.solve(X @ state.beta) + off
         except (RuntimeError, ValueError):
-            eta_cnt = X @ state.beta  # fallback: no spatial structure
+            eta_cnt = X @ state.beta + off  # fallback: no spatial structure
 
         # Block 5: z | y, η^cnt, η^sel, α
         state.z = _sample_z(y, eta_cnt, state.eta_sel, state.alpha, rng=rng)
@@ -574,6 +579,7 @@ def run_zinb_chain(
             tune=tune,
             cholmod_solver=cholmod_solver,
             intercept_col=intercept_col,
+            offset=off,
         )
         cnt_state.rho = state.rho
 
@@ -599,13 +605,14 @@ def run_zinb_chain(
             rng=rng,
             rho=state.rho,
             intercept_col=intercept_col,
+            offset=off,
         )
         cnt_state.beta = state.beta
 
         # η^cnt at the *current* (ρ, β) — a cheap matvec, no solve.  Blocks 9
         # and the stored log-likelihood must both see this, not the η computed
         # before ρ and β moved.
-        eta_cnt = Xtilde @ state.beta
+        eta_cnt = Xtilde @ state.beta + off
 
         # Block 9: α | y, η^cnt, z
         # Only z=1 observations contribute to the NB log-likelihood

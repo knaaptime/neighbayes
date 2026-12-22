@@ -157,7 +157,7 @@ class TestLUBackendRouting:
         """Auto routes by the pattern, then factorizes with that backend alone.
 
         No call factorizes with the other backend, so the grid's values come
-        from one library and do not depend on which one a timing favoured.
+        from one library and do not depend on which one a timing favored.
         """
         pytest.importorskip("sksparse.klu")
         pytest.importorskip("sksparse.umfpack")

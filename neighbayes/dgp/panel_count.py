@@ -19,7 +19,7 @@ import warnings
 import numpy as np
 
 from .panel_fe import _panel_finalize
-from .utils import ensure_rng, resolve_weights, spatial_filter_factor
+from .utils import ensure_rng, resolve_offset, resolve_weights, spatial_filter_factor
 
 
 def _simulate_panel_count(
@@ -39,6 +39,7 @@ def _simulate_panel_count(
     n_side,
     contiguity,
     latent: bool = False,
+    offset=None,
 ) -> dict:
     if not 0.0 <= fe_x_corr < 1.0:
         raise ValueError("fe_x_corr must lie in [0, 1).")
@@ -68,6 +69,8 @@ def _simulate_panel_count(
         time_effect[1:] = time_effect_sd * rng.standard_normal(T - 1)
 
     solve = spatial_filter_factor(Ws, rho)
+    # The offset, stacked time-first, adds to each log mean outside the filter.
+    off = resolve_offset(offset, N * T).reshape(T, N)
     keep = np.sqrt(1.0 - fe_x_corr**2)
     y_list, X_list, mu_list = [], [], []
     for t in range(T):
@@ -77,11 +80,11 @@ def _simulate_panel_count(
             # Each period's gamma disturbance, and the period effect, propagate.
             eps = log_gamma_noise(rng, alpha, N)
             eta = solve(X_t @ beta + unit_effect + time_effect[t] + eps)
-            mu = np.exp(np.clip(eta, -30.0, 30.0))
+            mu = np.exp(np.clip(eta + off[t], -30.0, 30.0))
             y_t = rng.poisson(mu)
         else:
             eta = solve(X_t @ beta + unit_effect) + time_effect[t]
-            mu = np.exp(np.clip(eta, -30.0, 30.0))
+            mu = np.exp(np.clip(eta + off[t], -30.0, 30.0))
             y_t = rng.negative_binomial(alpha, alpha / (alpha + mu))
         y_list.append(y_t.astype(np.int64))
         X_list.append(X_t)
@@ -103,6 +106,7 @@ def _simulate_panel_count(
         "W_sparse": Ws,
         "W_graph": Wg,
         "params_true": params,
+        **({} if offset is None else {"offset": off.reshape(-1)}),
     }
 
 
@@ -123,6 +127,7 @@ def _simulate_sar_negbin_panel_re(
     n_side: int | None = None,
     contiguity: str = "queen",
     latent: bool = True,
+    offset: np.ndarray | None = None,
 ) -> dict:
     r"""Simulate a spatial-lag NB2 count panel, stacked time-first.
 
@@ -154,6 +159,9 @@ def _simulate_sar_negbin_panel_re(
         ``alpha``), so it is ignored with a warning.
     rng, seed, W, gdf, n_side, contiguity
         As for :func:`~neighbayes.dgp._simulate_sar_panel_fe`.
+    offset : ndarray, optional
+        ``N·T`` values stacked time-first, added to each log mean outside the
+        filter (log exposure); returned as ``offset``.
 
     Returns
     -------
@@ -166,6 +174,7 @@ def _simulate_sar_negbin_panel_re(
     return _simulate_panel_count(
         N, T, rho, beta, alpha, unit_effect_sd, time_effect_sd,
         fe_x_corr, err_hetero, rng, seed, W, gdf, n_side, contiguity, latent,
+        offset,
     )  # fmt: skip
 
 
@@ -189,6 +198,7 @@ def _simulate_sar_zinb_panel_re(
     n_side: int | None = None,
     contiguity: str = "queen",
     latent: bool = True,
+    offset: np.ndarray | None = None,
 ) -> dict:
     r"""Simulate a zero-inflated SAR-NB panel with per-period structural zeros.
 
@@ -219,8 +229,9 @@ def _simulate_sar_zinb_panel_re(
     W_zero : Graph or scipy.sparse matrix, optional
         Zero-part weights; default the count weights.
     N, T, rho, beta, alpha, unit_effect_sd, time_effect_sd, fe_x_corr, \
-    err_hetero, rng, seed, W, gdf, n_side, contiguity
-        As for :func:`_simulate_sar_negbin_panel_re`.
+    err_hetero, rng, seed, W, gdf, n_side, contiguity, offset
+        As for :func:`_simulate_sar_negbin_panel_re`; ``offset`` enters the
+        count part only.
 
     Returns
     -------
@@ -233,6 +244,7 @@ def _simulate_sar_zinb_panel_re(
     out = _simulate_panel_count(
         N, T, rho, beta, alpha, unit_effect_sd, time_effect_sd,
         fe_x_corr, err_hetero, rng, None, W, gdf, n_side, contiguity, latent,
+        offset,
     )  # fmt: skip
     beta_zero = np.asarray([0.5, 1.0] if beta_zero is None else beta_zero, dtype=float)
     if W_zero is not None:

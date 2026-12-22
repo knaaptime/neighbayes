@@ -1,10 +1,10 @@
 r"""JAX backend of the latent SAR and SEM negative binomial sampler (:mod:`._core`).
 
-The same sweep, with the log-means updated by colour class rather than one at a
+The same sweep, with the log-means updated by color class rather than one at a
 time.  The conditional of :math:`\eta_i` touches the disturbances in the rows
 of column ``i`` of :math:`A = I - \rho W`; log-means whose columns share no row
-are conditionally independent, so the latent logit's colouring
-(:func:`..binary_latent._jax.colour_classes`) splits them into classes, each
+are conditionally independent, so the latent logit's coloring
+(:func:`..binary_latent._jax.color_classes`) splits them into classes, each
 drawn at once and the classes in turn.  A slice per lane would run as long as
 the slowest lane of its class, so a class is drawn instead by independence
 Metropolis–Hastings from a two-component *t* mixture at each conditional's
@@ -25,9 +25,10 @@ from __future__ import annotations
 import numpy as np
 import scipy.sparse as sp
 
+from .._utils._beta_prior import priors_precision
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
 from .._utils._latent_loglik import POISSON, TRUNCATED, UNOBSERVED
-from ..binary_latent._jax import class_table, colour_classes, column_table
+from ..binary_latent._jax import class_table, color_classes, column_table
 from ._core import (
     _BETA_DF,
     _JOINT_FD_STEP,
@@ -82,11 +83,13 @@ def _latent_data(
     kind=None,
     level_shift=0.0,
     zero_logdet=None,
+    offset=None,
 ):
     """The read-only arrays every chain's sweep takes (``consts``).
 
     ``kind`` is what each count observes, :data:`POISSON` by default;
-    ``level_shift`` and ``zero_logdet`` as :class:`._core.LatentNegBinChain`.
+    ``level_shift``, ``zero_logdet`` and ``offset`` as
+    :class:`._core.LatentNegBinChain`.
     """
     import jax.numpy as jnp
 
@@ -107,7 +110,7 @@ def _latent_data(
         if fx is not None
         else {}
     )
-    beta_sigma = np.broadcast_to(np.asarray(priors.beta_sigma, float), (k,))
+    b0, B0inv, _ = priors_precision(priors, k)
     R, O, V = column_table(W)
     Wc, Wv = _row_table(W)
     # A W similar to a symmetric matrix by D^{1/2} gets that matrix's values
@@ -144,9 +147,9 @@ def _latent_data(
         "colrows": jnp.asarray(R),
         "colones": jnp.asarray(O),
         "colw": jnp.asarray(V),
-        "classes": jnp.asarray(class_table(colour_classes(W))),
-        "b0": jnp.asarray(np.broadcast_to(np.asarray(priors.beta_mu, float), (k,))),
-        "B0inv": jnp.asarray(np.diag(1.0 / beta_sigma**2)),
+        "classes": jnp.asarray(class_table(color_classes(W))),
+        "b0": jnp.asarray(b0),
+        "B0inv": jnp.asarray(B0inv),
         "lo": jnp.float64(priors.rho_lower),
         "hi": jnp.float64(priors.rho_upper),
         "alpha_nu": jnp.float64(priors.alpha_nu),
@@ -154,6 +157,12 @@ def _latent_data(
         "logdet": ld_params,
         "level_shift": jnp.float64(level_shift),
         "sparse": sparse_arrays,
+        # Added to the count's log mean outside the filter.
+        "off": jnp.asarray(
+            np.zeros((T, n))
+            if offset is None
+            else np.asarray(offset, dtype=np.float64).reshape(T, n)
+        ),
     }
 
 
@@ -193,8 +202,8 @@ def _obs_terms(t, y, kind):
     )
 
 
-def _eta_mh(x0, yi, ki, e, Av, alpha, key, active):
-    """Independence MH for the log-means of one colour class.
+def _eta_mh(x0, yi, ki, e, Av, alpha, key, active, oi=0.0):
+    """Independence MH for the log-means of one color class.
 
     ``e`` are the disturbances in the rows of each lane's column of ``A`` and
     ``Av`` that column's values.  The proposal is an equal mixture of two *t*'s
@@ -216,11 +225,11 @@ def _eta_mh(x0, yi, ki, e, Av, alpha, key, active):
 
     def f(t):
         ee = rest + Av * t[:, None]
-        return _obs_terms(t, yi, ki)[0] + alpha * jnp.sum(ee - jnp.exp(ee), axis=1)
+        return _obs_terms(t + oi, yi, ki)[0] + alpha * jnp.sum(ee - jnp.exp(ee), axis=1)
 
     def grad_hess(t):
         ee = jnp.exp(rest + Av * t[:, None])
-        _, score, info = _obs_terms(t, yi, ki)
+        _, score, info = _obs_terms(t + oi, yi, ki)
         return (
             score + alpha * jnp.sum(Av * (1.0 - ee), axis=1),
             info + alpha * jnp.sum(Av * Av * ee, axis=1),
@@ -229,7 +238,7 @@ def _eta_mh(x0, yi, ki, e, Av, alpha, key, active):
     # An unobserved count's term carries no weight.
     yp = yi + 0.5
     wp = jnp.where(ki != UNOBSERVED, yp, 0.0)
-    t = (wp * jnp.log(yp) - alpha * jnp.sum(Av * rest, axis=1)) / (
+    t = (wp * (jnp.log(yp) - oi) - alpha * jnp.sum(Av * rest, axis=1)) / (
         wp + alpha * jnp.sum(Av * Av, axis=1)
     )
     for _ in range(_ETA_NEWTON):
@@ -259,7 +268,7 @@ def _make_sweep(
     n,
     k,
     process,
-    n_colours,
+    n_colors,
     alpha_fixed,
     row_std,
     logdet_eval,
@@ -369,7 +378,7 @@ def _make_sweep(
 
         def poisson(eta):
             """The counts' log-likelihood at ``eta``, each by its kind."""
-            return jnp.sum(_obs_terms(eta, y, d["kind"])[0])
+            return jnp.sum(_obs_terms(eta + d["off"], y, d["kind"])[0])
 
         def gamma_stat(e):
             return jnp.sum(e - jnp.exp(e))
@@ -395,7 +404,7 @@ def _make_sweep(
 
         st_c = st["c"] if effects else None
 
-        # 1. The log-means, by colour class, every period at once.
+        # 1. The log-means, by color class, every period at once.
         Xb = stack(X @ beta)
         if sar:
             eps = eta - par * W(eta) - Xb - unit()
@@ -404,7 +413,7 @@ def _make_sweep(
             eps = r0 - par * W(r0)
         aval = d["colones"] - par * d["colw"]
 
-        def colour_step(c, carry):
+        def color_step(c, carry):
             eta, eps = carry
             idx = d["classes"][c]
             active = jnp.broadcast_to(idx < n, (T, idx.size))
@@ -413,7 +422,7 @@ def _make_sweep(
                 # The padding index ``n`` is out of range: clip, then mask.
                 return jnp.take(a, idx, axis=-1 if a.ndim == 2 else 0, mode="clip")
 
-            x0, yi, ki = take(eta), take(y), take(d["kind"])
+            x0, yi, ki, oi = take(eta), take(y), take(d["kind"]), take(d["off"])
             R, Av = (
                 jnp.take(d["colrows"], idx, axis=0, mode="clip"),
                 jnp.take(aval, idx, axis=0, mode="clip"),
@@ -429,12 +438,13 @@ def _make_sweep(
                 alpha,
                 jax.random.fold_in(keys[0], c),
                 active.reshape(-1),
+                oi.reshape(-1),
             ).reshape(T, -1)
             delta = jnp.where(active, x1 - x0, 0.0)
             eps = eps.at[:, R].add(Av * delta[:, :, None])
             return eta.at[:, idx].set(x1, mode="drop"), eps
 
-        eta, eps = jax.lax.fori_loop(0, n_colours, colour_step, (eta, eps))
+        eta, eps = jax.lax.fori_loop(0, n_colors, color_step, (eta, eps))
 
         # 2. The spatial parameter, given eta.
         Weta = W(eta)
@@ -710,7 +720,7 @@ def _make_sweep(
             stat = gamma_stat(jnp.where(zm > 0, ez, u - r * W(u) - o))
             rb = b - b0
             val = (
-                jnp.sum(zm * _obs_terms(et, y, d["kind"])[0])
+                jnp.sum(zm * _obs_terms(et + d["off"], y, d["kind"])[0])
                 + T * logdet_eval(r, d["logdet"])
                 - d["level_shift"] * jnp.log1p(-r)
                 - jax_logdet_chebyshev_traced(r, *d["zero_logdet"])
@@ -803,13 +813,15 @@ def _make_sweep(
     return sweep
 
 
-def start_state(y, X, T, priors, slice_width, unit_effects, axes):
+def start_state(y, X, T, priors, slice_width, unit_effects, axes, offset=None):
     """A chain's starting state, as :class:`._core.LatentNegBinChain` starts."""
     import jax.numpy as jnp
 
     nT = X.shape[0]
     n = nT // T
-    eta0, beta0, alpha0 = initial_state(np.asarray(y, dtype=np.float64), X)
+    eta0, beta0, alpha0 = initial_state(
+        np.asarray(y, dtype=np.float64), X, 0.0 if offset is None else offset
+    )
     if priors.alpha_fixed is not None:
         alpha0 = float(priors.alpha_fixed)
     start = {
@@ -853,10 +865,11 @@ def run_chains_jax_latent_negbin(
     zero_logdet=None,
     progressbar=False,
     probes=None,
+    offset=None,
 ):
     """Run the latent-NB chains in parallel threads; one dict per chain.
 
-    ``T``, ``unit_effects``, ``level_shift`` and ``zero_logdet`` as
+    ``T``, ``unit_effects``, ``level_shift``, ``zero_logdet`` and ``offset`` as
     :class:`._core.LatentNegBinChain`; ``store_latent``
     adds the log-means at every kept draw, ``"latent"``.  ``probes``, a
     :class:`~neighbayes._logdet._probe_check.WarmupProbes` whose initial
@@ -900,20 +913,21 @@ def run_chains_jax_latent_negbin(
         unit_effects,
         level_shift=level_shift,
         zero_logdet=zero_logdet,
+        offset=offset,
     )
-    n_colours = int(data["classes"].shape[0])
+    n_colors = int(data["classes"].shape[0])
     alpha_fixed = priors.alpha_fixed is not None
     row_std = bool(np.allclose(np.asarray(W.sum(axis=1)).ravel(), 1.0))
     axes, _ = joint_axes(X, alpha_fixed)
 
-    static = (n, k, process, n_colours, alpha_fixed, row_std, lu_solve, store_latent)
+    static = (n, k, process, n_colors, alpha_fixed, row_std, lu_solve, store_latent)
     sweep = cached_sweep(
         ("negbin_latent", *static, T, n_groups, axes, *ld_key),
         lambda: _make_sweep(
             *static[:6], logdet_eval, lu_solve, store_latent, T, n_groups, axes
         ),
     )
-    start = start_state(y, X, T, priors, slice_width, unit_effects, axes)
+    start = start_state(y, X, T, priors, slice_width, unit_effects, axes, offset)
     states = [dict(start) for _ in seeds]
     warm = [jax.random.PRNGKey(int(s)) for s in seeds]
     draw = [jax.random.fold_in(jax.random.PRNGKey(int(s)), 1) for s in seeds]

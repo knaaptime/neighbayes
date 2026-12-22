@@ -292,7 +292,7 @@ def _clamp_off_pole(rho: float, lam_min: float, lam_max: float) -> float:
     default ``rho_max`` — so the untreated endpoint is the *common* case, not a
     rare one.  Clamping costs nothing statistically: ρ = 1/λ_max is a unit root,
     outside the stationary region the expansion is meant to cover.  Clamping the
-    argument keeps the exact coefficients of a neighbouring ρ, rather than
+    argument keeps the exact coefficients of a neighboring ρ, rather than
     fabricating a finite value at a genuine pole the way flooring the log would.
 
     This is the stochastic-Chebyshev counterpart of
@@ -312,7 +312,7 @@ def _probe_noise_rtol(rho: float, n: int, n_probes: int) -> float:
     over the spectrum.  Dividing by the ``O(n)`` scale of the log-determinant
     gives a relative noise floor of ``sqrt(2/(K·n))·max|log(1 − ρλ)|``; the
     truncation target is :data:`_ORDER_SAFETY` times that.  No fitted
-    constants — the only judgement is the safety factor.
+    constants — the only judgment is the safety factor.
     """
     r = min(abs(float(rho)), 0.999999)
     worst_log = max(abs(np.log1p(-r)), abs(np.log1p(r)), 1e-12)

@@ -67,9 +67,10 @@ def slice_filter_params(filt, params, density, widths, rng, tuning):
         params[name] = float(new)
 
 
-def init_from_counts(y, X, fe, rows: np.ndarray, rng, jitter: float = 0.1):
-    """Least-squares start on ``log(y + ½)`` over ``rows``; group effects from the residual."""
-    target = np.log(np.asarray(y, dtype=np.float64) + 0.5)
+def init_from_counts(y, X, fe, rows: np.ndarray, rng, jitter: float = 0.1, offset=0.0):
+    """Least-squares start on ``log(y + ½) − offset`` over ``rows``; group effects
+    from the residual."""
+    target = np.log(np.asarray(y, dtype=np.float64) + 0.5) - offset
     D = X if fe.D_tau is None else np.hstack([X, fe.D_tau])
     theta = (
         np.linalg.lstsq(D[rows], target[rows], rcond=None)[0]
@@ -97,8 +98,9 @@ class MaterializedEquation:
         Time-first stacked design (absorbed columns already dropped).
     filt
         A filter from :mod:`neighbayes.samplers.count_panel._filters`.
-    mu0, prec0 : ndarray, shape (k + n_tau,)
-        Normal prior on ``θ = (θ_x, τ)``.
+    mu0 : ndarray, shape (k + n_tau,)
+    prec0 : ndarray, shape (k + n_tau,) or (k + n_tau, k + n_tau)
+        Normal prior on ``θ = (θ_x, τ)``: its precision, or the diagonal of it.
     fe : CountPanelFE or None
         Group effects and period dummies; ``None`` for neither.
     theta, c : ndarray
@@ -128,6 +130,8 @@ class MaterializedEquation:
         self.fe = CountPanelFE() if fe is None else fe
         self.mu0 = np.asarray(mu0, dtype=np.float64)
         self.prec0 = np.asarray(prec0, dtype=np.float64)
+        P0 = self.prec0
+        self._P0 = np.diag(P0) if P0.ndim == 1 else P0
         if self.mu0.size != self.X.shape[1] + self.fe.n_tau:
             raise ValueError("priors must cover the design columns and periods")
         self.params = filt.init(rng) if params is None else dict(params)
@@ -210,7 +214,7 @@ class MaterializedEquation:
         return self.filt.effect_operator(self.params) @ self.c
 
     def exact_sd_move(self, loglik, rng) -> None:
-        """Non-centred sd step on the exact likelihood (see
+        """Non-centered sd step on the exact likelihood (see
         :func:`~._group_effects.exact_noncentered_sd`).
 
         ``loglik(eta)`` gives the data log-likelihood at a full predictor
@@ -251,10 +255,11 @@ class MaterializedEquation:
         const = np.flatnonzero(np.all(self.X == self.X[:1], axis=0) & (self.X[0] != 0))
         if const.size:
             j = int(const[0])
-            mu, prec = self.mu0[j], self.prec0[j]
 
             def log_prior(t):
-                return -0.5 * prec * (self.theta[j] + t - mu) ** 2
+                d = self.theta - self.mu0
+                d[j] += t
+                return -0.5 * float(d @ self._P0 @ d)
 
             def shift(t):
                 self.theta = self.theta.copy()
@@ -262,10 +267,11 @@ class MaterializedEquation:
 
             v = self.U[:, j].copy()
         elif self.fe.D_tau is not None and np.all(self.fe.D_tau.sum(axis=1) == 1.0):
-            mu, prec = self.mu0[k:], self.prec0[k:]
 
             def log_prior(t):
-                return -0.5 * float(np.sum(prec * (self.theta[k:] + t - mu) ** 2))
+                d = self.theta - self.mu0
+                d[k:] += t
+                return -0.5 * float(d @ self._P0 @ d)
 
             def shift(t):
                 self.theta = self.theta.copy()

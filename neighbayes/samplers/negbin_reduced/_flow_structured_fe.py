@@ -25,9 +25,9 @@ out — the effects are held while ρ moves and drawn by conjugate gradients.
 
 1. ``ρ_d`` then ``ρ_o`` by slice sampling with every coefficient ``β`` and
    the period effects ``τ`` integrated out (as in :mod:`._flow_structured`),
-   twice: centred,
+   twice: centered,
    with ``C̃`` held and its prior ``n log|L_o||L_d| − ‖AC̃ − μ‖²/2σ²`` in the
-   density; then non-centred, with ``C`` held and ``C̃ = A(ρ)⁻¹C`` moving.
+   density; then non-centered, with ``C`` held and ``C̃ = A(ρ)⁻¹C`` moving.
    Interweaving the two keeps ρ mixing whether the data pin the effects or
    the prior does.
 2. ``(β, τ) | ρ, C̃`` from the Schur Gram, then ``C̃ | β, τ`` from
@@ -38,7 +38,7 @@ out — the effects are held while ρ moves and drawn by conjugate gradients.
    indicators) trade off exactly with ``C``: ``β_J + t``, ``C − Z_J t`` leaves
    η unchanged, so ``t`` is drawn from the two priors alone.  Without this
    move the effects pin those coefficients and they barely mix.
-4. The pair-effect sd: centred ``σ | C``, then non-centred ``σ | C/σ``.
+4. The pair-effect sd: centered ``σ | C``, then non-centered ``σ | C/σ``.
 
 Nothing ``N × N`` is formed; the extra memory is a few ``n × n`` arrays per
 column and per CG iterate.
@@ -52,6 +52,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve, solve_triangular
 
+from .._utils._beta_prior import beta_prior_precision
 from .._utils._slice import (
     SliceWidthState,
     slice_sample_1d_adaptive,
@@ -61,7 +62,6 @@ from .._utils._spatial_normal import FACTORIZATION_ERRORS
 from ._flow_structured import (
     FlowDesignStructure,
     _FilterSolver,
-    _prior_arrays,
     classify_flow_design,
 )
 
@@ -83,8 +83,10 @@ def _gram_block(Oms, Rs, cols_of, prec, prec_tau):
 
     ``cols_of(t)`` gives period ``t``'s x-columns as ``(k, n, n)``; ``Rs[t]`` the
     centered residual.  The period columns cover the last ``len(prec_tau)``
-    periods; ``prec`` and ``prec_tau`` are the prior precisions added to ``M``.
+    periods; ``prec`` (the x-columns' prior precision, a ``k × k`` matrix or
+    its diagonal) and ``prec_tau`` are added to ``M``.
     """
+    prec = np.asarray(prec, dtype=np.float64)
     T = len(Oms)
     k = len(prec)
     n_tau = len(prec_tau)
@@ -110,7 +112,8 @@ def _gram_block(Oms, Rs, cols_of, prec, prec_tau):
                 cross = OmC.sum(axis=(1, 2))
                 M[:k, j] += cross
                 M[j, :k] += cross
-    M[np.diag_indices(K)] += np.concatenate([prec, prec_tau])
+    M[:k, :k] += prec if prec.ndim == 2 else np.diag(prec)
+    M[k:, k:] += np.diag(np.asarray(prec_tau, dtype=np.float64))
     return M, v, quad
 
 
@@ -129,7 +132,8 @@ class StructuredEquation:
     X : ndarray, shape (n²·T, k)
         Time-first stacked design.
     beta_mu, beta_sigma
-        Normal prior on β.
+        Normal prior on β; ``beta_cov``, when given, is its full covariance
+        and overrides ``beta_sigma``.
     init_beta, init_rho
         Starting β and ``{"rho_d": ., "rho_o": .}``.
     pair_effects : (mu, sigma) or (mu, sigma, scale) or None
@@ -160,17 +164,17 @@ class StructuredEquation:
         rho_upper: float = 0.999,
         C_init: Optional[np.ndarray] = None,
         struct: Optional[FlowDesignStructure] = None,
+        beta_cov: Optional[np.ndarray] = None,
     ):
-        from types import SimpleNamespace
-
         self.n, self.T = n, T
         self.struct = classify_flow_design(X, n, T) if struct is None else struct
         st = self.struct
         self.k = st.k
         self.cc, self.fc = st.cheap_cols, st.full_cols
         self.k_c = len(self.cc)
-        self.mu0, self.prec0 = _prior_arrays(
-            SimpleNamespace(beta_mu=beta_mu, beta_sigma=beta_sigma), self.k
+        # The prior precision: the full covariance when one is given.
+        self.mu0, self.P0, _ = beta_prior_precision(
+            beta_mu, beta_sigma, beta_cov, self.k
         )
         self.mu_tau, s_tau, self.n_tau = (
             period_effects if period_effects is not None else (0, 1, 0)
@@ -205,6 +209,7 @@ class StructuredEquation:
         self.tau = np.full(self.n_tau, float(self.mu_tau))
         self.C = np.zeros((n, n)) if C_init is None or not self.has_pairs else C_init
         self.order = np.concatenate([self.cc, self.fc]).astype(int)
+        self.P0_order = self.P0[np.ix_(self.order, self.order)]
         self._ti = self._time_invariant()
         A, Bv, Ufull = self._transformed(self.rho["rho_d"], self.rho["rho_o"])
         self.eta = self._eta_from(A, Bv, Ufull, self.beta) + self.C
@@ -303,7 +308,7 @@ class StructuredEquation:
         return np.asarray(J, dtype=int), Z, filtered
 
     def exact_sd_move(self, loglik, rng) -> None:
-        """Non-centred pair-effect sd step on the exact likelihood.
+        """Non-centered pair-effect sd step on the exact likelihood.
 
         ``loglik(eta)`` gives the data log-likelihood at a ``(T, n, n)``
         predictor; the pair effects are rescaled ``m + σ C̃`` with ``C̃`` held.
@@ -337,10 +342,11 @@ class StructuredEquation:
         n = self.n
         if col is not None:
             j = int(col)
-            mu, prec = self.mu0[j], self.prec0[j]
 
             def log_prior(t):
-                return -0.5 * prec * (self.beta[j] + t - mu) ** 2
+                d = self.beta - self.mu0
+                d[j] += t
+                return -0.5 * float(d @ self.P0 @ d)
 
             def shift(t):
                 self.beta = self.beta.copy()
@@ -432,7 +438,7 @@ class StructuredEquation:
             if n_tau and t >= t0:
                 R = R - self.mu_tau
             Rs.append(R)
-        M, v, quad = _gram_block(Oms, Rs, cols_of, self.prec0[order], self.prec_tau)
+        M, v, quad = _gram_block(Oms, Rs, cols_of, self.P0_order, self.prec_tau)
         if M.size == 0:
             return -0.5 * quad
         try:
@@ -498,10 +504,10 @@ class StructuredEquation:
         if not J.size:
             return
         s2 = self.s_pair**2
-        prec = self.prec0[J]
-        Q = np.diag(prec) + np.tensordot(Z, Z, axes=([1, 2], [1, 2])) / s2
+        P0_J = self.P0[np.ix_(J, J)]
+        Q = P0_J + np.tensordot(Z, Z, axes=([1, 2], [1, 2])) / s2
         dev = self.effects() - self.m_pair
-        h = -prec * (self.beta[J] - self.mu0[J]) + np.tensordot(Z, dev, axes=2) / s2
+        h = -self.P0[J] @ (self.beta - self.mu0) + np.tensordot(Z, dev, axes=2) / s2
         L = np.linalg.cholesky(Q)
         step = cho_solve((L, True), h) + solve_triangular(
             L, rng.standard_normal(J.size), lower=True, trans="T"
@@ -517,7 +523,7 @@ class StructuredEquation:
         working data."""
         n = self.n
 
-        # Centred: C̃ held, its ρ-dependent prior in the density.
+        # Centered: C̃ held, its ρ-dependent prior in the density.
         for name in ("rho_d", "rho_o"):
             parts = self._parts(name)
 
@@ -542,7 +548,7 @@ class StructuredEquation:
 
             self._slice_rho(name, log_density, self.width[name], rng, tuning)
 
-        # Non-centred: the effects C held, C̃ = A(ρ)⁻¹C moving with ρ.
+        # Non-centered: the effects C held, C̃ = A(ρ)⁻¹C moving with ρ.
         if self.has_pairs:
             C_in = self.effects()
             for name in ("rho_d", "rho_o"):
@@ -578,10 +584,10 @@ class StructuredEquation:
         cols_of = self._columns(A, Bv, Ufull)
         order = self.order
         M, h, _ = _gram_block(
-            Oms, list(z - self.C), cols_of, self.prec0[order], self.prec_tau
+            Oms, list(z - self.C), cols_of, self.P0_order, self.prec_tau
         )
         h = h + np.concatenate(
-            [self.prec0[order] * self.mu0[order], self.prec_tau * self.mu_tau]
+            [self.P0_order @ self.mu0[order], self.prec_tau * self.mu_tau]
         )
         Lg, lower = cho_factor(M, lower=True)
         mean = cho_solve((Lg, lower), h)
@@ -604,7 +610,7 @@ class StructuredEquation:
                     sample_effect_sd,
                 )
 
-                # Centred σ | C, then non-centred σ | C/σ (interweaving).
+                # Centered σ | C, then non-centered σ | C/σ (interweaving).
                 dev2 = float(np.sum((self.effects() - self.m_pair) ** 2))
                 self.s_pair = sample_effect_sd(
                     self.s_pair, dev2, n * n, self.pair_sd_scale, rng

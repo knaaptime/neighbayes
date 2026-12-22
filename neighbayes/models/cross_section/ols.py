@@ -71,12 +71,12 @@ class OLS(
         Override default priors.  Supported keys:
 
         - ``beta_mu`` (array or float, optional): Prior mean for
-          :math:`\beta`. Default is Gelman et al. (2008) weakly-informative
-          mean (``mean(y)`` for intercept/constant columns, 0 for slopes).
+          :math:`\beta`.
         - ``beta_sigma`` (array or float, optional): Prior std for
-          :math:`\beta`. Default is Gelman et al. (2008) weakly-informative
-          scale: ``2.5 * sd(y)`` for intercept/constant columns and
-          ``2.5 * sd(y) / sd(x_j)`` for each slope.
+          :math:`\beta`. Both default to the Normal form of Gelman et al.'s
+          (2008) prior (:func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): inputs centered, the outcome scaled by
+          ``2 * sd(y)``, a numeric slope at scale ``2.5 * 2 sd(y) / (2 sd(x_j))``,
+          the centered intercept at ``10 * 2 sd(y)`` about ``mean(y)``.
         - ``sigma2_alpha`` (float, default 2.0): Shape of the
           InverseGamma prior on :math:`\\sigma^2`.
         - ``sigma2_beta`` (float, default ``Var(y)``): Scale of the

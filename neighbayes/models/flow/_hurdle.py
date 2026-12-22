@@ -29,6 +29,7 @@ from ..._backends.sampler_helpers import select_backend
 from ..._lazy_deps import pm, xr
 from ..._ops import kron_solve_matrix
 from .._base._nb import nb_alpha_rv
+from .._base._shared import beta_prior_rv
 from .._mixins._designs import FlowCountDesigns
 from .._mixins._hurdle import HurdleMixin
 from ..priors import FlowPanelHurdlePriors
@@ -72,7 +73,7 @@ class SARHurdleNegBinFlow(FlowCountDesigns, HurdleMixin, _FlowCount, FlowModel):
         ``n × n`` zero-part weights.  Default: ``W``.
     priors : dict, optional
         See :class:`~neighbayes.models.priors.FlowPanelHurdlePriors`; the count
-        priors are centred on the positive flows.
+        priors are centered on the positive flows.
     """
 
     _priors_cls = FlowPanelHurdlePriors
@@ -96,16 +97,16 @@ class SARHurdleNegBinFlow(FlowCountDesigns, HurdleMixin, _FlowCount, FlowModel):
     def _hurdle_flow_priors(self):
         from types import SimpleNamespace
 
-        beta_mu, beta_sigma = self._hurdle_beta_prior(self._X, self._feature_names)
-        gamma_mu, gamma_sigma = self._hurdle_gamma_prior(
-            self._Z, self._sel_feature_names
-        )
+        beta_mu, beta_cov = self._hurdle_beta_cov(self._X, self._feature_names)
+        gamma_mu, gamma_cov = self._hurdle_gamma_cov(self._Z, self._sel_feature_names)
         a_sigma, a_nu, a_fixed = self._hurdle_alpha()
         return SimpleNamespace(
             beta_mu=beta_mu,
-            beta_sigma=beta_sigma,
+            beta_sigma=np.sqrt(np.diag(beta_cov)),
+            beta_cov=beta_cov,
             gamma_mu=gamma_mu,
-            gamma_sigma=gamma_sigma,
+            gamma_sigma=np.sqrt(np.diag(gamma_cov)),
+            gamma_cov=gamma_cov,
             alpha_sigma=a_sigma,
             alpha_nu=a_nu,
             alpha_fixed=a_fixed,
@@ -229,7 +230,7 @@ class SARHurdleNegBinFlow(FlowCountDesigns, HurdleMixin, _FlowCount, FlowModel):
                 y, X, Z, W_csc, W_zero_csc, self._n, self._T, pr, draws, tune,
                 keep_group_draws=keep_groups, jax_seeds=int_seeds,
                 store_log_lik=log_likelihood, **fe_kwargs,
-                progressbar=progressbar,
+                progressbar=progressbar, offset=self._offset,
             )  # fmt: skip
         else:
 
@@ -239,7 +240,7 @@ class SARHurdleNegBinFlow(FlowCountDesigns, HurdleMixin, _FlowCount, FlowModel):
                     rho_bounds=pr.rho_bounds, lam_bounds=pr.lam_bounds,
                     rng=np.random.default_rng(seed), chain_id=chain_id,
                     progress_manager=progress_manager, store_log_lik=log_likelihood,
-                    store_group_draws=keep_groups, **fe_kwargs,
+                    store_group_draws=keep_groups, **fe_kwargs, offset=self._offset,
                 )  # fmt: skip
 
             seeds = (
@@ -278,14 +279,9 @@ class SARHurdleNegBinFlow(FlowCountDesigns, HurdleMixin, _FlowCount, FlowModel):
             lam_d = pm.Uniform("rho_d_zero", *pr.lam_bounds)
             lam_o = pm.Uniform("rho_o_zero", *pr.lam_bounds)
             pm.Deterministic("rho_w_zero", -lam_d * lam_o)
-            beta = pm.Normal(
-                "beta", mu=pr.beta_mu, sigma=pr.beta_sigma, dims="coefficient"
-            )
-            gamma = pm.Normal(
-                "beta_zero",
-                mu=pr.gamma_mu,
-                sigma=pr.gamma_sigma,
-                dims="coefficient_zero",
+            beta = beta_prior_rv("beta", pr.beta_mu, pr.beta_cov, dims="coefficient")
+            gamma = beta_prior_rv(
+                "beta_zero", pr.gamma_mu, pr.gamma_cov, dims="coefficient_zero"
             )
             inner_c, outer_c = self._pymc_fe_terms()
             inner_b, outer_b = self._pymc_fe_terms(True, self._sel_fe_priors())
@@ -299,7 +295,7 @@ class SARHurdleNegBinFlow(FlowCountDesigns, HurdleMixin, _FlowCount, FlowModel):
                 KroneckerFlowSolveMatrixOp(self._W_zero_sparse, n)(lam_d, lam_o, Zg).T,
                 (N * T,),
             )
-            eta_c = eta_c + outer_c
+            eta_c = self._with_offset(eta_c + outer_c)
             eta_b = eta_b + outer_b
             alpha = nb_alpha_rv(pr.alpha_fixed, pr.alpha_nu, pr.alpha_sigma)
             pm.HurdleNegativeBinomial(
@@ -339,7 +335,7 @@ class SARHurdleNegBinFlow(FlowCountDesigns, HurdleMixin, _FlowCount, FlowModel):
             float(f("rho_o")[g]),
             self._X @ f("beta")[g] + inner_c,
         )
-        return eta_b + outer_b, eta_c + outer_c
+        return eta_b + outer_b, self._with_offset(eta_c + outer_c)
 
     def _gamma_layout(self, posterior) -> np.ndarray:
         """Posterior ``beta_zero`` in the full flow-design layout (absorbed columns NaN)."""

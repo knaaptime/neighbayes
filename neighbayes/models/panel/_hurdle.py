@@ -55,6 +55,10 @@ class _HurdlePanel(CountPanelFEMixin):
     effects.
     """
 
+    # The hosts list this class before HurdleMixin, whose count level (the
+    # positive counts') would otherwise lose to CountPanelFEMixin's.
+    _count_fe_priors = HurdleMixin._count_fe_priors
+
     def _init_panel(self, effects: int, mundlak: bool) -> None:
         N, T = self._N, self._T
         if self._W_sparse.shape[0] != N:
@@ -102,6 +106,7 @@ class _HurdlePanel(CountPanelFEMixin):
         log_likelihood: bool = False,
     ) -> xr.DataTree:
         """Sample via the generic hurdle kernel (registry ``("hurdle", "panel")``)."""
+        from ...samplers._utils._beta_prior import append_independent
         from ...samplers._utils._seeds import spawn_chain_seeds
         from ...samplers.gaussian._chain_runner import run_chains
         from ...samplers.hurdle._generic import HurdlePriors, run_chain
@@ -110,21 +115,19 @@ class _HurdlePanel(CountPanelFEMixin):
         filt_cnt, filt_bin = self._filters()
         fe_cnt, fe_bin = self._count_fe_spec(), self._sel_fe_spec()
         fp, sp_ = self._count_fe_priors(), self._sel_fe_priors()
-        beta_mu, beta_sigma = self._hurdle_beta_prior(self._X, self._feature_names)
-        gamma_mu, gamma_sigma = self._hurdle_gamma_prior(
-            self._Z, self._sel_feature_names
-        )
+        beta_mu, beta_cov = self._hurdle_beta_cov(self._X, self._feature_names)
+        gamma_mu, gamma_cov = self._hurdle_gamma_cov(self._Z, self._sel_feature_names)
         a_sigma, a_nu, a_fixed = self._hurdle_alpha()
         n_tau = fe_cnt.n_tau
+        tau_sd_b = np.full(n_tau, sp_["time_effect_sigma"])
+        tau_sd_c = np.full(n_tau, fp["time_effect_sigma"])
         priors = HurdlePriors(
             gamma_mu=np.concatenate([gamma_mu, np.full(n_tau, sp_["time_effect_mu"])]),
-            gamma_sigma=np.concatenate(
-                [gamma_sigma, np.full(n_tau, sp_["time_effect_sigma"])]
-            ),
+            gamma_sigma=np.concatenate([np.sqrt(np.diag(gamma_cov)), tau_sd_b]),
+            gamma_cov=append_independent(gamma_cov, tau_sd_b),
             theta_mu=np.concatenate([beta_mu, np.full(n_tau, fp["time_effect_mu"])]),
-            theta_sigma=np.concatenate(
-                [beta_sigma, np.full(n_tau, fp["time_effect_sigma"])]
-            ),
+            theta_sigma=np.concatenate([np.sqrt(np.diag(beta_cov)), tau_sd_c]),
+            theta_cov=append_independent(beta_cov, tau_sd_c),
             alpha_sigma=a_sigma,
             alpha_nu=a_nu,
             alpha_fixed=a_fixed,
@@ -154,6 +157,7 @@ class _HurdlePanel(CountPanelFEMixin):
                 progress_manager=progress_manager,
                 store_log_lik=log_likelihood,
                 store_group_draws=keep_groups,
+                offset=self._offset,
             )
 
         seeds = (
@@ -183,17 +187,17 @@ class _HurdlePanel(CountPanelFEMixin):
 
     def _build_pymc_model_panel(self) -> pm.Model:
         """The same reduced-form hurdle and priors as the Gibbs path, in PyMC."""
-        beta_mu, beta_sigma = self._hurdle_beta_prior(self._X, self._feature_names)
-        gamma_mu, gamma_sigma = self._hurdle_gamma_prior(
-            self._Z, self._sel_feature_names
-        )
+        from .._base._shared import beta_prior_rv
+
+        beta_mu, beta_cov = self._hurdle_beta_cov(self._X, self._feature_names)
+        gamma_mu, gamma_cov = self._hurdle_gamma_cov(self._Z, self._sel_feature_names)
         a_sigma, a_nu, a_fixed = self._hurdle_alpha()
         X_t = pt.as_tensor_variable(self._X.astype(np.float64))
         Z_t = pt.as_tensor_variable(self._Z.astype(np.float64))
         with pm.Model(coords=self._model_coords()) as model:
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
-            gamma = pm.Normal(
-                "beta_zero", mu=gamma_mu, sigma=gamma_sigma, dims="coefficient_zero"
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
+            gamma = beta_prior_rv(
+                "beta_zero", gamma_mu, gamma_cov, dims="coefficient_zero"
             )
             inner_c, outer_c = self._pymc_fe_terms()
             inner_b, outer_b = self._pymc_fe_terms(True, self._sel_fe_priors())
@@ -209,7 +213,7 @@ class _HurdlePanel(CountPanelFEMixin):
                     sp.kron(sp.eye(self._T, format="csr"), self._W_zero_sparse)
                 )
                 eta_b = SparseSARSolveOp(W_zero_NT)(lam, eta_b)
-            eta_c = eta_c + outer_c
+            eta_c = self._with_offset(eta_c + outer_c)
             eta_b = eta_b + outer_b
             alpha = nb_alpha_rv(a_fixed, a_nu, a_sigma)
             pm.HurdleNegativeBinomial(
@@ -242,7 +246,7 @@ class _HurdlePanel(CountPanelFEMixin):
             eta_c = self._solve_periods(
                 self._W_sparse, float(self._flat_draw("rho")[g]), eta_c
             )
-        return eta_b + outer_b, eta_c + outer_c
+        return eta_b + outer_b, self._with_offset(eta_c + outer_c)
 
 
 class HurdleNegBin(

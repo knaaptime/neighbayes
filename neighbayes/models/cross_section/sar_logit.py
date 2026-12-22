@@ -77,7 +77,7 @@ class SARLogit(
         - ``rho_upper`` (float, default 0.999): Upper bound of the
           Uniform prior on :math:`\\rho`.
         - ``beta_mu``, ``beta_sigma`` (float or array, default Gelman et al.
-          2008): Normal prior on :math:`\\beta`, on the logit scale (intercept at ``logit(mean(y))``, scale 2.5; slopes ``2.5 / sd(x_j)``).
+          2008, :func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): Normal prior on :math:`\\beta`, on the logit scale (inputs centered, the centered intercept at scale 10, a numeric slope at ``2.5 / (2 sd(x_j))``).
 
     logdet_method : {"eigenvalue", "cheb", "aaa", "spline", "stochastic"}, optional
         How ``log|I - rho*W|`` is computed over rho: summed over the
@@ -109,7 +109,7 @@ class SARLogit(
         whose ρ = 0 member is the logit.  It is sampled by an exact Gibbs sweep
         over the latent utilities and the Kolmogorov scales of the logistic
         (Albert & Chib 1993; Holmes & Held 2006): on JAX by default (the
-        ``backend`` extra), the utilities by colour class, or with
+        ``backend`` extra), the utilities by color class, or with
         ``backend="numpy"`` one at a time.  Its impacts are on the latent
         index, ``scale="logodds"``.  As a panel it is the latent SAR only.
     unit_effects : {None, "random", "spatial"}, optional

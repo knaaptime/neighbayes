@@ -12,6 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..negbin_reduced._core import _KRYLOV_DEGREE_DEFAULT, _KRYLOV_DMAX_DEFAULT
+from ..negbin_reduced._jax import reparam_prior_jax
 
 
 def _rho_log_density_binary(
@@ -20,7 +21,7 @@ def _rho_log_density_binary(
     rho_basis,
     omega,
     kappa,
-    V0_inv_diag,
+    V0_inv,
     mu0,
     intercept_col,
     krylov_dmax,
@@ -78,21 +79,14 @@ def _rho_log_density_binary(
     reparam = (intercept_col >= 0) & (jnp.abs(rho_val) > 1e-8)
     scale = 1.0 - rho_val
     U_rp = jnp.where(reparam, U.at[:, intercept_col].set(1.0), U)
-    V0_inv_diag_rp = jnp.where(
-        reparam,
-        V0_inv_diag.at[intercept_col].set(V0_inv_diag[intercept_col] * scale * scale),
-        V0_inv_diag,
-    )
-    mu0_rp = jnp.where(
-        reparam, mu0.at[intercept_col].set(mu0[intercept_col] / scale), mu0
-    )
+    V0_inv_rp, mu0_rp = reparam_prior_jax(V0_inv, mu0, intercept_col, scale, reparam)
 
     # The working response s = κ/ω (no log-α offset).
     s = kappa / omega
     r = s - U_rp @ mu0_rp
 
     Uw = U_rp * omega[:, None]
-    M = U_rp.T @ Uw + jnp.diag(V0_inv_diag_rp)
+    M = U_rp.T @ Uw + V0_inv_rp
     v = Uw.T @ r
     L_M = jnp.linalg.cholesky(M + 1e-10 * jnp.eye(k))
     w = solve_triangular(L_M, v, lower=True)
@@ -160,7 +154,7 @@ def _make_reduced_binary_gibbs_step(
         beta = state["beta"]
         rho = state["rho"]
         y_jax, X_jax = data["y"], data["X"]
-        V0_inv_diag, mu0 = data["V0_inv_diag"], data["mu0"]
+        V0_inv, mu0 = data["V0_inv"], data["mu0"]
         rho_lo, rho_hi, dmax = data["rho_lower"], data["rho_upper"], data["krylov_dmax"]
         _solve, _matvec_W = _bind_sparse_solvers(lu_solve, data["sparse"])
         key_rho, key_beta, key_pg = jax.random.split(key, 3)
@@ -214,7 +208,7 @@ def _make_reduced_binary_gibbs_step(
                 rho_basis,
                 omega,
                 kappa,
-                V0_inv_diag,
+                V0_inv,
                 mu0,
                 _ic,
                 dmax,
@@ -243,16 +237,13 @@ def _make_reduced_binary_gibbs_step(
         reparam_beta = (_ic >= 0) & (jnp.abs(rho_new) > 1e-8)
         scale_beta = 1.0 - rho_new
         Xtilde_rp = jnp.where(reparam_beta, Xtilde.at[:, _ic].set(1.0), Xtilde)
-        V0_inv_diag_rp = jnp.where(
-            reparam_beta,
-            V0_inv_diag.at[_ic].set(V0_inv_diag[_ic] * scale_beta * scale_beta),
-            V0_inv_diag,
+        V0_inv_rp, mu0_rp = reparam_prior_jax(
+            V0_inv, mu0, _ic, scale_beta, reparam_beta
         )
-        mu0_rp = jnp.where(reparam_beta, mu0.at[_ic].set(mu0[_ic] / scale_beta), mu0)
 
         Xt_omega = Xtilde_rp * omega[:, None]
-        Sigma_beta_inv = Xt_omega.T @ Xtilde_rp + jnp.diag(V0_inv_diag_rp)
-        rhs = Xtilde_rp.T @ kappa + V0_inv_diag_rp * mu0_rp
+        Sigma_beta_inv = Xt_omega.T @ Xtilde_rp + V0_inv_rp
+        rhs = Xtilde_rp.T @ kappa + V0_inv_rp @ mu0_rp
 
         L_beta = jnp.linalg.cholesky(Sigma_beta_inv + 1e-10 * jnp.eye(k))
         m_beta = cho_solve((L_beta, True), rhs)
@@ -282,13 +273,13 @@ def _reduced_binary_data(y, X, sparse_arrays, priors, krylov_dmax):
 
     from ..negbin_reduced._jax import prior_precision_and_mean
 
-    V0_inv_diag, mu0 = prior_precision_and_mean(
-        priors.beta_mu, priors.beta_sigma, X.shape[1]
+    V0_inv, mu0 = prior_precision_and_mean(
+        priors.beta_mu, priors.beta_sigma, X.shape[1], getattr(priors, "beta_cov", None)
     )
     return {
         "y": jnp.asarray(y, dtype=jnp.float64),
         "X": jnp.asarray(X, dtype=jnp.float64),
-        "V0_inv_diag": V0_inv_diag,
+        "V0_inv": V0_inv,
         "mu0": mu0,
         "rho_lower": jnp.float64(priors.rho_lower),
         "rho_upper": jnp.float64(priors.rho_upper),

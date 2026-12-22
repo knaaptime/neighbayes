@@ -16,6 +16,7 @@ import pytensor.tensor as pt
 from scipy.special import ndtr
 
 from ..._lazy_deps import pm
+from .._base._shared import beta_prior_rv
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel
 from ..priors import ProbitPriors
@@ -49,8 +50,8 @@ class Probit(BinaryDesigns, SpatialModel):
         post-hoc Bayesian LM spatial diagnostics.
     priors : dict or ProbitPriors, optional
         ``beta_mu``, ``beta_sigma`` (default Gelman et al. 2008 on the probit
-        scale: intercept at ``Φ⁻¹(mean(y))``, scale ``2.5 / 1.6``; slopes
-        ``(2.5 / 1.6) / sd(x_j)``).
+        scale, :func:`~neighbayes.models._base._shared.gelman_default_beta_cov`: inputs centered, the centered intercept at scale
+        ``10 / 1.6``, a numeric slope at ``(2.5 / 1.6) / (2 sd(x_j))``).
     """
 
     _priors_cls = ProbitPriors
@@ -64,10 +65,10 @@ class Probit(BinaryDesigns, SpatialModel):
 
     def _build_pymc_model(self) -> pm.Model:
         X = self._X
-        beta_mu, beta_sigma = self._resolved_beta_prior(link="probit")
+        beta_mu, beta_cov = self._resolved_beta_cov(link="probit")
 
         with pm.Model(coords=self._model_coords()) as model:
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             eta = pt.dot(X, beta)
             pm.Bernoulli("obs", p=pm.math.invprobit(eta), observed=self._y)
         return model

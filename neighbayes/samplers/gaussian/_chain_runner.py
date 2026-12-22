@@ -173,7 +173,7 @@ def run_chains(
             nbytes = n_chains * 2 * 8
             shm = shared_memory.SharedMemory(create=True, size=nbytes)
             try:
-                # Initialise: iteration=0 (not started), tuning_flag=1.
+                # Initialize: iteration=0 (not started), tuning_flag=1.
                 init_buf = np.ndarray((n_chains, 2), dtype=np.int64, buffer=shm.buf)
                 init_buf[:, 0] = 0
                 init_buf[:, 1] = 1

@@ -33,7 +33,7 @@ class SDEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
         \varepsilon_i \sim N(0, 1).
 
     It is :class:`SEMProbit` on the design ``[X, WX]``; ``beta`` carries both
-    blocks, the ``WX`` coefficients labelled ``W*{name}``.
+    blocks, the ``WX`` coefficients labeled ``W*{name}``.
 
     Parameters
     ----------

@@ -1,6 +1,6 @@
 """Vectorized Pólya–Gamma draw wrapper.
 
-Thin wrapper around the ``polyagamma`` package that centralises the call
+Thin wrapper around the ``polyagamma`` package that centralizes the call
 site and provides a consistent interface. Uses the library's hybrid
 sampler (``method=None``) which automatically selects the fastest
 algorithm based on ``h`` values: Devroye for small integer h, saddle

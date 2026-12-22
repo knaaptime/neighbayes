@@ -19,7 +19,11 @@ from pytensor import sparse as pts
 
 from ..._backends.sampler_helpers import use_jax_likelihood
 from ..._lazy_deps import pm, xr
-from .._base._shared import _tobit_pointwise_loglik, _write_log_likelihood_to_idata
+from .._base._shared import (
+    _tobit_pointwise_loglik,
+    _write_log_likelihood_to_idata,
+    beta_prior_rv,
+)
 from .._design import _is_panel, _pop_design
 from ..base import SpatialModel
 from ..priors import SARTobitPriors, SDMTobitPriors, SEMTobitPriors
@@ -209,9 +213,10 @@ class _SpatialTobitBase(SpatialModel):
             raise NotImplementedError(f"{name} is not implemented with a panel.")
         return "static", kw
 
-    def _tobit_beta_prior(self):
-        """Gelman et al. (2008) ``beta`` prior, scaled to the observed ``y``."""
-        return self._resolved_beta_prior(
+    def _tobit_beta_cov(self):
+        """``(mu, cov)``: Gelman et al.'s (2008) ``beta`` prior, scaled to the
+        observed ``y``."""
+        return self._resolved_beta_cov(
             self._X, list(self._model_coords()["coefficient"])
         )
 
@@ -426,12 +431,12 @@ class SARTobit(_SpatialTobitBase):
     def _build_pymc_model(self) -> pm.Model:
         rho_lower = self.priors.get("rho_lower", -1.0)
         rho_upper = self.priors.get("rho_upper", 1.0)
-        beta_mu, beta_sigma = self._tobit_beta_prior()
+        beta_mu, beta_cov = self._tobit_beta_cov()
         logdet_fn = self._logdet_pytensor_fn
         W_pt = self._W_pt_sparse
         with pm.Model(coords=self._model_coords()) as model:
             rho = pm.Uniform("rho", lower=rho_lower, upper=rho_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma = self._tobit_sigma()
             y_lat = self._latent_y_tensor()
             resid = (
@@ -630,7 +635,7 @@ class SEMTobit(_SpatialTobitBase):
     def _build_pymc_model(self, nuts_sampler: str = "pymc") -> pm.Model:
         lam_lower = self.priors.get("lam_lower", -1.0)
         lam_upper = self.priors.get("lam_upper", 1.0)
-        beta_mu, beta_sigma = self._tobit_beta_prior()
+        beta_mu, beta_cov = self._tobit_beta_cov()
         logdet_fn = self._logdet_pytensor_fn
         W_pt = self._W_pt_sparse
         n_obs = int(self._y.shape[0])
@@ -639,7 +644,7 @@ class SEMTobit(_SpatialTobitBase):
         n_cens = int(self._censored_idx.size)
         with pm.Model(coords=self._model_coords()) as model:
             lam = pm.Uniform("lam", lower=lam_lower, upper=lam_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma = self._tobit_sigma()
             if jax_logp:
                 if n_cens > 0:
@@ -886,14 +891,14 @@ class SDMTobit(_SpatialTobitBase):
         Z = np.hstack([self._X, self._WX])
         rho_lower = self.priors.get("rho_lower", -1.0)
         rho_upper = self.priors.get("rho_upper", 1.0)
-        beta_mu, beta_sigma = self._resolved_beta_prior(
+        beta_mu, beta_cov = self._resolved_beta_cov(
             Z, list(self._model_coords()["coefficient"])
         )
         logdet_fn = self._logdet_pytensor_fn
         W_pt = self._W_pt_sparse
         with pm.Model(coords=self._model_coords()) as model:
             rho = pm.Uniform("rho", lower=rho_lower, upper=rho_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma = self._tobit_sigma()
             y_lat = self._latent_y_tensor()
             resid = (

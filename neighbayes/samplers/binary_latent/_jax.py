@@ -1,9 +1,9 @@
 r"""JAX backend of the latent SAR and SEM logit and probit sampler (:mod:`._core`).
 
-The same exact sweep, with the latent utilities updated by colour rather than
+The same exact sweep, with the latent utilities updated by color rather than
 one at a time.  Utilities ``i`` and ``j`` interact only through
 :math:`Q_{ij} = [A^\top P A]_{ij}`, which is zero unless some row of
-:math:`A = I - \rho W` touches both, so a colouring of the pattern of
+:math:`A = I - \rho W` touches both, so a coloring of the pattern of
 :math:`(I + |W|)^\top (I + |W|)` splits them into classes that are
 conditionally independent: a class is drawn at once, exactly, from
 
@@ -15,7 +15,7 @@ conditionally independent: a class is drawn at once, exactly, from
 and the classes are swept in turn.  A class reads :math:`\varepsilon` on its
 members' columns of :math:`A` only and its draws move it there only, so a
 sweep is one pass over the nonzeros of :math:`A` whatever the number of
-colours.  The logit's Kolmogorov scales come from
+colors.  The logit's Kolmogorov scales come from
 :func:`augax.ks_sample`, on the device.  A zero-inflated count's zero (``sign``
 0, ``mixed``) has its side of zero drawn first, the positive side weighted by
 ``exp(logq)``, as in :func:`._core._orthant_sweep`.
@@ -27,49 +27,50 @@ import numba
 import numpy as np
 import scipy.sparse as sp
 
+from .._utils._beta_prior import priors_precision
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
 from ..negbin_latent._core import filter_columns
 
 
 @numba.njit(cache=True)
-def _greedy_colour(indptr, indices, n):
-    """Greedy colouring of a symmetric CSR pattern, highest degree first."""
+def _greedy_color(indptr, indices, n):
+    """Greedy coloring of a symmetric CSR pattern, highest degree first."""
     degree = indptr[1:] - indptr[:-1]
     order = np.argsort(-degree)
-    colour = -np.ones(n, dtype=np.int64)
+    color = -np.ones(n, dtype=np.int64)
     used = np.zeros(n + 1, dtype=np.int64) - 1
     for v in order:
         for p in range(indptr[v], indptr[v + 1]):
-            c = colour[indices[p]]
+            c = color[indices[p]]
             if c >= 0:
                 used[c] = v
         c = 0
         while used[c] == v:
             c += 1
-        colour[v] = c
-    return colour
+        color[v] = c
+    return color
 
 
-def colour_classes(W) -> np.ndarray:
-    """Colour of each utility: classes are conditionally independent given the rest."""
+def color_classes(W) -> np.ndarray:
+    """Color of each utility: classes are conditionally independent given the rest."""
     W = sp.csr_matrix(W)
     n = W.shape[0]
     B = (sp.identity(n, format="csr") + (W != 0).astype(np.float64)).astype(bool)
     C = (B.T @ B).tocsr()
     C.setdiag(False)
     C.eliminate_zeros()
-    return _greedy_colour(C.indptr.astype(np.int64), C.indices.astype(np.int64), n)
+    return _greedy_color(C.indptr.astype(np.int64), C.indices.astype(np.int64), n)
 
 
-def class_table(colour):
-    """The members of each colour class, padded with the out-of-range index ``n``."""
-    n = colour.size
-    sizes = np.bincount(colour)
-    order = np.argsort(colour, kind="stable")
+def class_table(color):
+    """The members of each color class, padded with the out-of-range index ``n``."""
+    n = color.size
+    sizes = np.bincount(color)
+    order = np.argsort(color, kind="stable")
     start = np.r_[0, np.cumsum(sizes)[:-1]]
     pos = np.arange(n) - np.repeat(start, sizes)
     table = np.full((sizes.size, int(sizes.max())), n, np.int32)
-    table[colour[order], pos] = order
+    table[color[order], pos] = order
     return table
 
 
@@ -173,9 +174,7 @@ def _latent_data(
     W = sp.csr_matrix(W)
     coo = W.tocoo()
     k = X.shape[1]
-    beta_sigma = np.broadcast_to(np.asarray(priors.beta_sigma, float), (k,))
-    B0inv = np.diag(1.0 / beta_sigma**2)
-    b0 = np.broadcast_to(np.asarray(priors.beta_mu, float), (k,))
+    b0, B0inv, _ = priors_precision(priors, k)
     if sign is None:
         sign = np.where(np.asarray(y) > 0, 1.0, -1.0)
     R, O, V = column_table(W)
@@ -202,7 +201,7 @@ def _latent_data(
         "colrows": jnp.asarray(R),
         "colones": jnp.asarray(O),
         "colw": jnp.asarray(V),
-        "classes": jnp.asarray(class_table(colour_classes(W))),
+        "classes": jnp.asarray(class_table(color_classes(W))),
         "b0": jnp.asarray(b0),
         "B0inv": jnp.asarray(B0inv),
         "B0inv_b0": jnp.asarray(B0inv @ b0),
@@ -296,7 +295,7 @@ def _make_sweep(
     n,
     k,
     process,
-    n_colours,
+    n_colors,
     logdet_eval,
     store_latent,
     mixed=False,
@@ -355,7 +354,7 @@ def _make_sweep(
         if mixed:
             u_side = jax.random.uniform(jax.random.fold_in(k_y, 1), (n,))
 
-        def colour_step(c, carry):
+        def color_step(c, carry):
             # A class's members read and move eps only on their columns of
             # A, which no other member's touch.
             ys, eps, pneg = carry
@@ -392,7 +391,7 @@ def _make_sweep(
             return ys.at[idx].set(x1, mode="drop"), eps, pneg
 
         ystar, eps, pneg = jax.lax.fori_loop(
-            0, n_colours, colour_step, (ystar, eps, st.get("pneg", jnp.zeros(n)))
+            0, n_colors, color_step, (ystar, eps, st.get("pneg", jnp.zeros(n)))
         )
         if logit:
             m = augax.ks_sample(eps, k_m)
@@ -656,16 +655,16 @@ def run_chains_jax_latent_binary(
     data = _latent_data(
         y, X, W, priors, ld_params, unit_effects=fx, level_shift=level_shift
     )
-    n_colours = int(data["classes"].shape[0])
+    n_colors = int(data["classes"].shape[0])
 
-    static = (n, k, process, n_colours, store_latent, link, *ld_key)
+    static = (n, k, process, n_colors, store_latent, link, *ld_key)
     sweep = cached_sweep(
         ("binary_latent", *static, T, n_groups, spatial),
         lambda: _make_sweep(
             n,
             k,
             process,
-            n_colours,
+            n_colors,
             logdet_eval,
             store_latent,
             n_groups=n_groups,

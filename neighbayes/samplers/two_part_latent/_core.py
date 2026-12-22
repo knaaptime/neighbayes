@@ -139,6 +139,7 @@ class LatentHurdleChain(_TwoPartChain):
         level_shift: float = 0.0,
         level_shift_zero: float = 0.0,
         zero_logdet: Optional[Callable[[float], float]] = None,
+        offset: Optional[np.ndarray] = None,
     ):
         positive = np.asarray(y) > 0
         self.zero = _zero_part(
@@ -168,6 +169,7 @@ class LatentHurdleChain(_TwoPartChain):
             kind=np.where(positive, TRUNCATED, UNOBSERVED),
             level_shift=level_shift,
             zero_logdet=zero_logdet,
+            offset=offset,
         )
 
     def sweep(self, tuning: bool) -> None:
@@ -197,6 +199,7 @@ class LatentZINBChain(_TwoPartChain):
         level_shift: float = 0.0,
         level_shift_zero: float = 0.0,
         zero_logdet: Optional[Callable[[float], float]] = None,
+        offset: Optional[np.ndarray] = None,
     ):
         y = np.asarray(y, dtype=np.float64)
         self.zeros = y == 0
@@ -226,6 +229,7 @@ class LatentZINBChain(_TwoPartChain):
             unit_effects=unit_effects,
             level_shift=level_shift,
             zero_logdet=zero_logdet,
+            offset=offset,
         )
         self.structural = np.zeros(y.size)
         self.structural_sq = np.zeros(y.size)
@@ -233,8 +237,8 @@ class LatentZINBChain(_TwoPartChain):
 
     def sweep(self, tuning: bool) -> None:
         count = self.count
-        # q_i = P(y_i = 0 | active) = exp(-e^eta_i).
-        self.zero.logq = -np.exp(count.eta.reshape(-1))
+        # q_i = P(y_i = 0 | active) = exp(-mu_i), mu_i = e^(eta_i + offset_i).
+        self.zero.logq = -np.exp((count.eta + count.off).reshape(-1))
         self.zero.sweep(tuning)
         active = self.zero.ystar > 0
         count.kind = np.where(active, POISSON, UNOBSERVED).astype(np.int8)
@@ -277,6 +281,7 @@ def make_chain(
     level_shift: float = 0.0,
     level_shift_zero: float = 0.0,
     zero_logdet: Optional[Callable[[float], float]] = None,
+    offset: Optional[np.ndarray] = None,
 ) -> _TwoPartChain:
     """The chain object of the latent ``model`` (``"hurdle"`` or ``"zinb"``).
 
@@ -298,6 +303,7 @@ def make_chain(
         level_shift=level_shift,
         level_shift_zero=level_shift_zero,
         zero_logdet=zero_logdet,
+        offset=offset,
     )
     if model == "hurdle":
         panel["unit_effects_zero"] = unit_effects_zero
