@@ -61,6 +61,7 @@ def make_zinb_flow_sweep(
         priors.gamma_sigma,
         rho_bounds=priors.lam_bounds,
         prefix="s_",
+        beta_cov=getattr(priors, "gamma_cov", None),
     )
     cnt = make_structured_equation(
         W_csc,
@@ -71,6 +72,7 @@ def make_zinb_flow_sweep(
         pair_effects=pair_effects,
         period_effects=period_effects,
         prefix="c_",
+        beta_cov=getattr(priors, "beta_cov", None),
     )
     alpha_fixed = getattr(priors, "alpha_fixed", None)
     data = {

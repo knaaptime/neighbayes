@@ -361,7 +361,7 @@ def _make_reusable_lu_logdet(backend: str | None = None):
     """Return a callable ``A -> log|det(A)|`` that reuses symbolic analysis.
 
     Thin constructor for :class:`_ReusableLULogdet`; see that class for the
-    symbolic-reuse and backend-routing behaviour.
+    symbolic-reuse and backend-routing behavior.
     """
     return _ReusableLULogdet(backend=backend)
 

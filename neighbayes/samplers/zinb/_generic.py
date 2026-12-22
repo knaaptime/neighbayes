@@ -39,6 +39,7 @@ from typing import Optional
 
 import numpy as np
 
+from .._utils._beta_prior import beta_prior_precision
 from .._utils._count_loglik import zinb_count_eta_loglik
 from .._utils._glm_equation import MaterializedEquation, init_from_counts
 from ..count_panel._core import CountPanelFE, _GroupStore
@@ -49,7 +50,8 @@ class ZINBPriors:
     """Priors for the generic ZINB kernel.
 
     ``theta_*`` cover the count coefficients ``(β, τ)``; ``gamma_*`` the
-    selection coefficients.
+    selection coefficients.  A ``*_cov``, when given, is the full prior
+    covariance and overrides the matching ``*_sigma``.
     """
 
     gamma_mu: np.ndarray
@@ -59,6 +61,8 @@ class ZINBPriors:
     alpha_sigma: float = 2.5
     alpha_nu: float = 3.0
     alpha_fixed: Optional[float] = None
+    gamma_cov: Optional[np.ndarray] = None
+    theta_cov: Optional[np.ndarray] = None
 
 
 def sel_name(name: str) -> str:
@@ -141,7 +145,7 @@ def run_chain(
         Z,
         filt_sel,
         gmu,
-        1.0 / np.asarray(priors.gamma_sigma, dtype=np.float64) ** 2,
+        beta_prior_precision(gmu, priors.gamma_sigma, priors.gamma_cov, p)[1],
         theta=gamma,
         params=lam,
         rng=rng,
@@ -150,7 +154,7 @@ def run_chain(
         X,
         filt_cnt,
         mu0,
-        1.0 / np.asarray(priors.theta_sigma, dtype=np.float64) ** 2,
+        beta_prior_precision(mu0, priors.theta_sigma, priors.theta_cov, k + n_tau)[1],
         fe,
         theta=theta,
         c=c,

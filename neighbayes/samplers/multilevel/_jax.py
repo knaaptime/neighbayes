@@ -7,7 +7,7 @@ uses sparsax's CHOLMOD — ``factor_solve`` (a solve and ``log|P|`` from one
 factorization) inside every collapsed evaluation and ``sample_gaussian`` for
 the draw — on the union pattern :class:`._core.MultilevelStructure` builds,
 with ``P``'s values assembled from the same per-level polynomial terms.  The
-non-centred moves solve with ``I − ρW_ℓ`` by sparsax's LU (KLU or UMFPACK,
+non-centered moves solve with ``I − ρW_ℓ`` by sparsax's LU (KLU or UMFPACK,
 routed by the pattern).  Slice widths adapt during warmup.
 
 Two savings cut the factorizations per sweep (each collapsed slice evaluation
@@ -244,8 +244,8 @@ def _make_sweep(
     off_b, off_t = dict(S.off_b), dict(S.off_t)
     MODE_A = sparsax.MODE_A
     collapsed = parametrization == "collapsed"
-    centred = parametrization in ("interweave", "centred")
-    noncentred = parametrization in ("interweave", "noncentred")
+    centered = parametrization in ("interweave", "centered")
+    noncentered = parametrization in ("interweave", "noncentered")
     spatial = [p in ("lag", "error") for p in procs]
 
     def beta(z, ell):
@@ -542,8 +542,8 @@ def _make_sweep(
                 c["Ai"], c["Aj"], P_vals(c, rho, sig2), q, draw
             )
 
-        # 5. centred ρ_ℓ, σ_ℓ given z
-        if centred:
+        # 5. centered ρ_ℓ, σ_ℓ given z
+        if centered:
             for ell in range(1, L + 1):
                 p, s = level_parts(c, z, ell)
                 e = p if s is None else p + rho[ell] * s
@@ -571,8 +571,8 @@ def _make_sweep(
                 rho = rho.at[ell].set(r_new)
                 w_rho = w_rho.at[ell].set(adapt_slice_width(w_rho[ell], sl, sr, tuning))
 
-        # 6. non-centred ρ_ℓ, σ_ℓ given ε̃_ℓ
-        if noncentred:
+        # 6. non-centered ρ_ℓ, σ_ℓ given ε̃_ℓ
+        if noncentered:
             for ell in range(1, L + 1):
                 m = ell - 1
                 sd = jnp.sqrt(sig2[ell])

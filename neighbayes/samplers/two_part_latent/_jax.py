@@ -117,10 +117,10 @@ def run_chains_jax_latent_two_part(
         unit_effects=unit_effects_zero,
         level_shift=level_shift_zero,
     )
-    n_colours_z = int(data_z["classes"].shape[0])
+    n_colors_z = int(data_z["classes"].shape[0])
     if zinb:
         data_z["logq"] = jnp.zeros(nT)
-    static_z = (nT, p, "sar", n_colours_z, store_latent, zinb, n_groups_z)
+    static_z = (nT, p, "sar", n_colors_z, store_latent, zinb, n_groups_z)
     sweep_z = cached_sweep(
         ("zero_part", *static_z, T, *key_z),
         lambda: logit_jax._make_sweep(
@@ -149,11 +149,11 @@ def run_chains_jax_latent_two_part(
         zero_logdet=zero_logdet,
         offset=offset,
     )
-    n_colours_c = int(data_c["classes"].shape[0])
+    n_colors_c = int(data_c["classes"].shape[0])
     alpha_fixed = priors.alpha_fixed is not None
     row_std = bool(np.allclose(np.asarray(W.sum(axis=1)).ravel(), 1.0))
     axes, _ = joint_axes(X, alpha_fixed)
-    static_c = (n, k, "sar", n_colours_c, alpha_fixed, row_std, lu_solve, store_latent)
+    static_c = (n, k, "sar", n_colors_c, alpha_fixed, row_std, lu_solve, store_latent)
     sweep_c = cached_sweep(
         ("negbin_latent", *static_c, T, n_groups, axes, *key_c),
         lambda: nb_jax._make_sweep(

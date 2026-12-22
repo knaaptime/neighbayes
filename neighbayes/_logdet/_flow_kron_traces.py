@@ -105,7 +105,7 @@ class FlowKronTraceLogdet:
         self._ensure_moments(int(init_order) + 1)
 
     def _real_spectral_interval(self) -> tuple[float, float]:
-        """Centre and half-width of an interval bracketing W's real spectrum.
+        """Center and half-width of an interval bracketing W's real spectrum.
 
         W is D-symmetrizable, so it is similar to a symmetric S.  Lanczos Ritz
         values sit inside the spectrum, so each end is pushed outward by its

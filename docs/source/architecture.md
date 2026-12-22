@@ -8,7 +8,7 @@ before they trust a posterior. For the models themselves see
 
 ## Design goals
 
-The package is organised around four commitments.
+The package is organized around four commitments.
 
 **One implementation of each hard thing.** The log-determinant, the spatial lag, the
 effects decomposition, and the diagnostics battery are each written once and shared by
@@ -50,8 +50,8 @@ know nothing about which sampler will be used until `fit()` is called.
 ## Models are declarations
 
 A model class carries almost no code. It states what it *is* through class attributes,
-and inherits the behaviour from `SharedSpatialMethods` in
-[`models/_base/_shared.py`](https://github.com/pysal/neighbayes/blob/main/neighbayes/models/_base/_shared.py).
+and inherits the behavior from `SharedSpatialMethods` in
+[`models/_base/_shared.py`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/_base/_shared.py).
 The whole of `SAR`'s structural definition is:
 
 ```python
@@ -70,7 +70,7 @@ Those attributes are what the shared machinery reads. `_jacobian_param` tells th
 class whether to build a log-determinant at all and which parameter to feed it —
 `"rho"` for SAR and SDM, `"lam"` for SEM and SDEM, `None` for OLS and SLX, which
 therefore skip the Jacobian entirely. `_lag_terms` and `_has_wx_in_beta` drive design
-matrix assembly and coefficient labelling. `_spatial_params` drives which diagnostics
+matrix assembly and coefficient labeling. `_spatial_params` drives which diagnostics
 and effects decompositions apply.
 
 The payoff is that the differences between the fifty-odd model classes are legible in a
@@ -82,12 +82,12 @@ are variations on a small number of themes.
 ### Cross-section and panel share one implementation
 
 A cross-section is the `T = 1` panel. One base class,
-[`SpatialModel`](https://github.com/pysal/neighbayes/blob/main/neighbayes/models/base.py),
+[`SpatialModel`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/base.py),
 parses either kind of data: given time (`time_col`, or `T`), it sorts and stacks the
 panel by period, then unit, and applies the within transformation its fixed effects
 need; without time it holds `N = n` units and `T = 1` period. The operations that
 depend on that layout are isolated in the `SpatialStructure` of
-[`models/_base/_structure.py`](https://github.com/pysal/neighbayes/blob/main/neighbayes/models/_base/_structure.py):
+[`models/_base/_structure.py`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/_base/_structure.py):
 
 :::{list-table}
 :header-rows: 1
@@ -106,7 +106,7 @@ depend on that layout are isolated in the `SpatialStructure` of
   - the sparse `W` handed to the log-determinant factory
 :::
 
-Everything else is behaviour-identical across the two, so panel models inherit the
+Everything else is behavior-identical across the two, so panel models inherit the
 diagnostics, effects, and prior handling of their cross-sectional counterparts without
 re-implementation. The fixed-effects likelihood dimensions (Lee and Yu 2010) reduce to
 the cross-section's when there are no effects and `T = 1`.
@@ -114,12 +114,12 @@ the cross-section's when there are no effects and `T = 1`.
 ### Priors mirror model inheritance
 
 Priors are frozen dataclasses in
-[`models/priors.py`](https://github.com/pysal/neighbayes/blob/main/neighbayes/models/priors.py),
+[`models/priors.py`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/priors.py),
 and their inheritance graph tracks the models': `SDMPriors` extends `SARPriors`,
 `SDEMPriors` extends `SEMPriors`, and `SARNegBinPriors` extends both `SARPriors` and
 `NegBinPriors`. A model declares its prior class as `_priors_cls` and users override
 individual hyperparameters through the `priors=` dict. Because the dataclasses are
-frozen and typed, an unrecognised prior key is an error rather than a silently ignored
+frozen and typed, an unrecognized prior key is an error rather than a silently ignored
 keyword.
 
 ## The log-determinant subsystem
@@ -131,17 +131,17 @@ rather than a function. Three design decisions shape it.
 **Precompute once, evaluate many times.** Every method splits into a `*_precompute`
 step that does the expensive linear algebra and an `*_eval` step that answers a single
 $\rho$. The sampler pays the setup once per model and then evaluates in microseconds.
-This is what makes exact interpolation competitive: `cheb` on `chol` factorises at a
+This is what makes exact interpolation competitive: `cheb` on `chol` factorizes at a
 handful of Chebyshev nodes and then costs ~1.3 μs per $\rho$ via Clenshaw recurrence;
-`aaa` factorises on an adaptive coarse grid, selects ~7 support points, and costs ~5 μs.
-Both are accurate to near machine precision, and both need far fewer factorisations than
-the common practice of factorising a dense grid and splining between the results.
+`aaa` factorizes on an adaptive coarse grid, selects ~7 support points, and costs ~5 μs.
+Both are accurate to near machine precision, and both need far fewer factorizations than
+the common practice of factorizing a dense grid and splining between the results.
 
 **One term, several computational dialects.** The same log-determinant has to be
-available as a plain Python float (for the NumPy Gibbs sampler), as a vectorised array
+available as a plain Python float (for the NumPy Gibbs sampler), as a vectorized array
 operation, as a gradient, as a PyTensor symbolic expression (for PyMC and NUTS), and
 under JAX. The factories in
-[`_logdet/_factories.py`](https://github.com/pysal/neighbayes/blob/main/neighbayes/_logdet/_factories.py)
+[`_logdet/_factories.py`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/_logdet/_factories.py)
 emit each of these from the same precomputed data:
 
 :::{list-table}
@@ -175,7 +175,7 @@ values), and `logdet_key` resolves the pair to one internal key that the factori
 and samplers dispatch on. Left to auto, `resolve_logdet_method` picks from the size
 and symmetry of $W$: `exact` on `eig` below $n=500$; `aaa` on `chol` for undirected $W$
 and on `lu` for directed $W$ (KNN, travel time, migration flows) up to $n=60{,}000$; and
-`stochastic` above it, where factorisation fill-in stops being affordable. The
+`stochastic` above it, where factorization fill-in stops being affordable. The
 symmetry test uses `Graph.asymmetry(intrinsic=False)` for libpysal graphs and never
 densifies a sparse matrix to check. Both cutoffs are environment variables, and the two
 arguments override the choice outright.
@@ -183,7 +183,7 @@ arguments override the choice outright.
 ## Sampler dispatch
 
 Sampler selection is a module-level dict keyed by `(likelihood, structure)` in
-[`samplers/_registry.py`](https://github.com/pysal/neighbayes/blob/main/neighbayes/samplers/_registry.py)
+[`samplers/_registry.py`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/samplers/_registry.py)
 — no plugin system and no entry points, because three structures times seven likelihoods
 is well below the size at which anything fancier pays for itself. A model names its key
 as `_gibbs_key`; a model with no entry simply has no Gibbs sampler, and `fit()` routes
@@ -227,7 +227,7 @@ $\beta$ draw must follow the $\rho$ draw that integrated it out, or the stored
 $(\beta, \rho)$ pairs stop being joint draws even though every marginal looks right.
 Integrating $\beta$ out is what makes the sampler robust to the strong
 $\rho$–$\beta$ correlation that frustrates generic samplers, and it is also why
-per-$\rho$ log-determinant cost is the thing worth optimising. Robust (Student-t)
+per-$\rho$ log-determinant cost is the thing worth optimizing. Robust (Student-t)
 errors add one block, the scale-mixture variances, and weight every cross-product by
 their inverses.
 
@@ -247,15 +247,15 @@ working default rather than an error:
   misleading.
 - **Sparse solves** use KLU or UMFPACK (both from `scikit-sparse` and `sparsax`), chosen
   for each sparsity pattern by the work per factor entry of its factorization: KLU on
-  the sparse graphs of contiguity and few-neighbour KNN weights, UMFPACK once the
+  the sparse graphs of contiguity and few-neighbor KNN weights, UMFPACK once the
   factor's fronts grow dense. The choice depends on the pattern alone, never on a
   timing, so a fixed seed reproduces the same draws. Without `scikit-sparse` they fall
   back to SciPy's SuperLU, with a one-time advisory warning so the performance loss is
   visible.
 - **A dense LAPACK fast path** handles small problems: below `NEIGHBAYES_KRON_DENSE_MAX`
   (512), `lu_factor` on a dense $I - \rho W$ beats `splu`, because SuperLU spends most of
-  its time in symbolic-factorisation overhead at that size while `dgetrf` is a single
-  BLAS-3 kernel. One factorisation serves both the forward and adjoint solves.
+  its time in symbolic-factorization overhead at that size while `dgetrf` is a single
+  BLAS-3 kernel. One factorization serves both the forward and adjoint solves.
 
 Heavy dependencies load lazily. PyMC and ArviZ together cost roughly three seconds to
 import and are needed only when a model is *fit*, never when a model class is

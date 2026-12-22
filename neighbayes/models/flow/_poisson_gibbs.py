@@ -81,6 +81,7 @@ def run_poisson_flow_gibbs(
     priors = FlowReducedGibbsPriors(
         beta_mu=pv["beta_mu"],
         beta_sigma=pv["beta_sigma"],
+        beta_cov=pv["beta_cov"],
         rho_lower=model.priors.get("rho_lower", -0.999),
         rho_upper=model.priors.get("rho_upper", 0.999),
     )

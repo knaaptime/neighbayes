@@ -2,7 +2,7 @@
 
 sparsax offers two interchangeable sparse LU backends for ``A = I − ρW`` and its
 relatives: KLU (``lu_*``) and UMFPACK (``umf_*``), with the same arguments, the
-same results up to rounding and the same JIT, vmap and autodiff behaviour.
+same results up to rounding and the same JIT, vmap and autodiff behavior.
 Neither dominates.  :func:`sparsax_lu` routes each sparsity pattern by the work
 per factor entry of its factorization (:mod:`neighbayes._lu_route`), which
 depends on the pattern alone, so a fixed seed reproduces the same draws.

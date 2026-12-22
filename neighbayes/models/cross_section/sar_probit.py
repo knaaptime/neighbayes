@@ -42,7 +42,7 @@ class SARProbit(
 
     The sweep draws the latent utilities (Albert & Chib 1993), :math:`\rho`
     with :math:`\beta` integrated out, then :math:`\beta`, on JAX by default,
-    the utilities by colour class, or with ``backend="numpy"`` one at a time.
+    the utilities by color class, or with ``backend="numpy"`` one at a time.
     There is no NUTS path, the likelihood being an orthant probability.
 
     As a panel (``time_col`` or ``T``) the latent SAR is
@@ -71,7 +71,7 @@ class SARProbit(
     priors : dict or SARProbitPriors, optional
         ``rho_lower``, ``rho_upper`` (default -0.999, 0.999): the Uniform
         prior on :math:`\rho`; ``beta_mu``, ``beta_sigma`` (default Gelman et
-        al. 2008 on the probit scale, :func:`~neighbayes.models._base._shared.gelman_default_beta_cov`: inputs centred, the centred
+        al. 2008 on the probit scale, :func:`~neighbayes.models._base._shared.gelman_default_beta_cov`: inputs centered, the centered
         intercept at scale ``10 / 1.6``, a numeric slope at
         ``(2.5 / 1.6) / (2 sd(x_j))``).
     logdet_method, logdet_decomp

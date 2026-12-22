@@ -30,7 +30,8 @@ from ..._backends.sampler_helpers import select_backend
 from ..._lazy_deps import pm, xr
 from ..._ops import kron_solve_matrix
 from .._base._nb import nb_alpha_rv
-from .._mixins._count_panel import CountPanelFEMixin
+from .._base._shared import beta_prior_rv
+from .._mixins._count_panel import CountPanelFEMixin, log_rate
 from .._mixins._designs import FlowCountDesigns
 from ._flow import FlowModel
 
@@ -116,7 +117,7 @@ _SAR_NB_EFFECTS_DOC = r"""
     ``time_effects=True`` adds period levels ``N(time_effect_mu,
     time_effect_sigma²)`` (``time_effect_sigma`` 2.5): beside other effects
     the first period is the baseline and ``time_effect_mu`` defaults to 0;
-    alone, every period has a level, centred on ``log mean(y)``, and the
+    alone, every period has a level, centered on ``log mean(y)``, and the
     intercept is absorbed.  Absorbed columns are dropped from the design and
     their impacts come back as NaN.  The posterior holds ``pair_effect``
     (dims origin, destination), ``origin_effect``, ``destination_effect``,
@@ -284,12 +285,13 @@ class _FlowCount(CountPanelFEMixin):
     def _flow_levels(self, cell_mask=None):
         """The model's levels after the filter as :class:`FlowLevels`, or ``None``.
 
-        The first set carries the overall level ``log mean(y)``: a fixed one
+        The first set carries the overall level, ``log mean(y)`` net of the
+        offset (:func:`~.._mixins._count_panel.log_rate`): a fixed one
         starts there, random ones share it as their prior mean, period levels
-        are centred on it.  Fixed sets after the first hold their first level at
+        are centered on it.  Fixed sets after the first hold their first level at
         0 (period levels at ``time_effect_mu``); pair, origin and destination
         levels take a flat prior, period levels ``N(time_effect_mu,
-        time_effect_sigma²)``.  ``log mean(y)`` reads the live cells of
+        time_effect_sigma²)``.  The level reads the live cells of
         ``cell_mask`` (flat bool) only.
         """
         if not self._level_kinds:
@@ -297,8 +299,11 @@ class _FlowCount(CountPanelFEMixin):
         from ...samplers.negbin_reduced._flow_exact import FlowLevels, LevelSet
 
         p = self.priors
-        y = self._y_int_vec if cell_mask is None else self._y_int_vec[cell_mask]
-        level = float(np.log(max(float(np.mean(y)), 1e-3)))
+        y, offset = self._y_int_vec, getattr(self, "_offset", None)
+        if cell_mask is not None:
+            y = y[cell_mask]
+            offset = None if offset is None else offset[cell_mask]
+        level = log_rate(y, offset)
         n_random = sum(how == "random" for _, how in self._level_kinds)
         lead_random = self._level_kinds[0][1] == "random"
         sets = []
@@ -367,7 +372,7 @@ class _FlowCount(CountPanelFEMixin):
         for i, st in enumerate(lv.sets):
             name = self._level_name(st.kind)
             if st.random:
-                # Non-centred, as the pair effects: c = μ + σ·z.
+                # Non-centered, as the pair effects: c = μ + σ·z.
                 sd = pm.HalfStudentT(f"{name}_sd", nu=3.0, sigma=st.scale)
                 raw = pm.Normal(f"{name}_raw", 0.0, 1.0, dims=st.kind)
                 level = pm.Deterministic(name, st.mu + sd * raw, dims=st.kind)
@@ -459,8 +464,8 @@ class _FlowCount(CountPanelFEMixin):
         X_t = pt.as_tensor_variable(self._X.astype(np.float64))
         with pm.Model(coords=self._model_coords()) as model:
             rho = self._pymc_rho()
-            beta = pm.Normal(
-                "beta", mu=pv["beta_mu"], sigma=pv["beta_sigma"], dims="coefficient"
+            beta = beta_prior_rv(
+                "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
             )
             inner, outer = self._pymc_fe_terms()
             Xb = pt.dot(X_t, beta) + inner
@@ -595,6 +600,7 @@ class _FlowCount(CountPanelFEMixin):
             NoFilter(),
             beta_mu=pv["beta_mu"],
             beta_sigma=pv["beta_sigma"],
+            beta_cov=pv["beta_cov"],
             alpha_sigma=pv["alpha_sigma"],
             alpha_nu=pv["alpha_nu"],
             alpha_fixed=pv["alpha_fixed"],
@@ -728,6 +734,7 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
                     self._count_filter(),
                     beta_mu=pv["beta_mu"],
                     beta_sigma=pv["beta_sigma"],
+                    beta_cov=pv["beta_cov"],
                     alpha_sigma=pv["alpha_sigma"],
                     alpha_nu=pv["alpha_nu"],
                     alpha_fixed=pv["alpha_fixed"],

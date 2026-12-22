@@ -143,7 +143,7 @@ def _finalize_lm(
 ) -> BayesianLMTestResult:
     """Build a :class:`BayesianLMTestResult` from per-draw LM samples.
 
-    Centralises the boilerplate (mean / median / 95% CI / Bayesian p-value
+    Centralizes the boilerplate (mean / median / 95% CI / Bayesian p-value
     against ``chi2(df)``) shared by every Bayesian LM test in this module.
     ``statistic`` is the LM form of the posterior-mean score, against which
     the p-value is computed; without it, the mean of the samples is used.
@@ -541,7 +541,7 @@ def _lm_scalar(
 ) -> BayesianLMTestResult:
     """Finalize a scalar LM statistic: ``LM = score² / variance``.
 
-    Centralises the ``1e-12`` epsilon guard and the call to
+    Centralizes the ``1e-12`` epsilon guard and the call to
     :func:`_finalize_lm`.  The statistic is the LM form of ``score_bar``, the
     score at the posterior-mean parameters, or of the posterior-mean score.
     """
@@ -565,7 +565,7 @@ def _lm_vector(
 ) -> BayesianLMTestResult:
     """Finalize a vector LM statistic: ``LM = g' V⁻¹ g``.
 
-    Centralises the ``_safe_inv`` call, the ``einsum`` pattern, and the
+    Centralizes the ``_safe_inv`` call, the ``einsum`` pattern, and the
     ``1e-12`` epsilon guard.  The statistic is the LM form of ``score_bar``
     (see :func:`_lm_scalar`).
     """

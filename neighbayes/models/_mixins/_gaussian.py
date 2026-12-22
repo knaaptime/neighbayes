@@ -54,7 +54,7 @@ class GaussianLikelihoodMixin:
 
     And to provide these methods (inherited from ``SpatialModel``):
 
-    * ``_gelman_default_beta_prior(design, names)`` → ``(mu, sigma)``
+    * ``_resolved_beta_cov(design, names)`` → ``(mu, cov)``
     * ``_model_coords()`` → dict of coordinate arrays
     * ``_nu`` → fixed Student-t degrees of freedom (robust models)
     * ``_logdet_pytensor_fn``: pytensor log-determinant callable

@@ -280,13 +280,13 @@ def _auto_logdet_method(n: int, W=None) -> str:
     auto-selector estimates the fill-in ratio ``nnz(W²) / nnz(W)`` (in
     ``O(nnz)`` via :func:`~._fillin.estimate_fillin_ratio`).  If this exceeds
     ``NEIGHBAYES_LOGDET_MAX_FILLIN_RATIO`` (default 20), the exact
-    factorization path is skipped in favour of ``stoch_cheb`` and a
+    factorization path is skipped in favor of ``stoch_cheb`` and a
     warning is issued.  This catches dense or hub-dominated graphs (e.g.
     KNN-50, fully dense W) at medium ``n`` where the ``n`` cutoff alone
     would not route to stochastic.
 
     The ``cheb_cutoff`` default of 60,000 is where the benchmark ends, not where
-    the exact path stops paying.  It was raised from 20,000 after vectorising the
+    the exact path stops paying.  It was raised from 20,000 after vectorizing the
     symmetrizing-diagonal recovery roughly halved Cholesky setup: at n = 60,000
     the exact path now costs ~850ms more than the stochastic one for six orders
     of magnitude less error, which is negligible against any chain that runs for

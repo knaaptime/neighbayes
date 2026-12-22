@@ -1,6 +1,6 @@
 """Count log-likelihoods as functions of the log-mean, up to terms free of it.
 
-Used by the exact-likelihood non-centred moves of the learned effect sds
+Used by the exact-likelihood non-centered moves of the learned effect sds
 (:func:`~._group_effects.exact_noncentered_sd`), which slice a scalar while
 the predictor moves; terms constant in the predictor are dropped.
 """

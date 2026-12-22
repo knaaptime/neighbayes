@@ -1,4 +1,4 @@
-"""Style system for decision-tree visualisations.
+"""Style system for decision-tree visualizations.
 
 Provides dataclasses that describe Graphviz node / edge / graph attributes,
 plus a small registry of built-in themes.  Themes are intentionally plain

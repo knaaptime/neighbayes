@@ -108,19 +108,15 @@ def run_negbin_flow_gibbs(
     if cell_mask is not None:
         # The data-derived defaults read the live cells only; explicit
         # overrides pass through.
-        from .._base._shared import gelman_default_beta_prior
-
         names = list(model._feature_names) or [f"x{j}" for j in range(k)]
-        g_mu, g_sd = gelman_default_beta_prior(
-            y[cell_mask], X[cell_mask], names, link="log"
+        pv["beta_mu"], pv["beta_cov"] = model._resolved_beta_cov(
+            X[cell_mask], names, link="log", y=y[cell_mask]
         )
-        for key, default in (("beta_mu", g_mu), ("beta_sigma", g_sd)):
-            pv[key] = np.broadcast_to(
-                np.asarray(model.priors.get(key, default), dtype=np.float64), (k,)
-            ).copy()
+        pv["beta_sigma"] = np.sqrt(np.diag(pv["beta_cov"]))
     priors = FlowReducedGibbsPriors(
         beta_mu=pv["beta_mu"],
         beta_sigma=pv["beta_sigma"],
+        beta_cov=pv["beta_cov"],
         alpha_sigma=pv["alpha_sigma"],
         alpha_nu=pv["alpha_nu"],
         alpha_fixed=pv["alpha_fixed"],

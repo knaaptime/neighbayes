@@ -207,7 +207,7 @@ if _numba_available:
                     neg[i] = neg[i] + neg[anc[i]]
                     anc[i] = anc[anc[i]]
 
-        # -- Per-component centring + exponentiate ---------------------------
+        # -- Per-component centering + exponentiate ---------------------------
         comp_sum = np.zeros(n, dtype=np.float64)
         comp_count = np.zeros(n, dtype=np.int64)
         for i in range(n):
@@ -284,7 +284,7 @@ def _recover_symmetrizing_diagonal(W: sp.csr_matrix) -> np.ndarray | None:
     accumulation is done by pointer doubling — ``O(log depth)`` vectorized
     passes rather than a Python loop over edges.
 
-    Accumulating in log space, then centring each component before
+    Accumulating in log space, then centering each component before
     exponentiating, also extends the range of graphs that can be symmetrized at
     all: the multiplicative propagation it replaces overflowed once the edge
     ratios compounded past ``~1e308`` along a path, whereas the same graph is
@@ -407,8 +407,8 @@ def _recover_symmetrizing_diagonal(W: sp.csr_matrix) -> np.ndarray | None:
 
     # ``D`` is defined only up to a scalar multiple *per connected component*
     # (every edge of W_sym rescales by the same factor within a component), so
-    # centring each component's log before exponentiating is free and keeps the
-    # representable range centred on 1.  Without it, a graph whose edge ratios
+    # centering each component's log before exponentiating is free and keeps the
+    # representable range centered on 1.  Without it, a graph whose edge ratios
     # compound in one direction — a long chain, a steep density gradient —
     # overflows to ``inf`` at one end and underflows to ``0`` at the other, and
     # both are rejected downstream as a failed symmetrization.
@@ -418,6 +418,6 @@ def _recover_symmetrizing_diagonal(W: sp.csr_matrix) -> np.ndarray | None:
     logabs -= (np.bincount(labels, weights=logabs) / np.bincount(labels))[labels]
 
     # Every node is in some component and every component is traversed from its
-    # seed, so an isolated node is its own component: centring leaves its log at
+    # seed, so an isolated node is its own component: centering leaves its log at
     # zero and it comes back as D = 1 without a special case.
     return np.where(neg % 2 == 0, 1.0, -1.0) * np.exp(logabs)

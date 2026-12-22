@@ -1,8 +1,8 @@
 """Gelman et al. (2008) default priors on each family's link scale.
 
-The default ``beta`` prior is the paper's, in its Normal form: inputs centred,
+The default ``beta`` prior is the paper's, in its Normal form: inputs centered,
 a numeric input's coefficient at scale 2.5u/(2 sd(x)), a binary input's at
-2.5u/|b - a|, and the centred intercept (the linear predictor at average
+2.5u/|b - a|, and the centered intercept (the linear predictor at average
 inputs) at scale 10u, with u = 2 sd(y) for an identity link, 1 for log and
 logit links and 1/1.6 for probit.  On the design's own coefficients the prior
 is therefore correlated: the intercept at zero inputs carries each input's
@@ -16,10 +16,7 @@ import numpy as np
 import pytest
 
 from neighbayes.models import SARNegBinFlow
-from neighbayes.models._base._shared import (
-    gelman_default_beta_cov,
-    gelman_default_beta_prior,
-)
+from neighbayes.models._base._shared import gelman_default_beta_cov
 from neighbayes.tests.helpers import flow_form
 
 sar_negbin_separable = flow_form(SARNegBinFlow, separable=True)
@@ -36,9 +33,8 @@ def _design(n=400, seed=0):
     [("log", 1.0), ("logit", 1.0), ("probit", 1 / 1.6), ("identity", None)],
 )
 def test_link_scale_defaults(link, unit):
-    """The centred intercept has scale 10u and no prior correlation with the
-    slope; the slope has scale 2.5u/(2 sd(x)); the marginals are what
-    ``gelman_default_beta_prior`` returns."""
+    """The centered intercept has scale 10u and no prior correlation with the
+    slope; the slope has scale 2.5u/(2 sd(x))."""
     X, names, x = _design()
     rng = np.random.default_rng(1)
     if link == "log":
@@ -54,14 +50,11 @@ def test_link_scale_defaults(link, unit):
     np.testing.assert_allclose(t @ cov @ t, (10.0 * u) ** 2)
     np.testing.assert_allclose(cov[1] @ t, 0.0, atol=1e-12)
     np.testing.assert_allclose(np.sqrt(cov[1, 1]), 2.5 * u / (2.0 * x.std()))
-    np.testing.assert_allclose(
-        gelman_default_beta_prior(y, X, names, link=link)[1], np.sqrt(np.diag(cov))
-    )
 
 
 def test_binary_input_scale_and_no_intercept():
     """A binary input's scale is 2.5u over the gap between its two values;
-    without an intercept nothing is centred and the covariance is diagonal."""
+    without an intercept nothing is centered and the covariance is diagonal."""
     rng = np.random.default_rng(3)
     b = 2.0 * rng.binomial(1, 0.3, 400)
     x = rng.normal(2.0, 3.0, 400)
@@ -88,7 +81,7 @@ def test_log_link_is_free_of_the_count_scale():
 def test_unknown_link_raises():
     X, names, _ = _design()
     with pytest.raises(ValueError, match="link"):
-        gelman_default_beta_prior(np.ones(400), X, names, link="cloglog")
+        gelman_default_beta_cov(np.ones(400), X, names, link="cloglog")
 
 
 # -- Tobit -------------------------------------------------------------------
@@ -116,9 +109,10 @@ def test_tobit_priors_are_gaussian_and_gap_is_flat():
     assert "sigma2" in free and "sigma" in [v.name for v in model.deterministics]
     gap = free["y_cens_gap"]
     assert gap.owner.op.__class__.__name__.startswith("HalfFlat")
-    mu, sd = m._resolved_beta_prior(m._X, list(m._model_coords()["coefficient"]))
+    mu, cov = m._resolved_beta_cov(m._X, list(m._model_coords()["coefficient"]))
     beta = model.named_vars["beta"]
-    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), sd)
+    assert beta.owner.op.__class__.__name__.startswith("MvNormal")
+    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), cov)
 
 
 @pytest.mark.slow
@@ -171,7 +165,7 @@ def test_nb_flow_nuts_and_gibbs_resolve_the_same_priors(monkeypatch):
 
     model = m._build_pymc_model()
     beta = model.named_vars["beta"]
-    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), pv["beta_sigma"])
+    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), pv["beta_cov"])
     np.testing.assert_allclose(beta.owner.inputs[-2].eval(), pv["beta_mu"])
 
     captured = {}
@@ -187,6 +181,7 @@ def test_nb_flow_nuts_and_gibbs_resolve_the_same_priors(monkeypatch):
     with pytest.raises(_Stop):
         m.fit(sampler="gibbs", draws=5, tune=5, chains=1, progressbar=False)
     np.testing.assert_array_equal(captured["beta_sigma"], pv["beta_sigma"])
+    np.testing.assert_array_equal(captured["beta_cov"], pv["beta_cov"])
     np.testing.assert_array_equal(captured["beta_mu"], pv["beta_mu"])
     assert captured["alpha_sigma"] == pv["alpha_sigma"]
     assert captured["alpha_nu"] == pv["alpha_nu"]

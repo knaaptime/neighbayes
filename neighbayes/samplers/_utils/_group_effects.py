@@ -89,7 +89,7 @@ SD_PRIOR_NU = 3.0
 def _slice_log_sd(log_density, sigma: float, scale: float, w: float, rng) -> float:
     """One slice draw of ``log σ`` on ``[log A − 10, log A + 5]``, returned as σ.
 
-    The support is centred on the prior scale ``A``: a fixed ``[−10, 5]`` caps
+    The support is centered on the prior scale ``A``: a fixed ``[−10, 5]`` caps
     σ at e⁵ ≈ 148 whatever the outcome's units, which truncates a Gaussian
     effect sd whose prior scale is ``sd(y)``.  At ``A = 1`` nothing changes.
     """
@@ -134,13 +134,13 @@ def sample_effect_sd(
 def noncentered_effect_sd(
     sigma: float, P: float, h: float, scale: float, rng, nu: float = SD_PRIOR_NU
 ) -> float:
-    r"""Non-centred draw of an effect sd: ``σ | c̃``, the interweaving half.
+    r"""Non-centered draw of an effect sd: ``σ | c̃``, the interweaving half.
 
     With the standardized effects ``c̃ = (c − μ)/σ`` held fixed, the group part
     of the working predictor is ``σ c̃``, so the Gaussian working likelihood is
     ``exp(−P σ²/2 + h σ)`` with ``P = Σ ω c̃_g²`` and ``h = Σ ω c̃_g r`` (``r`` the
     working response less the rest of the predictor and ``μ``).  Alternating
-    this with the centred ``σ | c`` (ancillarity–sufficiency interweaving, Yu &
+    this with the centered ``σ | c`` (ancillarity–sufficiency interweaving, Yu &
     Meng 2011) keeps σ mixing when each group's data say little, the usual
     large-N, small-T spatial panel.
     """
@@ -159,7 +159,7 @@ def noncentered_effect_sd(
 
 
 def exact_noncentered_sd(sigma: float, scale: float, loglik_at, rng) -> float:
-    r"""Non-centred ``σ | c̃`` on the **exact** likelihood.
+    r"""Non-centered ``σ | c̃`` on the **exact** likelihood.
 
     ``loglik_at(sd)`` is the data log-likelihood with the group effects at
     ``μ + sd·c̃`` and everything else held.  Unlike the working-likelihood
@@ -183,13 +183,13 @@ def interweave_group_sd(groups, c, resid, omega, row_group, rng, *, mean=None, A
 
     ``resid`` is the working response less the non-group predictor, on the
     rows of ``row_group`` (with weights ``omega``).  Returns ``(groups, c)``:
-    the centred draw ``σ | c``, then the non-centred ``σ | c̃`` with ``c``
+    the centered draw ``σ | c``, then the non-centered ``σ | c̃`` with ``c``
     rescaled to match.
 
     With the effects inside the filter, ``c`` is the working model's ``A⁻¹c``,
-    ``mean`` its prior mean ``μA⁻¹1`` and ``A`` the filter: the centred half
+    ``mean`` its prior mean ``μA⁻¹1`` and ``A`` the filter: the centered half
     reads the deviation ``A(c − mean)`` of the effects themselves, and the
-    non-centred half holds ``A(c − mean)/σ`` fixed, which scales ``c − mean``
+    non-centered half holds ``A(c − mean)/σ`` fixed, which scales ``c − mean``
     with σ exactly as outside.
     """
     from dataclasses import replace

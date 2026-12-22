@@ -2,7 +2,7 @@ r"""SAR probit posteriors against the toolbox's ``sarp_g``.
 
 The plan's highest-value target.  The toolbox draws the latent utilities one
 at a time by truncated-normal Gibbs and :math:`\rho` on a grid; neighbayes
-draws the utilities by colour class on JAX and :math:`\rho` by slice.  Same
+draws the utilities by color class on JAX and :math:`\rho` by slice.  Same
 posterior, code paths that share nothing.
 
 ``sarp_g`` as shipped does not sample that posterior.  On this dataset its

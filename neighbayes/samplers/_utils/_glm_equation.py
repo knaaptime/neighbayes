@@ -214,7 +214,7 @@ class MaterializedEquation:
         return self.filt.effect_operator(self.params) @ self.c
 
     def exact_sd_move(self, loglik, rng) -> None:
-        """Non-centred sd step on the exact likelihood (see
+        """Non-centered sd step on the exact likelihood (see
         :func:`~._group_effects.exact_noncentered_sd`).
 
         ``loglik(eta)`` gives the data log-likelihood at a full predictor

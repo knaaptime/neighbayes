@@ -336,7 +336,7 @@ def simulate_sar_flow(
         :math:`x_i`, :math:`x_j` are the destination and origin attribute
         vectors for that cell.
     knn_k : int, default 4
-        Number of nearest neighbors used when synthesising a default
+        Number of nearest neighbors used when synthesizing a default
         graph from a synthetic point grid (see
         :func:`~neighbayes.dgp.utils._resolve_flow_geometry`).
     distribution : {\"lognormal\", \"normal\"}, default \"lognormal\"
@@ -810,7 +810,7 @@ def _simulate_sar_flow_panel_fe(
         Accepted for API parity with other DGP functions; not used
         (pass *G* directly instead).
     knn_k : int, default 4
-        Number of nearest neighbors used when synthesising a default
+        Number of nearest neighbors used when synthesizing a default
         graph from a synthetic point grid.
     distribution : {"lognormal", "normal"}, default "lognormal"
         Observation-scale family.  ``"lognormal"`` returns
@@ -1871,9 +1871,9 @@ def _poissonize_flow(out: dict, mean_count: float, seed: int) -> dict:
     r"""Redraw a flow dataset's response as Poisson at a target mean count.
 
     The reduced-form flow models use a mean propagator, :math:`\log \mu =
-    A(\rho)^{-1} X\beta`, and for row-standardised weights :math:`A^{-1}`
+    A(\rho)^{-1} X\beta`, and for row-standardized weights :math:`A^{-1}`
     preserves constants — so shifting ``eta`` by a constant is an *exact*
-    reparameterisation of the intercept, not an approximation.  That is what
+    reparameterization of the intercept, not an approximation.  That is what
     lets the target mean be set without disturbing the spatial parameters.
     """
     eta = out["eta_vec"]

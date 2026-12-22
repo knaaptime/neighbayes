@@ -26,6 +26,7 @@ from ..._backends.sampler_helpers import (
     jax_available,
     prepare_compile_kwargs,
     prepare_idata_kwargs,
+    prepare_mp_context,
     select_backend,
 )
 from ..._lazy_deps import pm, xr
@@ -217,6 +218,7 @@ class FlowSharedMethods:
             )
         idata_kwargs = prepare_idata_kwargs(idata_kwargs, model, nuts_sampler)
         sample_kwargs = prepare_compile_kwargs(sample_kwargs, nuts_sampler)
+        sample_kwargs = prepare_mp_context(sample_kwargs, nuts_sampler)
         with model:
             self._idata = pm.sample(
                 draws=draws,
@@ -312,15 +314,12 @@ class FlowSharedMethods:
             )
         k = self._X.shape[1]
         names = list(self._feature_names) or [f"x{j}" for j in range(k)]
-        mu, sd = self._gelman_default_beta_prior(self._X, names)
+        mu, cov = self._resolved_beta_cov(self._X, names)
         p = self.priors
         return {
-            "beta_mu": np.broadcast_to(
-                np.asarray(p.get("beta_mu", mu), dtype=np.float64), (k,)
-            ).copy(),
-            "beta_sigma": np.broadcast_to(
-                np.asarray(p.get("beta_sigma", sd), dtype=np.float64), (k,)
-            ).copy(),
+            "beta_mu": mu,
+            "beta_sigma": np.sqrt(np.diag(cov)),
+            "beta_cov": cov,
             "sigma2_alpha": float(p.get("sigma2_alpha", 2.0)),
             "sigma2_beta": float(p.get("sigma2_beta", np.var(self._y))),
         }
@@ -328,20 +327,24 @@ class FlowSharedMethods:
     def _flow_count_priors(self) -> dict:
         """Resolved priors for the count flow models, shared by NUTS and Gibbs.
 
-        ``beta`` gets the Gelman et al. (2008) default on the log scale: the
-        intercept is centred on ``log(mean(y))`` with scale 2.5 and each slope
-        has scale ``2.5 / sd(x_j)``.  The NB2 dispersion ``alpha`` gets a
-        half-t(``alpha_nu``, ``alpha_sigma``), default half-t(3, 2.5), unless
-        ``alpha_fixed`` holds it (see :mod:`neighbayes.models._base._nb`).
+        ``beta`` gets the Gelman et al. (2008) default on the log scale
+        (:func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): the
+        intercept at average inputs has scale 10 about 0 and each slope scale
+        ``2.5 / (2 sd(x_j))``, carried as a full covariance on the design's
+        own coefficients (``beta_cov``; ``beta_sigma`` holds its marginal
+        sds).  The NB2 dispersion ``alpha`` gets a half-t(``alpha_nu``,
+        ``alpha_sigma``), default half-t(3, 2.5), unless ``alpha_fixed``
+        holds it (see :mod:`neighbayes.models._base._nb`).
         """
         from .._base._nb import nb_alpha_fixed
 
         k = self._X.shape[1]
         names = list(self._feature_names) or [f"x{j}" for j in range(k)]
-        mu, sd = self._resolved_beta_prior(self._X, names, link="log")
+        mu, cov = self._resolved_beta_cov(self._X, names, link="log")
         return {
             "beta_mu": mu,
-            "beta_sigma": sd,
+            "beta_sigma": np.sqrt(np.diag(cov)),
+            "beta_cov": cov,
             "alpha_sigma": float(self.priors.get("alpha_sigma", 2.5)),
             "alpha_nu": float(self.priors.get("alpha_nu", 3.0)),
             "alpha_fixed": nb_alpha_fixed(self.priors),

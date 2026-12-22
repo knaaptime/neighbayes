@@ -46,6 +46,7 @@ from ...samplers._registry import register
 from ...samplers._utils._sparsax_utils import CachedSparseSolver
 from .._base._nb import nb_alpha_fixed, nb_alpha_rv
 from .._base._panel import _EFFECTS_NAMES
+from .._base._shared import beta_prior_rv
 from .._mixins._count_panel import CountPanelFEMixin
 
 
@@ -112,11 +113,12 @@ class _CountPanel(CountPanelFEMixin):
         when they fit in about 500 MB — and otherwise their posterior mean and
         sd in ``idata["unit_effect_summary"]``.
         """
-        beta_mu, beta_sigma = self._resolved_beta_prior(link="log")
+        beta_mu, beta_cov = self._resolved_beta_cov(link="log")
         return self._run_count_panel_gibbs(
             self._filter(),
             beta_mu=beta_mu,
-            beta_sigma=beta_sigma,
+            beta_sigma=np.sqrt(np.diag(beta_cov)),
+            beta_cov=beta_cov,
             alpha_sigma=float(self.priors.get("alpha_sigma", 2.5)),
             alpha_nu=float(self.priors.get("alpha_nu", 3.0)),
             alpha_fixed=nb_alpha_fixed(self.priors),
@@ -134,10 +136,10 @@ class _CountPanel(CountPanelFEMixin):
 
     def _build_pymc_model_panel(self) -> pm.Model:
         """Reduced-form PyMC model; no ``log|I − ρW|`` term (``y`` is not transformed)."""
-        beta_mu, beta_sigma = self._resolved_beta_prior(link="log")
+        beta_mu, beta_cov = self._resolved_beta_cov(link="log")
         X_t = pt.as_tensor_variable(self._X.astype(np.float64))
         with pm.Model(coords=self._model_coords()) as model:
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             inner, outer = self._pymc_fe_terms()
             eta = pt.dot(X_t, beta) + inner
             if self._count_spatial:

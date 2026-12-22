@@ -29,6 +29,7 @@ from ..._backends.sampler_helpers import select_backend
 from ..._lazy_deps import pm, xr
 from ..._ops import kron_solve_matrix
 from .._base._nb import nb_alpha_rv
+from .._base._shared import beta_prior_rv
 from .._mixins._designs import FlowCountDesigns
 from .._mixins._hurdle import HurdleMixin
 from ..priors import FlowPanelHurdlePriors
@@ -72,7 +73,7 @@ class SARHurdleNegBinFlow(FlowCountDesigns, HurdleMixin, _FlowCount, FlowModel):
         ``n × n`` zero-part weights.  Default: ``W``.
     priors : dict, optional
         See :class:`~neighbayes.models.priors.FlowPanelHurdlePriors`; the count
-        priors are centred on the positive flows.
+        priors are centered on the positive flows.
     """
 
     _priors_cls = FlowPanelHurdlePriors
@@ -96,16 +97,16 @@ class SARHurdleNegBinFlow(FlowCountDesigns, HurdleMixin, _FlowCount, FlowModel):
     def _hurdle_flow_priors(self):
         from types import SimpleNamespace
 
-        beta_mu, beta_sigma = self._hurdle_beta_prior(self._X, self._feature_names)
-        gamma_mu, gamma_sigma = self._hurdle_gamma_prior(
-            self._Z, self._sel_feature_names
-        )
+        beta_mu, beta_cov = self._hurdle_beta_cov(self._X, self._feature_names)
+        gamma_mu, gamma_cov = self._hurdle_gamma_cov(self._Z, self._sel_feature_names)
         a_sigma, a_nu, a_fixed = self._hurdle_alpha()
         return SimpleNamespace(
             beta_mu=beta_mu,
-            beta_sigma=beta_sigma,
+            beta_sigma=np.sqrt(np.diag(beta_cov)),
+            beta_cov=beta_cov,
             gamma_mu=gamma_mu,
-            gamma_sigma=gamma_sigma,
+            gamma_sigma=np.sqrt(np.diag(gamma_cov)),
+            gamma_cov=gamma_cov,
             alpha_sigma=a_sigma,
             alpha_nu=a_nu,
             alpha_fixed=a_fixed,
@@ -278,14 +279,9 @@ class SARHurdleNegBinFlow(FlowCountDesigns, HurdleMixin, _FlowCount, FlowModel):
             lam_d = pm.Uniform("rho_d_zero", *pr.lam_bounds)
             lam_o = pm.Uniform("rho_o_zero", *pr.lam_bounds)
             pm.Deterministic("rho_w_zero", -lam_d * lam_o)
-            beta = pm.Normal(
-                "beta", mu=pr.beta_mu, sigma=pr.beta_sigma, dims="coefficient"
-            )
-            gamma = pm.Normal(
-                "beta_zero",
-                mu=pr.gamma_mu,
-                sigma=pr.gamma_sigma,
-                dims="coefficient_zero",
+            beta = beta_prior_rv("beta", pr.beta_mu, pr.beta_cov, dims="coefficient")
+            gamma = beta_prior_rv(
+                "beta_zero", pr.gamma_mu, pr.gamma_cov, dims="coefficient_zero"
             )
             inner_c, outer_c = self._pymc_fe_terms()
             inner_b, outer_b = self._pymc_fe_terms(True, self._sel_fe_priors())

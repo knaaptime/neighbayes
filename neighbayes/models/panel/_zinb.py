@@ -84,23 +84,17 @@ class _ZINBPanel(CountPanelFEMixin):
     # Priors
     # ------------------------------------------------------------------
 
-    def _gamma_prior(self) -> tuple[np.ndarray, np.ndarray]:
-        from .._base._shared import gelman_default_beta_prior
-
-        p = self._Z.shape[1]
-        g_mu, g_sd = gelman_default_beta_prior(
-            np.full(self._Z.shape[0], 0.5),
+    def _gamma_cov(self) -> tuple[np.ndarray, np.ndarray]:
+        """Zero part's ``(mu, cov)``: logit scale, centered at even odds because
+        the structural zeros are not observed."""
+        return self._resolved_beta_cov(
             self._Z,
-            list(self._sel_feature_names),
+            self._sel_feature_names,
             link="logit",
+            y=np.full(self._Z.shape[0], 0.5),
+            mu_key="beta_mu_zero",
+            sigma_key="beta_sigma_zero",
         )
-        mu = np.broadcast_to(
-            np.asarray(self.priors.get("beta_mu_zero", g_mu), dtype=float), (p,)
-        )
-        sd = np.broadcast_to(
-            np.asarray(self.priors.get("beta_sigma_zero", g_sd), dtype=float), (p,)
-        )
-        return mu.copy(), sd.copy()
 
     # ------------------------------------------------------------------
     # Sampling
@@ -119,6 +113,7 @@ class _ZINBPanel(CountPanelFEMixin):
         log_likelihood: bool = False,
     ) -> xr.DataTree:
         """Sample via the generic ZINB Gibbs kernel (registry ``("zinb", "panel")``)."""
+        from ...samplers._utils._beta_prior import append_independent
         from ...samplers._utils._seeds import spawn_chain_seeds
         from ...samplers.gaussian._chain_runner import run_chains
         from ...samplers.zinb._generic import ZINBPriors, run_chain, sel_name
@@ -126,16 +121,17 @@ class _ZINBPanel(CountPanelFEMixin):
         filt_cnt, filt_sel = self._filters()
         fe = self._count_fe_spec()
         fp = self._count_fe_priors()
-        beta_mu, beta_sigma = self._resolved_beta_prior(link="log")
-        gamma_mu, gamma_sigma = self._gamma_prior()
+        beta_mu, beta_cov = self._resolved_beta_cov(link="log")
+        gamma_mu, gamma_cov = self._gamma_cov()
         n_tau = fe.n_tau
+        tau_sd = np.full(n_tau, fp["time_effect_sigma"])
         priors = ZINBPriors(
             gamma_mu=gamma_mu,
-            gamma_sigma=gamma_sigma,
+            gamma_sigma=np.sqrt(np.diag(gamma_cov)),
+            gamma_cov=gamma_cov,
             theta_mu=np.concatenate([beta_mu, np.full(n_tau, fp["time_effect_mu"])]),
-            theta_sigma=np.concatenate(
-                [beta_sigma, np.full(n_tau, fp["time_effect_sigma"])]
-            ),
+            theta_sigma=np.concatenate([np.sqrt(np.diag(beta_cov)), tau_sd]),
+            theta_cov=append_independent(beta_cov, tau_sd),
             alpha_sigma=float(self.priors.get("alpha_sigma", 2.5)),
             alpha_nu=float(self.priors.get("alpha_nu", 3.0)),
             alpha_fixed=nb_alpha_fixed(self.priors),
@@ -193,14 +189,16 @@ class _ZINBPanel(CountPanelFEMixin):
 
     def _build_pymc_model_panel(self) -> pm.Model:
         """The same reduced-form ZINB and priors as the Gibbs path, in PyMC."""
-        beta_mu, beta_sigma = self._resolved_beta_prior(link="log")
-        gamma_mu, gamma_sigma = self._gamma_prior()
+        from .._base._shared import beta_prior_rv
+
+        beta_mu, beta_cov = self._resolved_beta_cov(link="log")
+        gamma_mu, gamma_cov = self._gamma_cov()
         X_t = pt.as_tensor_variable(self._X.astype(np.float64))
         Z_t = pt.as_tensor_variable(self._Z.astype(np.float64))
         with pm.Model(coords=self._model_coords()) as model:
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
-            gamma = pm.Normal(
-                "beta_zero", mu=gamma_mu, sigma=gamma_sigma, dims="coefficient_zero"
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
+            gamma = beta_prior_rv(
+                "beta_zero", gamma_mu, gamma_cov, dims="coefficient_zero"
             )
             inner, outer = self._pymc_fe_terms()
             eta_cnt = pt.dot(X_t, beta) + inner

@@ -26,7 +26,7 @@ coefficient block ``θ = (β, τ)``.
    :mod:`~neighbayes.samplers._utils._group_effects`, whose prior precision
    ``AᵀA/σ²`` moves with ρ.
 3. ``(θ, c̃) | ρ`` jointly: ``θ`` from the Schur Gram, then ``c̃ | θ``; then
-   the effects' sd — centred ``σ | c`` then non-centred ``σ | c/σ``
+   the effects' sd — centered ``σ | c`` then non-centered ``σ | c/σ``
    (interweaving, so σ mixes at small T), the latter again on the exact NB
    likelihood.
 4. ``α`` by slice sampling on ``log α``, unless ``alpha_fixed`` holds it.
@@ -52,8 +52,10 @@ from .._utils._group_effects import GroupEffects
 class CountPanelPriors:
     """Coefficient and dispersion priors.
 
-    ``theta_mu``/``theta_sigma`` cover ``θ = (β, τ)`` in that order.
-    ``alpha_fixed`` holds the dispersion at a value instead of sampling it.
+    ``theta_mu``/``theta_sigma`` cover ``θ = (β, τ)`` in that order;
+    ``theta_cov``, when given, is the full prior covariance and overrides
+    ``theta_sigma``.  ``alpha_fixed`` holds the dispersion at a value instead
+    of sampling it.
     """
 
     theta_mu: np.ndarray
@@ -61,6 +63,7 @@ class CountPanelPriors:
     alpha_sigma: float = 2.5
     alpha_nu: float = 3.0
     alpha_fixed: Optional[float] = None
+    theta_cov: Optional[np.ndarray] = None
 
 
 @dataclass
@@ -161,6 +164,7 @@ def run_chain(
         ``log_lik`` and ``pg_information_ratio`` at the end of warmup
         (:func:`~neighbayes.samplers.negbin_reduced._core.pg_information_ratio`).
     """
+    from .._utils._beta_prior import beta_prior_precision
     from .._utils._glm_equation import MaterializedEquation, init_from_counts
     from ..negbin._core import GibbsState as _AlphaState
     from ..negbin._core import _nb_loglik_pointwise, _sample_alpha
@@ -176,9 +180,11 @@ def run_chain(
     k = X.shape[1]
     n_tau = fe.n_tau
     mu0 = np.asarray(priors.theta_mu, dtype=np.float64)
-    prec0 = 1.0 / np.asarray(priors.theta_sigma, dtype=np.float64) ** 2
-    if mu0.size != k + n_tau or prec0.size != k + n_tau:
+    if mu0.size != k + n_tau:
         raise ValueError("theta priors must cover the design columns and periods")
+    prec0 = beta_prior_precision(
+        mu0, priors.theta_sigma, getattr(priors, "theta_cov", None), k + n_tau
+    )[1]
     alpha_priors = ReducedGibbsPriors(
         alpha_sigma=priors.alpha_sigma,
         alpha_nu=priors.alpha_nu,
@@ -221,7 +227,7 @@ def run_chain(
 
         # --- 2–3. each ρ, then (θ, c̃) and the effects' sd ---
         eq.update(None, z, omega, rng, tuning)
-        # Non-centred again on the exact NB likelihood (no PG layer).
+        # Non-centered again on the exact NB likelihood (no PG layer).
         eq.exact_sd_move(lambda e: nb_eta_loglik(y, e + off, alpha), rng)
 
         # --- 4. dispersion (held when alpha_fixed) ---

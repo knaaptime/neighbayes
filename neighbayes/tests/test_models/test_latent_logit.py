@@ -117,16 +117,16 @@ def test_refusals(sar_fit):
         sar_fit.fit(sampler="nuts", draws=5, tune=5, chains=1, progressbar=False)
 
 
-def test_colour_classes_are_conditionally_independent():
-    """No two utilities of one colour share a nonzero of Q = A'PA."""
-    from neighbayes.samplers.binary_latent._jax import colour_classes
+def test_color_classes_are_conditionally_independent():
+    """No two utilities of one color share a nonzero of Q = A'PA."""
+    from neighbayes.samplers.binary_latent._jax import color_classes
 
     W = dgp.simulate_sar_logit(n_side=9, seed=0)["W_sparse"]
-    colour = colour_classes(W)
+    color = color_classes(W)
     B = (sp.identity(W.shape[0]) + (W != 0)).astype(bool)
     Q = (B.T @ B).tocoo()
     off = Q.row != Q.col
-    assert np.all(colour[Q.row[off]] != colour[Q.col[off]])
+    assert np.all(color[Q.row[off]] != color[Q.col[off]])
 
 
 @pytest.mark.requires_jax

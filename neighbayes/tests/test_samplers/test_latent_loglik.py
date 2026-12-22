@@ -95,7 +95,7 @@ def test_matches_the_integral(fam, kind, par, alpha):
         (M.SARNegBin, dgp.simulate_sar_negbin, {"latent": True}, 0.05),
         (M.SEMLogit, dgp.simulate_sem_logit, {}, 0.05),
         # The normal's light tails make p(y_i | utilities of the rest) small
-        # wherever the neighbours point to the other side, so the probit's
+        # wherever the neighbors point to the other side, so the probit's
         # weights are heavier than the logit's: 4.7% of k above 0.7 at 4,000
         # draws on this lattice, against none for the latent SAR logit.
         (M.SARProbit, dgp.simulate_sar_probit, {}, 0.15),

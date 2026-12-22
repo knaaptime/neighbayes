@@ -84,7 +84,7 @@ def slice_sample_1d(
     Parameters
     ----------
     log_density : callable
-        Log-density function (up to a normalising constant). Must accept
+        Log-density function (up to a normalizing constant). Must accept
         a single float and return a float. May be called multiple times.
     x0 : float
         Current state (starting point).
@@ -135,7 +135,7 @@ def slice_sample_1d(
     log_u = log_y0 + np.log(rng.uniform())
 
     # --- Stepping out ---
-    # Initialise interval [L, R] around x0
+    # Initialize interval [L, R] around x0
     u_rand = rng.uniform()
     L = x0 - u_rand * w
     R = L + w
@@ -221,7 +221,7 @@ def slice_sample_1d_adaptive(
     Parameters
     ----------
     log_density : callable
-        Log-density function (up to a normalising constant).
+        Log-density function (up to a normalizing constant).
     x0 : float
         Current state (starting point).
     lower, upper : float

@@ -93,7 +93,7 @@ def _select_sparse_backend() -> str:
     (:func:`neighbayes._lu_route.route`, see :func:`_new_working_factor`).
     The crossover is a property of the graph, not of its size: with the
     symbolic analysis reused, KLU is 6× faster than UMFPACK on a KNN graph
-    with 4 neighbours at ``n = 6,400`` and UMFPACK 2.6× faster with 32.
+    with 4 neighbors at ``n = 6,400`` and UMFPACK 2.6× faster with 32.
     Naming a backend explicitly disables the routing.
     """
     requested = os.environ.get("NEIGHBAYES_SPARSE_BACKEND", "auto").strip().lower()

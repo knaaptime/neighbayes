@@ -73,9 +73,8 @@ class SARHurdleNegBin(
         Zero-part weights. Default: ``W``.
     priors : dict, optional
         ``beta_mu``/``beta_sigma`` (default Gelman et al. 2008 on the log
-        scale, the intercept at ``log mean(y | y > 0)``), ``beta_mu_zero``/
-        ``beta_sigma_zero`` (logit scale, the intercept at
-        ``logit(mean(y > 0))``), ``rho_lower``/``rho_upper``,
+        scale), ``beta_mu_zero``/``beta_sigma_zero`` (the same on the logit
+        scale), ``rho_lower``/``rho_upper``,
         ``rho_lower_zero``/``rho_upper_zero``,
         ``alpha_sigma``/``alpha_nu`` and ``alpha_fixed``.  See
         :class:`~neighbayes.models.priors.SARHurdlePriors`.

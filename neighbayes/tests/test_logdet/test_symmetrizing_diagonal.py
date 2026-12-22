@@ -224,7 +224,7 @@ class TestSignAndScale:
         ``D[i] ∝ r^i``, so at n = 1200 with r = 3 the raw diagonal spans
         ``3^1200 ≈ 1e572`` — far outside float64.  The old multiplicative
         propagation seeded ``D[0] = 1`` and marched upward, overflowing to
-        ``inf``.  Log-space accumulation plus per-component centring keeps the
+        ``inf``.  Log-space accumulation plus per-component centering keeps the
         whole chain representable, because ``D`` is free up to a scalar.
         """
         r = 3.0

@@ -41,7 +41,7 @@ from ...samplers.multilevel import (
     MultilevelStructure,
     run_multilevel_chain,
 )
-from .._base._shared import _parse_W, gelman_default_beta_prior
+from .._base._shared import _parse_W, beta_prior_rv, gelman_default_beta_cov
 from ..base import SpatialModel
 from ..priors import MultilevelPriors
 
@@ -276,7 +276,7 @@ class Multilevel(SpatialModel):
 
     The Gibbs sampler (the default) draws all coefficients and effects in one
     sparse Gaussian block and integrates them out of every ρ and upper-level
-    σ (``fit(parametrization="collapsed")``).  ``"centred"``, ``"noncentred"``
+    σ (``fit(parametrization="collapsed")``).  ``"centered"``, ``"noncentered"``
     and ``"interweave"`` update the upper levels' ρ and σ given the effects,
     given the standardized innovations, or both in turn — the schemes that
     carry over to non-Gaussian likelihoods.  ``fit(store_theta=False)`` skips
@@ -573,20 +573,32 @@ class Multilevel(SpatialModel):
                 out[ell] = WarmupProbes(r.W, rho_min=b.rho_min, rho_max=b.rho_max)
         return out
 
-    def _beta_prior(self, ell: int) -> tuple[np.ndarray, np.ndarray]:
+    def _beta_cov(self, ell: int) -> tuple[np.ndarray, np.ndarray]:
+        """``(mu, cov)`` of level ``ell``'s coefficients: Gelman et al.'s (2008)
+        full prior, the outcome's scale and the level's covariates; an
+        override of ``level_beta_sigma`` (``beta_sigma`` at the units) makes it
+        diagonal and one of ``level_beta_mu`` (``beta_mu``) replaces the mean."""
         r = self._levels[ell]
         if ell == 0:
-            return self._resolved_beta_prior(r.X, r.names)
+            return self._resolved_beta_cov(r.X, r.names)
         k = r.X.shape[1]
         if k == 0:
-            return np.empty(0), np.empty(0)
-        mu, sd = gelman_default_beta_prior(self._y, r.X, r.names)
-        for attr, arr in (("level_beta_mu", mu), ("level_beta_sigma", sd)):
+            return np.empty(0), np.empty((0, 0))
+        mu, cov = gelman_default_beta_cov(self._y, r.X, r.names)
+
+        def override(attr):
             over = getattr(self.priors_obj, attr) or {}
             val = over.get(ell, over.get(r.name))
-            if val is not None:
-                arr[:] = np.broadcast_to(np.asarray(val, dtype=np.float64), (k,))
-        return mu, sd
+            if val is None:
+                return None
+            return np.broadcast_to(np.asarray(val, dtype=np.float64), (k,)).copy()
+
+        mu_over, sd_over = override("level_beta_mu"), override("level_beta_sigma")
+        if mu_over is not None:
+            mu = mu_over
+        if sd_over is not None:
+            cov = np.diag(sd_over**2)
+        return mu, cov
 
     def _within_group_variance(self) -> float:
         """Pooled variance of ``y`` within level-1 groups: the units' share of Var(y).
@@ -631,7 +643,7 @@ class Multilevel(SpatialModel):
         starts = starts or {}
         specs = []
         for ell, r in enumerate(self._levels):
-            mu, sd = self._beta_prior(ell)
+            mu, cov = self._beta_cov(ell)
             lo, hi, logdet, method = -1.0, 1.0, None, None
             if r.process != "none":
                 b = self._level_bounds(ell)
@@ -644,7 +656,8 @@ class Multilevel(SpatialModel):
                     process=r.process,
                     parent=r.parent,
                     beta_mu=mu,
-                    beta_sigma=sd,
+                    beta_sigma=np.sqrt(np.diag(cov)),
+                    beta_cov=cov,
                     rho_lower=lo,
                     rho_upper=hi,
                     logdet=logdet,
@@ -854,7 +867,7 @@ class Multilevel(SpatialModel):
     # ------------------------------------------------------------------
 
     def _build_pymc_model(self) -> pm.Model:
-        """Non-centred PyMC model with the same priors as the Gibbs sampler."""
+        """Non-centered PyMC model with the same priors as the Gibbs sampler."""
         from pytensor import sparse as pts
 
         from ..._ops import SparseSARSolveOp
@@ -868,9 +881,9 @@ class Multilevel(SpatialModel):
                 J = len(r.ids)
                 mean = pt.zeros(J)
                 if r.X.shape[1]:
-                    mu, sd = self._beta_prior(ell)
-                    beta = pm.Normal(
-                        f"beta_{ell}", mu=mu, sigma=sd, dims=f"coefficient_{ell}"
+                    mu, cov = self._beta_cov(ell)
+                    beta = beta_prior_rv(
+                        f"beta_{ell}", mu, cov, dims=f"coefficient_{ell}"
                     )
                     mean = mean + pt.dot(r.X, beta)
                 if ell < L:
@@ -894,10 +907,10 @@ class Multilevel(SpatialModel):
                 theta[ell] = pm.Deterministic(f"theta_{ell}", th, dims=f"group_{ell}")
 
             r0 = self._levels[0]
-            mu0, sd0 = self._beta_prior(0)
+            mu0, cov0 = self._beta_cov(0)
             mean0 = theta[1][r0.parent]
             if r0.X.shape[1]:
-                beta0 = pm.Normal("beta_0", mu=mu0, sigma=sd0, dims="coefficient_0")
+                beta0 = beta_prior_rv("beta_0", mu0, cov0, dims="coefficient_0")
                 mean0 = mean0 + pt.dot(r0.X, beta0)
             sigma2_0 = pm.InverseGamma(
                 "sigma2_0", alpha=vp["sigma2_alpha"], beta=vp["sigma2_beta"]

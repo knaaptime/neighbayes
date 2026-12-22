@@ -107,7 +107,7 @@ class TestKrylovBasis:
             np.asarray(V_stack[0]), np.asarray(U_exact), atol=1e-10
         )
 
-    def test_horner_eval_at_centre(self, problem):
+    def test_horner_eval_at_center(self, problem):
         """Horner eval at Δρ=0 should return V_0."""
         y, X, W = problem
         n, k = X.shape

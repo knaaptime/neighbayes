@@ -37,23 +37,23 @@ sar.impacts()
 
 `neighbayes` provides roughly fifty model classes behind one formula interface, each
 with a matching simulator in `neighbayes.dgp`. Every fit comes with Bayesian LM
-diagnostics (with a decision tree for specification search) and posterior decompositions
+diagnostics, with a decision tree for specification search, and posterior decompositions
 of direct, indirect, and total effects. Every model (almost) has a custom Gibbs sampler
 for [better mixing](https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135) (with both numpy and jax implementations), but can fall back to PyMC if requested.
 
 ## Installation
 
 ```bash
-conda install -c conda-forge neighbayes   # or: pip install neighbayes
+pip install neighbayes
 ```
 
-Requires Python 3.12+. The [installation guide](https://pysal.org/neighbayes/installation.html)
+Requires Python 3.12+. The [installation guide](https://knaaptime.com/neighbayes/stable/installation.html)
 covers development installs and the optional JAX backend.
 
 ## Documentation
 
 Model-by-model user guides, the diagnostics battery, effects interpretation, and the
-API reference are at [pysal.org/neighbayes](https://pysal.org/neighbayes).
+API reference are at [knaaptime.com/neighbayes](https://knaaptime.com/neighbayes/stable/).
 
 ## Validation
 

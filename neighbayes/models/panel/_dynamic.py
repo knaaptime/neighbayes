@@ -39,7 +39,7 @@ from ..._logdet import get_cached_logdet_fn
 from .._base._shared import (
     _pointwise_gaussian_loglik,
     _write_log_likelihood_to_idata,
-    gelman_default_beta_prior,
+    beta_prior_rv,
 )
 
 
@@ -68,11 +68,11 @@ class _DynamicPanelMixin:
     _Z_dyn: np.ndarray
     _n_time_eff: int
 
-    def _dyn_beta_prior(self, design: np.ndarray):
-        """Gelman et al. (2008) ``beta`` prior on ``design``, scaled to ``y_dyn``."""
+    def _dyn_beta_cov(self, design: np.ndarray):
+        """``(mu, cov)``: Gelman et al.'s (2008) ``beta`` prior on ``design``,
+        scaled to ``y_dyn``."""
         names = list(self._model_coords()["coefficient"])
-        mu, sd = gelman_default_beta_prior(self._y_dyn, design, names)
-        return self.priors.get("beta_mu", mu), self.priors.get("beta_sigma", sd)
+        return self._resolved_beta_cov(design, names, y=self._y_dyn)
 
     def _compute_impacts_posterior_dynamic(
         self,
@@ -192,7 +192,7 @@ class _DynamicPanelMixin:
         nbytes = n * n * 8
         if nbytes > 100 * 1024 * 1024:
             warnings.warn(
-                f"Materialising a {n}×{n} dense dynamic-panel weight matrix "
+                f"Materializing a {n}×{n} dense dynamic-panel weight matrix "
                 f"({nbytes / 1024**2:.0f} MB).  Use _batch_sparse_lag with "
                 "T_eff=self._n_time_eff instead.",
                 ResourceWarning,
@@ -402,13 +402,13 @@ class _OLSDynamic(_DynamicPanelMixin):
 
         phi_lower = self.priors.get("phi_lower", -0.95)
         phi_upper = self.priors.get("phi_upper", 0.95)
-        beta_mu, beta_sigma = self._dyn_beta_prior(self._Z_dyn)
+        beta_mu, beta_cov = self._dyn_beta_cov(self._Z_dyn)
         sigma2_alpha = self.priors.get("sigma2_alpha", 2.0)
         sigma2_beta = self.priors.get("sigma2_beta", float(np.var(self._y_dyn)))
 
         with pm.Model(coords=self._model_coords()) as model:
             phi = pm.Uniform("phi", lower=phi_lower, upper=phi_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
             mu = phi * self._y_lag + pt.dot(self._Z_dyn, beta)
@@ -465,7 +465,7 @@ class _SDMRestrictedDynamic(_DynamicPanelMixin):
         rho_upper = self.priors.get("rho_upper", 0.95)
         phi_lower = self.priors.get("phi_lower", -0.95)
         phi_upper = self.priors.get("phi_upper", 0.95)
-        beta_mu, beta_sigma = self._dyn_beta_prior(self._Z_dyn)
+        beta_mu, beta_cov = self._dyn_beta_cov(self._Z_dyn)
         sigma2_alpha = self.priors.get("sigma2_alpha", 2.0)
         sigma2_beta = self.priors.get("sigma2_beta", float(np.var(self._y_dyn)))
 
@@ -474,7 +474,7 @@ class _SDMRestrictedDynamic(_DynamicPanelMixin):
         with pm.Model(coords=self._model_coords()) as model:
             rho = pm.Uniform("rho", lower=rho_lower, upper=rho_upper)
             phi = pm.Uniform("phi", lower=phi_lower, upper=phi_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
 
@@ -559,7 +559,7 @@ class _SDMDynamic(_DynamicPanelMixin):
         phi_upper = self.priors.get("phi_upper", 0.95)
         theta_lower = self.priors.get("theta_lower", -0.95)
         theta_upper = self.priors.get("theta_upper", 0.95)
-        beta_mu, beta_sigma = self._dyn_beta_prior(self._Z_dyn)
+        beta_mu, beta_cov = self._dyn_beta_cov(self._Z_dyn)
         sigma2_alpha = self.priors.get("sigma2_alpha", 2.0)
         sigma2_beta = self.priors.get("sigma2_beta", float(np.var(self._y_dyn)))
 
@@ -569,7 +569,7 @@ class _SDMDynamic(_DynamicPanelMixin):
             rho = pm.Uniform("rho", lower=rho_lower, upper=rho_upper)
             phi = pm.Uniform("phi", lower=phi_lower, upper=phi_upper)
             theta = pm.Uniform("theta", lower=theta_lower, upper=theta_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
 
@@ -652,7 +652,7 @@ class _SARDynamic(_DynamicPanelMixin):
         rho_upper = self.priors.get("rho_upper", 0.95)
         phi_lower = self.priors.get("phi_lower", -0.95)
         phi_upper = self.priors.get("phi_upper", 0.95)
-        beta_mu, beta_sigma = self._dyn_beta_prior(self._X_dyn)
+        beta_mu, beta_cov = self._dyn_beta_cov(self._X_dyn)
         sigma2_alpha = self.priors.get("sigma2_alpha", 2.0)
         sigma2_beta = self.priors.get("sigma2_beta", float(np.var(self._y_dyn)))
 
@@ -661,7 +661,7 @@ class _SARDynamic(_DynamicPanelMixin):
         with pm.Model(coords=self._model_coords()) as model:
             rho = pm.Uniform("rho", lower=rho_lower, upper=rho_upper)
             phi = pm.Uniform("phi", lower=phi_lower, upper=phi_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
 
@@ -732,7 +732,7 @@ class _SEMDynamic(_DynamicPanelMixin):
         lam_upper = self.priors.get("lam_upper", 0.95)
         phi_lower = self.priors.get("phi_lower", -0.95)
         phi_upper = self.priors.get("phi_upper", 0.95)
-        beta_mu, beta_sigma = self._dyn_beta_prior(self._X_dyn)
+        beta_mu, beta_cov = self._dyn_beta_cov(self._X_dyn)
         sigma2_alpha = self.priors.get("sigma2_alpha", 2.0)
         sigma2_beta = self.priors.get("sigma2_beta", float(np.var(self._y_dyn)))
 
@@ -748,7 +748,7 @@ class _SEMDynamic(_DynamicPanelMixin):
         with pm.Model(coords=self._model_coords()) as model:
             lam = pm.Uniform("lam", lower=lam_lower, upper=lam_upper)
             phi = pm.Uniform("phi", lower=phi_lower, upper=phi_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
 
@@ -880,7 +880,7 @@ class _SDEMDynamic(_DynamicPanelMixin):
         lam_upper = self.priors.get("lam_upper", 0.95)
         phi_lower = self.priors.get("phi_lower", -0.95)
         phi_upper = self.priors.get("phi_upper", 0.95)
-        beta_mu, beta_sigma = self._dyn_beta_prior(Z)
+        beta_mu, beta_cov = self._dyn_beta_cov(Z)
         sigma2_alpha = self.priors.get("sigma2_alpha", 2.0)
         sigma2_beta = self.priors.get("sigma2_beta", float(np.var(self._y_dyn)))
 
@@ -894,7 +894,7 @@ class _SDEMDynamic(_DynamicPanelMixin):
         with pm.Model(coords=self._model_coords()) as model:
             lam = pm.Uniform("lam", lower=lam_lower, upper=lam_upper)
             phi = pm.Uniform("phi", lower=phi_lower, upper=phi_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
 
@@ -1024,13 +1024,13 @@ class _SLXDynamic(_DynamicPanelMixin):
 
         phi_lower = self.priors.get("phi_lower", -0.95)
         phi_upper = self.priors.get("phi_upper", 0.95)
-        beta_mu, beta_sigma = self._dyn_beta_prior(Z)
+        beta_mu, beta_cov = self._dyn_beta_cov(Z)
         sigma2_alpha = self.priors.get("sigma2_alpha", 2.0)
         sigma2_beta = self.priors.get("sigma2_beta", float(np.var(self._y_dyn)))
 
         with pm.Model(coords=self._model_coords()) as model:
             phi = pm.Uniform("phi", lower=phi_lower, upper=phi_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
 

@@ -180,8 +180,8 @@ $\rho_\ell$ and upper-level $\sigma_\ell$ is drawn from its conditional with tha
 block integrated out (`parametrization="collapsed"`, the default), at one
 refactorization per evaluation. Three other schemes update the upper levels'
 $\rho_\ell$ and $\sigma_\ell$ given the block instead:
-- `"centred"`, given the effects;
-- `"noncentred"`, given the standardized innovations $\varepsilon_\ell/\sigma_\ell$, a move that needs no Jacobian;
+- `"centered"`, given the effects;
+- `"noncentered"`, given the standardized innovations $\varepsilon_\ell/\sigma_\ell$, a move that needs no Jacobian;
 - `"interweave"`, both in turn (Yu & Meng 2011).
 
 These need only the block's conditional, so they carry over to non-Gaussian
@@ -333,7 +333,7 @@ Gaussian with sparse precision $D'PD + B'B/\sigma^2$, $B = I - \lambda W$
 JAX), then $\lambda$ by a slice on
 $\log|B| - \lVert B(c - \mu)\rVert^2 / 2\sigma^2$, then $\sigma$ under its
 half-$t$ prior. Panels run on both backends, JAX by default, which draws the
-utilities a colour class at a time as for the cross-section. A random-effects model whose
+utilities a color class at a time as for the cross-section. A random-effects model whose
 effects carry a spatial pattern the projection does not absorb misstates
 $\rho$; with both the Durbin terms and the spatial effects the specification
 covers effects that follow the covariates and effects correlated across space.
@@ -1114,7 +1114,7 @@ The reduced form has no latent σ² — spatial dependence enters only through t
 |---|---|---|
 | ω \| β, ρ, α, y | Pólya–Gamma | Direct draw (conjugate augmentation) |
 | β \| ρ, ω, y | Normal | Direct draw (conjugate, via $\tilde{X} = (I-\rho W)^{-1}X$) |
-| ρ \| ω, y | 1-D non-conjugate | Adaptive slice sampling (β marginalised) |
+| ρ \| ω, y | 1-D non-conjugate | Adaptive slice sampling (β marginalized) |
 | α \| y, η | 1-D non-conjugate | Slice sampling on log(α) |
 
 `SARNegBin(unit_effects="random")` adds η and σ² blocks via a separate Gibbs sampler in `neighbayes.samplers.negbin`.
@@ -1135,11 +1135,11 @@ no σ² parameter. The unrestricted model uses Pólya–Gamma augmentation:
 |---|---|---|
 | ω \| β, α, y | Pólya–Gamma | Direct draw (conjugate augmentation) |
 | β \| ρ, ω, y | Normal | Direct draw (conjugate, via $\tilde{X} = A^{-1}X$) |
-| ρ \| ω, y | 1-D non-conjugate | Adaptive slice sampling (β marginalised) |
+| ρ \| ω, y | 1-D non-conjugate | Adaptive slice sampling (β marginalized) |
 | α \| y, η | 1-D non-conjugate | Slice sampling on log(α) |
 
 Each ρ parameter (ρ_d, ρ_o, ρ_w) is updated by its own 1-D slice with β
-marginalised out. The aspatial `NegBinFlow` omits the ρ block entirely.
+marginalized out. The aspatial `NegBinFlow` omits the ρ block entirely.
 
 The separable model (`separable=True`, cross-section or panel without pair
 effects) slices its exact NB2 likelihood instead, with no augmentation. At

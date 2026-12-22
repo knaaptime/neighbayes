@@ -154,7 +154,7 @@ class TestPoleClamp:
         assert _clamp_off_pole(-50.0, 0.5, 1.0) == -50.0
 
     def test_boundary_coeffs_are_those_of_the_clamped_rho(self):
-        """The clamp expands a neighbouring ρ exactly, rather than flooring the
+        """The clamp expands a neighboring ρ exactly, rather than flooring the
         log and fabricating a finite value at the pole itself.  Guards against
         a future "fix" that clamps ``np.log`` at the nodes instead."""
         rho_eff = _clamp_off_pole(1.0, -1.0, 1.0)

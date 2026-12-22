@@ -211,7 +211,7 @@ def test_grid_spline_matches_exact_and_across_backends():
 
     # Interpolation error only; the spline is far looser than AAA but not wrong.
     assert np.abs(approx - exact).max() < 1e-3
-    # Scalar and vectorised factories must agree exactly.
+    # Scalar and vectorized factories must agree exactly.
     np.testing.assert_allclose(approx, np.asarray(fv(rhos)), rtol=0, atol=0)
     # Gradient is the analytic spline derivative.
     fd = (f(0.5 + 1e-6) - f(0.5 - 1e-6)) / 2e-6

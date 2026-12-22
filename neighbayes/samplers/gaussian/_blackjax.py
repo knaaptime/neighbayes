@@ -23,7 +23,7 @@ or blackjax all consume it unchanged.  :func:`run_chain_blackjax_gaussian` is
 one such driver (blackjax window adaptation + NUTS); it is not the only possible
 one.
 
-Unconstrained parametrisation
+Unconstrained parametrization
 -----------------------------
 NUTS runs on ``ℝ^d``; the model parameters are mapped there with explicit
 log-Jacobians:

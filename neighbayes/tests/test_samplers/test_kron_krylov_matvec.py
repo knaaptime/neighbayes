@@ -61,7 +61,7 @@ def test_basis_first_order_term_matches_explicit_kronecker(kron_setup, direction
 
 
 @pytest.mark.parametrize("direction", ["rho_d", "rho_o"])
-def test_basis_reproduces_exact_solve_near_centre(kron_setup, direction):
+def test_basis_reproduces_exact_solve_near_center(kron_setup, direction):
     """The truncated series must approximate A(rho)^-1 X for small drho."""
     from neighbayes.samplers.negbin_reduced._core import _eval_U_from_basis
 
@@ -188,12 +188,12 @@ class TestUnrestrictedKrylovBasis:
         )
 
         s = self._setup()
-        centre = [0.30, 0.20, 0.10]
+        center = [0.30, 0.20, 0.10]
         basis = build_unrestricted_krylov_basis(
-            *centre, s["X"], s["Wd"], s["Wo"], s["Ww"], direction, 12
+            *center, s["X"], s["Wd"], s["Wo"], s["Ww"], direction, 12
         )
         slot = {"rho_d": 0, "rho_o": 1, "rho_w": 2}[direction]
-        rho = list(centre)
+        rho = list(center)
         rho[slot] += drho
         A = _assemble_A_unrestricted(*rho, s["Wd"], s["Wo"], s["Ww"], s["N"])
         exact = _solve_A_unrestricted(A, s["X"], T=1)
@@ -207,10 +207,10 @@ class TestUnrestrictedKrylovBasis:
         )
 
         s = self._setup()
-        centre = [0.30, 0.20, 0.10]
-        for direction, want in zip(("rho_d", "rho_o", "rho_w"), centre):
+        center = [0.30, 0.20, 0.10]
+        for direction, want in zip(("rho_d", "rho_o", "rho_w"), center):
             b = build_unrestricted_krylov_basis(
-                *centre, s["X"], s["Wd"], s["Wo"], s["Ww"], direction, 4
+                *center, s["X"], s["Wd"], s["Wo"], s["Ww"], direction, 4
             )
             assert b.rho_basis == pytest.approx(want)
             assert b.safe_dmax > 0

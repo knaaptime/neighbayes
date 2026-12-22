@@ -78,7 +78,9 @@ def run_chain_hurdle_flow_structured(
     """One chain of the structured separable hurdle flow sampler.
 
     ``priors`` carries ``beta_mu``, ``beta_sigma``, ``gamma_mu``,
-    ``gamma_sigma``, ``alpha_sigma``, ``alpha_nu`` and ``alpha_fixed``.
+    ``gamma_sigma``, ``alpha_sigma``, ``alpha_nu`` and ``alpha_fixed``, and
+    may carry ``beta_cov`` and ``gamma_cov``, full prior covariances that
+    override the sigmas.
 
     Returns
     -------
@@ -126,12 +128,14 @@ def run_chain_hurdle_flow_structured(
         init_beta=g0 + rng.normal(0.0, 0.1, size=g0.size), init_rho=jitter(),
         pair_effects=sel_pair_effects, period_effects=sel_period_effects,
         rho_lower=lam_bounds[0], rho_upper=lam_bounds[1], C_init=Cb0,
+        beta_cov=getattr(priors, "gamma_cov", None),
     )  # fmt: skip
     count = StructuredEquation(
         X, W_csc, n, T, priors.beta_mu, priors.beta_sigma,
         init_beta=b0 + rng.normal(0.0, 0.1, size=b0.size), init_rho=jitter(),
         pair_effects=pair_effects, period_effects=period_effects,
         rho_lower=rho_bounds[0], rho_upper=rho_bounds[1], C_init=Cc0,
+        beta_cov=getattr(priors, "beta_cov", None),
     )  # fmt: skip
     level_col, level_val = _const_col(X)
     mover = (

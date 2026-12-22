@@ -155,7 +155,7 @@ def test_jax_log_mean_step_reaches_a_flat_zero_conditional():
     """One JAX log-mean step from exact draws of a deep zero's conditional.
 
     At alpha = 0.05 the conditional of a zero count's log-mean, its disturbance
-    and its four neighbours' near -20, is nearly flat for about 100 units below
+    and its four neighbors' near -20, is nearly flat for about 100 units below
     its mode.  The step must leave it invariant and decorrelate: a *t* at the
     mode alone gave corr(x0, x1) = 0.986, and the package fit stalled.
     """

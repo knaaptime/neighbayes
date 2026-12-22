@@ -1,6 +1,6 @@
 """Shared JAX utility helpers for Gibbs samplers.
 
-Centralises small boilerplate — JAX/equinox availability checks, BCOO
+Centralizes small boilerplate — JAX/equinox availability checks, BCOO
 construction, Pólya-Gamma draw factories, and the conjugate-normal β
 draw — that was previously copy-pasted across six sampler sub-packages.
 
@@ -41,7 +41,7 @@ def build_w_bcoo(W_sparse):
     Parameters
     ----------
     W_sparse : scipy.sparse.spmatrix
-        Row-standardised spatial weights matrix.
+        Row-standardized spatial weights matrix.
 
     Returns
     -------
@@ -552,7 +552,7 @@ def make_pg_draw():
     Returns
     -------
     callable
-        ``draw_pg(h, z, key) -> jnp.ndarray`` — vectorised PG draw.
+        ``draw_pg(h, z, key) -> jnp.ndarray`` — vectorized PG draw.
     """
     try:
         import augax

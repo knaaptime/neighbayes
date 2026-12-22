@@ -176,7 +176,7 @@ def _shear(k):
 
 
 def _diffs(p, d, levels):
-    """The paired differences a sweep must leave centred at zero."""
+    """The paired differences a sweep must leave centered at zero."""
     out = [d["rho_d"] - p["rho_d"], d["rho_o"] - p["rho_o"]]
     out += [np.log(d["alpha"] / p["alpha"]), *(d["beta"] - p["beta"])]
     for i, st in enumerate(levels.sets if levels is not None else ()):
@@ -382,7 +382,7 @@ def _jax_sweep_z(T, reps, seed, levels=None, prior_scale=1.0):
     static, base = _exact_parts(
         np.ones(N * N * T), sp.csc_matrix(W3), struct, priors, 100, lv
     )
-    base["prec0"] = base["prec0"] * prior_scale
+    base["P0"] = base["P0"] * prior_scale
     sweep = _exact_fns(*static)
     pad = 128  # the padded distinct counts, one length for every draw
     in_data = {key: None for key in base}

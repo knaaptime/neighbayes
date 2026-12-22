@@ -5,7 +5,7 @@ each Poisson observation into a location model whose error is
 :math:`-\log \operatorname{Gamma}(\nu, 1)`; approximating that error by a finite
 normal mixture is what makes the conditional model Gaussian.
 
-These tables were **fitted numerically** by minimising KL divergence against the
+These tables were **fitted numerically** by minimizing KL divergence against the
 exact density
 
 .. math::
@@ -22,8 +22,8 @@ Three regimes
 ``1 <= nu <= 30`` (integer)
     Per-:math:`\nu` tables, 10/8/6 components.  Worst KL ``2.4e-06``.
 ``30 < nu <= 2000``
-    The standardised density depends on :math:`\nu` essentially only through its
-    skew :math:`\sim 1/\sqrt{\nu}`, so a 4-component *standardised* mixture is
+    The standardized density depends on :math:`\nu` essentially only through its
+    skew :math:`\sim 1/\sqrt{\nu}`, so a 4-component *standardized* mixture is
     tabulated on a log-spaced grid and interpolated in :math:`1/\sqrt{\nu}`; the
     exact mean :math:`-\psi(\nu)` and standard deviation
     :math:`\sqrt{\psi'(\nu)}` are restored analytically, so only the shape is
@@ -1015,7 +1015,7 @@ _SMALL: dict[int, tuple[tuple[float, ...], ...]] = {
     ),
 }
 
-# --- standardised 4-component grid, fitted by continuation -----------
+# --- standardized 4-component grid, fitted by continuation -----------
 _LG_NU = np.array(
     (
         30.0,
@@ -1250,5 +1250,5 @@ def mixture_for_shape(nu: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     m = np.array([np.interp(x, _LG_XS, _LG_MS[:, j]) for j in range(k)])
     s = np.array([np.interp(x, _LG_XS, _LG_SS[:, j]) for j in range(k)])
     w = w / w.sum()
-    # Un-standardise: exact mean and sd, approximated shape.
+    # Un-standardize: exact mean and sd, approximated shape.
     return w, mean + sd * m, (sd * s) ** 2

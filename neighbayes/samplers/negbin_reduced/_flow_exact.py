@@ -77,6 +77,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.special import expit, logsumexp
 
+from .._utils._beta_prior import priors_precision
 from .._utils._slice import slice_along, slice_sample_1d
 from .._utils._spatial_normal import FACTORIZATION_ERRORS
 from ..negbin._core import GibbsState as _StructuralState
@@ -86,7 +87,6 @@ from ._flow_structured import (
     FlowDesignStructure,
     _FilterSolver,
     _low_rank,
-    _prior_arrays,
     classify_flow_design,
 )
 
@@ -305,7 +305,8 @@ class ExactFlowChain:
         self.struct = struct
         self.n, self.T, self.k = struct.n, struct.T, struct.k
         T, n = self.T, self.n
-        self.mu0, self.prec0 = _prior_arrays(priors, self.k)
+        # The prior precision: the full covariance when the priors carry one.
+        self.mu0, self.P0, _ = priors_precision(priors, self.k)
         self.core_priors = ReducedGibbsPriors(
             beta_mu=priors.beta_mu,
             beta_sigma=priors.beta_sigma,
@@ -477,7 +478,8 @@ class ExactFlowChain:
 
     def _log_prior(self, theta: np.ndarray, s: float) -> float:
         """The Normal prior of ``β = θ e^{−s}``."""
-        return -0.5 * float(np.sum(self.prec0 * (theta * np.exp(-s) - self.mu0) ** 2))
+        d = theta * np.exp(-s) - self.mu0
+        return -0.5 * float(d @ self.P0 @ d)
 
     # --- the sweep -----------------------------------------------------------
     def sweep(self, tuning: bool) -> None:
@@ -501,7 +503,7 @@ class ExactFlowChain:
             H = (cols * w) @ cols.T
             for part, prec in zip(parts, self._level_precisions()):
                 H += prec * (part @ part.T)
-            H[np.diag_indices(k)] += self.prec0 * np.exp(-2.0 * s)
+            H += self.P0 * np.exp(-2.0 * s)
             lam, V = np.linalg.eigh(H)
             self.th_dirs, self.th_widths = V, 2.0 / np.sqrt(np.maximum(lam, 1e-12))
         UD = self.th_dirs.T @ cols

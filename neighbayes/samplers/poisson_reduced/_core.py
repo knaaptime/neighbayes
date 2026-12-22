@@ -21,7 +21,7 @@ Three blocks per sweep, against the NB sampler's four:
 3. **ρ** — 1-D adaptive slice on each spatial parameter, β marginalized.
 
 There is no dispersion block: Poisson has no free variance parameter, so the
-NB sampler's ``log α`` slice — its least vectorisable step — simply disappears.
+NB sampler's ``log α`` slice — its least vectorizable step — simply disappears.
 
 Why not Pólya–Gamma
 -------------------
@@ -55,6 +55,7 @@ import scipy.sparse.linalg as spla
 from scipy.linalg import solve_triangular
 
 from ...models.priors import FlowReducedGibbsPriors
+from .._utils._beta_prior import priors_precision
 from .._utils._slice import slice_sample_1d_adaptive, update_slice_width
 from ..negbin_reduced._flow import (
     FlowReducedGibbsCache,
@@ -103,18 +104,10 @@ class FlowPoissonGibbsState:
 
 
 def _prior_arrays(priors: FlowReducedGibbsPriors, k: int):
-    """Unpack scalar-or-vector β prior hyperparameters into arrays."""
-    beta_sigma = priors.beta_sigma
-    if np.isscalar(beta_sigma):
-        V0_inv_diag = np.full(k, 1.0 / (float(beta_sigma) ** 2))
-    else:
-        V0_inv_diag = 1.0 / (np.asarray(beta_sigma, dtype=np.float64) ** 2)
-    beta_mu = priors.beta_mu
-    if np.isscalar(beta_mu):
-        mu0 = np.full(k, float(beta_mu))
-    else:
-        mu0 = np.asarray(beta_mu, dtype=np.float64)
-    return V0_inv_diag, mu0
+    """``(V0_inv, mu0)``: the β prior's k×k precision (the full covariance
+    when the priors carry one) and its mean."""
+    mu0, V0_inv, _ = priors_precision(priors, k)
+    return V0_inv, mu0
 
 
 def _solve_U(rho_d, rho_o, rho_w, X, cache, basis=None, rho_val=None):
@@ -165,13 +158,12 @@ def _sample_beta(
     where :math:`\tilde X_a = U[\text{rows}]` is the ragged augmented design.
     """
     k = U.shape[1]
-    V0_inv_diag, mu0 = _prior_arrays(priors, k)
+    V0_inv, mu0 = _prior_arrays(priors, k)
     Ua = U[design.rows]
     Uw = Ua * omega[:, None]
 
-    P = Ua.T @ Uw
-    P.flat[:: k + 1] += V0_inv_diag
-    b = Uw.T @ s + V0_inv_diag * mu0
+    P = Ua.T @ Uw + V0_inv
+    b = Uw.T @ s + V0_inv @ mu0
 
     try:
         L = np.linalg.cholesky(P)
@@ -227,7 +219,7 @@ def _rho_log_density_marginal(
             return -np.inf
 
     k = X.shape[1]
-    V0_inv_diag, mu0 = _prior_arrays(priors, k)
+    V0_inv, mu0 = _prior_arrays(priors, k)
 
     try:
         U = _solve_U(rho_d, rho_o, rho_w, X, cache, basis=basis, rho_val=rho_val)
@@ -239,8 +231,7 @@ def _rho_log_density_marginal(
     r = s - Ua @ mu0
 
     Uw = Ua * omega[:, None]
-    M = Ua.T @ Uw
-    M.flat[:: k + 1] += V0_inv_diag
+    M = Ua.T @ Uw + V0_inv
     v = Uw.T @ r
 
     try:

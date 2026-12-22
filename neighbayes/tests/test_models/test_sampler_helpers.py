@@ -129,3 +129,26 @@ def test_explicit_jax_names_the_missing_modules(monkeypatch):
     jax_ok = _sampler.jax_available()
     with pytest.raises(ImportError, match=r"missing: equinox, augax"):
         resolve_backend_for("jax", {"jax", "numpy"}, jax_ok=jax_ok)
+
+
+def test_no_fork_once_jax_is_loaded(monkeypatch):
+    """Forking a process that holds JAX's threads can deadlock the workers."""
+    import multiprocessing
+    import sys
+
+    prepare = _sampler.prepare_mp_context
+    monkeypatch.setattr(
+        multiprocessing, "get_all_start_methods", lambda: ["fork", "forkserver"]
+    )
+    monkeypatch.setitem(sys.modules, "jax", object())
+    assert prepare({}, "pymc") == {"mp_ctx": "forkserver"}
+    assert prepare(None, "pymc") == {"mp_ctx": "forkserver"}
+    assert prepare({"mp_ctx": "fork"}, "pymc") == {"mp_ctx": "fork"}
+    assert prepare({}, "numpyro") == {}
+    monkeypatch.setattr(multiprocessing, "get_all_start_methods", lambda: ["spawn"])
+    assert prepare({}, "pymc") == {}  # Windows, which never forks
+    monkeypatch.delitem(sys.modules, "jax")
+    monkeypatch.setattr(
+        multiprocessing, "get_all_start_methods", lambda: ["fork", "forkserver"]
+    )
+    assert prepare({}, "pymc") == {}

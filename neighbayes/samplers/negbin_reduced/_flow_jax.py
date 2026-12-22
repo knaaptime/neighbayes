@@ -30,6 +30,7 @@ from __future__ import annotations
 import numpy as np
 import scipy.sparse as sp
 
+from .._utils._beta_prior import priors_precision
 from ._core import _KRYLOV_DEGREE_DEFAULT, _KRYLOV_DMAX_DEFAULT
 
 
@@ -159,8 +160,8 @@ def _flow_data(y, X, ctx, priors, krylov_dmax, offset=None):
     }
     # Route on ρ = 0.2 in each direction, inside the stable region.
     lu_solve = sparsax_lu(arrays["Ai"], arrays["Aj"], ctx["N"]).solve
-    beta_sigma = np.broadcast_to(np.asarray(priors.beta_sigma, dtype=np.float64), (k,))
-    beta_mu = np.broadcast_to(np.asarray(priors.beta_mu, dtype=np.float64), (k,))
+    # The prior precision: the full covariance when the priors carry one.
+    beta_mu, V0_inv, _ = priors_precision(priors, k)
     alpha_fixed = getattr(priors, "alpha_fixed", None)
     data = {
         "y": jnp.asarray(y, dtype=jnp.float64),
@@ -169,7 +170,7 @@ def _flow_data(y, X, ctx, priors, krylov_dmax, offset=None):
         "Wd": ctx["Wd_bcoo"],
         "Wo": ctx["Wo_bcoo"],
         "Ww": ctx["Ww_bcoo"],
-        "V0_inv_diag": jnp.asarray(1.0 / beta_sigma**2),
+        "V0_inv": jnp.asarray(V0_inv),
         "mu0": jnp.asarray(beta_mu),
         "rho_lo": jnp.float64(priors.rho_lower),
         "rho_hi": jnp.float64(priors.rho_upper),
@@ -243,12 +244,12 @@ def _flow_sweep(
         return _draw_pg(h, z, key)
 
     def _draw_beta(Xtilde, omega, alpha, key, data):
-        V0_inv_diag, mu0 = data["V0_inv_diag"], data["mu0"]
+        V0_inv, mu0 = data["V0_inv"], data["mu0"]
         kappa = 0.5 * (data["y"] - alpha)
         log_alpha = jnp.log(alpha) - data["off"]
         Xt_omega = Xtilde * omega[:, None]
-        Sig_inv = Xt_omega.T @ Xtilde + jnp.diag(V0_inv_diag) + 1e-10 * jnp.eye(k)
-        rhs = Xtilde.T @ (kappa + omega * log_alpha) + V0_inv_diag * mu0
+        Sig_inv = Xt_omega.T @ Xtilde + V0_inv + 1e-10 * jnp.eye(k)
+        rhs = Xtilde.T @ (kappa + omega * log_alpha) + V0_inv @ mu0
         L = jnp.linalg.cholesky(Sig_inv)
         m = cho_solve((L, True), rhs)
         z = jax.random.normal(key, shape=(k,), dtype=jnp.float64)
@@ -291,7 +292,7 @@ def _flow_sweep(
             omega=omega,
             y_jax=data["y"],
             alpha=alpha,
-            V0_inv=data["V0_inv_diag"],
+            V0_inv=data["V0_inv"],
             mu0=data["mu0"],
             intercept_col=-1,
             rho_lower=lo,

@@ -58,7 +58,9 @@ def run_chain_zinb_flow_structured(
     its filter; the selection part takes none.
 
     ``priors`` carries ``beta_mu``, ``beta_sigma``, ``gamma_mu``,
-    ``gamma_sigma``, ``alpha_sigma``, ``alpha_nu`` and ``alpha_fixed``.
+    ``gamma_sigma``, ``alpha_sigma``, ``alpha_nu`` and ``alpha_fixed``, and
+    may carry ``beta_cov`` and ``gamma_cov``, full prior covariances that
+    override the sigmas.
 
     Returns
     -------
@@ -112,6 +114,7 @@ def run_chain_zinb_flow_structured(
         init_rho=jitter(),
         rho_lower=lam_bounds[0],
         rho_upper=lam_bounds[1],
+        beta_cov=getattr(priors, "gamma_cov", None),
     )
     cnt = StructuredEquation(
         X,
@@ -127,6 +130,7 @@ def run_chain_zinb_flow_structured(
         rho_lower=rho_bounds[0],
         rho_upper=rho_bounds[1],
         C_init=C_init,
+        beta_cov=getattr(priors, "beta_cov", None),
     )
     z = np.where(positive, 1, rng.binomial(1, 0.5, size=y.size)).astype(np.int8)
 

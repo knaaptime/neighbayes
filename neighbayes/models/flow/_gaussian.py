@@ -30,6 +30,7 @@ from ..._backends.sampler_helpers import select_backend
 from ..._lazy_deps import pm, xr
 from ..._ops import kron_solve_matrix
 from ...graph import flow_lags
+from .._base._shared import beta_prior_rv
 from .._mixins._designs import FlowDesigns
 from ._flow import FlowModel, _Aspatial
 
@@ -302,8 +303,8 @@ class OLSFlow(_GaussianFlowConditional, FlowDesigns, _Aspatial, FlowModel):
         X_t = pt.as_tensor_variable(self._X.astype(np.float64))
         y_t = pt.as_tensor_variable(self._y.astype(np.float64))
         with pm.Model(coords=self._model_coords()) as model:
-            beta = pm.Normal(
-                "beta", mu=pv["beta_mu"], sigma=pv["beta_sigma"], dims="coefficient"
+            beta = beta_prior_rv(
+                "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
             )
             sigma = self._flow_sigma(pv)
             self._fe_dof_sigma(sigma)
@@ -392,8 +393,8 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
                 slack = 1.0 - rho_d - rho_o - rho_w
                 pm.Potential("stability", pt.switch(slack > 0.0, 0.0, -1e6 * slack**2))
 
-            beta = pm.Normal(
-                "beta", mu=pv["beta_mu"], sigma=pv["beta_sigma"], dims="coefficient"
+            beta = beta_prior_rv(
+                "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
             )
             sigma = self._flow_sigma(pv)
             self._fe_dof_sigma(sigma)
@@ -430,8 +431,8 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
             rho_d = pm.Uniform("rho_d", lower=rho_lower, upper=rho_upper)
             rho_o = pm.Uniform("rho_o", lower=rho_lower, upper=rho_upper)
             rho_w = pm.Deterministic("rho_w", -rho_d * rho_o)
-            beta = pm.Normal(
-                "beta", mu=pv["beta_mu"], sigma=pv["beta_sigma"], dims="coefficient"
+            beta = beta_prior_rv(
+                "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
             )
             sigma = self._flow_sigma(pv)
             self._fe_dof_sigma(sigma)
@@ -542,8 +543,8 @@ class SEMFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
             lam_d = pm.Uniform("lam_d", lower=lam_lower, upper=lam_upper)
             lam_o = pm.Uniform("lam_o", lower=lam_lower, upper=lam_upper)
             lam_w = pm.Deterministic("lam_w", -lam_d * lam_o)
-            beta = pm.Normal(
-                "beta", mu=pv["beta_mu"], sigma=pv["beta_sigma"], dims="coefficient"
+            beta = beta_prior_rv(
+                "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
             )
             sigma = self._flow_sigma(pv)
             self._fe_dof_sigma(sigma)

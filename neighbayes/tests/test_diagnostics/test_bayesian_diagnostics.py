@@ -1262,7 +1262,7 @@ class TestSpatialDiagnosticsMethod:
         assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SEM"
 
         # Both robust fire -> route via robust p-value tie-break.  Equal
-        # robust p-values resolve in favour of SAR (lag <= error).  We
+        # robust p-values resolve in favor of SAR (lag <= error).  We
         # never escalate directly to SARAR from OLS.
         monkeypatch.setattr(model, "spatial_diagnostics", lambda: make_df(0.001, 0.001))
         assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SAR"

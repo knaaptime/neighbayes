@@ -34,6 +34,7 @@ from libpysal.graph import Graph
 from ..._backends.sampler_helpers import (
     prepare_compile_kwargs,
     prepare_idata_kwargs,
+    prepare_mp_context,
     select_backend,
 )
 from ..._lazy_deps import pm, xr
@@ -359,6 +360,7 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
                 sample_kwargs["idata_kwargs"], model, nuts_sampler
             )
         sample_kwargs = prepare_compile_kwargs(sample_kwargs, nuts_sampler)
+        sample_kwargs = prepare_mp_context(sample_kwargs, nuts_sampler)
         with model:
             self._idata = pm.sample(
                 draws=draws,

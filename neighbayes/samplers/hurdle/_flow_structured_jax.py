@@ -71,6 +71,7 @@ def make_hurdle_flow_sweep(
         pair_effects=sel_pair_effects,
         period_effects=sel_period_effects,
         prefix="b_",
+        beta_cov=getattr(priors, "gamma_cov", None),
     )
     count = make_structured_equation(
         W_csc,
@@ -81,6 +82,7 @@ def make_hurdle_flow_sweep(
         pair_effects=pair_effects,
         period_effects=period_effects,
         prefix="c_",
+        beta_cov=getattr(priors, "beta_cov", None),
     )
     alpha_fixed = getattr(priors, "alpha_fixed", None)
     level_col, level_val = _const_col(np.asarray(X, dtype=np.float64))
@@ -155,7 +157,8 @@ def _hurdle_sweep(
                 / data["c_s_tau"] ** 2
             )
         j = level_col
-        return -0.5 * data["c_prec0"][j] * (eq["beta"][j] + t - data["c_mu0"][j]) ** 2
+        d = (eq["beta"] - data["c_mu0"]).at[j].add(t)
+        return -0.5 * d @ data["c_P0"] @ d
 
     def apply_shift(eq, t, v):
         eq = dict(eq)

@@ -45,6 +45,7 @@ from ..._logdet._flow_resolvent import (
     flow_logdet_value,
     flow_logdet_value_and_grad,
 )
+from .._utils._beta_prior import beta_prior_moments, beta_prior_precision
 
 #: Taylor order beyond which a directed ``W``'s exact flow log-determinant gives
 #: way to the resolvent estimator: ``|ρ|`` sums near 0.97 for row-standardized W.
@@ -168,22 +169,27 @@ def _fe_jacobian(target, ld_val, ld_grad, rho):
 
 
 def _resolve_priors(target) -> None:
-    """Fill a flow target's prior fields with their data-scaled defaults."""
-    from ...models._base._shared import gelman_default_beta_prior
+    """Fill a flow target's prior fields with their data-scaled defaults
+    (Gelman et al.'s full covariance unless ``beta_sigma`` or ``beta_cov`` is
+    given) and set ``prior_prec``, the prior precision matrix of ``β``."""
+    from ...models._base._shared import gelman_default_beta_cov
 
     k = target.X.shape[1]
-    if target.beta_mu is None or target.beta_sigma is None:
-        mu, sd = gelman_default_beta_prior(
+    no_scale = target.beta_sigma is None and target.beta_cov is None
+    if target.beta_mu is None or no_scale:
+        mu, cov = gelman_default_beta_cov(
             target.y, target.X, [f"x{j}" for j in range(k)]
         )
         target.beta_mu = mu if target.beta_mu is None else target.beta_mu
-        target.beta_sigma = sd if target.beta_sigma is None else target.beta_sigma
-    target.beta_mu = np.broadcast_to(
-        np.asarray(target.beta_mu, dtype=np.float64), (k,)
-    ).copy()
-    target.beta_sigma = np.broadcast_to(
-        np.asarray(target.beta_sigma, dtype=np.float64), (k,)
-    ).copy()
+        if no_scale:
+            target.beta_cov = cov
+    target.beta_mu, cov = beta_prior_moments(
+        target.beta_mu, target.beta_sigma, target.beta_cov, k
+    )
+    target.beta_sigma = np.sqrt(np.diag(cov))
+    target.prior_prec = beta_prior_precision(
+        target.beta_mu, target.beta_sigma, target.beta_cov, k
+    )[1]
     target.sigma2_alpha = float(target.sigma2_alpha)
     if target.sigma2_beta is None:
         target.sigma2_beta = float(np.var(target.y))
@@ -208,13 +214,13 @@ class _Collapsed:
     ``V'V`` makes each evaluation ``O(k³)``.
     """
 
-    def __init__(self, a, A, X, WX, beta_mu, beta_sigma):
+    def __init__(self, a, A, X, WX, prior_prec):
         self.k = X.shape[1]
         self.sem = WX is not None
         V = np.hstack([a[:, None], A, X] + (list(WX) if self.sem else []))
         self.G = V.T @ V
         self.nv = V.shape[1]
-        self.prior_prec = np.diag(1.0 / np.asarray(beta_sigma, dtype=np.float64) ** 2)
+        self.prior_prec = np.asarray(prior_prec, dtype=np.float64)
 
     def _blocks(self, j):
         """The columns of ``W_j X`` in ``V``."""
@@ -255,13 +261,10 @@ def _draw_beta_sigma2(target, X, XtX, e, sigma2, rng):
     their full conditionals in turn.  σ² counts ``n_eff`` observations (Lee &
     Yu's fixed-effects dimension for panels).
     """
-    prior_prec = 1.0 / target.beta_sigma**2
-    P = XtX / sigma2
-    P[np.diag_indices_from(P)] += prior_prec
+    P0 = target.prior_prec
+    P = XtX / sigma2 + P0
     L = np.linalg.cholesky(P)
-    m = scipy.linalg.cho_solve(
-        (L, True), X.T @ e / sigma2 + prior_prec * target.beta_mu
-    )
+    m = scipy.linalg.cho_solve((L, True), X.T @ e / sigma2 + P0 @ target.beta_mu)
     z = rng.standard_normal(X.shape[1])
     beta = m + scipy.linalg.solve_triangular(L, z, lower=True, trans="T")
     r = e - X @ beta
@@ -357,11 +360,13 @@ class FlowResolventTarget(_RhoTarget):
     jacobian_T: int | None = None
     n_eff: int | None = None
     jacobian_shift: float = 0.0
-    # Priors, identical to the NUTS build: β ~ N(beta_mu, diag(beta_sigma²))
-    # (default Gelman et al. 2008, scaled to y and each column of X) and
-    # σ² ~ IG(sigma2_alpha, sigma2_beta) (default IG(2, Var y)).
+    # Priors, identical to the NUTS build: β ~ N(beta_mu, beta_cov), or
+    # N(beta_mu, diag(beta_sigma²)) when only beta_sigma is given (default
+    # Gelman et al. 2008's full covariance, scaled to y and each column of X),
+    # and σ² ~ IG(sigma2_alpha, sigma2_beta) (default IG(2, Var y)).
     beta_mu: np.ndarray | None = None
     beta_sigma: np.ndarray | None = None
+    beta_cov: np.ndarray | None = None
     sigma2_alpha: float = 2.0
     sigma2_beta: float | None = None
 
@@ -396,8 +401,7 @@ class FlowResolventTarget(_RhoTarget):
             self.L,
             self.X,
             None,
-            self.beta_mu,
-            self.beta_sigma,
+            self.prior_prec,
         )
         self._last_ld_val = 0.0  # cached per-period log|A| for the Jacobian
         self._cached_rho = None  # cache key for logdet reuse after Gibbs
@@ -479,11 +483,13 @@ class SEMFlowResolventTarget(_RhoTarget):
     jacobian_T: int | None = None
     n_eff: int | None = None
     jacobian_shift: float = 0.0
-    # Priors, identical to the NUTS build: β ~ N(beta_mu, diag(beta_sigma²))
-    # (default Gelman et al. 2008, scaled to y and each column of X) and
-    # σ² ~ IG(sigma2_alpha, sigma2_beta) (default IG(2, Var y)).
+    # Priors, identical to the NUTS build: β ~ N(beta_mu, beta_cov), or
+    # N(beta_mu, diag(beta_sigma²)) when only beta_sigma is given (default
+    # Gelman et al. 2008's full covariance, scaled to y and each column of X),
+    # and σ² ~ IG(sigma2_alpha, sigma2_beta) (default IG(2, Var y)).
     beta_mu: np.ndarray | None = None
     beta_sigma: np.ndarray | None = None
+    beta_cov: np.ndarray | None = None
     sigma2_alpha: float = 2.0
     sigma2_beta: float | None = None
 
@@ -520,8 +526,7 @@ class SEMFlowResolventTarget(_RhoTarget):
             self.L_y - np.column_stack([M @ self.beta_mu for M in WX]),
             self.X,
             WX,
-            self.beta_mu,
-            self.beta_sigma,
+            self.prior_prec,
         )
         self._last_ld_val = 0.0  # cached per-period log|A| for the Jacobian
         self._cached_rho = None  # cache key for logdet reuse after Gibbs

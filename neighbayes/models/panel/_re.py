@@ -41,6 +41,7 @@ from pytensor import sparse as pts
 from ..._backends.sampler_helpers import use_jax_likelihood
 from ..._lazy_deps import pm, xr
 from ...samplers._registry import register
+from .._base._shared import beta_prior_rv
 
 
 def _re_prior_values(model, Z: np.ndarray) -> dict:
@@ -52,11 +53,12 @@ def _re_prior_values(model, Z: np.ndarray) -> dict:
     :math:`\\sigma_\\alpha` means the same thing whatever units ``y`` is in.
     """
     names = list(model._model_coords()["coefficient"])
-    beta_mu, beta_sigma = model._gelman_default_beta_prior(Z, names)
+    beta_mu, beta_cov = model._resolved_beta_cov(Z, names)
     p = model.priors
     return {
-        "beta_mu": p.get("beta_mu", beta_mu),
-        "beta_sigma": p.get("beta_sigma", beta_sigma),
+        "beta_mu": beta_mu,
+        "beta_sigma": np.sqrt(np.diag(beta_cov)),
+        "beta_cov": beta_cov,
         "sigma2_alpha": float(p.get("sigma2_alpha", 2.0)),
         "sigma2_beta": float(p.get("sigma2_beta", np.var(model._y))),
         "unit_effect_sd_nu": float(p.get("unit_effect_sd_nu", 1.0)),
@@ -93,6 +95,7 @@ def _re_gibbs_priors(pv: dict, rho_lower: float, rho_upper: float):
     return REGibbsPriors(
         beta_mu=pv["beta_mu"],
         beta_sigma=pv["beta_sigma"],
+        beta_cov=pv["beta_cov"],
         rho_lower=rho_lower,
         rho_upper=rho_upper,
         sigma2_alpha=pv["sigma2_alpha"],
@@ -160,13 +163,13 @@ class _OLSRandomEffects(_RandomEffectsMixin):
         pymc.Model
         """
         pv = _re_prior_values(self, self._X)
-        beta_mu, beta_sigma = pv["beta_mu"], pv["beta_sigma"]
+        beta_mu, beta_cov = pv["beta_mu"], pv["beta_cov"]
         sigma2_alpha, sigma2_beta = pv["sigma2_alpha"], pv["sigma2_beta"]
 
         unit_idx = self._unit_idx
 
         with pm.Model(coords=self._model_coords()) as model:
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
             sigma_alpha, alpha = _random_effects(pv, self.centered)
@@ -212,7 +215,7 @@ class _SARRandomEffects(_RandomEffectsMixin):
         rho_lower = self.priors.get("rho_lower", -1.0)
         rho_upper = self.priors.get("rho_upper", 1.0)
         pv = _re_prior_values(self, self._X)
-        beta_mu, beta_sigma = pv["beta_mu"], pv["beta_sigma"]
+        beta_mu, beta_cov = pv["beta_mu"], pv["beta_cov"]
         sigma2_alpha, sigma2_beta = pv["sigma2_alpha"], pv["sigma2_beta"]
 
         logdet_fn = self._logdet_pytensor_fn
@@ -220,7 +223,7 @@ class _SARRandomEffects(_RandomEffectsMixin):
 
         with pm.Model(coords=self._model_coords()) as model:
             rho = pm.Uniform("rho", lower=rho_lower, upper=rho_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
             sigma_alpha, alpha = _random_effects(pv, self.centered)
@@ -363,7 +366,7 @@ class _SEMRandomEffects(_RandomEffectsMixin):
         lam_lower = self.priors.get("lam_lower", -1.0)
         lam_upper = self.priors.get("lam_upper", 1.0)
         pv = _re_prior_values(self, self._X)
-        beta_mu, beta_sigma = pv["beta_mu"], pv["beta_sigma"]
+        beta_mu, beta_cov = pv["beta_mu"], pv["beta_cov"]
         sigma2_alpha, sigma2_beta = pv["sigma2_alpha"], pv["sigma2_beta"]
 
         logdet_fn = self._logdet_pytensor_fn
@@ -376,7 +379,7 @@ class _SEMRandomEffects(_RandomEffectsMixin):
 
         with pm.Model(coords=self._model_coords()) as model:
             lam = pm.Uniform("lam", lower=lam_lower, upper=lam_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
             sigma_alpha, alpha = _random_effects(pv, self.centered)
@@ -577,7 +580,7 @@ class _SDEMRandomEffects(_RandomEffectsMixin):
         lam_lower = self.priors.get("lam_lower", -1.0)
         lam_upper = self.priors.get("lam_upper", 1.0)
         pv = _re_prior_values(self, Z)
-        beta_mu, beta_sigma = pv["beta_mu"], pv["beta_sigma"]
+        beta_mu, beta_cov = pv["beta_mu"], pv["beta_cov"]
         sigma2_alpha, sigma2_beta = pv["sigma2_alpha"], pv["sigma2_beta"]
 
         logdet_fn = self._logdet_pytensor_fn
@@ -590,7 +593,7 @@ class _SDEMRandomEffects(_RandomEffectsMixin):
 
         with pm.Model(coords=self._model_coords()) as model:
             lam = pm.Uniform("lam", lower=lam_lower, upper=lam_upper)
-            beta = pm.Normal("beta", mu=beta_mu, sigma=beta_sigma, dims="coefficient")
+            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
             sigma_alpha, alpha = _random_effects(pv, self.centered)

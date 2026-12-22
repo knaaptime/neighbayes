@@ -66,57 +66,24 @@ class HurdleMixin(TwoPartMixin):
     def _positive_share(self) -> float:
         return float(np.mean(np.asarray(self._y) > 0))
 
-    def _hurdle_beta_prior(self, X, names) -> tuple[np.ndarray, np.ndarray]:
-        """Count part: the Normal form of Gelman et al. (2008) on the log scale."""
-        from .._base._shared import gelman_default_beta_prior
-
-        k = X.shape[1]
-        mu, sd = gelman_default_beta_prior(
-            np.full(X.shape[0], self._positive_mean), X, list(names), link="log"
-        )
-        mu = np.broadcast_to(np.asarray(self.priors.get("beta_mu", mu), float), (k,))
-        sd = np.broadcast_to(np.asarray(self.priors.get("beta_sigma", sd), float), (k,))
-        return mu.copy(), sd.copy()
-
-    def _hurdle_gamma_prior(self, Z, names) -> tuple[np.ndarray, np.ndarray]:
-        """Zero part: the Normal form of Gelman et al. (2008) on the logit scale."""
-        from .._base._shared import gelman_default_beta_prior
-
-        p = Z.shape[1]
-        d = (np.asarray(self._y) > 0).astype(np.float64)
-        mu, sd = gelman_default_beta_prior(d, Z, list(names), link="logit")
-        mu = np.broadcast_to(
-            np.asarray(self.priors.get("beta_mu_zero", mu), float), (p,)
-        )
-        sd = np.broadcast_to(
-            np.asarray(self.priors.get("beta_sigma_zero", sd), float), (p,)
-        )
-        return mu.copy(), sd.copy()
-
-    def _hurdle_cov(self, y, X, names, link, mu_key, sigma_key):
-        """``(mu, cov)``: Gelman et al.'s full prior on one part, or the user's
-        diagonal ``sigma_key`` prior; a user's ``mu_key`` replaces the mean."""
-        from .._base._shared import gelman_default_beta_cov
-
-        k = X.shape[1]
-        mu, cov = gelman_default_beta_cov(y, X, list(names), link=link)
-        mu = np.broadcast_to(
-            np.asarray(self.priors.get(mu_key, mu), float), (k,)
-        ).copy()
-        if self.priors.get(sigma_key) is not None:
-            sd = np.broadcast_to(np.asarray(self.priors[sigma_key], float), (k,))
-            cov = np.diag(sd**2)
-        return mu, cov
-
     def _hurdle_beta_cov(self, X, names) -> tuple[np.ndarray, np.ndarray]:
-        """Count part's ``(mu, cov)``, the full form of :meth:`_hurdle_beta_prior`."""
+        """Count part's ``(mu, cov)``: Gelman et al.'s (2008) prior on the log
+        scale."""
         y = np.full(X.shape[0], self._positive_mean)
-        return self._hurdle_cov(y, X, names, "log", "beta_mu", "beta_sigma")
+        return self._resolved_beta_cov(X, names, link="log", y=y)
 
     def _hurdle_gamma_cov(self, Z, names) -> tuple[np.ndarray, np.ndarray]:
-        """Zero part's ``(mu, cov)``, the full form of :meth:`_hurdle_gamma_prior`."""
+        """Zero part's ``(mu, cov)``: Gelman et al.'s (2008) prior on the logit
+        scale."""
         d = (np.asarray(self._y) > 0).astype(np.float64)
-        return self._hurdle_cov(d, Z, names, "logit", "beta_mu_zero", "beta_sigma_zero")
+        return self._resolved_beta_cov(
+            Z,
+            names,
+            link="logit",
+            y=d,
+            mu_key="beta_mu_zero",
+            sigma_key="beta_sigma_zero",
+        )
 
     def _hurdle_alpha(self) -> tuple[float, float, Optional[float]]:
         """``(alpha_sigma, alpha_nu, alpha_fixed)`` of the truncated count."""
@@ -148,6 +115,7 @@ class HurdleMixin(TwoPartMixin):
         )
         self._Z, self._sel_feature_names = Z_new, names_new
         self._sel_keep, self._sel_mundlak_names = keep, mundlak_names
+        self._require_level(self._Z, zero=True)
         if slopes:
             warnings.warn(
                 f"{slopes} vary only over time and are absorbed by the period "
@@ -173,16 +141,23 @@ class HurdleMixin(TwoPartMixin):
                 )
 
     def _count_fe_priors(self) -> dict:
-        """Count-part effects, centred on the positive counts (``log mean(y | y > 0)``)."""
-        level = float(np.log(max(self._positive_mean, 1e-3)))
-        return self._effect_priors(level, self._X)
+        """Count-part effects; period levels are centered on the positive counts
+        (``log mean(y | y > 0)``, net of their offset)."""
+        from ._count_panel import log_rate
+
+        live = np.asarray(self._y) > 0
+        offset = getattr(self, "_offset", None)
+        return self._effect_priors(
+            log_rate(
+                np.asarray(self._y)[live], None if offset is None else offset[live]
+            )
+        )
 
     def _sel_fe_priors(self) -> dict:
-        """Zero-part effects, centred at ``logit(mean(y > 0))``; keys ``*_zero``."""
+        """Zero-part effects; period levels centered at ``logit(mean(y > 0))``;
+        keys ``*_zero``."""
         share = float(np.clip(self._positive_share, 1e-3, 1.0 - 1e-3))
-        return self._effect_priors(
-            float(np.log(share / (1.0 - share))), self._Z, zero=True
-        )
+        return self._effect_priors(float(np.log(share / (1.0 - share))), zero=True)
 
     def _sel_fe_spec(self):
         """The zero part's :class:`~neighbayes.samplers.count_panel.CountPanelFE`."""

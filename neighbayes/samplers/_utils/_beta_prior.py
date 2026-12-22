@@ -2,7 +2,7 @@
 
 The default prior is Gelman et al.'s (2008) in its Normal form
 (:func:`neighbayes.models._base._shared.gelman_default_beta_cov`): independent on
-the centred inputs, so on the design's own coefficients it has a full covariance,
+the centered inputs, so on the design's own coefficients it has a full covariance,
 the intercept correlated with each slope through its input's mean.  A user who
 sets ``beta_sigma`` gets the diagonal prior they asked for.  Every sampler reads
 the prior through these helpers, so the NUTS and Gibbs paths of a model target
@@ -68,3 +68,18 @@ def beta_prior_logpdf(beta: np.ndarray, mu: np.ndarray, cov: np.ndarray) -> np.n
         - 0.5 * k * np.log(2.0 * np.pi)
     )
     return out.reshape(beta.shape[:-1])
+
+
+def append_independent(cov, sd) -> np.ndarray | None:
+    """``cov`` extended block-diagonally by independent Normal priors with
+    standard deviations ``sd`` (the period effects appended to ``β``, say);
+    ``None`` stays ``None``, the diagonal prior the ``sigma`` fields carry."""
+    if cov is None:
+        return None
+    cov = np.asarray(cov, dtype=np.float64)
+    sd = np.atleast_1d(np.asarray(sd, dtype=np.float64))
+    k, m = cov.shape[0], sd.size
+    out = np.zeros((k + m, k + m))
+    out[:k, :k] = cov
+    out[k:, k:] = np.diag(sd**2)
+    return out

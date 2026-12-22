@@ -107,13 +107,13 @@ class SARZINB(
         Override default priors. Supported keys:
 
         - ``beta_mu_zero``, ``beta_sigma_zero`` (float or array, default
-          Gelman et al. 2008 on the logit scale, centred at even odds): Normal
+          Gelman et al. 2008 on the logit scale, centered at even odds): Normal
           prior on ``beta_zero``.
         - ``rho_lower_zero``, ``rho_upper_zero`` (float, default -0.999 and
           0.999): bounds for ``rho_zero``.
         - ``beta_mu``, ``beta_sigma`` (float or array, default Gelman et al.
-          2008 on the log scale, :func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): Normal prior on β, inputs centred,
-          the centred intercept at scale 10, a numeric slope at
+          2008 on the log scale, :func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): Normal prior on β, inputs centered,
+          the centered intercept at scale 10, a numeric slope at
           ``2.5 / (2 sd(x_j))``.
         - ``rho_lower`` (float, default -0.999): Lower bound for ρ.
         - ``rho_upper`` (float, default 0.999): Upper bound for ρ.
@@ -322,29 +322,20 @@ class SARZINB(
         """Resolved priors, shared by the Gibbs and NUTS paths.
 
         Gelman et al. (2008) defaults on each equation's link scale: log for
-        the count equation; logit for the latent selection, centred at even
+        the count equation; logit for the latent selection, centered at even
         odds because the structural zeros are not observed.
         """
-        from .._base._shared import gelman_default_beta_cov
-
         bounds = self._logdet_bounds
         rho_lower, rho_upper = float(bounds.rho_min), float(bounds.rho_max)
         beta_mu, beta_cov = self._resolved_beta_cov(link="log")
-        g_mu, g_cov = gelman_default_beta_cov(
-            np.full(self._Z.shape[0], 0.5),
+        g_mu, g_cov = self._resolved_beta_cov(
             self._Z,
-            list(self._sel_feature_names),
+            self._sel_feature_names,
             link="logit",
+            y=np.full(self._Z.shape[0], 0.5),
+            mu_key="beta_mu_zero",
+            sigma_key="beta_sigma_zero",
         )
-        p = self._Z.shape[1]
-        g_mu = np.broadcast_to(
-            np.asarray(self.priors.get("beta_mu_zero", g_mu), dtype=float), (p,)
-        ).copy()
-        if self.priors.get("beta_sigma_zero") is not None:
-            g_cov = np.diag(
-                np.broadcast_to(np.asarray(self.priors["beta_sigma_zero"], float), (p,))
-                ** 2
-            )
         return ZINBGibbsPriors(
             gamma_mu=g_mu,
             gamma_sigma=np.sqrt(np.diag(g_cov)),

@@ -32,7 +32,7 @@ class SDEMLogit(BinaryDesigns, LatentLogitMixin, SpatialModel):
         \varepsilon_i \sim \mathrm{Logistic}(0, 1).
 
     It is :class:`SEMLogit` on the design ``[X, WX]``; ``beta`` carries both
-    blocks, the ``WX`` coefficients labelled ``W*{name}``.
+    blocks, the ``WX`` coefficients labeled ``W*{name}``.
 
     Parameters
     ----------

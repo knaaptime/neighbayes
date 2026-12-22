@@ -1,10 +1,10 @@
 r"""JAX backend of the latent SAR and SEM negative binomial sampler (:mod:`._core`).
 
-The same sweep, with the log-means updated by colour class rather than one at a
+The same sweep, with the log-means updated by color class rather than one at a
 time.  The conditional of :math:`\eta_i` touches the disturbances in the rows
 of column ``i`` of :math:`A = I - \rho W`; log-means whose columns share no row
-are conditionally independent, so the latent logit's colouring
-(:func:`..binary_latent._jax.colour_classes`) splits them into classes, each
+are conditionally independent, so the latent logit's coloring
+(:func:`..binary_latent._jax.color_classes`) splits them into classes, each
 drawn at once and the classes in turn.  A slice per lane would run as long as
 the slowest lane of its class, so a class is drawn instead by independence
 Metropolis–Hastings from a two-component *t* mixture at each conditional's
@@ -28,7 +28,7 @@ import scipy.sparse as sp
 from .._utils._beta_prior import priors_precision
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
 from .._utils._latent_loglik import POISSON, TRUNCATED, UNOBSERVED
-from ..binary_latent._jax import class_table, colour_classes, column_table
+from ..binary_latent._jax import class_table, color_classes, column_table
 from ._core import (
     _BETA_DF,
     _JOINT_FD_STEP,
@@ -147,7 +147,7 @@ def _latent_data(
         "colrows": jnp.asarray(R),
         "colones": jnp.asarray(O),
         "colw": jnp.asarray(V),
-        "classes": jnp.asarray(class_table(colour_classes(W))),
+        "classes": jnp.asarray(class_table(color_classes(W))),
         "b0": jnp.asarray(b0),
         "B0inv": jnp.asarray(B0inv),
         "lo": jnp.float64(priors.rho_lower),
@@ -203,7 +203,7 @@ def _obs_terms(t, y, kind):
 
 
 def _eta_mh(x0, yi, ki, e, Av, alpha, key, active, oi=0.0):
-    """Independence MH for the log-means of one colour class.
+    """Independence MH for the log-means of one color class.
 
     ``e`` are the disturbances in the rows of each lane's column of ``A`` and
     ``Av`` that column's values.  The proposal is an equal mixture of two *t*'s
@@ -268,7 +268,7 @@ def _make_sweep(
     n,
     k,
     process,
-    n_colours,
+    n_colors,
     alpha_fixed,
     row_std,
     logdet_eval,
@@ -404,7 +404,7 @@ def _make_sweep(
 
         st_c = st["c"] if effects else None
 
-        # 1. The log-means, by colour class, every period at once.
+        # 1. The log-means, by color class, every period at once.
         Xb = stack(X @ beta)
         if sar:
             eps = eta - par * W(eta) - Xb - unit()
@@ -413,7 +413,7 @@ def _make_sweep(
             eps = r0 - par * W(r0)
         aval = d["colones"] - par * d["colw"]
 
-        def colour_step(c, carry):
+        def color_step(c, carry):
             eta, eps = carry
             idx = d["classes"][c]
             active = jnp.broadcast_to(idx < n, (T, idx.size))
@@ -444,7 +444,7 @@ def _make_sweep(
             eps = eps.at[:, R].add(Av * delta[:, :, None])
             return eta.at[:, idx].set(x1, mode="drop"), eps
 
-        eta, eps = jax.lax.fori_loop(0, n_colours, colour_step, (eta, eps))
+        eta, eps = jax.lax.fori_loop(0, n_colors, color_step, (eta, eps))
 
         # 2. The spatial parameter, given eta.
         Weta = W(eta)
@@ -915,12 +915,12 @@ def run_chains_jax_latent_negbin(
         zero_logdet=zero_logdet,
         offset=offset,
     )
-    n_colours = int(data["classes"].shape[0])
+    n_colors = int(data["classes"].shape[0])
     alpha_fixed = priors.alpha_fixed is not None
     row_std = bool(np.allclose(np.asarray(W.sum(axis=1)).ravel(), 1.0))
     axes, _ = joint_axes(X, alpha_fixed)
 
-    static = (n, k, process, n_colours, alpha_fixed, row_std, lu_solve, store_latent)
+    static = (n, k, process, n_colors, alpha_fixed, row_std, lu_solve, store_latent)
     sweep = cached_sweep(
         ("negbin_latent", *static, T, n_groups, axes, *ld_key),
         lambda: _make_sweep(

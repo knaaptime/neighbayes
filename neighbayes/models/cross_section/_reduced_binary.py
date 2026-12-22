@@ -66,7 +66,7 @@ class ReducedBinaryMixin:
 
         For each ρ on a coarse grid, computes X̃ = (I − ρW)⁻¹X and the OLS
         estimate β̂ = (X̃ᵀX̃)⁻¹X̃ᵀy (linear probability proxy), then picks the
-        (ρ, β) maximising the Gaussian log-likelihood on y, and jitters β by
+        (ρ, β) maximizing the Gaussian log-likelihood on y, and jitters β by
         ``init_jitter`` and ρ by at most 0.02.  Returns a
         :class:`ReducedBinaryGibbsState` (β, ρ, ω) — no latent η field.  The
         logit's ω is drawn from PG(1, η) at the profile η; the probit's is one.
