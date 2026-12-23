@@ -23,6 +23,7 @@
 
    .. autosummary::
    
+      ~REGibbsPriors.beta_cov
       ~REGibbsPriors.beta_mu
       ~REGibbsPriors.beta_sigma
       ~REGibbsPriors.rho_lower

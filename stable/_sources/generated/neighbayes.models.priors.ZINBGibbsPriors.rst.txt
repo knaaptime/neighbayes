@@ -26,8 +26,10 @@
       ~ZINBGibbsPriors.alpha_fixed
       ~ZINBGibbsPriors.alpha_nu
       ~ZINBGibbsPriors.alpha_sigma
+      ~ZINBGibbsPriors.beta_cov
       ~ZINBGibbsPriors.beta_mu
       ~ZINBGibbsPriors.beta_sigma
+      ~ZINBGibbsPriors.gamma_cov
       ~ZINBGibbsPriors.gamma_mu
       ~ZINBGibbsPriors.gamma_sigma
       ~ZINBGibbsPriors.lam_lower

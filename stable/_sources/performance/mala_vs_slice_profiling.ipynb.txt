@@ -21,7 +21,7 @@
     "### Model-specific ρ/λ strategies\n",
     "\n",
     "- **SAR-Logit** (JAX): Stepping-out + shrinkage slice sampling on the collapsed log-density. Each candidate needs only a forward density evaluation — no gradient required. This avoids the O(n³) forward + O(n³) backward cost of `jax.value_and_grad` through `jnp.linalg.solve` that made MALA 3.6× slower than NumPy.\n",
-    "- **SAR-NB reduced form** (both backends): Slice sampling with a shift-invert Krylov basis. The β-marginalised density needs $U = (I-\\rho W)^{-1}X$; the Krylov basis builds U(ρ) as a Horner polynomial in Δρ, giving O(m·n·k) per candidate."
+    "- **SAR-NB reduced form** (both backends): Slice sampling with a shift-invert Krylov basis. The β-marginalized density needs $U = (I-\\rho W)^{-1}X$; the Krylov basis builds U(ρ) as a Horner polynomial in Δρ, giving O(m·n·k) per candidate."
    ]
   },
   {
@@ -1115,14 +1115,14 @@
     "\n",
     "### NumPy (`backend=\"numpy\"`): CHOLMOD/CG sparse solves\n",
     "\n",
-    "- Factorises $A^T A = I - \\rho(W+W^T) + \\rho^2 W^T W$ via CHOLMOD (when available) or SuperLU.\n",
+    "- Factorizes $A^T A = I - \\rho(W+W^T) + \\rho^2 W^T W$ via CHOLMOD (when available) or SuperLU.\n",
     "- Uses CG iterative solves when CHOLMOD is unavailable or n is large.\n",
     "- Exploits sparsity: O(nnz^{1.5}) for CHOLMOD, O(K·nnz) for CG.\n",
     "- Best for large, sparse W where the dense O(n³) cost is prohibitive.\n",
     "\n",
     "### JAX (`backend=\"jax\"`): sparse solves, JIT-compiled\n",
     "\n",
-    "- Factorises $A_\\rho = I - \\rho W$ once per sweep. The JAX path uses the\n",
+    "- Factorizes $A_\\rho = I - \\rho W$ once per sweep. The JAX path uses the\n",
     "  sparse `sparsax` solve and never densifies $W$; a dense\n",
     "  `jax.scipy.linalg.lu_factor` fallback runs only when `sparsax` is\n",
     "  unavailable, or on GPU.\n",
@@ -1140,8 +1140,8 @@
     "### Common features\n",
     "\n",
     "- **Krylov basis** (NB only): Both backends build $V_j = A_\\rho^{-1}(W V_{j-1})$ at the current ρ and evaluate U(ρ) via Horner for each slice candidate.\n",
-    "- **No logdet** (NB reduced form): The reduced form's β-marginalised ρ density does not include log|I−ρW| — it cancels when β is integrated out.\n",
-    "- **Intercept reparameterisation** (NB): $\\delta_0 = \\beta_0/(1-\\rho)$ breaks the ρ–β₀ posterior correlation that causes ESS collapse at high ρ."
+    "- **No logdet** (NB reduced form): The reduced form's β-marginalized ρ density does not include log|I−ρW| — it cancels when β is integrated out.\n",
+    "- **Intercept reparameterization** (NB): $\\delta_0 = \\beta_0/(1-\\rho)$ breaks the ρ–β₀ posterior correlation that causes ESS collapse at high ρ."
    ]
   },
   {

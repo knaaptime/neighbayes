@@ -23,6 +23,7 @@
 
    .. autosummary::
    
+      ~GaussianGibbsPriors.beta_cov
       ~GaussianGibbsPriors.beta_mu
       ~GaussianGibbsPriors.beta_sigma
       ~GaussianGibbsPriors.rho_lower

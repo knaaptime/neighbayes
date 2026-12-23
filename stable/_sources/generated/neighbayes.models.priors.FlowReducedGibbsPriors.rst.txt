@@ -26,6 +26,7 @@
       ~FlowReducedGibbsPriors.alpha_fixed
       ~FlowReducedGibbsPriors.alpha_nu
       ~FlowReducedGibbsPriors.alpha_sigma
+      ~FlowReducedGibbsPriors.beta_cov
       ~FlowReducedGibbsPriors.beta_mu
       ~FlowReducedGibbsPriors.beta_sigma
       ~FlowReducedGibbsPriors.rho_lower

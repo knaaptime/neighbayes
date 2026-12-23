@@ -26,6 +26,7 @@
       ~ReducedGibbsPriors.alpha_fixed
       ~ReducedGibbsPriors.alpha_nu
       ~ReducedGibbsPriors.alpha_sigma
+      ~ReducedGibbsPriors.beta_cov
       ~ReducedGibbsPriors.beta_mu
       ~ReducedGibbsPriors.beta_sigma
       ~ReducedGibbsPriors.rho_lower

@@ -337,7 +337,7 @@
     "\n",
     "What the comparison still cannot settle is spatial structure. The stored\n",
     "likelihood is conditional on the reduced-form $\\eta$, so leaving one flow out\n",
-    "does not leave out its neighbours' influence on that flow's own linear\n",
+    "does not leave out its neighbors' influence on that flow's own linear\n",
     "predictor; elpd is not a clean out-of-sample quantity under spatial dependence.\n",
     "Read it as a verdict on the *observation model* — Poisson against negative\n",
     "binomial at fixed spatial structure, which is exactly the question here — and\n",
