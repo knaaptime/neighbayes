@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
+from neighbayes import _sparse_lu as sparse_lu
 from neighbayes._sparse_lu import CachedSparseSolver, solve_sparse
 from neighbayes.samplers._utils._sparse_solve import (
     KluSarSolver,
@@ -112,6 +113,20 @@ def test_an_unknown_backend_raises(monkeypatch):
     monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", "scipy")
     with pytest.raises(ValueError, match="NEIGHBAYES_SPARSE_BACKEND"):
         CachedSparseSolver([_ring(6)], 6).solve([-0.3], np.ones(6))
+
+
+@pytest.mark.parametrize("shape", [(300,), (300, 4), (300, 300)])
+def test_transposed_solves_share_the_factorization(monkeypatch, backend, shape):
+    """KLU takes the right-hand sides of a transposed solve as rows, so a square
+    one passed the wrong way round would not raise."""
+    W = _directed()
+    A = np.eye(300) - 0.6 * W.toarray()
+    b = np.random.default_rng(3).standard_normal(shape)
+    lu = CachedSparseSolver([W], 300)
+    np.testing.assert_allclose(lu.solve([-0.6], b), np.linalg.solve(A, b))
+    monkeypatch.setattr(sparse_lu, "_refactor", None)  # a second one would raise
+    x = lu.solve([-0.6], b, transpose=True)
+    np.testing.assert_allclose(x, np.linalg.solve(A.T, b))
 
 
 @pytest.mark.filterwarnings("ignore::Warning")

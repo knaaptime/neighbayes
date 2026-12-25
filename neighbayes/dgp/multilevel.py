@@ -13,14 +13,13 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
-from scipy.sparse.linalg import splu
 
+from .._sparse_lu import CachedSparseSolver
 from .utils import _hetero_scale, ensure_rng, rook_grid_weights
 
 
 def _filter(W: sp.csr_matrix, coef: float, rhs: np.ndarray) -> np.ndarray:
-    A = (sp.eye(W.shape[0], format="csc") - coef * W).tocsc()
-    return splu(A).solve(rhs)
+    return CachedSparseSolver([W], W.shape[0]).solve([-coef], rhs)
 
 
 def simulate_multilevel(

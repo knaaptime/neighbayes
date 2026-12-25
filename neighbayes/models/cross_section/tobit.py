@@ -13,12 +13,11 @@ from __future__ import annotations
 
 import numpy as np
 import pytensor.tensor as pt
-import scipy.sparse as sp
-import scipy.sparse.linalg as spla
 from pytensor import sparse as pts
 
 from ..._backends.sampler_helpers import use_jax_likelihood
 from ..._lazy_deps import pm, xr
+from ..._sparse_lu import CachedSparseSolver
 from .._base._shared import (
     _tobit_pointwise_loglik,
     _write_log_likelihood_to_idata,
@@ -50,8 +49,6 @@ def _batched_sar_mean(W_sp, rho_f, rhs, n):
     -------
     mu : ndarray, shape (s, n)
     """
-    from ..._sparse_lu import CachedSparseSolver
-
     solver = CachedSparseSolver([W_sp], n)
     return solver.solve_batch(-rho_f[:, None], rhs[:, :, None])[:, :, 0]
 
@@ -423,8 +420,7 @@ class SARTobit(_SpatialTobitBase):
             y_lat = self._posterior_latent_y_mean()
             return rho * self._sparse_panel_lag(y_lat) + self._X @ beta
         n = self._y.shape[0]
-        A = sp.eye(n, format="csc") - rho * sp.csc_matrix(self._W_sparse)
-        mean = spla.spsolve(A, self._X @ beta)
+        mean = CachedSparseSolver([self._W_sparse], n).solve([-rho], self._X @ beta)
         return np.maximum(self.censoring, mean)
 
     def _postprocess_idata(self, idata: xr.DataTree) -> xr.DataTree:
@@ -881,8 +877,7 @@ class SDMTobit(_SpatialTobitBase):
         beta = self._posterior_mean("beta")
         Z = np.hstack([self._X, self._WX])
         n = self._y.shape[0]
-        A = sp.eye(n, format="csc") - rho * sp.csc_matrix(self._W_sparse)
-        mean = spla.spsolve(A, Z @ beta)
+        mean = CachedSparseSolver([self._W_sparse], n).solve([-rho], Z @ beta)
         return np.maximum(self.censoring, mean)
 
     def _postprocess_idata(self, idata: xr.DataTree) -> xr.DataTree:

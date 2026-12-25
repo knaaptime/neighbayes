@@ -1,18 +1,21 @@
 r"""Sparse LU on scikit-sparse, for everything that runs without JAX.
 
 :class:`CachedSparseSolver` solves ``(I + Σ_k θ_k W_k) x = b`` at many ``θ``,
-:func:`solve_sparse` solves with one given matrix, and :func:`kron_solve_matrix`
-with a Kronecker product of two.  KLU or UMFPACK does the work, by the sparsity
-pattern alone (:mod:`neighbayes._lu_route`), so every run makes the same choice and
-with it the same rounding.  ``NEIGHBAYES_SPARSE_BACKEND`` (``klu`` or ``umfpack``)
-pins one.
+:class:`LULogdet` gives ``log|I − ρW|``, :func:`solve_sparse` solves with one given
+matrix, and :func:`kron_solve_matrix` with a Kronecker product of two.  KLU or
+UMFPACK does the work, by the sparsity pattern alone (:mod:`neighbayes._lu_route`),
+so every run makes the same choice and with it the same rounding.
+``NEIGHBAYES_SPARSE_BACKEND`` (``klu`` or ``umfpack``) pins one.  A singular matrix
+raises :class:`numpy.linalg.LinAlgError`.
 """
 
 from __future__ import annotations
 
+import math
 import threading
 from collections import OrderedDict
-from typing import NamedTuple
+from functools import partial
+from typing import Callable, NamedTuple
 
 import numpy as np
 import scipy.sparse as sp
@@ -20,12 +23,19 @@ from numba import njit
 from sksparse.klu import KLUFactor, klu_factor
 from sksparse.umfpack import UMFControl, UMFFactor
 
-from ._lu_route import SOLVE_THRESHOLD, pinned_backend, route_matrix
+from ._lu_route import (
+    LOGDET_THRESHOLD,
+    SOLVE_THRESHOLD,
+    pinned_backend,
+    route_matrix,
+)
 
 
-def _new_factor(A: sp.csc_matrix) -> KLUFactor | UMFFactor:
+def _new_factor(
+    A: sp.csc_matrix, threshold: float = SOLVE_THRESHOLD
+) -> KLUFactor | UMFFactor:
     """The symbolic analysis of ``A``'s pattern, by the backend the pattern gets."""
-    if (pinned_backend() or route_matrix(A, SOLVE_THRESHOLD)) == "umfpack":
+    if (pinned_backend() or route_matrix(A, threshold)) == "umfpack":
         # UMFPACK refines every solve by default, which takes four times as long.
         return UMFFactor(A, control=UMFControl(ir_steps=0))
     return KLUFactor(A)
@@ -42,9 +52,16 @@ def _refactor(factor: KLUFactor | UMFFactor, A: sp.csc_matrix) -> None:
         raise np.linalg.LinAlgError("the matrix is singular")
 
 
-def _writable(rhs: np.ndarray) -> np.ndarray:
-    """``rhs`` as float64, copied only if read-only: scikit-sparse takes no such buffer."""
-    return np.require(rhs, dtype=np.float64, requirements="W")
+def _solve(factor, rhs, transpose: bool = False) -> np.ndarray:
+    """``A⁻¹ rhs``, or ``A⁻ᵀ rhs``; ``rhs`` is (n,) or (n, m)."""
+    # A read-only rhs is copied, because scikit-sparse does not take one.
+    rhs = np.require(rhs, dtype=np.float64, requirements="W")
+    if isinstance(factor, UMFFactor):
+        return np.asarray(factor.solve(rhs, trans="T" if transpose else "N"))
+    if transpose:
+        # KLU solves x A = b here, with each right-hand side a row.
+        return np.asarray(factor.solve(rhs.T, transpose=True)).T
+    return np.asarray(factor.solve(rhs))
 
 
 # One factor a pattern and thread, the most recent patterns kept.
@@ -66,21 +83,27 @@ def solve_sparse(A: sp.spmatrix, rhs: np.ndarray) -> np.ndarray:
     if len(factors) > _FACTORS_KEPT:
         factors.popitem(last=False)
     _refactor(factor, A)
-    return np.asarray(factor.solve(_writable(rhs)))
+    return _solve(factor, rhs)
+
+
+def kron_solve(solve_o: Callable, solve_d: Callable, B: np.ndarray) -> np.ndarray:
+    r"""Solve :math:`(L_o \otimes L_d) H = B` for ``B`` of shape ``(n², k)``.
+
+    ``solve_o`` and ``solve_d`` solve with ``L_o`` and ``L_d``.  Each column of ``B``
+    is :math:`\operatorname{vec}(X)` of an ``n × n`` matrix, and :math:`(L_o \otimes
+    L_d)^{-1} \operatorname{vec}(X) = \operatorname{vec}(L_d^{-1} X L_o^{-\top})`, so
+    each solves once, with ``n k`` columns.
+    """
+    n, k = math.isqrt(B.shape[0]), B.shape[1]
+    H = solve_d(B.reshape(n, n * k, order="F")).reshape(n, n, k, order="F")
+    H = solve_o(H.transpose(2, 0, 1).reshape(k * n, n).T)
+    H = H.reshape(n, n, k, order="F").transpose(1, 0, 2)
+    return np.asarray(H.reshape(n * n, k, order="F"))
 
 
 def kron_solve_matrix(Lo: sp.spmatrix, Ld: sp.spmatrix, B: np.ndarray, n: int):
-    r"""Solve :math:`(L_o \otimes L_d) H = B` for ``B`` of shape ``(n², k)``.
-
-    Each column of ``B`` is :math:`\operatorname{vec}(X)` of an ``n × n`` matrix, and
-    :math:`(L_o \otimes L_d)^{-1} \operatorname{vec}(X) = \operatorname{vec}(L_d^{-1} X
-    L_o^{-\top})`, so two ``n × n`` factorizations solve every column.
-    """
-    k = B.shape[1]
-    H = solve_sparse(Ld, B.reshape(n, n * k, order="F")).reshape(n, n, k, order="F")
-    H = solve_sparse(Lo, H.transpose(2, 0, 1).reshape(k * n, n).T)
-    H = H.reshape(n, n, k, order="F").transpose(1, 0, 2)
-    return np.asarray(H.reshape(n * n, k, order="F"))
+    """:func:`kron_solve` with the two ``n × n`` matrices themselves."""
+    return kron_solve(partial(solve_sparse, Lo), partial(solve_sparse, Ld), B)
 
 
 class _Pencil:
@@ -137,6 +160,8 @@ class CachedSparseSolver:
     ----------
     weight_matrices : list of scipy.sparse matrices, each (n, n)
     n : int
+    threshold : float
+        Where :mod:`neighbayes._lu_route` changes from KLU to UMFPACK.
 
     Examples
     --------
@@ -148,8 +173,9 @@ class CachedSparseSolver:
         x = flow.solve([-rho_d, -rho_o, -rho_w], b)
     """
 
-    def __init__(self, weight_matrices, n):
+    def __init__(self, weight_matrices, n, threshold: float = SOLVE_THRESHOLD):
         self.n = int(n)
+        self._threshold = threshold
         self._A = _Pencil(weight_matrices, self.n)
         self._factor = None
         self._theta = None
@@ -171,27 +197,27 @@ class CachedSparseSolver:
             self._theta = None
             A = self._A.at(theta)
             if self._factor is None:
-                self._factor = _new_factor(A)
+                self._factor = _new_factor(A, self._threshold)
             _refactor(self._factor, A)
             self._theta = theta
         return self
 
-    def solve_factored(self, rhs) -> np.ndarray:
+    def solve_factored(self, rhs, transpose: bool = False) -> np.ndarray:
         """Solve against the last :meth:`factorize`; ``rhs`` is (n,) or (n, m)."""
         if self._theta is None:
             raise RuntimeError("factorize() must be called before solve_factored()")
         rhs = np.asarray(rhs, dtype=np.float64)
         if rhs.ndim not in (1, 2) or rhs.shape[0] != self.n:
             raise ValueError(f"rhs must have {self.n} rows, got shape {rhs.shape}")
-        return np.asarray(self._factor.solve(_writable(rhs)))
+        return _solve(self._factor, rhs, transpose)
 
-    def solve(self, theta, rhs) -> np.ndarray:
-        """Solve ``A(θ) x = rhs``; ``rhs`` is (n,) or (n, m).
+    def solve(self, theta, rhs, transpose: bool = False) -> np.ndarray:
+        """Solve ``A(θ) x = rhs``, or ``A(θ)ᵀ x = rhs``; ``rhs`` is (n,) or (n, m).
 
         The one method that threads may share.
         """
         with self._lock:
-            return self.factorize(theta).solve_factored(rhs)
+            return self.factorize(theta).solve_factored(rhs, transpose)
 
     def solve_batch(self, theta, rhs) -> np.ndarray:
         """Solve ``A(θ_b) X_b = B_b``: ``theta`` is (B, K), ``rhs`` (B, n, m)."""
@@ -209,13 +235,17 @@ class CachedSparseSolver:
 
     def logdet(self) -> float:
         r"""``log|det A(θ)|`` from the held factor."""
-        from ._logdet._aaa import _lu_logdet_from_factor, _umf_logdet_from_factor
-
         if self._theta is None:
             raise RuntimeError("factorize() must be called before logdet()")
-        if isinstance(self._factor, UMFFactor):
-            return _umf_logdet_from_factor(self._factor)
-        return _lu_logdet_from_factor(self._factor)
+        factor = self._factor
+        if isinstance(factor, UMFFactor):
+            # O(n), and split into mantissa and exponent, so it cannot overflow.
+            return float(factor.slogdet()[1])
+        # KLU has no such call.  L U = diag(rscale) P A Q, and L's diagonal is one.
+        logdet = np.sum(np.log(np.abs(factor.U.diagonal())))
+        if factor.rscale is not None:
+            logdet -= np.sum(np.log(np.abs(factor.rscale)))
+        return float(logdet)
 
     def triangles(self, theta) -> _Triangles:
         """The factors of ``A(θ)`` as plain arrays, for solves on several threads."""
@@ -232,6 +262,23 @@ class CachedSparseSolver:
         # UMFPACK scales the rows of A, KLU those of the permuted A.
         scale = scale[rows] if umfpack else scale
         return _Triangles(L, U, rows, np.asarray(factor.perm_c), scale)
+
+
+class LULogdet:
+    """``rho -> log|det(I − ρW)|``, exact, for any sparse ``W``; ``−inf`` where singular.
+
+    The symbolic analysis is done once.  Reading a log-determinant costs KLU more
+    than UMFPACK, so the pattern is routed at a threshold of its own.
+    """
+
+    def __init__(self, W: sp.spmatrix) -> None:
+        self._lu = CachedSparseSolver([W], W.shape[0], threshold=LOGDET_THRESHOLD)
+
+    def __call__(self, rho: float) -> float:
+        try:
+            return self._lu.factorize([-float(rho)]).logdet()
+        except np.linalg.LinAlgError:
+            return -np.inf
 
 
 class _Triangles(NamedTuple):

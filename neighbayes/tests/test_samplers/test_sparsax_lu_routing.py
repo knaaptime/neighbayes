@@ -108,23 +108,6 @@ def test_environment_pins_backend_without_routing(monkeypatch):
     assert lu_mod.sparsax_lu(Ai, Aj, A.shape[0]).backend == "umfpack"
 
 
-def test_without_klu_the_route_is_klu(monkeypatch):
-    """With no density to read, route to KLU, sparsax's default."""
-    import builtins
-
-    real_import = builtins.__import__
-
-    def _no_klu(name, *args, **kwargs):
-        if name == "sksparse.klu":
-            raise ImportError("klu disabled for test")
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", _no_klu)
-    flow = _flow()
-    assert route_mod.front_density(flow.row, flow.col, flow.shape[0]) is None
-    assert route_mod.route_matrix(flow, route_mod.SOLVE_THRESHOLD) == "klu"
-
-
 def test_cache_size_sets_both_backends(monkeypatch):
     seen = {}
     monkeypatch.setattr(sparsax, "set_lu_cache_size", lambda k: seen.update(klu=k))

@@ -20,10 +20,10 @@ from __future__ import annotations
 from typing import Optional
 
 import numpy as np
-import scipy.sparse as sp
 from scipy.special import expit, ndtr
 
 from ..._lazy_deps import xr
+from ..._sparse_lu import CachedSparseSolver
 from ...samplers._utils._idata import gibbs_to_inference_data
 from ...samplers._utils._slice import SliceWidthState
 from ...samplers.binary_reduced import (
@@ -76,7 +76,6 @@ class ReducedBinaryMixin:
         n, k = X.shape
 
         # --- Profile-log-likelihood initialization ---
-        from ..._sparse_lu import CachedSparseSolver
         from ...samplers._utils._sparse_solve import profile_loglik_rho_grid
 
         _best_rho, _best_beta, _best_ll = profile_loglik_rho_grid(y, X, W_csc)
@@ -322,11 +321,8 @@ class ReducedBinaryMixin:
         self._require_fit()
         rho = float(self._posterior_mean("rho"))
         beta = self._posterior_mean("beta")
-        A_rho_inv = sp.linalg.spsolve(
-            sp.eye(self._X.shape[0], format="csr") - rho * self._W_sparse,
-            self._X @ beta,
-        )
-        return _inverse_link(self._link, A_rho_inv)
+        solver = CachedSparseSolver([self._W_sparse], self._X.shape[0])
+        return _inverse_link(self._link, solver.solve([-rho], self._X @ beta))
 
     def _fitted_mean_from_posterior_static(self) -> np.ndarray:
         """Compute fitted values at posterior mean parameters.
@@ -475,7 +471,6 @@ class ReducedBinaryMixin:
         One LU per draw, with the link's density :math:`F'(\eta)` weighting the
         multiplier's Hutchinson diagonal and its row sums.
         """
-        from ..._sparse_lu import CachedSparseSolver
 
         solver = CachedSparseSolver([self._W_sparse], n)
         ones = np.ones(n, dtype=np.float64)

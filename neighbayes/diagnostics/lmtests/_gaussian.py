@@ -85,6 +85,7 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.sparse as sp
 
+from ..._sparse_lu import CachedSparseSolver
 from .core import _get_posterior_draws, _resolve_X_for_beta, _safe_inv
 
 
@@ -218,7 +219,7 @@ def resolvent_traces(W, r: float) -> dict:
     W = sp.csr_matrix(W)
     n = W.shape[0]
     W_csc = W.tocsc()
-    solve = sp.linalg.splu((sp.identity(n, format="csc") - r * W_csc).tocsc()).solve
+    solve = CachedSparseSolver([W_csc], n).factorize([-r]).solve_factored
     out = dict.fromkeys(("tr_G", "tr_G2", "tr_GtG", "tr_WG", "tr_WtG"), 0.0)
     chunk = max(1, min(512, n))
     for j0 in range(0, n, chunk):
@@ -264,9 +265,9 @@ def _traces(W, r: float, time_fe: bool) -> dict:
     if r == 0.0:
         g1, gt1 = w1, wt1
     else:
-        A = (sp.identity(n, format="csc") - r * W).tocsc()
-        g1 = sp.linalg.spsolve(A, w1)
-        gt1 = np.asarray(W.T @ sp.linalg.spsolve(A.T.tocsc(), one))
+        lu = CachedSparseSolver([W], n)
+        g1 = lu.solve([-r], w1)
+        gt1 = np.asarray(W.T @ lu.solve([-r], one, transpose=True))
     s_g, s_w = float(g1.sum()), float(w1.sum())
 
     def jj(tr_AB, A1, At1, B1, Bt1, sA, sB):
@@ -397,8 +398,8 @@ def gaussian_scores(model) -> GaussianScores:
     if units:
         mean_y = mean_y + alpha[-1][d.unit_idx]
     if has_rho:
-        lu = sp.linalg.splu((sp.identity(d.N, format="csc") - r_bar * W).tocsc())
-        mean_y = lu.solve(mean_y.reshape(d.T, d.N).T).T.reshape(-1)
+        lu = CachedSparseSolver([W], d.N)
+        mean_y = lu.solve([-r_bar], mean_y.reshape(d.T, d.N).T).T.reshape(-1)
     mvec = B(d.lag(mean_y))
     w_tr = _traces(W, 0.0, d.time_fe)
     if has_rho:

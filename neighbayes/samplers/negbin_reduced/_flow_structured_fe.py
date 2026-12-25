@@ -58,7 +58,6 @@ from .._utils._slice import (
     slice_sample_1d_adaptive,
     update_slice_width,
 )
-from .._utils._spatial_normal import FACTORIZATION_ERRORS
 from ._flow_structured import (
     FlowDesignStructure,
     _FilterSolver,
@@ -532,7 +531,7 @@ class StructuredEquation:
                     return -np.inf
                 try:
                     Av, Bv_, Uf = _parts(rv)
-                except FACTORIZATION_ERRORS:
+                except np.linalg.LinAlgError:
                     return -np.inf  # ρ at the edge of its support
                 val = self._collapsed(Oms, z - self.C, Av, Bv_, Uf)
                 if self.has_pairs and np.isfinite(val):
@@ -571,7 +570,7 @@ class StructuredEquation:
                     try:
                         Av, Bv_, Uf = _parts(rv)
                         Ct = _moving(rv)
-                    except FACTORIZATION_ERRORS:
+                    except np.linalg.LinAlgError:
                         return -np.inf
                     return self._collapsed(Oms, z - Ct, Av, Bv_, Uf)
 

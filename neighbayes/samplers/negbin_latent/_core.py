@@ -104,6 +104,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.special import digamma, gammaln, polygamma
 
+from ..._sparse_lu import solve_sparse
 from ...models.priors import ReducedGibbsPriors
 from .._utils._beta_prior import priors_precision
 from .._utils._latent_loglik import POISSON, TRUNCATED, UNOBSERVED, log_positive
@@ -311,8 +312,7 @@ def _filter_solve(
     x = np.array(x0, dtype=np.float64)
     if _bicgstab(W.indptr, W.indices, W.data, par, b, x, _SOLVE_RTOL, _SOLVE_MAXITER):
         return x
-    A = (sp.identity(b.size, format="csc") - par * W).tocsc()
-    return sp.linalg.spsolve(A, b)
+    return solve_sparse(sp.identity(b.size) - par * W, b)
 
 
 def _lag(W: sp.csr_matrix, v: np.ndarray) -> np.ndarray:

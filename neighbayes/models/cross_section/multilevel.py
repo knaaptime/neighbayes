@@ -34,6 +34,7 @@ import scipy.sparse as sp
 from libpysal.graph import Graph
 
 from ..._lazy_deps import pm, xr
+from ..._sparse_lu import CachedSparseSolver
 from ...samplers._registry import register
 from ...samplers.multilevel import (
     LevelSpec,
@@ -978,10 +979,7 @@ class Multilevel(SpatialModel):
         r = self._levels[ell]
         if r.process != "lag":
             return rhs
-        from scipy.sparse.linalg import splu
-
-        A = (sp.eye(r.W.shape[0], format="csc") - coef * r.W).tocsc()
-        return splu(A).solve(np.asarray(rhs, dtype=np.float64))
+        return CachedSparseSolver([r.W], r.W.shape[0]).solve([-coef], rhs)
 
     def _fitted_mean_from_posterior(self) -> np.ndarray:
         """``E[y]`` at the posterior means of the parameters and the effects."""
@@ -1006,18 +1004,17 @@ class Multilevel(SpatialModel):
         coef = self._coef_draws(0)[idx]
         n = len(self._y)
         out = np.empty((len(idx), n))
+        if r0.process in ("lag", "error"):
+            solver = CachedSparseSolver([r0.W], n)
         for g in range(len(idx)):
             mean = theta1[g][r0.parent]
             if beta0 is not None:
                 mean = mean + r0.X @ beta0[g]
             eps = sig[g] * rng.standard_normal(n)
             if r0.process == "lag":
-                out[g] = self._filter_solve(0, coef[g], mean + eps)
+                out[g] = solver.solve([-coef[g]], mean + eps)
             elif r0.process == "error":
-                from scipy.sparse.linalg import splu
-
-                A = (sp.eye(n, format="csc") - coef[g] * r0.W).tocsc()
-                out[g] = mean + splu(A).solve(eps)
+                out[g] = mean + solver.solve([-coef[g]], eps)
             else:
                 out[g] = mean + eps
         return out
@@ -1111,30 +1108,21 @@ class Multilevel(SpatialModel):
         w_rows = np.asarray(W_l.sum(axis=1)).ravel() if has_d else None
         coefs = [self._coef_draws(m)[idx] for m in range(ell + 1)]
 
-        from scipy.sparse.linalg import splu
+        solvers = [
+            CachedSparseSolver([rm.W], rm.W.shape[0]) if rm.process == "lag" else None
+            for rm in self._levels[: ell + 1]
+        ]
 
-        def factors(g):
-            """One LU per lag level for draw ``g`` (``None`` elsewhere)."""
-            lus = []
-            for m in range(ell + 1):
-                rm = self._levels[m]
-                if rm.process == "lag":
-                    A = sp.eye(rm.W.shape[0], format="csc") - coefs[m][g] * rm.W
-                    lus.append(splu(A.tocsc()))
-                else:
-                    lus.append(None)
-            return lus
-
-        def through(lus, V):
-            V = np.asarray(V, dtype=np.float64)
+        def through(g, V):
+            """``S_0 Δ_0 S_1 ⋯ Δ_{ℓ−1} S_ℓ V`` at draw ``g``."""
             for m in range(ell, -1, -1):
-                if lus[m] is not None:
-                    V = lus[m].solve(V)
+                if solvers[m] is not None:
+                    V = solvers[m].solve([-coefs[m][g]], V)
                 if m > 0:
                     V = V[self._levels[m - 1].parent]
             return V
 
-        def own_trace(lus, cols_fn):
+        def own_trace(g, cols_fn):
             """``(1/n) Σ_i (M E)[i, anc(i)]`` over E = I (exact) or probes."""
             if exact:
                 acc = 0.0
@@ -1142,23 +1130,22 @@ class Multilevel(SpatialModel):
                     hi = min(J, lo + 64)
                     E = np.zeros((J, hi - lo))
                     E[np.arange(lo, hi), np.arange(hi - lo)] = 1.0
-                    V = through(lus, cols_fn(E))
+                    V = through(g, cols_fn(E))
                     sel = (anc >= lo) & (anc < hi)
                     acc += V[np.flatnonzero(sel), anc[sel] - lo].sum()
                 return acc / n
-            V = through(lus, cols_fn(Zp))
+            V = through(g, cols_fn(Zp))
             return float(np.sum(Zp[anc] * V)) / (n * Zp.shape[1])
 
         Zp = None if exact else rng.choice([-1.0, 1.0], size=(J, n_probes))
         G = len(idx)
         tr_b, tr_d, tot_b, tot_d = (np.zeros(G) for _ in range(4))
         for g in range(G):
-            lus = factors(g)
-            tr_b[g] = own_trace(lus, lambda E: E)
-            tot_b[g] = through(lus, np.ones(J)).mean()
+            tr_b[g] = own_trace(g, lambda E: E)
+            tot_b[g] = through(g, np.ones(J)).mean()
             if has_d:
-                tr_d[g] = own_trace(lus, lambda E: W_l @ E)
-                tot_d[g] = through(lus, w_rows).mean()
+                tr_d[g] = own_trace(g, lambda E: W_l @ E)
+                tot_d[g] = through(g, w_rows).mean()
         direct = tr_b[:, None] * B + tr_d[:, None] * Dl
         total = tot_b[:, None] * B + tot_d[:, None] * Dl
         return names, direct, total - direct, total

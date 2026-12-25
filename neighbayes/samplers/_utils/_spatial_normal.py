@@ -30,13 +30,6 @@ class NotPositiveDefiniteError(np.linalg.LinAlgError):
     """A matrix handed to :class:`CholmodFactor` is not positive definite."""
 
 
-#: What a sparse factorization of ``I − ρW`` (or of a precision built from
-#: it) raises when the matrix is singular or indefinite, as at the edge of a
-#: parameter's support: :class:`NotPositiveDefiniteError` and numpy's errors
-#: are ``LinAlgError``; SuperLU raises ``RuntimeError``.
-FACTORIZATION_ERRORS = (np.linalg.LinAlgError, RuntimeError)
-
-
 class CholmodFactor:
     """A CHOLMOD factorization for a fixed sparsity pattern.
 

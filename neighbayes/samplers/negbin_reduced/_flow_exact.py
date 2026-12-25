@@ -79,7 +79,6 @@ from scipy.special import expit, logsumexp
 
 from .._utils._beta_prior import priors_precision
 from .._utils._slice import slice_along, slice_sample_1d
-from .._utils._spatial_normal import FACTORIZATION_ERRORS
 from ..negbin._core import GibbsState as _StructuralState
 from ..negbin._core import _nb_loglik_pointwise, _sample_alpha
 from ._core import ReducedGibbsPriors
@@ -550,7 +549,7 @@ class ExactFlowChain:
                 return -np.inf, None
             try:
                 F = self._filtered_at(a, b, th)
-            except FACTORIZATION_ERRORS:
+            except np.linalg.LinAlgError:
                 return -np.inf, None  # ρ at the edge of its support
             lz = [h - part for h, part in zip(hold, self._level_parts(F))]
             e = (F + self._level_sum(lz)).ravel() + self.off

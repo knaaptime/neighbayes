@@ -64,6 +64,7 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.sparse as sp
 
+from .._sparse_lu import LULogdet
 from ._chebyshev import (
     cheb_order_for_tolerance,
     cheb_tail_error,
@@ -273,10 +274,9 @@ class LUChebContext(_ChebContextBase):
     symmetrizing diagonal, so Cholesky is unavailable and this is the only way to
     put a Chebyshev interpolant on them.
 
-    KLU's symbolic analysis is computed once and reused for every later numeric
+    The symbolic analysis is computed once and reused for every later numeric
     factorization, exactly as CHOLMOD's is in :class:`CholChebContext`, since all
-    ``I - ρW`` share one sparsity pattern.  It falls back to scipy SuperLU when
-    ``sksparse.klu`` is unavailable.
+    ``I - ρW`` share one sparsity pattern.
 
     Expect it to be slower than :class:`CholChebContext` on weights that *are*
     D-symmetrizable — LU does roughly twice the work of Cholesky on an SPD system
@@ -289,28 +289,16 @@ class LUChebContext(_ChebContextBase):
         Spatial weights matrix.  No symmetrizability requirement.
     """
 
-    __slots__ = ("W", "_eye", "_lu", "n")
+    __slots__ = ("_logdet", "n")
 
     def __init__(self, W):
-        if sp.issparse(W) or hasattr(W, "format"):
-            W_sp = sp.csr_matrix(W, dtype=np.float64)
-        else:
-            W_sp = sp.csr_matrix(np.asarray(W, dtype=np.float64))
-        self.n = int(W_sp.shape[0])
-        self.W = W_sp
-        self._eye = sp.eye(self.n, format="csc")
-        self._lu = None
+        W = sp.csc_matrix(W, dtype=np.float64)
+        self.n = int(W.shape[0])
+        self._logdet = LULogdet(W)
 
     def logdet_at(self, rho_nodes: np.ndarray) -> np.ndarray:
         """Exact ``log|I - ρW|`` at each node, by sparse LU."""
-        from ._aaa import _make_reusable_lu_logdet
-
-        if self._lu is None:
-            self._lu = _make_reusable_lu_logdet()
-        out = np.empty(len(rho_nodes), dtype=np.float64)
-        for i, rho in enumerate(rho_nodes):
-            out[i] = self._lu(sp.csc_matrix(self._eye - float(rho) * self.W))
-        return out
+        return np.array([self._logdet(rho) for rho in rho_nodes])
 
 
 def lu_cheb_logdet_precompute(

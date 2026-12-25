@@ -19,7 +19,7 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.sparse as sp
 
-from ._aaa import _make_reusable_lu_logdet
+from .._sparse_lu import LULogdet
 
 __all__ = [
     "GridSplinePrecompute",
@@ -48,9 +48,9 @@ def grid_spline_logdet_precompute(
 ) -> GridSplinePrecompute:
     """Exact LU log-determinants on ``n_grid`` equispaced nodes, then a cubic spline.
 
-    Uses the same reusable KLU evaluator as :func:`aaa_logdet_precompute`, so
-    the symbolic analysis is computed once and each node costs one numeric
-    refactorization.  A comparison against AAA at equal ``n_grid`` therefore
+    Uses the same evaluator as :func:`aaa_logdet_precompute`, so the symbolic
+    analysis is computed once and each node costs one numeric refactorization.
+    A comparison against AAA at equal ``n_grid`` therefore
     isolates the interpolant, not the LU backend.
 
     Parameters
@@ -70,13 +70,9 @@ def grid_spline_logdet_precompute(
     if not rho_max > rho_min:
         raise ValueError(f"rho_max must exceed rho_min, got [{rho_min}, {rho_max}]")
 
-    Wc = sp.csc_matrix(W)
-    n = Wc.shape[0]
-    eye = sp.eye(n, format="csc")
-    lu_logdet = _make_reusable_lu_logdet()
-
+    logdet_at = LULogdet(sp.csc_matrix(W))
     rhos = np.linspace(float(rho_min), float(rho_max), int(n_grid))
-    vals = np.array([lu_logdet(eye - float(r) * Wc) for r in rhos], dtype=np.float64)
+    vals = np.array([logdet_at(r) for r in rhos])
     return GridSplinePrecompute(
         spline=CubicSpline(rhos, vals),
         rho_min=float(rho_min),

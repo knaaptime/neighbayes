@@ -48,9 +48,9 @@ import warnings
 from typing import Optional
 
 import numpy as np
-import scipy.sparse as sp
 
 from ..._lazy_deps import xr
+from ..._sparse_lu import CachedSparseSolver
 from ...samplers._utils._idata import gibbs_to_inference_data
 from ...samplers._utils._slice import SliceWidthState
 from ...samplers.gaussian._chain_runner import run_chains
@@ -218,7 +218,6 @@ class SARZINB(
         # --- Selection equation initialization ---
         # Profile log-likelihood on d (binary) using linear probability model.
         # Cached sparse solver: A = I - λW shares its pattern across the grid.
-        from ..._sparse_lu import CachedSparseSolver
         from ...samplers._utils._sparse_solve import profile_loglik_rho_grid
 
         _best_lam, _best_gamma, _best_ll_sel = profile_loglik_rho_grid(d, Z, W_zero_csc)
@@ -657,11 +656,8 @@ class SARZINB(
         rho = float(self._flat_draw("rho")[g])
         gamma = self._flat_draw("beta_zero")[g]
         beta = self._flat_draw("beta")[g]
-        eye = sp.eye(n, format="csc", dtype=np.float64)
-        eta_sel = sp.linalg.splu((eye - lam * self._W_zero_sparse).tocsc()).solve(
-            self._Z @ gamma
+        eta_sel = CachedSparseSolver([self._W_zero_sparse], n).solve(
+            [-lam], self._Z @ gamma
         )
-        eta_cnt = sp.linalg.splu((eye - rho * self._W_sparse).tocsc()).solve(
-            self._X @ beta
-        )
+        eta_cnt = CachedSparseSolver([self._W_sparse], n).solve([-rho], self._X @ beta)
         return eta_sel, self._with_offset(eta_cnt)

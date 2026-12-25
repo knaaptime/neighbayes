@@ -36,7 +36,7 @@ from typing import Optional
 import numpy as np
 import scipy.sparse as sp
 
-from ..._sparse_lu import CachedSparseSolver, kron_solve_matrix
+from ..._sparse_lu import CachedSparseSolver, kron_solve, kron_solve_matrix
 from ...models.priors import FlowReducedGibbsPriors
 from .._utils._beta_prior import priors_precision
 from .._utils._slice import (
@@ -348,9 +348,8 @@ def _build_kron_krylov_basis(
     Returns
     -------
     ReducedKrylovBasis
-        With ``rho_basis`` set to the ρ_k being varied, ``V_stack`` of
-        shape ``(m+1, N, k)``, and ``solver`` set to ``None`` (the solve
-        is done via Kronecker two-step, not a single factor).
+        With ``rho_basis`` set to the ρ_k being varied and ``V_stack`` of
+        shape ``(m+1, N, k)``.
     """
     I_n = sp.eye(n, format="csr", dtype=np.float64)
     Ld_c = (I_n - rho_d_c * W_csc).tocsr()
@@ -359,11 +358,11 @@ def _build_kron_krylov_basis(
     m = degree
     V_stack = np.empty((m + 1, N, X.shape[1]), dtype=np.float64)
 
-    def _kron_solve(rhs):
-        return kron_solve_matrix(Lo_c, Ld_c, rhs, n)
+    solve_d = CachedSparseSolver([W_csc], n).factorize([-rho_d_c]).solve_factored
+    solve_o = CachedSparseSolver([W_csc], n).factorize([-rho_o_c]).solve_factored
 
     # V_0 = A_c⁻¹ X
-    V_stack[0] = _kron_solve(X)
+    V_stack[0] = kron_solve(solve_o, solve_d, X)
 
     def _kron_matvec(Aop, Bop, v):
         """``(B ⊗ A) v`` for the column-major vec convention.
@@ -393,7 +392,7 @@ def _build_kron_krylov_basis(
 
     for j in range(m):
         Wv = _matvec(V_stack[j])
-        V_stack[j + 1] = _kron_solve(Wv)
+        V_stack[j + 1] = kron_solve(solve_o, solve_d, Wv)
 
     rho_basis_val = rho_d_c if direction == "rho_d" else rho_o_c
     return ReducedKrylovBasis(

@@ -43,8 +43,7 @@ the library.  Away from a threshold the gap is wide (UMFPACK 7× faster at
 ``d = 724``, KLU 4–8× faster at ``d < 5``), while next to it the backends are
 within about 15% of each other; the one pattern on the wrong side of the solve
 threshold costs 4%.  On other hardware the crossover may shift, which moves
-only those near-ties.  ``NEIGHBAYES_SPARSE_BACKEND`` (sparse solves) and
-``NEIGHBAYES_LOGDET_LU_BACKEND`` (log-determinant grids) pin a backend.
+only those near-ties.  ``NEIGHBAYES_SPARSE_BACKEND`` pins a backend.
 
 Computing ``d`` costs one KLU factorization per pattern per process, after
 which it is remembered.
@@ -57,6 +56,7 @@ import threading
 
 import numpy as np
 import scipy.sparse as sp
+from sksparse.klu import klu_factor
 
 #: Work per factor entry above which UMFPACK factors and solves faster.
 SOLVE_THRESHOLD = 66.0
@@ -65,7 +65,7 @@ SOLVE_THRESHOLD = 66.0
 #: log-determinant faster.
 LOGDET_THRESHOLD = 47.0
 
-_DENSITY: dict[tuple, float | None] = {}
+_DENSITY: dict[tuple, float] = {}
 _DENSITY_LOCK = threading.Lock()
 
 
@@ -81,25 +81,6 @@ def pinned_backend() -> str | None:
     return requested
 
 
-def lu_backend_errors() -> tuple[type[BaseException], ...]:
-    """What a scikit-sparse LU backend raises when it is absent or cannot factor.
-
-    ``ImportError`` for a missing backend, plus KLU's and UMFPACK's own error
-    classes, which share no base class but ``Exception``.  A singular matrix
-    is not among them: both backends warn and return a factor instead.
-    """
-    errors: list[type[BaseException]] = [ImportError, np.linalg.LinAlgError]
-    for module, name in (
-        ("sksparse.klu", "KLUError"),
-        ("sksparse.umfpack", "UMFPACKError"),
-    ):
-        try:
-            errors.append(getattr(__import__(module, fromlist=[name]), name))
-        except ImportError:
-            pass
-    return tuple(errors)
-
-
 def _structure(rows, cols, n: int) -> sp.csr_matrix:
     """The pattern as a canonical CSR matrix of ones (sorted, no duplicates)."""
     S = sp.csr_matrix(
@@ -110,42 +91,34 @@ def _structure(rows, cols, n: int) -> sp.csr_matrix:
     return S
 
 
-def front_density(rows, cols, n: int) -> float | None:
+def front_density(rows, cols, n: int) -> float:
     """KLU's flops per factor entry for the pattern ``(rows, cols)``.
 
-    ``None`` when scikit-sparse's KLU is unavailable.  Duplicate entries and
-    their order do not matter, and the result is remembered per pattern.
+    Duplicate entries and their order do not matter, and the result is remembered
+    per pattern.
     """
     S = _structure(rows, cols, n)
     key = (int(n), hash((S.indptr.tobytes(), S.indices.tobytes())))
     with _DENSITY_LOCK:
         if key in _DENSITY:
             return _DENSITY[key]
-    try:
-        from sksparse.klu import klu_factor
-    except ImportError:
-        density = None
-    else:
-        C = S.tocoo()
-        off = C.row != C.col
-        degree = np.bincount(C.row[off], minlength=n)
-        A = sp.eye(n, format="csc") - sp.csc_matrix(
-            (0.5 / degree[C.row[off]], (C.row[off], C.col[off])), shape=(n, n)
-        )
-        info = klu_factor(A).info
-        density = float(info.flops) / max(float(info.lnz + info.unz), 1.0)
+    C = S.tocoo()
+    off = C.row != C.col
+    degree = np.bincount(C.row[off], minlength=n)
+    A = sp.eye(n, format="csc") - sp.csc_matrix(
+        (0.5 / degree[C.row[off]], (C.row[off], C.col[off])), shape=(n, n)
+    )
+    info = klu_factor(A).info
+    density = float(info.flops) / max(float(info.lnz + info.unz), 1.0)
     with _DENSITY_LOCK:
         _DENSITY[key] = density
     return density
 
 
 def route(rows, cols, n: int, threshold: float) -> str:
-    """``"umfpack"`` when the pattern's :func:`front_density` exceeds ``threshold``.
-
-    Otherwise ``"klu"``, including when the density cannot be computed.
-    """
-    density = front_density(rows, cols, n)
-    return "umfpack" if density is not None and density > threshold else "klu"
+    """``"umfpack"`` when the pattern's :func:`front_density` exceeds ``threshold``,
+    else ``"klu"``."""
+    return "umfpack" if front_density(rows, cols, n) > threshold else "klu"
 
 
 def route_matrix(A, threshold: float) -> str:

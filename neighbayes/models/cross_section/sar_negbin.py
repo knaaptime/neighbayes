@@ -41,9 +41,9 @@ from typing import Optional
 
 import numpy as np
 import pytensor.tensor as pt
-import scipy.sparse as sp
 
 from ..._lazy_deps import pm, xr
+from ..._sparse_lu import CachedSparseSolver
 from ...samplers._utils._slice import SliceWidthState
 from ...samplers.negbin_reduced import (  # noqa: F401 — import side-effect registers the Gibbs entry
     ReducedGibbsCache,
@@ -346,7 +346,6 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
             _log_y = np.log(self._y + 0.5) - (
                 0.0 if self._offset is None else self._offset
             )
-            from ..._sparse_lu import CachedSparseSolver
             from ...samplers._utils._sparse_solve import profile_loglik_rho_grid
 
             _best_rho, _best_beta, _best_ll = profile_loglik_rho_grid(_log_y, X, W_csc)
@@ -424,15 +423,11 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
                 "alpha": np.stack([s["alpha"] for s in chain_results], axis=0),
             }
             # The PG augmentation's tightness, at each chain's first kept draw.
-            eye = sp.identity(n, format="csc")
             self._warn_pg_information(
                 [
                     pg_information_ratio(
                         self._y,
-                        sp.linalg.spsolve(
-                            (eye - s["rho"][0] * self._W_sparse).tocsc(),
-                            X @ s["beta"][0],
-                        ),
+                        _init_solver.solve([-s["rho"][0]], X @ s["beta"][0]),
                         float(s["alpha"][0]),
                     )
                     for s in chain_results
@@ -484,7 +479,6 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         #   2. Pick the (ρ, β) that maximizes the Gaussian log-lik
         #   3. Estimate α from method-of-moments on Pearson residuals
         _log_y = np.log(self._y + 0.5) - (0.0 if self._offset is None else self._offset)
-        from ..._sparse_lu import CachedSparseSolver
         from ...samplers._utils._sparse_solve import profile_loglik_rho_grid
 
         _best_rho, _best_beta, _best_ll = profile_loglik_rho_grid(_log_y, X, W_csc)
@@ -627,8 +621,7 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         rho = float(self._posterior_mean("rho"))
         beta = self._posterior_mean("beta")
         n = self._X.shape[0]
-        A = sp.eye(n, format="csr", dtype=np.float64) - rho * self._W_sparse
-        eta = sp.linalg.spsolve(A, self._X @ beta)
+        eta = CachedSparseSolver([self._W_sparse], n).solve([-rho], self._X @ beta)
         return np.exp(self._with_offset(eta))
 
     # ------------------------------------------------------------------

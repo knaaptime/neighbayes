@@ -539,9 +539,7 @@ class LogdetRefitter:
             ctx = self._build_context()
             sym = self.method == "chol_aaa"
             # A fixed start, so the check's outcome never depends on ARPACK's own.
-            v0 = np.random.default_rng(0).standard_normal(
-                (ctx.W_sym if sym else ctx.W_sp).shape[0]
-            )
+            v0 = np.random.default_rng(0).standard_normal(self.n)
             try:
                 if sym:
                     lam = eigsh(
@@ -554,7 +552,7 @@ class LogdetRefitter:
                     )
                 else:
                     lam = eigs(
-                        sp.csc_matrix(ctx.W_sp),
+                        sp.csc_matrix(self.W_sparse),
                         k=6,
                         sigma=-1.001,
                         which="LM",

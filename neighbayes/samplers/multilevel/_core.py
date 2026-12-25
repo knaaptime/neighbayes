@@ -75,6 +75,7 @@ from typing import Callable
 import numpy as np
 import scipy.sparse as sp
 
+from ..._sparse_lu import CachedSparseSolver
 from .._utils._beta_prior import beta_prior_precision
 from .._utils._group_effects import noncentered_effect_sd
 from .._utils._slice import SliceWidthState, slice_sample_1d_adaptive
@@ -410,30 +411,6 @@ class MultilevelStructure:
 
 
 # ---------------------------------------------------------------------------
-# Per-level solves with A_ℓ(ρ) = I − ρW_ℓ
-# ---------------------------------------------------------------------------
-
-
-class _FilterSolver:
-    """Solves with ``I − ρW`` for one level, refactored only when ρ changes."""
-
-    def __init__(self, W: sp.csr_matrix):
-        self._W = sp.csc_matrix(W)
-        self._I = sp.eye(W.shape[0], format="csc")
-        self._rho: float | None = None
-        self._lu = None
-
-    def solve(self, rho: float, rhs: np.ndarray) -> np.ndarray:
-        from scipy.sparse.linalg import splu
-
-        rho = float(rho)
-        if rho != self._rho:
-            self._lu = splu((self._I - rho * self._W).tocsc())
-            self._rho = rho
-        return self._lu.solve(np.asarray(rhs, dtype=np.float64))
-
-
-# ---------------------------------------------------------------------------
 # State
 # ---------------------------------------------------------------------------
 
@@ -687,7 +664,7 @@ def _noncentered_level(
     state: MultilevelState,
     ell: int,
     priors: MultilevelGibbsPriors,
-    solver: _FilterSolver | None,
+    solver: CachedSparseSolver | None,
     width: SliceWidthState | None,
     rng: np.random.Generator,
 ) -> None:
@@ -708,9 +685,9 @@ def _noncentered_level(
     def parts(r):
         """``(a, b)`` with ``θ_ℓ = a + σ_ℓ b`` at ``ρ_ℓ = r``."""
         if lv.process == "lag":
-            return solver.solve(r, mean), solver.solve(r, eps)
+            return solver.solve([-r], mean), solver.solve([-r], eps)
         if lv.process == "error":
-            return mean, solver.solve(r, eps)
+            return mean, solver.solve([-r], eps)
         return mean, eps
 
     def loglik(theta):
@@ -721,7 +698,7 @@ def _noncentered_level(
         def log_density(r):
             try:
                 a, b = parts(r)
-            except RuntimeError:
+            except np.linalg.LinAlgError:
                 return -np.inf
             val = loglik(a + sd * b)
             return val if np.isfinite(val) else -np.inf
@@ -841,7 +818,7 @@ def run_multilevel_chain(
         for lv in levels
     ]
     solvers = [
-        _FilterSolver(lv.W) if (ell >= 1 and lv.spatial) else None
+        CachedSparseSolver([lv.W], lv.W.shape[0]) if (ell >= 1 and lv.spatial) else None
         for ell, lv in enumerate(levels)
     ]
 

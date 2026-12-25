@@ -10,7 +10,7 @@ This module implements the **AAA rational approximation** strategy:
 
 1. Evaluate ``log|det(I - ρW)|`` exactly at ``n_coarse`` Chebyshev-spaced
    points via sparse LU, reusing one symbolic factorization across all of
-   them (KLU, falling back to scipy SuperLU).
+   them (KLU or UMFPACK, by the sparsity pattern).
 2. Fit a rational function in barycentric form via the AAA algorithm
    [@nakatsukasa2018], which selects ``m`` support points from the coarse
    grid.
@@ -31,22 +31,20 @@ factorization entirely).
 evaluation, where ``n_coarse`` is the coarse-grid size (14 when the interval
 stays within ``|ρ| ≤ 0.9``, 18 otherwise — see :func:`_adaptive_n_coarse`) and
 ``m ≤ n_coarse // 2`` is the number of AAA support points actually selected.
-All ``I - ρW`` share one sparsity pattern, so KLU's symbolic analysis is
-computed once and reused for every subsequent numeric factorization (measured
-1.6-3.4× faster than a fresh scipy SuperLU factorization per node over the
-coarse grid).
+All ``I - ρW`` share one sparsity pattern, so the symbolic analysis is computed
+once and reused for every node (:class:`~neighbayes._sparse_lu.LULogdet`).
 """
 
 from __future__ import annotations
 
-import importlib
 import os
-import warnings
 from dataclasses import dataclass
 
 import numpy as np
 import scipy.linalg as sla
 import scipy.sparse as sp
+
+from .._sparse_lu import LULogdet
 
 
 @dataclass(frozen=True)
@@ -75,268 +73,6 @@ class AAAPrecompute:
     rho_min: float
     rho_max: float
     n: int
-
-
-def _lu_logdet_from_factor(factor) -> float:
-    """Recover ``log|det(A)|`` from a ``scikit-sparse`` LU factor.
-
-    Both bindings factorize ``P R A Q = L U`` with a diagonal row scaling ``R``;
-    the permutations affect only the sign, so
-    ``log|det(A)| = Σ log|diag(U)| + Σ log|diag(L)| - Σ log|diag(R)|``.
-    Verified identical between ``sksparse.klu`` and ``sksparse.umfpack``.
-
-    **This is not free.**  ``factor.U`` and ``factor.L`` build whole scipy
-    matrices in order to read ``n`` numbers off their diagonals, at a cost that
-    scales with ``nnz(L) + nnz(U)`` — i.e. with fill-in.  Measured at
-    ``n = 3,000`` on a directed graph, it is **52% of KLU's per-node cost at
-    mean degree 2**, 20% at degree 8, and 3% at degree 65.  UMFPACK escapes it
-    via :func:`_umf_logdet_from_factor`; KLU exposes no equivalent, so this is
-    the only route there.
-    """
-    logdet = float(np.sum(np.log(np.abs(factor.U.diagonal()))))
-    l_diag = factor.L.diagonal()
-    logdet += float(np.sum(np.log(np.abs(l_diag))))
-    rscale = factor.rscale
-    if rscale is not None:
-        logdet -= float(np.sum(np.log(np.abs(rscale))))
-    return logdet
-
-
-def _umf_logdet_from_factor(factor) -> float:
-    """Recover ``log|det(A)|`` from a ``sksparse.umfpack`` factor via UMFPACK.
-
-    ``UMFFactor.slogdet`` calls ``umfpack_di_get_determinant``, which returns
-    the determinant split into mantissa and base-10 exponent and costs ``O(n)``
-    inside the library.  It therefore avoids the scipy ``L``/``U``
-    materialization that :func:`_lu_logdet_from_factor` pays for — measured
-    10-20% of UMFPACK's per-node cost at ``n = 3,000``, and constant at ~0.04ms
-    against an extraction that grows to 7ms at mean degree 65.
-
-    The split form is what keeps it usable where the determinant itself is far
-    outside double range: verified against the diagonal formula to 2e-11 at
-    ``n = 300,000`` with ``log|det| = -8155`` (``det ≈ 1e-3542``), with no
-    overflow or underflow warning raised.
-    """
-    return float(factor.slogdet()[1])
-
-
-# name -> (module, factory attribute, logdet extractor).  Order is the
-# preference order used when routing is disabled or only one backend imports.
-_LU_BACKENDS: dict[str, tuple[str, str, object]] = {
-    "klu": ("sksparse.klu", "klu_factor", _lu_logdet_from_factor),
-    "umfpack": ("sksparse.umfpack", "umf_factor", _umf_logdet_from_factor),
-}
-
-
-def _lu_backend_preference() -> str:
-    """Resolve the LU backend policy for the AAA/spline coarse grids.
-
-    Environment
-    -----------
-    NEIGHBAYES_LOGDET_LU_BACKEND : {"auto", "klu", "umfpack", "scipy"}
-        Default ``auto``, which routes by the sparsity pattern (see
-        :class:`_ReusableLULogdet`).  Naming a backend pins it; ``scipy``
-        forces SuperLU.
-    """
-    requested = os.environ.get("NEIGHBAYES_LOGDET_LU_BACKEND", "auto").strip().lower()
-    if requested in {"", "auto"}:
-        return "auto"
-    if requested in {"scipy", "superlu"}:
-        return "scipy"
-    if requested in _LU_BACKENDS:
-        return requested
-    warnings.warn(
-        f"Unknown NEIGHBAYES_LOGDET_LU_BACKEND={requested!r}. Valid values are: "
-        "auto, klu, umfpack, scipy. Falling back to auto.",
-        RuntimeWarning,
-        stacklevel=2,
-    )
-    return "auto"
-
-
-def _load_lu_backend(name: str):
-    """Import one backend, returning ``(factory, logdet_fn)``."""
-    module_name, attr, logdet_fn = _LU_BACKENDS[name]
-    module = importlib.import_module(module_name)
-    return getattr(module, attr), logdet_fn
-
-
-def _superlu_logdet(A: sp.csc_matrix) -> float:
-    """``log|det(A)|`` via scipy SuperLU — the backend-of-last-resort."""
-    from scipy.sparse.linalg import splu as scipy_splu
-
-    lu = scipy_splu(A)
-    return float(
-        np.sum(np.log(np.abs(lu.L.diagonal())))
-        + np.sum(np.log(np.abs(lu.U.diagonal())))
-    )
-
-
-def _same_pattern(pattern, A) -> bool:
-    """Whether the CSC matrix ``A`` has the sparsity pattern ``(indptr, indices)``."""
-    return (
-        pattern is not None
-        and np.array_equal(pattern[0], A.indptr)
-        and np.array_equal(pattern[1], A.indices)
-    )
-
-
-class _ReusableLULogdet:
-    """``A -> log|det(A)|`` reusing symbolic analysis, routed by the pattern.
-
-    Two independent things happen here.
-
-    **Symbolic reuse.**  The first call for a given backend pays symbolic
-    analysis plus a numeric factorization; a later call on the same sparsity
-    pattern refactorizes numerically only (``factorize``).  Every ``I - ρW`` on
-    a grid shares one pattern except at ρ = 0 exactly, where sparse arithmetic
-    drops W's entries and leaves the diagonal alone.  KLU refactorized on a
-    pattern other than the one it analyzed returns wrong values without
-    raising, so each factor is held with its pattern, and a call on a
-    different pattern builds a fresh factor.  This mirrors the CHOLMOD symbolic
-    reuse in :func:`chol_cheb_logdet_precompute`, which meets the same trap by
-    analyzing ``I - ½ W_sym`` (:func:`._chol_cheb._pattern_factor`).
-
-    **Backend routing.**  KLU and UMFPACK trade places on this workload, by up
-    to 18.7× in either direction, and the crossover is a property of the
-    graph rather than of its mean degree or size.  The route is
-    :func:`neighbayes._lu_route.route` at its log-determinant threshold:
-    UMFPACK when KLU's work per factor entry exceeds 47, else KLU.  The
-    threshold sits below the one for solves because the backends do not
-    extract alike: KLU must materialize ``L`` and ``U`` to read their
-    diagonals, which is 52% of its per-node cost at mean degree 2, while
-    UMFPACK reads the determinant out of the library in ``O(n)``
-    (:func:`_umf_logdet_from_factor`).
-
-    The route depends on the pattern alone, so every context on the same
-    ``W`` makes the same choice and the grid's values do not move between
-    runs.  Each new pattern is routed afresh, so a grid whose first node is
-    ρ = 0 is not routed on the identity.  The first call used to time both
-    backends instead; timing is noisy, so the choice, and the backends'
-    last-digit differences with it, varied from run to run.  A backend that
-    fails retires to the other SuiteSparse backend, then to SuperLU.
-
-    **Why scikit-sparse and not sparsax here.**  sparsax (0.9) exposes
-    host-callable ``lu_logdet`` / ``umf_logdet`` with the same O(n) C-side
-    extraction and verified value parity (1e-15 against the diagonal formula
-    above), so it is the right route for the *in-chain* workload — solves and
-    logdets at sampled ρ under ``jax.jit``, where its factor-once tokens and
-    vmapped batches pay off, and the chain routes to it when available.  But
-    for this precompute grid it is slower at every density: measured at
-    ``n = 3,000`` over 16 Chebyshev nodes (total grid ms, per-node steady
-    state, ``OMP_NUM_THREADS=1``), sparsax costs 15-30% over scikit-sparse on
-    KLU (e.g. 14.1 → 17.98 at mean degree 8) and roughly matches it on
-    UMFPACK (86.75 → 111.85 at degree 21) — its value hash, ``memcmp``, and
-    COO→CSC scatter are real work, and every node of a ρ-grid carries
-    different values, so the value cache misses by construction and the
-    per-node dispatch overhead cannot amortize.  The symbolic reuse sparsax
-    documents lives in the pattern cache and is available on both sides;
-    the precompute is host code by design — its values feed the numpy AAA
-    fit — so it keeps scikit-sparse's object-level ``factorize()`` reuse,
-    where 16 nodes cost 16 numeric refactorizations and no dispatch.
-
-    Parameters
-    ----------
-    backend : {"auto", "klu", "umfpack", "scipy"} or None, optional
-        Overrides ``NEIGHBAYES_LOGDET_LU_BACKEND``.  Naming a backend pins it.
-
-    Attributes
-    ----------
-    backend : str
-        The backend in use: ``"klu"``, ``"umfpack"``, ``"scipy"``, or
-        ``"auto"`` until the first call routes the pattern.
-    """
-
-    __slots__ = ("_auto", "_candidates", "_factors", "_routed_on")
-
-    def __init__(self, backend: str | None = None) -> None:
-        preference = backend if backend is not None else _lu_backend_preference()
-        if preference == "scipy":
-            candidates: list[str] = []
-        elif preference == "auto":
-            candidates = list(_LU_BACKENDS)
-        else:
-            candidates = [preference]
-        self._candidates = candidates
-        # Each factor is held with the pattern its symbolic analysis covers.
-        self._factors: dict[str, tuple[object, tuple[np.ndarray, np.ndarray]]] = {}
-        # Only worth routing when there is an actual choice to make.
-        self._auto = preference == "auto" and len(candidates) > 1
-        self._routed_on: tuple[np.ndarray, np.ndarray] | None = None
-
-    @property
-    def backend(self) -> str:
-        if self._auto and self._routed_on is None:
-            return "auto"
-        return self._candidates[0] if self._candidates else "scipy"
-
-    def _drop(self, name: str, exc: Exception) -> None:
-        """Retire a backend that failed, saying so rather than failing silently.
-
-        A backend that is merely absent and one that broke on *this* matrix
-        both retire, but only to the next SuiteSparse backend, never straight
-        past it to SuperLU; only the second is worth a warning.
-        """
-        if name in self._candidates:
-            self._candidates.remove(name)
-        self._factors.pop(name, None)
-        remaining = self._candidates[0] if self._candidates else "scipy SuperLU"
-        if not isinstance(exc, ImportError):
-            warnings.warn(
-                f"Sparse LU backend {name!r} failed during log-determinant "
-                f"evaluation ({type(exc).__name__}: {exc}); falling back to "
-                f"{remaining}.",
-                RuntimeWarning,
-                stacklevel=3,
-            )
-
-    def _evaluate_one(self, name: str, A) -> float:
-        """Factorize with ``name`` and return the logdet.
-
-        The held factor's symbolic analysis is reused only on its own pattern.
-        """
-        factory, logdet_fn = _load_lu_backend(name)
-        held = self._factors.get(name)
-        if held is not None and _same_pattern(held[1], A):
-            factor = held[0]
-            factor.factorize(A)
-        else:
-            factor = factory(A)
-            self._factors[name] = (factor, (A.indptr.copy(), A.indices.copy()))
-        return logdet_fn(factor)
-
-    def __call__(self, A) -> float:
-        A = A.tocsc()
-        if not A.has_sorted_indices:
-            A = A.sorted_indices()
-        if self._auto and not _same_pattern(self._routed_on, A):
-            from .._lu_route import LOGDET_THRESHOLD, route_matrix
-
-            winner = route_matrix(A, LOGDET_THRESHOLD)
-            if winner in self._candidates:
-                self._candidates = [winner] + [
-                    n for n in self._candidates if n != winner
-                ]
-            self._routed_on = (A.indptr.copy(), A.indices.copy())
-        # The chosen backend, with the ladder still beneath it.
-        from .._lu_route import lu_backend_errors
-
-        while self._candidates:
-            name = self._candidates[0]
-            try:
-                return self._evaluate_one(name, A)
-            except lu_backend_errors() as exc:
-                self._drop(name, exc)
-        return _superlu_logdet(A)
-
-
-def _make_reusable_lu_logdet(backend: str | None = None):
-    """Return a callable ``A -> log|det(A)|`` that reuses symbolic analysis.
-
-    Thin constructor for :class:`_ReusableLULogdet`; see that class for the
-    symbolic-reuse and backend-routing behavior.
-    """
-    return _ReusableLULogdet(backend=backend)
 
 
 def _aaa_algorithm(
@@ -686,14 +422,12 @@ def _aaa_algorithm_lazy(
 
 
 class AAAContext:
-    """Reusable KLU symbolic analysis for one directed ``W``.
+    """Reusable sparse-LU symbolic analysis for one directed ``W``.
 
-    The LU counterpart of
-    :class:`~._chol_cheb.CholChebContext`: everything independent of the ρ
-    interval — the matrix, the identity, and KLU's symbolic factorization — is
-    held here, so fitting a second approximant on a different interval costs
-    only its numeric refactorizations.  This is what makes a warmup-adaptive
-    refit affordable on directed weights, where Cholesky is unavailable.
+    The LU counterpart of :class:`~._chol_cheb.CholChebContext`: fitting a second
+    approximant on a different interval costs only its numeric refactorizations.
+    This is what makes a warmup-adaptive refit affordable on directed weights,
+    where Cholesky is unavailable.
 
     Parameters
     ----------
@@ -701,22 +435,11 @@ class AAAContext:
         Spatial weights matrix; may be non-symmetric.
     """
 
-    __slots__ = ("W_sp", "_eye", "_lu_logdet", "n")
-
     def __init__(self, W):
-        if sp.issparse(W) or hasattr(W, "format"):
-            self.W_sp = sp.csc_matrix(W, dtype=np.float64)
-        else:
-            self.W_sp = sp.csc_matrix(np.asarray(W, dtype=np.float64))
-        self.n = int(self.W_sp.shape[0])
-        self._eye = sp.eye(self.n, format="csc")
-        # Symbolic analysis is established on the first call and reused for
-        # every later node and every later interval.
-        self._lu_logdet = _make_reusable_lu_logdet()
-
-    def logdet_at(self, rho: float) -> float:
-        """Exact ``log|I - ρW|`` by sparse LU, reusing symbolic analysis."""
-        return self._lu_logdet(self._eye - float(rho) * self.W_sp)
+        W = sp.csc_matrix(W, dtype=np.float64)
+        self.n = int(W.shape[0])
+        #: Exact ``log|I - ρW|``.
+        self.logdet_at = LULogdet(W)
 
     def fit_on(
         self,
