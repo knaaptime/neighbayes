@@ -36,7 +36,7 @@ class ProfileStart:
     Parameters
     ----------
     y : ndarray, shape (m,)
-        The outcome on the scale of the linear predictor, on ``rows``.
+        What least squares fits, on ``rows``: a log count, or a binary outcome.
     X : ndarray, shape (n, k)
     W : scipy.sparse matrix, shape (n, n)
     lower, upper : float

@@ -12,9 +12,9 @@ distribution function — the binary analogue of the reduced-form SAR negative
 binomial: the spatial lag enters the *linear predictor*, so the ``|I − ρW|``
 Jacobian cancels when β is marginalized out and the system is *linear* in ρ.
 That makes the ρ conditional Krylov-accelerable and the sweep arithmetic-heavy.
-It reuses the reduced-NB machinery almost verbatim — the shift-invert Krylov
-basis, the solver for ``I − ρW`` (scikit-sparse on NumPy, sparsax on JAX),
-and the thread-parallel chain runner.
+On NumPy the sweep is one update of the panels' shared equation
+(:class:`~neighbayes.samplers._utils._glm_equation.MaterializedEquation`); on JAX
+it shares the count model's Krylov basis, solves and chain runner.
 
 Differences from the count model: the augmentation is Pólya–Gamma with h = 1
 (Bernoulli) for the logit, working response κ/ω with κ = y − ½ (no ``log α``
@@ -24,11 +24,10 @@ slice).
 """
 
 from .._registry import register
-from ._core import ReducedBinaryGibbsState, run_chain
+from ._core import run_chain
 from ._jax import run_chains_jax_reduced_binary
 
 __all__ = [
-    "ReducedBinaryGibbsState",
     "run_chain",
     "run_chains_jax_reduced_binary",
 ]

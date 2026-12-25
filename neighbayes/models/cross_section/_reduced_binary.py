@@ -25,17 +25,13 @@ from scipy.special import expit, ndtr
 from ..._lazy_deps import xr
 from ..._sparse_lu import CachedSparseSolver
 from ...samplers._utils._idata import gibbs_to_inference_data
-from ...samplers._utils._slice import SliceWidthState
-from ...samplers.binary_reduced import (
-    ReducedBinaryGibbsState,
-    run_chain,
-    run_chains_jax_reduced_binary,
-)
+from ...samplers._utils._profile_start import ProfileStart, intercept_column
+from ...samplers.binary_reduced import run_chain, run_chains_jax_reduced_binary
+from ...samplers.count_panel._filters import SARFilter
 from ...samplers.gaussian._chain_runner import run_chains
 from ...samplers.negbin_reduced._core import (
     _KRYLOV_DEGREE_DEFAULT,
     _KRYLOV_DMAX_DEFAULT,
-    ReducedGibbsCache,
 )
 from ..priors import BinaryGibbsPriors
 
@@ -59,54 +55,6 @@ class ReducedBinaryMixin:
     The host sets ``_link`` and ``_index_scale``; the latent design, where the
     class has one, dispatches to :class:`._latent.LatentMixin`.
     """
-
-    def _initialize_from_ols(self, rng, init_jitter: float = 0.1):
-        """Warm-start the reduced-form Gibbs sampler from a spatial profile.
-
-        For each ρ on a coarse grid, computes X̃ = (I − ρW)⁻¹X and the OLS
-        estimate β̂ = (X̃ᵀX̃)⁻¹X̃ᵀy (linear probability proxy), then picks the
-        (ρ, β) maximizing the Gaussian log-likelihood on y, and jitters β by
-        ``init_jitter`` and ρ by at most 0.02.  Returns a
-        :class:`ReducedBinaryGibbsState` (β, ρ, ω) — no latent η field.  The
-        logit's ω is drawn from PG(1, η) at the profile η; the probit's is one.
-        """
-        y = self._y
-        X = self._X
-        W_csc = self._W_sparse.tocsc()
-        n, k = X.shape
-
-        # --- Profile-log-likelihood initialization ---
-        from ...samplers._utils._sparse_solve import profile_loglik_rho_grid
-
-        _best_rho, _best_beta, _best_ll = profile_loglik_rho_grid(y, X, W_csc)
-
-        # Jitter around the profile-loglik estimates (smaller for ρ — the
-        # posterior is extremely peaked in ρ at high spatial autocorrelation).
-        _rho_jitter = min(init_jitter, 0.02)
-        beta_init = _best_beta + init_jitter * rng.standard_normal(k)
-        rho_init = float(
-            np.clip(
-                _best_rho + _rho_jitter * rng.standard_normal(),
-                self._logdet_bounds.rho_min + 0.01,
-                self._logdet_bounds.rho_max - 0.01,
-            )
-        )
-
-        if self._link == "logit":
-            # ω₀: draw from PG(1, η) at the profile η.
-            _init_solver = CachedSparseSolver([W_csc], n)
-            eta_init = _init_solver.solve([-rho_init], X @ beta_init)
-            from ...samplers._utils._polyagamma import sample_polyagamma
-
-            omega_init = sample_polyagamma(np.ones(n), eta_init, rng=rng)
-        else:
-            omega_init = np.ones(n)
-
-        return ReducedBinaryGibbsState(
-            beta=beta_init,
-            rho=rho_init,
-            omega=omega_init,
-        )
 
     def _fit_gibbs_static(
         self,
@@ -143,8 +91,8 @@ class ReducedBinaryMixin:
             Show per-chain progress bars.
         backend : {"numpy", "jax"}
             Execution backend.  ``"jax"`` (the default via ``"auto"``) runs
-            the chains in parallel threads, one ``jax.jit`` program each; ``"numpy"``
-            uses the CHOLMOD factorization path with adaptive slice sampling.
+            the chains in parallel threads, one compiled program each; ``"numpy"``
+            runs the panels' shared equation on one period.
         init_jitter : float, default 0.1
             Std-dev of the Gaussian jitter applied to the profile-loglik
             initial state.
@@ -167,107 +115,75 @@ class ReducedBinaryMixin:
         """
         y = np.asarray(self._y, dtype=np.float64)
         X = np.ascontiguousarray(self._X, dtype=np.float64)
-        n, k = X.shape
-
-        bounds = self._logdet_bounds
-        rho_lower = float(bounds.rho_min)
-        rho_upper = float(bounds.rho_max)
-
-        # Link-scale Gelman et al. (2008) default unless overridden.
         link = self._link
+        bounds = self._logdet_bounds
+        lower, upper = float(bounds.rho_min), float(bounds.rho_max)
+        # Link-scale Gelman et al. (2008) default unless overridden.
         beta_mu, beta_cov = self._resolved_beta_cov(link=link)
-        beta_sigma = np.sqrt(np.diag(beta_cov))
         priors = BinaryGibbsPriors(
             beta_mu=beta_mu,
-            beta_sigma=beta_sigma,
+            beta_sigma=np.sqrt(np.diag(beta_cov)),
             beta_cov=beta_cov,
-            rho_lower=rho_lower,
-            rho_upper=rho_upper,
+            rho_lower=lower,
+            rho_upper=upper,
         )
+        profile = ProfileStart(y, X, self._W_sparse, lower, upper)
+        seeds = np.random.default_rng(random_seed).integers(0, 2**31, size=chains)
+        seeds = [int(s) for s in seeds]
 
-        W_csr = self._W_sparse.tocsr()
-
-        # Per-chain seeds.
-        rng = np.random.default_rng(random_seed)
-        chain_seeds = [int(s) for s in rng.integers(0, 2**31, size=chains)]
-
-        # ── JAX path (chains in parallel threads) ──
         if backend == "jax":
-            chain_inits = [
-                self._initialize_from_ols(np.random.default_rng(s), init_jitter)
-                for s in chain_seeds
-            ]
-            intercept_col = -1
-            for _j in range(k):
-                if np.all(X[:, _j] == 1.0):
-                    intercept_col = _j
-                    break
-
-            chain_results = run_chains_jax_reduced_binary(
+            results = run_chains_jax_reduced_binary(
                 y=y,
                 X=X,
                 W_sparse=self._W_sparse,
                 priors=priors,
-                inits=chain_inits,
+                inits=[
+                    profile.draw(np.random.default_rng(s), init_jitter) for s in seeds
+                ],
                 draws=draws,
                 tune=tune,
                 thin=thin,
-                intercept_col=intercept_col,
+                intercept_col=intercept_column(X),
                 krylov_degree=krylov_degree,
                 krylov_dmax=krylov_dmax,
                 slice_width=slice_width,
-                jax_seeds=chain_seeds,
+                jax_seeds=seeds,
                 progressbar=progressbar,
                 krylov_reuse=krylov_reuse,
                 store_log_lik=log_likelihood,
                 link=link,
             )
         else:
-            # ── NumPy path ──
-            W_csc = self._W_sparse.tocsc()
-            # Spectrum bounds for the solve path.  Deliberately *not* from
-            # ``_W_eigs``: that densifies W for an O(n^3) eigendecomposition, and
-            # only bounds are needed here.  See ``_W_spectral_bounds``.
-            W_eig_max, W_eig_min = self._W_spectral_bounds
 
-            def _run_one_chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
-                chain_rng = np.random.default_rng(seed)
-                init = self._initialize_from_ols(chain_rng, init_jitter)
-                cache = ReducedGibbsCache(
-                    W_sparse=W_csr,
-                    W_csc=W_csc,
-                    rho_lower=rho_lower,
-                    rho_upper=rho_upper,
-                    rho_adaptive_width=True,
-                    rho_slice_width_state=SliceWidthState(w=slice_width),
-                    krylov_degree=krylov_degree,
-                    krylov_dmax=krylov_dmax,
-                    W_eig_max=W_eig_max,
-                    W_eig_min=W_eig_min,
-                    n_rho_omega_cycles=1,
-                    krylov_reuse=krylov_reuse,
-                )
+            def chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
+                rng = np.random.default_rng(seed)
                 return run_chain(
-                    y=y,
-                    X=X,
-                    W_sparse=W_csr,
-                    priors=priors,
-                    cache=cache,
-                    init=init,
-                    draws=draws,
-                    tune=tune,
+                    y,
+                    X,
+                    SARFilter(
+                        self._W_sparse,
+                        1,
+                        lower,
+                        upper,
+                        krylov_degree=krylov_degree,
+                        krylov_dmax=krylov_dmax,
+                    ),
+                    priors,
+                    profile.draw(rng, init_jitter),
+                    draws,
+                    tune,
+                    link=link,
                     thin=thin,
-                    rng=chain_rng,
-                    chain_id=chain_id_kw if chain_id_kw is not None else chain_id,
+                    rng=rng,
+                    chain_id=chain_id if chain_id_kw is None else chain_id_kw,
                     progress_manager=progress_manager,
                     store_log_lik=log_likelihood,
-                    link=link,
                 )
 
-            chain_results = run_chains(
-                chain_fn=_run_one_chain,
+            results = run_chains(
+                chain_fn=chain,
                 n_chains=chains,
-                seeds=chain_seeds,
+                seeds=seeds,
                 n_jobs=n_jobs,
                 progressbar=progressbar,
                 parallel=(n_jobs != 1),
@@ -277,27 +193,17 @@ class ReducedBinaryMixin:
                 timeout=timeout,
             )
 
-        # Assemble DataTree (varnames: rho, beta).
-        posterior_samples = {
-            "rho": np.stack([c["rho"] for c in chain_results], axis=0),
-            "beta": np.stack([c["beta"] for c in chain_results], axis=0),
-        }
-        log_lik = (
-            np.stack([c["log_lik"] for c in chain_results], axis=0)
-            if log_likelihood
-            else None
-        )
+        def stacked(name):
+            return np.stack([r[name] for r in results])
 
-        idata = gibbs_to_inference_data(
-            posterior_samples=posterior_samples,
-            log_likelihood={"obs": log_lik} if log_likelihood else None,
+        self._idata = gibbs_to_inference_data(
+            posterior_samples={"rho": stacked("rho"), "beta": stacked("beta")},
+            log_likelihood={"obs": stacked("log_lik")} if log_likelihood else None,
             observed_data={"obs": y},
             coords={"coefficient": list(self._feature_names)},
             dims={"beta": ["coefficient"]},
         )
-
-        self._idata = idata
-        return idata
+        return self._idata
 
     def _build_pymc_model_static(self):
         """Not supported — the reduced form uses a Gibbs sampler, not NUTS."""

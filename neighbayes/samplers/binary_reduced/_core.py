@@ -35,23 +35,24 @@ from typing import Optional
 
 import numba
 import numpy as np
-import scipy.sparse as sp
 from scipy.linalg import solve_triangular
 from scipy.special import log_ndtr
 
+from .._utils._beta_prior import priors_precision
+from .._utils._glm_equation import MaterializedEquation
 from .._utils._polyagamma import sample_polyagamma
+from .._utils._profile_start import GibbsStart
 from .._utils._slice import (
     slice_sample_1d,
     slice_sample_1d_adaptive,
     update_slice_width,
 )
-from .._utils._sparse_solve import SarSolver, make_sar_solver
+from .._utils._sparse_solve import SarSolver
 from ..binary_latent._core import _rtnorm_lower
 from ..negbin_reduced._core import (
     _KRYLOV_DMAX_DEFAULT,
     ReducedGibbsCache,
     ReducedKrylovBasis,
-    _build_krylov_basis,
     _eval_U_from_basis,
     _prior_precision_and_mean,
     _reparam_prior,
@@ -319,174 +320,57 @@ def _sample_rho(
 def run_chain(
     y: np.ndarray,
     X: np.ndarray,
-    W_sparse: sp.csr_matrix,
+    filt,
     priors,
-    cache: ReducedGibbsCache,
-    init: ReducedBinaryGibbsState,
+    start: GibbsStart,
     draws: int,
     tune: int,
+    *,
+    link: str = "logit",
     thin: int = 1,
     rng: np.random.Generator | None = None,
     chain_id: int = 0,
     progress_manager: object | None = None,
-    store_log_lik: bool = True,
-    link: str = "logit",
+    store_log_lik: bool = False,
 ) -> dict[str, np.ndarray]:
-    """Run one chain of the reduced-form SAR logit or probit Gibbs sampler.
+    """One chain of the reduced-form SAR logit or probit.
+
+    Parameters
+    ----------
+    y : ndarray, shape (n,)
+        Zeros and ones.
+    X : ndarray, shape (n, k)
+    filt : SARFilter
+        The spatial filter, which holds the support of ``rho``.
+    priors : BinaryGibbsPriors
+    start : GibbsStart
 
     Returns
     -------
-    dict[str, np.ndarray]
-        Posterior samples with keys ``rho``, ``beta``, and pointwise
-        ``log_lik`` (each indexed by post-warmup draw).
+    dict
+        ``rho``, ``beta`` and the pointwise ``log_lik`` (``None`` unless stored),
+        one row per kept draw.
     """
-    if rng is None:
-        rng = np.random.default_rng()
-
+    rng = np.random.default_rng() if rng is None else rng
     n, k = X.shape
-    total_iters = tune + draws
-    n_keep = draws // thin if thin > 0 else draws
-
-    rho_samples = np.empty(n_keep, dtype=np.float64)
-    beta_samples = np.empty((n_keep, k), dtype=np.float64)
-    log_lik_samples = np.empty((n_keep, n), dtype=np.float64) if store_log_lik else None
-
-    state = ReducedBinaryGibbsState(
-        beta=np.asarray(init.beta, dtype=np.float64).copy(),
-        rho=float(init.rho),
-        omega=np.asarray(init.omega, dtype=np.float64).copy(),
+    mu0, prec0, _ = priors_precision(priors, k)
+    eq = MaterializedEquation(
+        X, filt, mu0, prec0, theta=start.beta, params={"rho": start.rho}, rng=rng
     )
+    n_keep = draws // thin
+    rho, beta = np.empty(n_keep), np.empty((n_keep, k))
+    log_lik = np.empty((n_keep, n)) if store_log_lik else None
 
-    X = np.ascontiguousarray(X, dtype=np.float64)
-    y = np.asarray(y, dtype=np.float64)
+    for it in range(tune + draws):
+        omega, kappa = augment(link, eq.eta, y, rng)
+        eq.update(None, kappa / omega, omega, rng, it < tune)
 
-    use_krylov = cache.krylov_degree > 0
-    krylov_degree = cache.krylov_degree
-
-    # Detect intercept column for the δ₀ = β₀/(1−ρ) reparameterization.
-    intercept_col = -1
-    for _j in range(k):
-        if np.all(X[:, _j] == 1.0):
-            intercept_col = _j
-            break
-
-    # Built here, in the worker, because a factorization does not pickle.
-    solver = make_sar_solver(cache.W_csc)
-
-    _n_cycles = cache.n_rho_omega_cycles
-
-    # Per-chain Krylov basis cache for reuse across sweeps.
-    _prev_basis = None
-    _prev_rho = None
-
-    for i in range(total_iters):
-        # --- Build Krylov basis at current ρ (or factorize for legacy) ---
-        if use_krylov:
-            if (
-                cache.krylov_reuse
-                and _prev_basis is not None
-                # Only inside the basis' own series radius: beyond it the
-                # Horner evaluation of U(ρ) diverges.
-                and abs(state.rho - _prev_rho)
-                < min(cache.krylov_reuse_threshold, _prev_basis.safe_dmax)
-            ):
-                basis = _prev_basis
-            else:
-                try:
-                    basis = _build_krylov_basis(
-                        state.rho, X, cache.W_csc, solver, krylov_degree
-                    )
-                except (RuntimeError, ValueError):
-                    state.rho = 0.0
-                    basis = _build_krylov_basis(
-                        0.0, X, cache.W_csc, solver, krylov_degree
-                    )
-                _prev_basis = basis
-                _prev_rho = state.rho
-
-            # η = U(ρ) @ β — use Horner when basis was reused at a different ρ.
-            if abs(state.rho - basis.rho_basis) < 1e-12:
-                eta = basis.V_stack[0] @ state.beta
-            else:
-                _drho_eta = state.rho - basis.rho_basis
-                eta = _eval_U_from_basis(basis, _drho_eta) @ state.beta
-        else:
-            try:
-                solver.factorize(state.rho)
-            except (RuntimeError, ValueError):
-                state.rho = 0.0
-                solver.factorize(0.0)
-            eta = solver.solve(X @ state.beta)
-            basis = None
-
-        # --- (ω, ρ, β) cycles ---
-        state.omega, kappa = augment(link, eta, y, rng)
-        Xtilde = None
-
-        for _cycle in range(_n_cycles):
-            state.rho, _ = _sample_rho(
-                state=state,
-                cache=cache,
-                kappa=kappa,
-                X=X,
-                priors=priors,
-                rng=rng,
-                sweep_idx=i,
-                tune=tune,
-                solver=solver,
-                basis=basis,
-                intercept_col=intercept_col,
-            )
-
-            # Xtilde = (I − ρW)⁻¹X at the new ρ (Krylov eval or direct solve).
-            _lam_at_max = 1.0 - state.rho * cache.W_eig_max
-            _lam_at_min = 1.0 - state.rho * cache.W_eig_min
-            _lam_min = min(_lam_at_max, _lam_at_min)
-            _lam_max = max(_lam_at_max, _lam_at_min)
-            if _lam_min <= 0:
-                state.rho = 0.0
-                Xtilde = X.copy()
-            elif basis is not None:
-                drho = state.rho - basis.rho_basis
-                if abs(drho) <= min(cache.krylov_dmax, basis.safe_dmax):
-                    Xtilde = _eval_U_from_basis(basis, drho)
-                else:
-                    solver.factorize(state.rho)
-                    Xtilde = solver.solve(X)
-            else:
-                solver.factorize(state.rho)
-                Xtilde = solver.solve(X)
-
-            state.beta = _sample_beta(
-                beta_current=state.beta,
-                Xtilde=Xtilde,
-                omega=state.omega,
-                kappa=kappa,
-                priors=priors,
-                rng=rng,
-                rho=state.rho,
-                intercept_col=intercept_col,
-            )
-
-            eta = Xtilde @ state.beta
-
-            if _cycle < _n_cycles - 1:
-                state.omega, kappa = augment(link, eta, y, rng)
-
-        # --- Store post-warmup draw ---
-        if i >= tune and (i - tune) % thin == 0:
-            idx = (i - tune) // thin
-            if idx < n_keep:
-                rho_samples[idx] = state.rho
-                beta_samples[idx] = state.beta
-                if store_log_lik:
-                    log_lik_samples[idx] = binary_loglik_pointwise(y, eta, link)
-
+        j, skipped = divmod(it - tune, thin)
+        if 0 <= j < n_keep and not skipped:
+            rho[j], beta[j] = eq.params["rho"], eq.theta
+            if store_log_lik:
+                log_lik[j] = binary_loglik_pointwise(y, eq.eta, link)
         if progress_manager is not None:
-            progress_manager.update(chain_id, i, tuning=i < tune)
+            progress_manager.update(chain_id, it, tuning=it < tune)
 
-    return {
-        "rho": rho_samples,
-        "beta": beta_samples,
-        "log_lik": log_lik_samples,
-    }
+    return {"rho": rho, "beta": beta, "log_lik": log_lik}

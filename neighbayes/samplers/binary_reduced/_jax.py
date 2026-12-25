@@ -257,7 +257,6 @@ def _make_reduced_binary_gibbs_step(
         new_state = {
             "beta": beta_new,
             "rho": rho_new,
-            "omega": omega,
             "V_stack": V_stack,
             "rho_basis": rho_basis,
         }
@@ -339,7 +338,6 @@ def run_chains_jax_reduced_binary(
         {
             "beta": jnp.asarray(i.beta, dtype=jnp.float64),
             "rho": jnp.float64(float(i.rho)),
-            "omega": jnp.asarray(i.omega, dtype=jnp.float64),
             "V_stack": _V_init,
             # No basis yet: the first sweep builds one.
             "rho_basis": jnp.float64(jnp.inf),

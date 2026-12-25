@@ -13,13 +13,9 @@ import pytest
 import scipy.sparse as sp
 
 from neighbayes.models.priors import BinaryGibbsPriors
-from neighbayes.samplers._utils._slice import SliceWidthState
-from neighbayes.samplers.binary_reduced._core import (
-    ReducedBinaryGibbsState,
-    _logit_loglik_pointwise,
-    run_chain,
-)
-from neighbayes.samplers.negbin_reduced._core import ReducedGibbsCache
+from neighbayes.samplers._utils._profile_start import GibbsStart
+from neighbayes.samplers.binary_reduced._core import _logit_loglik_pointwise, run_chain
+from neighbayes.samplers.count_panel._filters import SARFilter
 from neighbayes.tests.helpers import W_to_graph, make_rook_W
 
 
@@ -38,43 +34,17 @@ def _sar_logit_data(side: int = 12, rho: float = 0.5, seed: int = 3):
     return y, X, W, beta, rho
 
 
-def _cache(W, *, slice_width=0.4):
-    return ReducedGibbsCache(
-        W_sparse=W.tocsr(),
-        W_csc=W.tocsc(),
-        rho_lower=-0.99,
-        rho_upper=0.99,
-        rho_adaptive_width=True,
-        rho_slice_width_state=SliceWidthState(w=slice_width),
-        krylov_degree=12,
-        krylov_dmax=0.4,
-        W_eig_max=1.0,
-        W_eig_min=-1.0,
-        n_rho_omega_cycles=1,
-    )
-
-
 def _run(y, X, W, seed, draws=1200, tune=800):
-    priors = BinaryGibbsPriors(
-        beta_mu=0.0, beta_sigma=10.0, rho_lower=-0.99, rho_upper=0.99
-    )
-    n, k = X.shape
-    r = np.random.default_rng(seed)
-    init = ReducedBinaryGibbsState(
-        beta=r.normal(0, 0.2, k),
-        rho=float(r.uniform(-0.1, 0.1)),
-        omega=0.25 * np.ones(n),
-    )
+    rng = np.random.default_rng(seed)
     return run_chain(
-        y=y,
-        X=X,
-        W_sparse=W.tocsr(),
-        priors=priors,
-        cache=_cache(W),
-        init=init,
-        draws=draws,
-        tune=tune,
-        rng=r,
+        y,
+        X,
+        SARFilter(W, 1, -0.99, 0.99),
+        BinaryGibbsPriors(beta_mu=0.0, beta_sigma=10.0),
+        GibbsStart(rng.normal(0, 0.2, X.shape[1]), float(rng.uniform(-0.1, 0.1))),
+        draws,
+        tune,
+        rng=rng,
     )
 
 

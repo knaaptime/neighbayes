@@ -223,32 +223,11 @@ class TestProgressForwarding:
         seen: dict[str, object] = {}
 
         def _fake_run_chain(
-            y,
-            X,
-            W_sparse,
-            priors,
-            cache,
-            init,
-            draws,
-            tune,
-            thin=1,
-            return_eta=False,
-            rng=None,
-            progress_manager=None,
-            chain_id=0,
-            store_log_lik=True,
-            link="logit",
+            y, X, filt, priors, start, draws, tune, *, chain_id, progress_manager, **_
         ):
             seen["progress_manager"] = progress_manager
             seen["chain_id"] = chain_id
-            n_keep = draws // thin if thin > 0 else draws
-            n, k = X.shape
-            return {
-                "rho": np.zeros(n_keep),
-                "beta": np.zeros((n_keep, k)),
-                "log_lik": np.zeros((n_keep, n)),
-                "eta_norm": np.zeros(n_keep),
-            }
+            return {"rho": np.zeros(draws), "beta": np.zeros((draws, X.shape[1]))}
 
         monkeypatch.setattr(
             "neighbayes.models.cross_section._reduced_binary.run_chain",
