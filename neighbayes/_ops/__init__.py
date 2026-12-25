@@ -29,7 +29,6 @@ from __future__ import annotations
 # ---------------------------------------------------------------------------
 # Public re-exports
 # ---------------------------------------------------------------------------
-from ._backend import _DenseLU, _factor_kron_factor, _kron_dense_max
 from ._flow import (
     FlowLogdetOp,
     SparseFlowSolveMatrixOp,
@@ -76,34 +75,27 @@ __all__ = [
 # ---------------------------------------------------------------------------
 
 
-def _instrument_op_perform_class(op_cls, name: str) -> None:
-    """Wrap ``perform`` to record callback timing/counters for benchmarks."""
-    original = getattr(op_cls, "perform", None)
-    if original is None or getattr(original, "_callback_instrumented", False):
-        return
+def _instrument_perform(op_cls) -> None:
+    """Record each ``perform`` of ``op_cls`` and its subclasses, by class name."""
+    original = op_cls.perform
 
     def _wrapped(self, node, inputs, outputs):
-        with _measure_callback(name):
+        with _measure_callback(type(self).__name__):
             return original(self, node, inputs, outputs)
 
-    _wrapped._callback_instrumented = True  # type: ignore[attr-defined]
-    setattr(op_cls, "perform", _wrapped)
+    op_cls.perform = _wrapped
 
 
 if _INSTRUMENT_ENABLED:
-    for _cls_name, _cls in (
-        ("_SparseFlowVJPOp", _SparseFlowVJPOp),
-        ("SparseFlowSolveOp", SparseFlowSolveOp),
-        ("_SparseFlowVJPMatrixOp", _SparseFlowVJPMatrixOp),
-        ("SparseFlowSolveMatrixOp", SparseFlowSolveMatrixOp),
-        ("_KroneckerFlowVJPOp", _KroneckerFlowVJPOp),
-        ("KroneckerFlowSolveOp", KroneckerFlowSolveOp),
-        ("_KroneckerFlowVJPMatrixOp", _KroneckerFlowVJPMatrixOp),
-        ("KroneckerFlowSolveMatrixOp", KroneckerFlowSolveMatrixOp),
-        ("_SparseSARVJPOp", _SparseSARVJPOp),
-        ("SparseSARSolveOp", SparseSARSolveOp),
+    for _cls in (
+        _SparseFlowVJPOp,
+        SparseFlowSolveOp,
+        _KroneckerFlowVJPOp,
+        KroneckerFlowSolveOp,
+        _SparseSARVJPOp,
+        SparseSARSolveOp,
     ):
-        _instrument_op_perform_class(_cls, _cls_name)
+        _instrument_perform(_cls)
 
 
 # ---------------------------------------------------------------------------

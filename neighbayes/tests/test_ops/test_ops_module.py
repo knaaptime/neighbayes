@@ -235,6 +235,35 @@ class TestKroneckerFlowSolveOp:
 
 
 class TestKroneckerFlowSolveOpVJP:
+    @pytest.mark.parametrize("dense_max", ["0", "512"])
+    def test_vjp_on_directed_weights(self, monkeypatch, dense_max):
+        """The gradient, by dense LAPACK or sparse LU, against the explicit system."""
+        from neighbayes._ops import KroneckerFlowSolveMatrixOp, KroneckerFlowSolveOp
+
+        monkeypatch.setenv("NEIGHBAYES_KRON_DENSE_MAX", dense_max)
+        n, rd, ro = 5, 0.3, -0.4
+        rng = np.random.default_rng(7)
+        W = rng.random((n, n)) * (rng.random((n, n)) < 0.6) / n
+        Ld, Lo = np.eye(n) - rd * W, np.eye(n) - ro * W
+        A = np.kron(Lo, Ld)
+        for cls, shape in (
+            (KroneckerFlowSolveOp, (n * n,)),
+            (KroneckerFlowSolveMatrixOp, (n * n, 3)),
+        ):
+            op = cls(sp.csr_matrix(W), n)
+            b, g = rng.normal(size=shape), rng.normal(size=shape)
+            eta, grads = [[None]], [[None], [None], [None]]
+            op.perform(None, [rd, ro, b], eta)
+            op._vjp_op.perform(None, [rd, ro, eta[0][0], g], grads)
+            eta, v = eta[0][0], np.linalg.solve(A.T, g)
+            np.testing.assert_allclose(eta, np.linalg.solve(A, b))
+            np.testing.assert_allclose(grads[2][0], v)
+            for got, dA in (
+                (grads[0], np.kron(Lo, W)),
+                (grads[1], np.kron(W, Ld)),
+            ):
+                np.testing.assert_allclose(got[0], np.sum(v * (dA @ eta)))
+
     def test_vjp_rho_d_rho_o(self):
         """verify_grad checks all inputs via finite differences."""
         from neighbayes._ops import KroneckerFlowSolveOp
@@ -430,10 +459,13 @@ def test_sar_op_solves_on_either_side_of_the_dense_threshold(monkeypatch, dense_
     b = np.linspace(1.0, 2.0, n)
     for rho in (0.25, 0.25, -0.4):
         A = np.eye(n) - rho * W.toarray()
-        np.testing.assert_allclose(op._solve_forward(rho, b), np.linalg.solve(A, b))
-        np.testing.assert_allclose(
-            op._vjp_op._solve_adjoint(rho, b), np.linalg.solve(A.T, b)
-        )
+        eta, grads = [[None]], [[None], [None]]
+        op.perform(None, [rho, b], eta)
+        op._vjp_op.perform(None, [rho, eta[0][0], b], grads)
+        v = np.linalg.solve(A.T, b)
+        np.testing.assert_allclose(eta[0][0], np.linalg.solve(A, b))
+        np.testing.assert_allclose(grads[1][0], v)
+        np.testing.assert_allclose(grads[0][0], v @ (W @ eta[0][0]))
 
 
 class TestSparseSARSolveOpNumbaDispatch:

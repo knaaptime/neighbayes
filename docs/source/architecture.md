@@ -252,9 +252,8 @@ working default rather than an error:
   fronts grow dense. The choice depends on the pattern alone, never on a timing, so a
   fixed seed reproduces the same draws.
 - **A dense LAPACK fast path** handles small problems: below `NEIGHBAYES_KRON_DENSE_MAX`
-  (512), `lu_factor` on a dense $I - \rho W$ beats `splu`, because SuperLU spends most of
-  its time in symbolic-factorization overhead at that size while `dgetrf` is a single
-  BLAS-3 kernel. One factorization serves both the forward and adjoint solves.
+  (512), the PyTensor operators solve with `lu_factor` on a dense $I - \rho W$. Dense or
+  sparse, one factorization serves both the forward and adjoint solves.
 
 Heavy dependencies load lazily. PyMC and ArviZ together cost roughly three seconds to
 import and are needed only when a model is *fit*, never when a model class is
@@ -304,7 +303,7 @@ without touching model code:
 * - `NEIGHBAYES_SPARSE_BACKEND`
   - `klu` or `umfpack` for every sparse LU, instead of choosing by the pattern
 * - `NEIGHBAYES_KRON_DENSE_MAX`
-  - largest `n` using dense LAPACK over SuperLU (default 512)
+  - largest `n` for which the PyTensor operators use dense LAPACK (default 512)
 * - `NEIGHBAYES_OP_INSTRUMENT`
   - record per-operation timings for profiling
 :::
