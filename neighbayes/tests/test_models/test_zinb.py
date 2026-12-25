@@ -530,9 +530,15 @@ def test_flow_zinb_panel_pair_effects_identify_selection():
 @pytest.mark.validation
 @pytest.mark.requires_jax
 def test_flow_zinb_jax_matches_numpy():
-    # Data on which the selection half is identified and mixes: on a tiny,
-    # sparse panel λ's ESS is ~1% of draws and the comparison is only noise.
-    d = dgp.simulate_sar_zinb_flow(n=8, T=6, seed=5, beta_d=[0.4, 0.4], beta_o=[0.4, 0.4], gamma_dist=-0.4, alpha=3.0, target_pi=0.7, separable=True, pair_effects="random", pair_effect_sd=0.5, time_effects=True, time_effect_sd=0.3)  # fmt: skip
+    import arviz as az
+
+    # Strong pair effects and a selection equation of the informative columns
+    # only: with weaker ones the selection half is barely identified, its chains
+    # wander, and an ESS too noisy to trust sets the comparison's error.
+    n, T = 16, 8
+    d = dgp.simulate_sar_zinb_flow(n=n, T=T, seed=8, beta_d=[0.4, 0.4], beta_o=[0.4, 0.4], gamma_dist=-0.4, alpha=3.0, target_pi=0.7, separable=True, pair_effects="random", pair_effect_sd=1.5, time_effects=True, time_effect_sd=0.3)  # fmt: skip
+    names = d["col_names"]
+    idx = [names.index(c) for c in ("intercept", "dest_x0", "orig_x0", "log_distance")]
     m = SARZINBFlow(
         d["y"],
         d["X"],
@@ -540,13 +546,16 @@ def test_flow_zinb_jax_matches_numpy():
         separable=True,
         pair_effects="random",
         time_effects=True,
-        T=6,
-        col_names=d["col_names"],
+        T=T,
+        col_names=names,
+        X_zero=d["X"][:, idx],
     )
     fit = dict(draws=3000, tune=1000, chains=4, progressbar=False)
     a = m.fit(backend="numpy", random_seed=1, n_jobs=4, **fit).posterior
     b = m.fit(backend="jax", random_seed=2, **fit).posterior
-    # Against Monte Carlo error: the selection half still mixes slowest.
+    for p in (a, b):
+        for j in range(len(idx)):  # the slowest block; ~450-600 on these data
+            assert float(az.ess(p["beta_zero"].values[..., j])) > 200, j
     for var in ("rho_d", "rho_o", "beta", "time_effect", "alpha", "pair_effect_sd",
                 "rho_d_zero", "rho_o_zero", "beta_zero"):  # fmt: skip
         _agree_mc(b, a, var)
