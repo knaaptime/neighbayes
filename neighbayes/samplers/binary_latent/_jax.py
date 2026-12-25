@@ -593,8 +593,7 @@ def run_chains_jax_latent_binary(
     W,
     process,
     priors,
-    logdet_kind,
-    logdet_params,
+    logdet,
     draws,
     tune,
     thin=1,
@@ -611,9 +610,8 @@ def run_chains_jax_latent_binary(
     """Run the latent logit or probit chains in parallel threads; one dict per chain.
 
     ``store_latent`` adds the utilities at every kept draw, ``"latent"``.
-    ``probes``, a :class:`~neighbayes._logdet._probe_check.WarmupProbes` whose
-    initial parameters are ``logdet_params``, sizes the probe pool halfway
-    through warmup.  A panel (``T`` > 1) takes ``y`` and ``X`` stacked
+    ``probes``, the :class:`~neighbayes._logdet._probe_check.WarmupProbes`
+    ``logdet`` starts from, sizes the probe pool halfway through warmup.  A panel (``T`` > 1) takes ``y`` and ``X`` stacked
     time-first, one period's ``W`` and one period's log-determinant, and works
     on ``I_T ⊗ W``; ``unit_effects`` and ``level_shift`` are as
     :class:`._core.LatentBinaryChain`'s, and the keys those of its ``draw``.
@@ -622,20 +620,11 @@ def run_chains_jax_latent_binary(
     import jax.numpy as jnp
 
     from ..._jax_dispatch import ensure_x64
-    from ..._logdet._jax import logdet_param_evaluator
+    from ..._logdet import jax_evaluator
 
     ensure_x64()
     n, k = X.shape
-    if logdet_kind == "closure":
-        fn = logdet_params
-
-        def logdet_eval(r, _params):
-            return fn(r)
-
-        ld_params, ld_key = jnp.float64(0.0), ("closure", id(fn))
-    else:
-        logdet_eval = logdet_param_evaluator(logdet_kind)
-        ld_params, ld_key = logdet_params, (logdet_kind,)
+    logdet_eval, ld_params = jax_evaluator(logdet.kind), logdet.jax_params()
     T = int(T)
     W = sp.csr_matrix(W, dtype=np.float64)
     if T > 1:
@@ -657,7 +646,7 @@ def run_chains_jax_latent_binary(
     )
     n_colors = int(data["classes"].shape[0])
 
-    static = (n, k, process, n_colors, store_latent, link, *ld_key)
+    static = (n, k, process, n_colors, store_latent, link, logdet.kind)
     sweep = cached_sweep(
         ("binary_latent", *static, T, n_groups, spatial),
         lambda: _make_sweep(

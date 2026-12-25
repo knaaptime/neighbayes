@@ -148,23 +148,6 @@ class LatentMixin:
             priors, beta_mu=mu, beta_sigma=sd, beta_cov=cov
         )
 
-    @property
-    def _latent_logdet_fn(self):
-        """``log|I - ρW|`` of one period; the sampler counts it ``T`` times."""
-        if not self._is_panel:
-            return self._logdet_numpy_fn
-        from ..._logdet import make_logdet_numpy_fn
-
-        b = self._logdet_bounds
-        return make_logdet_numpy_fn(
-            self._W_sparse,
-            self._logdet_eigs,
-            method=b.method,
-            rho_min=b.rho_min,
-            rho_max=b.rho_max,
-            T=1,
-        )
-
     def _latent_probes(self):
         """The probe check of a stochastic log-determinant, or ``None`` for any other.
 
@@ -198,7 +181,7 @@ class LatentMixin:
                 b = self._logdet_bounds
                 spatial = {
                     "W": self._W_sparse.tocsr(),
-                    "logdet_fn": self._latent_logdet_fn,
+                    "logdet_fn": self._logdet.value,
                     "lam_lower": float(b.rho_min),
                     "lam_upper": float(b.rho_max),
                 }
@@ -260,25 +243,19 @@ class LatentMixin:
         seeds = [int(s) for s in rng.integers(0, 2**31, size=chains)]
         probes = self._latent_probes()
         self._fitted_probes = probes
+        if probes is None:
+            logdet = self._logdet
+        else:
+            probes.initial(tune)
+            logdet = probes.logdet
         if backend == "jax":
-            if probes is None:
-                from ..._logdet._jax import logdet_jax_params
-
-                bounds = self._logdet_bounds
-                eigs = self._logdet_eigs if bounds.method == "eigenvalue" else None
-                kind, params = logdet_jax_params(
-                    W, bounds.method, bounds.rho_min, bounds.rho_max, eigs=eigs
-                )
-            else:
-                kind, params = "cheb", probes.initial(tune, jax=True).params
             results = self._latent_chains_jax(
                 y=y,
                 X=X,
                 W=W,
                 process=self._latent_process,
                 priors=priors,
-                logdet_kind=kind,
-                logdet_params=params,
+                logdet=logdet,
                 draws=draws,
                 tune=tune,
                 thin=thin,
@@ -291,11 +268,6 @@ class LatentMixin:
                 probes=probes,
             )
         else:
-            if probes is None:
-                logdet = self._latent_logdet_fn
-            else:
-                probes.initial(tune)
-                logdet = probes.period_fn()
             cls, process = self._latent_chain_class, self._latent_process
             chain_kw = self._latent_chain_kw
 
@@ -306,7 +278,7 @@ class LatentMixin:
                     W=W,
                     process=process,
                     priors=priors,
-                    logdet_fn=logdet,
+                    logdet_fn=logdet.value,
                     rng=chain_rng,
                     slice_width=slice_width,
                     **panel_kw,

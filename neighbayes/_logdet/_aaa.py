@@ -38,41 +38,13 @@ once and reused for every node (:class:`~neighbayes._sparse_lu.LULogdet`).
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
 
 import numpy as np
 import scipy.linalg as sla
 import scipy.sparse as sp
 
 from .._sparse_lu import LULogdet
-
-
-@dataclass(frozen=True)
-class AAAPrecompute:
-    """Precomputed AAA rational approximant for ``log|I - ρW|``.
-
-    Attributes
-    ----------
-    support_points : np.ndarray, shape (m,)
-        ρ values where exact logdet was computed (AAA support points).
-    support_values : np.ndarray, shape (m,)
-        Exact logdet values at support points.
-    weights : np.ndarray, shape (m,)
-        Barycentric weights from the AAA algorithm.
-    rho_min : float
-        Lower bound of the ρ approximation interval.
-    rho_max : float
-        Upper bound of the ρ approximation interval.
-    n : int
-        Matrix dimension.
-    """
-
-    support_points: np.ndarray
-    support_values: np.ndarray
-    weights: np.ndarray
-    rho_min: float
-    rho_max: float
-    n: int
+from ._representations import RationalLogdet
 
 
 def _aaa_algorithm(
@@ -331,7 +303,7 @@ def _remove_spurious_poles(z, f, sp_z, sp_f, w, radius: float = 1.0):
     return sp_z, sp_f, w
 
 
-def aaa_reach(pre: AAAPrecompute, sigma_left: complex = -1.0) -> tuple[float, float]:
+def aaa_reach(pre: RationalLogdet, sigma_left: complex = -1.0) -> tuple[float, float]:
     """How close the approximant's poles come to the singularities at each end.
 
     Returns ``(right, left)``: the distance from ``ρ = 1`` to the nearest pole
@@ -449,7 +421,7 @@ class AAAContext:
         tol: float = 1e-13,
         max_iter: int = 30,
         n_coarse: int | None = None,
-    ) -> AAAPrecompute:
+    ) -> RationalLogdet:
         """Fit the AAA rational approximant on ``[rho_min, rho_max]``."""
         if n_coarse is None:
             n_coarse = _adaptive_n_coarse(rho_min, rho_max)
@@ -463,13 +435,12 @@ class AAAContext:
             z, self.logdet_at, tol=tol, max_iter=max_iter, n_coarse=n_coarse
         )
 
-        return AAAPrecompute(
+        return RationalLogdet(
             support_points=support_points,
             support_values=support_values,
             weights=weights,
             rho_min=rho_min,
             rho_max=rho_max,
-            n=self.n,
         )
 
 
@@ -481,7 +452,7 @@ def aaa_logdet_precompute(
     tol: float = 1e-13,
     max_iter: int = 30,
     n_coarse: int | None = None,
-) -> AAAPrecompute:
+) -> RationalLogdet:
     """Precompute AAA rational approximant for ``log|I - ρW|``.
 
     Evaluates ``log|det(I - ρW)|`` exactly at a coarse grid of ``n_coarse``
@@ -518,7 +489,7 @@ def aaa_logdet_precompute(
 
     Returns
     -------
-    AAAPrecompute
+    RationalLogdet
         Precomputed rational approximant.
     """
     return AAAContext(W).fit_on(
@@ -529,91 +500,6 @@ def aaa_logdet_precompute(
         max_iter=max_iter,
         n_coarse=n_coarse,
     )
-
-
-def aaa_logdet_eval(pre: AAAPrecompute, rho: float) -> float:
-    """Evaluate ``log|I - ρW|`` from precomputed AAA rational approximant.
-
-    Uses the barycentric formula: ``O(m)`` per evaluation.
-
-    Parameters
-    ----------
-    pre : AAAPrecompute
-        Precomputed approximant from :func:`aaa_logdet_precompute`.
-    rho : float
-        Spatial autoregressive parameter.
-    """
-    sp_z = pre.support_points
-    sp_f = pre.support_values
-    w = pre.weights
-    m = len(sp_z)
-
-    if m == 0:
-        return 0.0
-    if m == 1:
-        return float(sp_f[0])
-
-    # Barycentric formula:
-    # r(ρ) = [Σ_j w_j * f_j / (ρ - z_j)] / [Σ_j w_j / (ρ - z_j)]
-    diff = rho - sp_z
-
-    # Check if rho is exactly at a support point
-    zero_idx = np.where(np.abs(diff) < 1e-15)[0]
-    if len(zero_idx) > 0:
-        return float(sp_f[zero_idx[0]])
-
-    n_val = np.sum(w * sp_f / diff)
-    d_val = np.sum(w / diff)
-
-    if abs(d_val) < 1e-15:
-        # Fallback: return nearest support value
-        nearest = np.argmin(np.abs(diff))
-        return float(sp_f[nearest])
-
-    return float(n_val / d_val)
-
-
-def aaa_logdet_eval_vec(pre: AAAPrecompute, rho_arr: np.ndarray) -> np.ndarray:
-    """Vectorized evaluation over an array of ρ values."""
-    rho_arr = np.asarray(rho_arr, dtype=np.float64)
-    sp_z = pre.support_points
-    sp_f = pre.support_values
-    w = pre.weights
-    m = len(sp_z)
-
-    if m == 0:
-        return np.zeros_like(rho_arr)
-    if m == 1:
-        return np.full_like(rho_arr, sp_f[0])
-
-    # Barycentric formula, vectorized over rho_arr
-    # diff[i, j] = rho_arr[i] - sp_z[j]
-    diff = rho_arr[:, None] - sp_z[None, :]  # (n_rho, m)
-
-    # Handle exact matches
-    exact_match = np.abs(diff) < 1e-15
-    has_exact = np.any(exact_match, axis=1)
-
-    # For non-exact: compute barycentric
-    # Avoid division by zero by setting diff to 1 where exact
-    safe_diff = np.where(exact_match, 1.0, diff)
-
-    n_val = np.sum(w[None, :] * sp_f[None, :] / safe_diff, axis=1)
-    d_val = np.sum(w[None, :] / safe_diff, axis=1)
-
-    result = np.where(
-        np.abs(d_val) > 1e-15,
-        n_val / d_val,
-        sp_f[np.argmin(np.abs(diff), axis=1)],  # fallback
-    )
-
-    # Override with exact values where rho matches a support point
-    if np.any(has_exact):
-        for i in np.where(has_exact)[0]:
-            j = np.where(exact_match[i])[0][0]
-            result[i] = sp_f[j]
-
-    return result
 
 
 # ---------------------------------------------------------------------------
@@ -675,7 +561,7 @@ class CholAAAContext:
         tol: float = 1e-13,
         max_iter: int = 30,
         n_coarse: int | None = None,
-    ) -> AAAPrecompute:
+    ) -> RationalLogdet:
         """Fit the AAA rational approximant on ``[rho_min, rho_max]``."""
         if n_coarse is None:
             n_coarse = _adaptive_n_coarse(rho_min, rho_max)
@@ -684,13 +570,12 @@ class CholAAAContext:
         support_points, support_values, weights = _aaa_algorithm_lazy(
             z, self.logdet_at, tol=tol, max_iter=max_iter, n_coarse=n_coarse
         )
-        return AAAPrecompute(
+        return RationalLogdet(
             support_points=support_points,
             support_values=support_values,
             weights=weights,
             rho_min=rho_min,
             rho_max=rho_max,
-            n=self.n,
         )
 
 
@@ -702,7 +587,7 @@ def chol_aaa_logdet_precompute(
     tol: float = 1e-13,
     max_iter: int = 30,
     n_coarse: int | None = None,
-) -> AAAPrecompute:
+) -> RationalLogdet:
     """Precompute AAA rational approximant via sparse Cholesky.
 
     Like :func:`aaa_logdet_precompute` but evaluates exact logdet values via
@@ -727,7 +612,7 @@ def chol_aaa_logdet_precompute(
 
     Returns
     -------
-    AAAPrecompute
+    RationalLogdet
         Precomputed rational approximant (same dataclass as LU-based AAA).
     """
     return CholAAAContext(W).fit_on(

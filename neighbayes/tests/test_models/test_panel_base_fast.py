@@ -256,7 +256,7 @@ class TestPanelInit:
             T=3,
             logdet_method="cheb",
         )
-        assert "_W_eigs" not in model.__dict__
+        assert "_logdet" not in model.__dict__
 
     def test_sparse_grid_init_does_not_eagerly_compute_eigs(self, W_graph, monkeypatch):
         rng = np.random.default_rng(0)
@@ -274,7 +274,7 @@ class TestPanelInit:
             T=3,
             logdet_method="eigenvalue",
         )
-        assert "_W_eigs" not in model.__dict__
+        assert "_logdet" not in model.__dict__
 
     def test_formula_mode_requires_unit_and_time_cols(self, W_graph):
         df = pd.DataFrame(

@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
+from neighbayes._logdet import jax_evaluator
 from neighbayes._logdet._cheb_stochastic import (
     DEFAULT_PROBE_MAX,
     DEFAULT_PROBE_MIN,
@@ -156,20 +157,21 @@ class TestWarmupProbes:
     def test_growth_keeps_the_jax_parameter_shape(self, W):
         pytest.importorskip("jax")
         wp = WarmupProbes(W, bar=0.02, min_probes=12)
-        start = wp.initial(tune=1000, jax=True)
-        adapted = wp.adapt(self._draws(), draws=1000, chains=4, jax=True)
+        start = wp.initial(tune=1000)
+        adapted = wp.adapt(self._draws(), draws=1000, chains=4)
         assert adapted is not None and wp.pool.n_probes > 12
-        assert np.shape(adapted.params[0]) == np.shape(start.params[0])
-        assert not np.allclose(adapted.params[0], start.params[0])
-        assert float(wp.param_fn()(0.9, adapted.params)) == pytest.approx(
-            adapted.scalar_fn(0.9), rel=1e-10
+        old, new = start.jax_params(wp.capacity), adapted.jax_params(wp.capacity)
+        assert new[0].shape == old[0].shape
+        assert not np.allclose(new[0], old[0])
+        assert float(jax_evaluator(adapted.kind, adapted.T)(0.9, new)) == pytest.approx(
+            adapted.value(0.9), rel=1e-10
         )
 
     def test_panel_evaluators_carry_T(self, W):
         per_period = WarmupProbes(W).initial(tune=1000)
         panel = WarmupProbes.for_sampler(sp.block_diag([W] * 3, format="csr"), T=3)
         stacked = panel.initial(tune=1000)
-        assert stacked.scalar_fn(0.5) == pytest.approx(3 * per_period.scalar_fn(0.5))
+        assert stacked.value(0.5) == pytest.approx(3 * per_period.value(0.5))
 
     def test_the_bar_comes_from_the_run(self, W):
         """The same warmup sizes a bigger pool for a run that resolves more."""

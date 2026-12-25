@@ -556,7 +556,7 @@ def zero_set_logdet(
     the joint move's target must carry the same ``log|A|`` as the rest of the
     sweep, which an independent estimate of ``log|A_ZZ|`` would perturb.
     """
-    from ..._logdet import make_logdet_numpy_fn
+    from ..._logdet import EigenvalueLogdet, fit_key
     from ..._logdet._config import _is_symmetric_W, resolve_logdet_method
 
     W = sp.csr_matrix(W, dtype=np.float64)
@@ -565,14 +565,12 @@ def zero_set_logdet(
         return lambda r: 0.0
     W_zz = sp.block_diag(blocks, format="csr")
     method = resolve_logdet_method(method, n=W_zz.shape[0], W=W_zz)
-    eigs = None
     if method == "eigenvalue":
-        eigs = np.concatenate([np.linalg.eigvals(b.toarray()) for b in blocks])
-    elif method == "stoch_cheb":
+        eigs = [np.linalg.eigvals(b.toarray()) for b in blocks]
+        return EigenvalueLogdet(np.concatenate(eigs)).value
+    if method == "stoch_cheb":
         method = "chol_aaa" if _is_symmetric_W(W_zz) else "lu_aaa"
-    return make_logdet_numpy_fn(
-        W_zz, eigs, method=method, rho_min=rho_min, rho_max=rho_max
-    )
+    return fit_key(W_zz, method, rho_min, rho_max).value
 
 
 def joint_axes(X: np.ndarray, alpha_fixed: bool) -> tuple[tuple[int, ...], np.ndarray]:

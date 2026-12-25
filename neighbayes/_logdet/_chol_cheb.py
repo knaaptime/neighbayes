@@ -59,8 +59,6 @@ is bought without paying for a higher order.  Over the full stability region
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import numpy as np
 import scipy.sparse as sp
 
@@ -71,36 +69,7 @@ from ._chebyshev import (
     chebyshev_coeffs_dct1,
     chebyshev_gauss_nodes,
 )
-from ._clenshaw import clenshaw_vec
-
-
-@dataclass(frozen=True)
-class CholChebPrecompute:
-    """Precomputed Chebyshev coefficients from Cholesky log-determinant.
-
-    Attributes
-    ----------
-    coeffs : np.ndarray, shape (order,)
-        Chebyshev coefficients of ``log|I - ρW|`` in ``ρ``.
-    rho_min : float
-        Lower bound of the ρ approximation interval.
-    rho_max : float
-        Upper bound of the ρ approximation interval.
-    order : int
-        Chebyshev polynomial degree.
-    n : int
-        Matrix dimension.
-    err_est : float
-        A-posteriori truncation-error estimate from the coefficient tail (see
-        :func:`~._chebyshev.cheb_tail_error`).  ``nan`` when not computed.
-    """
-
-    coeffs: np.ndarray
-    rho_min: float
-    rho_max: float
-    order: int
-    n: int
-    err_est: float = float("nan")
+from ._representations import ChebyshevLogdet
 
 
 def _d_symmetrize(W: sp.csr_matrix) -> sp.csc_matrix:
@@ -229,7 +198,7 @@ class _ChebContextBase:
         rho_max: float = 0.8,
         order: int | None = None,
         tol: float | None = None,
-    ) -> CholChebPrecompute:
+    ) -> ChebyshevLogdet:
         """Fit the Chebyshev interpolant on ``[rho_min, rho_max]``.
 
         Parameters
@@ -254,12 +223,10 @@ class _ChebContextBase:
         rho_nodes, _ = chebyshev_gauss_nodes(order, rho_min, rho_max)
         coeffs = chebyshev_coeffs_dct1(self.logdet_at(rho_nodes))
 
-        return CholChebPrecompute(
+        return ChebyshevLogdet(
             coeffs=coeffs,
             rho_min=rho_min,
             rho_max=rho_max,
-            order=order,
-            n=self.n,
             err_est=cheb_tail_error(coeffs),
         )
 
@@ -307,7 +274,7 @@ def lu_cheb_logdet_precompute(
     rho_min: float = 0.1,
     rho_max: float = 0.8,
     tol: float | None = None,
-) -> CholChebPrecompute:
+) -> ChebyshevLogdet:
     """Chebyshev interpolant of ``log|I - ρW|`` from exact sparse-LU nodes.
 
     The LU counterpart of :func:`chol_cheb_logdet_precompute`, applicable to any
@@ -400,7 +367,7 @@ def chol_cheb_logdet_precompute(
     rho_min: float = 0.1,
     rho_max: float = 0.8,
     tol: float | None = None,
-) -> CholChebPrecompute:
+) -> ChebyshevLogdet:
     """Precompute Chebyshev coefficients via sparse Cholesky log-determinant.
 
     Evaluates ``log|det(I - ρW)|`` exactly at ``order`` Chebyshev nodes
@@ -436,16 +403,9 @@ def chol_cheb_logdet_precompute(
 
     Returns
     -------
-    CholChebPrecompute
+    ChebyshevLogdet
         Precomputed Chebyshev coefficients.
     """
     return CholChebContext(W).coeffs_on(
         rho_min=rho_min, rho_max=rho_max, order=order, tol=tol
     )
-
-
-def chol_cheb_logdet_eval_vec(
-    pre: CholChebPrecompute, rho_arr: np.ndarray
-) -> np.ndarray:
-    """Vectorized evaluation over an array of ρ values."""
-    return clenshaw_vec(pre.coeffs, rho_arr, pre.rho_min, pre.rho_max)

@@ -200,12 +200,12 @@ def probe_midpoint(arms) -> WarmupMidpoint:
         where, values = [], []
         for adapter, idx in groups.values():
             settled = np.stack([kept[i][:, kept[i].shape[1] // 2 :] for i in idx])
-            adapted = adapter.adapt(settled, draws=draws, chains=chains, jax=True)
+            adapted = adapter.adapt(settled, draws=draws, chains=chains)
             if adapted is None:
                 continue
             for i in idx:
                 where.append(arms[i][2])
-                values.extend(jax.tree_util.tree_leaves(adapted.params))
+                values.extend(adapted.jax_params())
         if not where:
             return None
 

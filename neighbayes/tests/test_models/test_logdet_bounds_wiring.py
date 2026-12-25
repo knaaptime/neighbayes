@@ -71,7 +71,7 @@ def test_spline_logdet_with_rho_lower_zero_is_exact():
     eigs = np.linalg.eigvals(W.toarray())
     for rho in (0.2, 0.5, 0.9):
         exact = float(np.sum(np.log(np.abs(1.0 - rho * eigs))))
-        assert abs(m._logdet_numpy_fn(rho) - exact) < 1e-3
+        assert abs(m._logdet.value(rho) - exact) < 1e-3
 
 
 def test_eigenvalue_guard_large_n():
@@ -84,9 +84,9 @@ def test_eigenvalue_guard_large_n():
     n = hard_limit + 50  # above the hard guard
     y, X, W = _toy_inputs(n=n)
     m = SAR(y=y, X=X, W=W, logdet_method="eigenvalue")
-    # Accessing _W_eigs should raise, not silently densify.
+    # Fitting the log-determinant should raise, not silently densify.
     with pytest.raises(ValueError, match="NEIGHBAYES_LOGDET_EIGEN_HARD_MAX_N"):
-        _ = m._W_eigs
+        _ = m._logdet
     # Same for the full eigendecomposition.
     with pytest.raises(ValueError, match="NEIGHBAYES_LOGDET_EIGEN_HARD_MAX_N"):
         _ = m._W_eigendecomposition

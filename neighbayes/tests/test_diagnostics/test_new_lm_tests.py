@@ -91,7 +91,7 @@ def _make_ols_mock(n: int = 20, k: int = 2, draws: int = 50):
     model._Wy = Wy
     model._W_sparse = W_sp
     model._nonintercept_indices = list(range(X.shape[1]))
-    model._logdet_grad_numpy_vec_fn = exact_logdet_grad(W_sp)
+    model._logdet_gradient = exact_logdet_grad(W_sp)
     model.inference_data = idata
 
     return model
@@ -147,7 +147,7 @@ def _make_sdm_mock(n: int = 20, k: int = 2, draws: int = 50):
     model._Wy = Wy
     model._W_sparse = W_sp
     model._nonintercept_indices = list(range(X.shape[1]))
-    model._logdet_grad_numpy_vec_fn = exact_logdet_grad(W_sp)
+    model._logdet_gradient = exact_logdet_grad(W_sp)
     model.inference_data = idata
 
     return model
@@ -203,7 +203,7 @@ def _make_sdem_mock(n: int = 20, k: int = 2, draws: int = 50):
     model._W_sparse = W_sp
     model._W_dense = W
     model._nonintercept_indices = list(range(X.shape[1]))
-    model._logdet_grad_numpy_vec_fn = exact_logdet_grad(W_sp)
+    model._logdet_gradient = exact_logdet_grad(W_sp)
     model.inference_data = idata
 
     return model
@@ -264,7 +264,7 @@ def _make_panel_sdm_mock(N: int = 5, T: int = 4, k: int = 2, draws: int = 50):
     model._design = "static"
     model._jacobian_T, model._jacobian_shift, model._n_effective = T, 0.0, N * T
     model._nonintercept_indices = list(range(X.shape[1]))
-    model._logdet_grad_numpy_vec_fn = exact_logdet_grad(W_sp)
+    model._logdet_gradient = exact_logdet_grad(W_sp)
     model.inference_data = idata
 
     return model
@@ -326,7 +326,7 @@ def _make_panel_sdem_mock(N: int = 5, T: int = 4, k: int = 2, draws: int = 50):
     model._design = "static"
     model._jacobian_T, model._jacobian_shift, model._n_effective = T, 0.0, N * T
     model._nonintercept_indices = list(range(X.shape[1]))
-    model._logdet_grad_numpy_vec_fn = exact_logdet_grad(W_sp)
+    model._logdet_gradient = exact_logdet_grad(W_sp)
     model.inference_data = idata
 
     return model

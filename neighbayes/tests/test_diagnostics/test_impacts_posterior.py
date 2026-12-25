@@ -334,7 +334,7 @@ class TestResolventDirectEffects:
         model = SAR(
             y=y, X=X, W=_W_to_graph(W), logdet_method="cheb", logdet_decomp="chol"
         )
-        eigs = model._W_eigs  # reference eigendecomposition
+        eigs = np.linalg.eigvals(W)  # reference eigendecomposition
 
         md_res = model._batch_mean_diag(rho)
         md_eig = _chunked_eig_means(rho, eigs)
@@ -360,7 +360,7 @@ class TestResolventDirectEffects:
         rho = np.linspace(-0.9, 0.9, 50)
         np.testing.assert_allclose(
             model._batch_mean_diag(rho),
-            _chunked_eig_means(rho, model._W_eigs),
+            _chunked_eig_means(rho, np.linalg.eigvals(W)),
             atol=1e-12,
         )
 

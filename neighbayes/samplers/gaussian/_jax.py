@@ -77,11 +77,8 @@ JAXGaussianGibbsState = make_jax_state_class(
         # The Jacobian interpolant and the ρ support travel in the state rather
         # than in the step's closure so a warmup-adaptive refit can substitute
         # them between the two scan phases without recompiling — the same
-        # mechanism the slice width already uses.  ``logdet_params`` is an
-        # opaque, method-specific pytree of fixed-shape arrays (see
-        # :meth:`neighbayes._logdet._refit.LogdetRefitter.params_from`); it is
-        # ``None`` when the run uses a fixed interpolant, in which case the
-        # step falls back to its closed-over evaluator.
+        # mechanism the slice width already uses.  ``logdet_params`` is a tuple
+        # of fixed-shape arrays (:meth:`neighbayes._logdet.Logdet.jax_params`).
         "logdet_params",
         "rho_lo",
         "rho_hi",
@@ -490,7 +487,8 @@ def run_chains_jax_gibbs_vectorized(
     X: np.ndarray,
     W_sparse,
     Wy: np.ndarray | None,
-    logdet_jax,
+    logdet_param_fn,
+    logdet_params,
     logdet_vec_fn,
     priors,
     inits: list,
@@ -501,23 +499,16 @@ def run_chains_jax_gibbs_vectorized(
     model_type: str = "sar",
     slice_width: float | None = None,
     progressbar: bool = True,
-    logdet_param_fn=None,
-    logdet_params=None,
     refit_hook=None,
     log_likelihood: bool = True,
     nu: float | None = None,
     n_eff: int | None = None,
     jacobian_shift: float = 0.0,
-    logdet_kind_params=None,
 ) -> list[dict]:
     """Run multiple JAX Gibbs chains via ``jax.vmap``.
 
     The step and its vmapped chunk program are compiled once per model
-    structure and reused by later fits (:func:`_gaussian_programs`).  For that,
-    the log-determinant must arrive as parameters: ``logdet_param_fn`` with
-    ``logdet_params`` (the warmup-refit path) or ``logdet_kind_params =
-    (kind, params, T)`` from :func:`neighbayes._logdet._jax.logdet_jax_params`.
-    With only the closure ``logdet_jax`` the program is compiled per fit.
+    structure and reused by later fits (:func:`_gaussian_programs`).
 
     All chains run in parallel on a single device via vectorized
     map.  This avoids Python multiprocessing entirely and is the
@@ -533,8 +524,12 @@ def run_chains_jax_gibbs_vectorized(
         Spatial weights matrix.
     Wy : ndarray of shape (n,) or None
         W @ y (precomputed, for SAR/SDM).  None for SEM/SDEM.
-    logdet_jax : callable
-        JAX-native logdet function.
+    logdet_param_fn : callable
+        ``(rho, params) -> log|I - rho W|`` from
+        :func:`neighbayes._logdet.jax_evaluator`, one object per form, so that
+        the compiled programs are found again.
+    logdet_params : tuple
+        Its arrays, from :meth:`neighbayes._logdet.Logdet.jax_params`.
     logdet_vec_fn : callable
         Vectorized numpy logdet callable for post-chain LL computation.
     priors : GaussianGibbsPriors
@@ -583,21 +578,6 @@ def run_chains_jax_gibbs_vectorized(
         slice_width = rho_range * 0.1
 
     data = _gaussian_data(y, X, Wy, W_sparse, priors, is_sar)
-    if logdet_param_fn is None:
-        if logdet_kind_params is not None:
-            from ..._logdet._jax import logdet_param_evaluator
-
-            kind, params, T_ld = logdet_kind_params
-            logdet_param_fn = logdet_param_evaluator(kind, int(T_ld))
-            logdet_params = params
-        else:
-            closure = logdet_jax
-
-            def logdet_param_fn(rho, _params):
-                return closure(rho)
-
-            logdet_params = None
-
     static_key = (n, k, model_type, logdet_param_fn, nu, n_eff, float(jacobian_shift))
     _, chunk = _gaussian_programs(
         static_key,

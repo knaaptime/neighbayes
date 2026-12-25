@@ -12,9 +12,8 @@ equally across observations:
 
 This ensures Σᵢ ℓᵢ equals the total log-likelihood used for sampling.
 
-NumPy-path logdet uses the model's existing ``logdet_fn`` callable.
-JAX-path logdet uses a JAX-native callable (any method: eigenvalue,
-Chebyshev, or trace polynomial) for JIT-compatible evaluation.
+Both backends evaluate the log-determinant at the kept draws with
+:meth:`neighbayes._logdet.Logdet.values`.
 """
 
 from __future__ import annotations
@@ -90,8 +89,7 @@ def sar_pointwise_loglik_vectorized(
     Wy : ndarray of shape (n,)
         W @ y (precomputed).
     logdet_vec_fn : callable
-        Vectorized logdet function from ``make_logdet_numpy_vec_fn()``.
-        Accepts array of ρ values, returns array of logdet values.
+        ``log|I - ρW|`` at an array of ρ (:meth:`neighbayes._logdet.Logdet.values`).
     n : int
         Number of observations.
     nu : float or None, default None

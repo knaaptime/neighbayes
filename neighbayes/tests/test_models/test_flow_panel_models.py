@@ -318,7 +318,7 @@ class TestOLSFlowPanelEffects:
         )
         # Trace / separable precomputation must be skipped.
         assert model._traces is None
-        assert model._separable_logdet_fn is None
+        assert model._separable_logdet is None
         assert model._n == n
         assert model._T == T
 

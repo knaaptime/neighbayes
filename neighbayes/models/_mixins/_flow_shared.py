@@ -423,17 +423,14 @@ class FlowSharedMethods:
         import xarray as xr
 
         T = int(getattr(self, "_T", 1))
-        if (
-            self._flow_filter == "separable"
-            and self._separable_logdet_numpy_fn is not None
-        ):
+        ld = self._separable_logdet
+        if self._flow_filter == "separable" and ld is not None:
             # log|L_o ⊗ L_d| = n log|L_o| + n log|L_d|: n × n work, exact up to
             # the single-W logdet method.  The resolvent route below would
             # factor the N × N system, which runs out of memory at metro scale.
             post = idata.posterior
-            rd = np.asarray(post["rho_d"].values)
-            ro = np.asarray(post["rho_o"].values)
-            vals = self._separable_logdet_numpy_fn(rd, ro).reshape(rd.shape[:2])
+            rd, ro = post["rho_d"].values, post["rho_o"].values
+            vals = (ld.values(rd.ravel()) + ld.values(ro.ravel())).reshape(rd.shape)
             da = xr.DataArray(T * vals, dims=("chain", "draw"), name="log_abs_det")
             if "sample_stats" in idata.children:
                 idata.sample_stats["log_abs_det"] = da

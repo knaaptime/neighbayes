@@ -57,7 +57,7 @@ class GaussianLikelihoodMixin:
     * ``_resolved_beta_cov(design, names)`` → ``(mu, cov)``
     * ``_model_coords()`` → dict of coordinate arrays
     * ``_nu`` → fixed Student-t degrees of freedom (robust models)
-    * ``_logdet_pytensor_fn``: pytensor log-determinant callable
+    * ``_symbolic_jacobian``: pytensor log-determinant callable
 
     ``_spatial_lag(X)`` is ``W ⊗ I_T`` applied to stacked data: ``W @ X`` in
     a cross-section.
@@ -276,7 +276,7 @@ class GaussianLikelihoodMixin:
         names = self._design_names()
         priors = self._gaussian_priors(Z, names)
 
-        logdet_fn = self._logdet_pytensor_fn
+        logdet_fn = self._symbolic_jacobian
         n_obs = int(self._y.shape[0])
         native_ll = bool(compute_log_likelihood)
         self._native_log_likelihood = native_ll
@@ -383,7 +383,7 @@ class GaussianLikelihoodMixin:
         names = self._design_names()
         priors = self._gaussian_priors(Z, names)
 
-        logdet_fn = self._logdet_pytensor_fn
+        logdet_fn = self._symbolic_jacobian
 
         # Precompute W @ Z so the spatial filter can be expressed as
         #   eps = (y - lam*Wy) - (Z - lam*WZ) @ beta

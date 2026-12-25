@@ -1,18 +1,17 @@
 """Log-determinant computation for spatial econometric models.
 
 A model names its log-determinant by ``logdet_method`` (the approximation over
-ρ: ``exact``, ``cheb``, ``aaa``, ``spline``, ``stochastic``, or the unrestricted
+ρ: ``eigenvalue``, ``cheb``, ``aaa``, ``spline``, ``stochastic``, or the unrestricted
 flows' ``trace_series`` and ``resolvent``) and ``logdet_decomp`` (what supplies
 the exact values: ``eig``, ``chol`` or ``lu``).  :mod:`._config` documents the
-names, the auto-selection and the internal keys the factories dispatch on.
+names, the auto-selection and the internal keys.  :func:`fit_key` turns a key
+and ``W`` into a :class:`Logdet`, which evaluates it for every backend.
+:mod:`neighbayes.logdet` is the public face of both.
 """
 
 from ._aaa import (
     AAAContext,
-    AAAPrecompute,
     CholAAAContext,
-    aaa_logdet_eval,
-    aaa_logdet_eval_vec,
     aaa_logdet_precompute,
     chol_aaa_logdet_precompute,
 )
@@ -21,11 +20,7 @@ from ._cheb_stochastic import (
     cheb_stochastic_logdet_eval,
     cheb_stochastic_logdet_precompute,
 )
-from ._chol_cheb import (
-    CholChebPrecompute,
-    chol_cheb_logdet_eval_vec,
-    chol_cheb_logdet_precompute,
-)
+from ._chol_cheb import chol_cheb_logdet_precompute
 from ._config import (
     FLOW_LOGDET_METHODS,
     LOGDET_DECOMPS,
@@ -38,16 +33,14 @@ from ._config import (
     resolve_logdet_bounds,
     resolve_logdet_method,
 )
-from ._factories import (
-    get_cached_logdet_fn,
-    make_logdet_fn,
-    make_logdet_grad_numpy_vec_fn,
-    make_logdet_numpy_fn,
-    make_logdet_numpy_vec_fn,
-)
-from ._flow import (
-    make_flow_separable_logdet,
-    make_flow_separable_logdet_numpy,
+from ._fit import fit_key
+from ._representations import (
+    ChebyshevLogdet,
+    EigenvalueLogdet,
+    Logdet,
+    RationalLogdet,
+    SplineLogdet,
+    jax_evaluator,
 )
 
 # Flow-resolvent exports are resolved lazily (see __getattr__ below):
@@ -71,12 +64,6 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-from ._jax import jax_logdet_chebyshev, make_logdet_jax_fn
-from ._pytensor import logdet_chebyshev, logdet_eigenvalue
-from ._resolvent import (
-    logdet_grad_chebyshev,
-)
-
 __all__ = [
     # Config
     "LogDetMethod",
@@ -89,23 +76,14 @@ __all__ = [
     "logdet_label",
     "resolve_logdet_method",
     "resolve_logdet_bounds",
-    # PyTensor primitives
-    "logdet_eigenvalue",
-    "logdet_chebyshev",
-    # JAX
-    "jax_logdet_chebyshev",
-    "make_logdet_jax_fn",
-    # Factories
-    "make_logdet_fn",
-    "make_logdet_numpy_fn",
-    "make_logdet_numpy_vec_fn",
-    "make_logdet_grad_numpy_vec_fn",
-    "get_cached_logdet_fn",
-    # Resolvent trace / logdet gradient core
-    "logdet_grad_chebyshev",
-    # Flow (separable factorization)
-    "make_flow_separable_logdet",
-    "make_flow_separable_logdet_numpy",
+    # The fitted log-determinant
+    "fit_key",
+    "Logdet",
+    "EigenvalueLogdet",
+    "ChebyshevLogdet",
+    "RationalLogdet",
+    "SplineLogdet",
+    "jax_evaluator",
     # Flow resolvent-Kronecker gradient (scalable, eigenvalue-free)
     "FlowKron",
     "flow_logdet_grad",

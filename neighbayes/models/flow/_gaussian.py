@@ -144,7 +144,7 @@ def _observe(model, mu, sigma, y_t) -> None:
 
 
 def _require_separable_logdet(model) -> None:
-    if model._separable_logdet_fn is None:
+    if model._separable_logdet is None:
         raise RuntimeError(
             f"{type(model).__name__}(separable=True) requires precomputed logdet "
             "data; initialize with a separable logdet_method (None/auto, "
@@ -336,9 +336,9 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
         moments of ``W``) or ``"resolvent"`` (the stochastic resolvent
         estimator, run on ``fit(backend=...)``); ``None`` takes the first for
         an undirected ``W`` and the second for a directed one.  The separable
-        filter takes the single-``W`` methods (``"exact"``, ``"cheb"``,
+        filter takes the single-``W`` methods (``"eigenvalue"``, ``"cheb"``,
         ``"aaa"``, ``"spline"``, ``"stochastic"``) with ``logdet_decomp``.
-    logdet_decomp : {"auto", "eig", "chol", "lu"}, default "auto"
+    logdet_decomp : {"auto", "chol", "lu"}, default "auto"
         What supplies the separable filter's exact log-determinant values.
     nonnegative_dependence : bool, default True
         The unrestricted filter's prior: ``ρ_d, ρ_o, ρ_w ≥ 0`` with sum at
@@ -441,7 +441,8 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
             pm.Potential(
                 "jacobian",
                 self._flow_jacobian(
-                    self._separable_logdet_fn(rho_d, rho_o),
+                    self._separable_logdet.symbolic(rho_d)
+                    + self._separable_logdet.symbolic(rho_o),
                     (1 - rho_d) * (1 - rho_o),
                     pt,
                 ),
@@ -562,7 +563,8 @@ class SEMFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
             pm.Potential(
                 "jacobian",
                 self._flow_jacobian(
-                    self._separable_logdet_fn(lam_d, lam_o),
+                    self._separable_logdet.symbolic(lam_d)
+                    + self._separable_logdet.symbolic(lam_o),
                     (1 - lam_d) * (1 - lam_o),
                     pt,
                 ),

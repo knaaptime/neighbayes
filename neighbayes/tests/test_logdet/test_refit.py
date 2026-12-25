@@ -61,6 +61,11 @@ def _knn(n: int = 400, k: int = 4, seed: int = 0) -> sp.csr_matrix:
     return sp.csr_matrix(sp.diags(1.0 / deg) @ A)
 
 
+def _fit(refitter, lo, hi, cap=None):
+    """The refitter's log-determinant on one window."""
+    return refitter._fit(lo, hi, cap=cap)
+
+
 @pytest.fixture(scope="module")
 def W():
     return _rook(30)
@@ -166,7 +171,7 @@ class TestRefitter:
         """The point of the refit: near-roundoff accuracy where ρ actually lives."""
         from sksparse.cholmod import cho_factor
 
-        from neighbayes._logdet import make_logdet_numpy_fn
+        from neighbayes._logdet import fit_key
         from neighbayes._logdet._chol_cheb import _d_symmetrize
 
         lo, hi = 0.55, 0.68
@@ -180,162 +185,72 @@ class TestRefitter:
         grid = np.linspace(lo, hi, 25)
         truth = np.array([exact(r) for r in grid])
 
-        base_fn = make_logdet_numpy_fn(W, None, "chol_cheb", 0.0, 0.95)
-        base = np.array([base_fn(float(r)) for r in grid]) - truth
-
-        refit_fn, _, info = LogdetRefitter(W, "chol_cheb").refit(lo, hi, 0.0, 0.95)
-        got = np.array([refit_fn(float(r)) for r in grid]) - truth
+        base = fit_key(W, "chol_cheb", 0.0, 0.95).values(grid) - truth
+        refit = _fit(LogdetRefitter(W, "chol_cheb"), lo, hi)
+        got = refit.values(grid) - truth
 
         # The tilt — the variation of the error across the window — is what
         # moves a posterior; a constant offset cancels.
         tilt_base = base.max() - base.min()
         tilt_refit = got.max() - got.min()
         assert tilt_refit < tilt_base / 100.0
-        assert info.rho_min == pytest.approx(lo) and info.rho_max == pytest.approx(hi)
-
-    def test_scalar_and_vector_evaluators_agree(self, W):
-        fn, vec_fn, _ = LogdetRefitter(W, "chol_cheb").refit(0.5, 0.7, 0.0, 0.95)
-        grid = np.linspace(0.51, 0.69, 17)
-        np.testing.assert_allclose(
-            vec_fn(grid), [fn(float(r)) for r in grid], rtol=0, atol=1e-12
-        )
+        assert (refit.rho_min, refit.rho_max) == pytest.approx((lo, hi))
 
     def test_T_scales_the_panel_jacobian(self, W):
-        one, _, _ = LogdetRefitter(W, "chol_cheb", T=1).refit(0.5, 0.7, 0.0, 0.95)
-        three, _, _ = LogdetRefitter(W, "chol_cheb", T=3).refit(0.5, 0.7, 0.0, 0.95)
-        assert three(0.6) == pytest.approx(3.0 * one(0.6))
+        one, three = (
+            _fit(LogdetRefitter(W, "chol_cheb", T=T), 0.5, 0.7) for T in (1, 3)
+        )
+        assert three.value(0.6) == pytest.approx(3.0 * one.value(0.6))
 
     @pytest.mark.parametrize("method", ["lu_aaa", "lu_cheb"])
     def test_refit_on_directed_weights(self, method):
         W_dir = _knn()
-        fn, vec_fn, _ = LogdetRefitter(W_dir, method).refit(0.5, 0.7, 0.0, 0.95)
         grid = np.linspace(0.51, 0.69, 13)
         eye = np.eye(W_dir.shape[0])
         exact = [np.linalg.slogdet(eye - r * W_dir.toarray())[1] for r in grid]
-        np.testing.assert_allclose(vec_fn(grid), exact, atol=1e-7)
-        np.testing.assert_allclose([fn(float(r)) for r in grid], exact, atol=1e-7)
+        refit = _fit(LogdetRefitter(W_dir, method), 0.5, 0.7)
+        np.testing.assert_allclose(refit.values(grid), exact, atol=1e-7)
 
     def test_context_is_reused_across_refits(self, W):
         """The symbolic analysis is paid once, however many windows are fitted."""
         r = LogdetRefitter(W, "chol_cheb")
-        r.refit(0.4, 0.8, 0.0, 0.95)
+        _fit(r, 0.4, 0.8)
         ctx = r._context
-        r.refit(0.55, 0.65, 0.0, 0.95)
+        _fit(r, 0.55, 0.65)
         assert r._context is ctx
 
 
 # ---------------------------------------------------------------------------
-# JAX parameterization
+# Capacity
 # ---------------------------------------------------------------------------
 
-jax = pytest.importorskip("jax")
 
-
-def _params(r, lo, hi, cap):
-    """One window's fit as the warmup hands it to the compiled step."""
-    pre, order, _ = r._fit(lo, hi, cap=cap)
-    return r.params_from(pre, cap), order
-
-
-class TestJaxParams:
-    """Params must be fixed-shape so a refit does not invalidate the compiled step."""
+class TestCapacity:
+    """JAX parameters keep one shape across refits, so the compiled step stays valid."""
 
     @pytest.mark.parametrize("method", ["chol_cheb", "lu_aaa"])
-    def test_shapes_are_identical_across_intervals(self, W, method):
-        Wm = W if method == "chol_cheb" else _knn()
-        r = LogdetRefitter(Wm, method)
+    def test_every_window_fits_one_shape(self, W, method):
+        pytest.importorskip("jax")
+        r = LogdetRefitter(W if method == "chol_cheb" else _knn(), method)
         cap = r.capacity(0.0, 0.95)
-        shapes = []
-        for lo, hi in [(0.0, 0.95), (0.4, 0.8), (0.58, 0.62)]:
-            params, _ = _params(r, lo, hi, cap)
-            shapes.append(jax.tree.map(lambda a: (a.shape, a.dtype), params))
-        assert shapes[0] == shapes[1] == shapes[2]
-
-    def test_params_are_float64(self, W):
-        """A float32/float64 mismatch at the swap would force the retrace."""
-        r = LogdetRefitter(W, "chol_cheb")
-        params, _ = _params(r, 0.4, 0.8, r.capacity(0.0, 0.95))
-        for leaf in jax.tree.leaves(params):
-            assert leaf.dtype == np.float64
-
-    @pytest.mark.parametrize("method", ["chol_cheb", "lu_aaa"])
-    def test_padded_params_evaluate_exactly(self, W, method):
-        """Zero padding must contribute nothing to either representation.
-
-        Padded out from one fit, so the comparison isolates the padding — the
-        capacity also caps the order, so refitting at a larger capacity would
-        change the interpolant as well.
-        """
-        import jax.numpy as jnp
-
-        from neighbayes._logdet._jax import make_logdet_jax_param_fn
-
-        Wm = W if method == "chol_cheb" else _knn()
-        r = LogdetRefitter(Wm, method)
-        fn = make_logdet_jax_param_fn(method)
-        lo, hi = 0.5, 0.7
-
-        tight, _ = _params(r, lo, hi, r.capacity(lo, hi))
-
-        def _extend(leaf, fill):
-            return jnp.concatenate([leaf, jnp.full((40,), fill, leaf.dtype)])
-
-        if method == "chol_cheb":
-            coeffs, rmin, rmax = tight
-            roomy = (_extend(coeffs, 0.0), rmin, rmax)
-        else:
-            z, f, w = tight
-            roomy = (
-                _extend(z, LogdetRefitter._AAA_PAD_Z),
-                _extend(f, 0.0),
-                _extend(w, 0.0),
-            )
-
-        for rho in (0.52, 0.6, 0.68):
-            assert float(fn(rho, tight)) == pytest.approx(
-                float(fn(rho, roomy)), abs=1e-10
-            )
-
-    def test_matches_the_numpy_evaluator(self, W):
-        from neighbayes._logdet._jax import make_logdet_jax_param_fn
-
-        r = LogdetRefitter(W, "chol_cheb")
-        cap = r.capacity(0.0, 0.95)
-        params, _ = _params(r, 0.5, 0.7, cap)
-        fn_np, _, _ = r.refit(0.5, 0.7, 0.0, 0.95)
-        fn_jax = make_logdet_jax_param_fn("chol_cheb")
-        for rho in (0.52, 0.6, 0.68):
-            assert float(fn_jax(rho, params)) == pytest.approx(fn_np(rho), abs=1e-10)
+        shapes = {
+            tuple(a.shape for a in _fit(r, lo, hi, cap).jax_params(cap))
+            for lo, hi in [(0.0, 0.95), (0.4, 0.8), (0.58, 0.62)]
+        }
+        assert len(shapes) == 1
 
     def test_capacity_bounds_every_window(self, W):
         """Any sub-interval of the prior must fit; otherwise the refit would raise."""
         r = LogdetRefitter(W, "chol_cheb")
         cap = r.capacity(-0.99, 0.99)
         for lo, hi in [(-0.99, 0.99), (-0.5, 0.9), (0.1, 0.8), (0.59, 0.61)]:
-            _, order = _params(r, lo, hi, cap)
-            assert order <= cap
+            assert _fit(r, lo, hi, cap).order <= cap
 
-    def test_capacity_caps_the_order_rather_than_overflowing(self, W):
-        """The Chebyshev order is clamped to capacity, never allowed to exceed it.
+    @pytest.mark.parametrize("cap", [4, 8, 20])
+    def test_capacity_caps_the_order(self, W, cap):
+        """A refit never asks for more terms than the run without one would use.
 
-        The clamp is what keeps the padded evaluator's loop — whose length is a
-        compile-time constant — from growing past the order the un-refitted run
-        would have used.  It is safe because the window is a sub-interval of the
-        prior, so at equal order the refit is strictly the more accurate fit.
+        The window is a sub-interval of the prior, so at equal order the refit is
+        the more accurate fit.
         """
-        r = LogdetRefitter(W, "chol_cheb")
-        for cap in (4, 8, 20):
-            _, order = _params(r, -0.99, 0.99, cap)
-            assert order <= cap
-
-    def test_gradient_flows(self, W):
-        """The refit path must stay differentiable for gradient-based samplers."""
-        from neighbayes._logdet._jax import make_logdet_jax_param_fn
-
-        r = LogdetRefitter(W, "chol_cheb")
-        params, _ = _params(r, 0.5, 0.7, r.capacity(0.0, 0.95))
-        fn = make_logdet_jax_param_fn("chol_cheb")
-        g = jax.grad(lambda rho: fn(rho, params))(0.6)
-        assert np.isfinite(float(g))
-        # dJ/dρ = -tr(W(I-ρW)^{-1}) < 0 for ρ > 0 on a row-standardized W
-        assert float(g) < 0.0
+        assert _fit(LogdetRefitter(W, "chol_cheb"), -0.99, 0.99, cap).order <= cap

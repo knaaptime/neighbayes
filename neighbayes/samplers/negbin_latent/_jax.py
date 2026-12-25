@@ -283,7 +283,7 @@ def _make_sweep(
     from jax.scipy.sparse.linalg import bicgstab, cg
     from jax.scipy.special import digamma, gammaln, polygamma
 
-    from ..._logdet._jax import jax_logdet_chebyshev_traced
+    from ..._logdet import ChebyshevLogdet
     from .._utils._jax_slice import (
         adapt_slice_width,
         jax_slice_along,
@@ -723,7 +723,7 @@ def _make_sweep(
                 jnp.sum(zm * _obs_terms(et + d["off"], y, d["kind"])[0])
                 + T * logdet_eval(r, d["logdet"])
                 - d["level_shift"] * jnp.log1p(-r)
-                - jax_logdet_chebyshev_traced(r, *d["zero_logdet"])
+                - ChebyshevLogdet.jax_value(d["zero_logdet"], r)
                 + n_zero * jnp.log(ss)
                 + (alpha_density(stat, la) if free_alpha else alpha_now * stat)
                 - 0.5 * rb @ B0inv @ rb
@@ -851,8 +851,7 @@ def run_chains_jax_latent_negbin(
     W,
     process,
     priors,
-    logdet_kind,
-    logdet_params,
+    logdet,
     draws,
     tune,
     thin=1,
@@ -871,16 +870,14 @@ def run_chains_jax_latent_negbin(
 
     ``T``, ``unit_effects``, ``level_shift``, ``zero_logdet`` and ``offset`` as
     :class:`._core.LatentNegBinChain`; ``store_latent``
-    adds the log-means at every kept draw, ``"latent"``.  ``probes``, a
-    :class:`~neighbayes._logdet._probe_check.WarmupProbes` whose initial
-    parameters are ``logdet_params``, sizes the probe pool halfway through
-    warmup.
+    adds the log-means at every kept draw, ``"latent"``.  ``probes``, the
+    :class:`~neighbayes._logdet._probe_check.WarmupProbes` ``logdet`` starts
+    from, sizes the probe pool halfway through warmup.
     """
     import jax
-    import jax.numpy as jnp
 
     from ..._jax_dispatch import ensure_x64
-    from ..._logdet._jax import logdet_param_evaluator
+    from ..._logdet import jax_evaluator
     from ..negbin_reduced._jax import _build_sparse_ctx, _sparse_solve_parts
 
     ensure_x64()
@@ -890,16 +887,7 @@ def run_chains_jax_latent_negbin(
         raise NotImplementedError("Random unit effects are implemented for the SAR.")
     n_groups = 0 if unit_effects is None else int(unit_effects.n_groups)
     W = sp.csr_matrix(W, dtype=np.float64)
-    if logdet_kind == "closure":
-        fn = logdet_params
-
-        def logdet_eval(r, _params):
-            return fn(r)
-
-        ld_params, ld_key = jnp.float64(0.0), ("closure", id(fn))
-    else:
-        logdet_eval = logdet_param_evaluator(logdet_kind)
-        ld_params, ld_key = logdet_params, (logdet_kind,)
+    logdet_eval, ld_params = jax_evaluator(logdet.kind), logdet.jax_params()
     lu_solve, sparse_arrays = _sparse_solve_parts(_build_sparse_ctx(W, n))
     sparse_arrays = {key: sparse_arrays[key] for key in ("Ai", "Aj", "eye", "w")}
     data = _latent_data(
@@ -922,7 +910,7 @@ def run_chains_jax_latent_negbin(
 
     static = (n, k, process, n_colors, alpha_fixed, row_std, lu_solve, store_latent)
     sweep = cached_sweep(
-        ("negbin_latent", *static, T, n_groups, axes, *ld_key),
+        ("negbin_latent", *static, T, n_groups, axes, logdet.kind),
         lambda: _make_sweep(
             *static[:6], logdet_eval, lu_solve, store_latent, T, n_groups, axes
         ),

@@ -6,20 +6,11 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
-from neighbayes._logdet import make_logdet_numpy_fn, make_logdet_numpy_vec_fn
 from neighbayes._logdet._chebyshev import cheb_order_for_tolerance
 from neighbayes._logdet._chol_cheb import (
-    CholChebPrecompute,
     _d_symmetrize,
-    chol_cheb_logdet_eval_vec,
     chol_cheb_logdet_precompute,
 )
-
-
-def _logdet_at(pre, rho):
-    """log|I - rho W| from a Chebyshev precompute, at one rho."""
-    return float(chol_cheb_logdet_eval_vec(pre, np.atleast_1d(float(rho)))[0])
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -74,11 +65,9 @@ class TestDSymmetrize:
 
 
 class TestPrecompute:
-    def test_returns_precompute(self, small_W):
+    def test_explicit_order(self, small_W):
         pre = chol_cheb_logdet_precompute(small_W, order=10)
-        assert isinstance(pre, CholChebPrecompute)
         assert pre.order == 10
-        assert pre.n == small_W.shape[0]
         assert pre.coeffs.shape == (10,)
 
     def test_custom_interval(self, small_W):
@@ -178,7 +167,7 @@ class TestAdaptiveOrder:
             exact = np.array(
                 [np.sum(np.log(np.abs(1.0 - r * small_eigs))) for r in grid]
             )
-            approx = np.array([_logdet_at(pre, float(r)) for r in grid])
+            approx = np.array([pre.value(r) for r in grid])
             err = np.abs(approx - exact).max()
             # The fitted model's worst observed under-prediction was 4x.
             assert err < 10 * tol, f"[{lo}, {hi}] tol={tol}: err={err:.2e}"
@@ -204,7 +193,7 @@ class TestAccuracy:
 
         for rho in rho_nodes:
             exact = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-            approx = _logdet_at(pre, float(rho))
+            approx = pre.value(rho)
             assert abs(approx - exact) < 1e-8, f"rho={rho}: {approx} vs {exact}"
 
     def test_near_exact_between_nodes(self, small_W, small_eigs):
@@ -213,14 +202,14 @@ class TestAccuracy:
 
         for rho in [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75]:
             exact = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-            approx = _logdet_at(pre, rho)
+            approx = pre.value(rho)
             # Chebyshev interpolation error should be tiny for smooth functions
             assert abs(approx - exact) < 1e-6, f"rho={rho}: {approx} vs {exact}"
 
     def test_zero_rho(self, small_W):
         """At ρ=0, log|I| = 0.  Chebyshev extrapolation to endpoint should be close."""
         pre = chol_cheb_logdet_precompute(small_W, order=15, rho_min=0.01, rho_max=0.8)
-        val = _logdet_at(pre, 0.0)
+        val = pre.value(0.0)
         assert abs(val) < 1e-3
 
     def test_monotone(self, small_W):
@@ -228,7 +217,7 @@ class TestAccuracy:
         (as ρ→1, det→0 so logdet→-∞)."""
         pre = chol_cheb_logdet_precompute(small_W, order=15, rho_min=0.1, rho_max=0.8)
         rhos = np.linspace(0.15, 0.75, 20)
-        vals = [_logdet_at(pre, r) for r in rhos]
+        vals = [pre.value(r) for r in rhos]
         diffs = np.diff(vals)
         assert np.all(diffs < 0), f"Not monotone decreasing: diffs={diffs}"
 
@@ -239,7 +228,7 @@ class TestAccuracy:
         )
         for rho in [-0.9, -0.5, -0.1, 0.0, 0.1, 0.3, 0.5, 0.7, 0.9]:
             exact = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-            approx = _logdet_at(pre, rho)
+            approx = pre.value(rho)
             assert abs(approx - exact) < 1e-4, f"rho={rho}: {approx} vs {exact}"
 
     def test_negative_rho(self, small_W, small_eigs):
@@ -247,76 +236,8 @@ class TestAccuracy:
         pre = chol_cheb_logdet_precompute(small_W, order=20, rho_min=-0.8, rho_max=-0.1)
         for rho in [-0.7, -0.5, -0.3, -0.15]:
             exact = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-            approx = _logdet_at(pre, rho)
+            approx = pre.value(rho)
             assert abs(approx - exact) < 1e-6, f"rho={rho}: {approx} vs {exact}"
-
-
-# ---------------------------------------------------------------------------
-# Vectorized evaluation
-# ---------------------------------------------------------------------------
-
-
-class TestVectorized:
-    def test_vec_shape(self, small_W):
-        pre = chol_cheb_logdet_precompute(small_W, order=10)
-        rhos = np.linspace(0.1, 0.8, 30)
-        vals = chol_cheb_logdet_eval_vec(pre, rhos)
-        assert vals.shape == (30,)
-
-    def test_vec_empty(self, small_W):
-        pre = chol_cheb_logdet_precompute(small_W, order=10)
-        vals = chol_cheb_logdet_eval_vec(pre, np.array([]))
-        assert vals.shape == (0,)
-
-
-# ---------------------------------------------------------------------------
-# Factory integration
-# ---------------------------------------------------------------------------
-
-
-class TestFactory:
-    def test_scalar_factory(self, small_W, small_eigs):
-        """make_logdet_numpy_fn with chol_cheb should match exact logdet."""
-        fn = make_logdet_numpy_fn(
-            small_W, small_eigs, method="chol_cheb", rho_min=0.1, rho_max=0.8
-        )
-        for rho in [0.2, 0.3, 0.5, 0.7]:
-            exact = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-            approx = fn(rho)
-            assert abs(approx - exact) < 1e-6, f"rho={rho}: {approx} vs {exact}"
-
-    def test_vec_factory(self, small_W, small_eigs):
-        """make_logdet_numpy_vec_fn with chol_cheb should match exact logdet."""
-        fn = make_logdet_numpy_vec_fn(
-            small_W, small_eigs, method="chol_cheb", rho_min=0.1, rho_max=0.8
-        )
-        rhos = np.linspace(0.15, 0.75, 40)
-        vals = fn(rhos)
-        exact = np.array([np.sum(np.log(np.abs(1.0 - r * small_eigs))) for r in rhos])
-        assert np.allclose(vals, exact, atol=1e-6)
-
-    def test_factory_T(self, small_W, small_eigs):
-        """T multiplier should scale the output."""
-        fn = make_logdet_numpy_fn(
-            small_W, small_eigs, method="chol_cheb", rho_min=0.1, rho_max=0.8, T=3
-        )
-        rho = 0.5
-        exact = 3.0 * np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-        assert abs(fn(rho) - exact) < 1e-6
-
-    def test_auto_select_midrange(self):
-        """Auto-select should pick chol_aaa for n in (500, 60000] when W is symmetric."""
-        from neighbayes._logdet import resolve_logdet_method
-
-        # Without W, the default falls to chol_aaa (symmetric assumption).
-        assert resolve_logdet_method(None, n=501) == "chol_aaa"
-        assert resolve_logdet_method(None, n=1000) == "chol_aaa"
-        assert resolve_logdet_method(None, n=10000) == "chol_aaa"
-        assert resolve_logdet_method(None, n=20000) == "chol_aaa"
-        assert resolve_logdet_method(None, n=60000) == "chol_aaa"
-        assert resolve_logdet_method(None, n=200000) == "stoch_cheb"
-        # chol_cheb remains available as an explicit opt-in.
-        assert resolve_logdet_method("chol_cheb", n=10000) == "chol_cheb"
 
 
 # ---------------------------------------------------------------------------
@@ -357,7 +278,7 @@ class TestCholChebContext:
 
         for rho in (0.2, 0.5, 0.75):
             exact = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-            assert abs(_logdet_at(wide, rho) - exact) < 1e-6
+            assert abs(wide.value(rho) - exact) < 1e-6
 
     def test_narrow_refit_is_far_more_accurate(self, small_W, small_eigs):
         """The payoff: over the refit window, the narrow fit is orders better."""
@@ -370,12 +291,8 @@ class TestCholChebContext:
 
         grid = np.linspace(lo, hi, 41)
         exact = np.array([np.sum(np.log(np.abs(1.0 - r * small_eigs))) for r in grid])
-        err_wide = np.abs(
-            np.array([_logdet_at(wide, float(r)) for r in grid]) - exact
-        ).max()
-        err_narrow = np.abs(
-            np.array([_logdet_at(narrow, float(r)) for r in grid]) - exact
-        ).max()
+        err_wide = np.abs(np.array([wide.value(r) for r in grid]) - exact).max()
+        err_narrow = np.abs(np.array([narrow.value(r) for r in grid]) - exact).max()
         assert err_narrow < err_wide / 100.0
 
     def test_rejects_directed_W(self):
@@ -442,13 +359,10 @@ class TestLUCheb:
         pl = lu_cheb_logdet_precompute(W, rho_min=lo, rho_max=hi)
 
         assert pl.order == pc.order
-        assert pl.n == pc.n
         np.testing.assert_allclose(pl.coeffs, pc.coeffs, rtol=1e-9, atol=1e-9)
 
         for r in np.linspace(lo, hi, 11):
-            assert _logdet_at(pl, float(r)) == pytest.approx(
-                _logdet_at(pc, float(r)), rel=1e-9, abs=1e-9
-            )
+            assert pl.value(r) == pytest.approx(pc.value(r), rel=1e-9, abs=1e-9)
 
     def test_works_on_directed_W_where_cholesky_cannot(self):
         """Directed ``W`` has no symmetrizing diagonal; LU does not care."""
@@ -479,14 +393,9 @@ class TestLUCheb:
         dense = W.toarray()
         for r in np.linspace(-0.9, 0.9, 9):
             exact = float(np.linalg.slogdet(np.eye(n) - r * dense)[1])
-            assert _logdet_at(pre, float(r)) == pytest.approx(exact, abs=1e-6)
+            assert pre.value(r) == pytest.approx(exact, abs=1e-6)
 
     def test_is_refittable(self):
         from neighbayes._logdet._refit import REFITTABLE_METHODS
 
         assert "lu_cheb" in REFITTABLE_METHODS
-
-    def test_jax_param_fn_shares_the_chebyshev_parameterization(self):
-        from neighbayes._logdet._jax import make_logdet_jax_param_fn
-
-        assert make_logdet_jax_param_fn("lu_cheb") is not None

@@ -79,6 +79,12 @@ import numpy as np
 import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
+from ._chebyshev import (
+    cheb_order_for_tolerance,
+    chebyshev_coeffs_dct1,
+    chebyshev_gauss_nodes,
+)
+from ._representations import ChebyshevLogdet
 from ._symmetrize import _recover_symmetrizing_diagonal
 
 #: Default number of exact low-order moments.  ``d = 4`` needs a single
@@ -642,7 +648,7 @@ def cheb_stochastic_logdet_precompute(
         — far fewer than Barry-Pace's 20-30 Taylor terms.  Pass ``None`` to
         select the order from ``[rho_min, rho_max]`` via
         :func:`cheb_stochastic_order`, which sizes truncation against the
-        probe-noise floor; that is what the library's own factories do.
+        probe-noise floor; that is what the library's own fits do.
     n_exact : int or None, default -1
         Number of leading moments to replace with exact, probe-free values
         (Hutchinson control variates).  ``-1`` auto-selects
@@ -807,6 +813,26 @@ def cheb_stochastic_logdet_eval(pre: ChebStochasticPrecompute, rho: float) -> fl
     for j in range(pre.order + 1):
         val += coeffs[j] * pre.moments[j]
     return float(val)
+
+
+def stochastic_series(
+    pre: ChebStochasticPrecompute, rho_min: float, rho_max: float
+) -> ChebyshevLogdet:
+    """The estimate as a Chebyshev series in ρ, which costs O(m) per evaluation.
+
+    Its order follows the interval and ``n``, as an exact interpolant's does
+    (:func:`._chebyshev.cheb_order_for_tolerance`), so interpolation adds less
+    error than the probes at every width.  It does not follow the probe count: a
+    pool that grows keeps the length of its series.  The nodes are evaluations
+    of the moments, not factorizations, so ``NEIGHBAYES_LOGDET_NODE_CAP`` does
+    not apply.
+    """
+    order = cheb_order_for_tolerance(rho_min, rho_max, pre.n, floor=8, cap=200)
+    nodes, _ = chebyshev_gauss_nodes(order, rho_min, rho_max)
+    values = np.array([cheb_stochastic_logdet_eval(pre, float(r)) for r in nodes])
+    return ChebyshevLogdet(
+        chebyshev_coeffs_dct1(values), float(rho_min), float(rho_max)
+    )
 
 
 # ---------------------------------------------------------------------------

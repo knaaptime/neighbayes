@@ -93,7 +93,7 @@ def _sparse_log_marginal(st, rho, sig2):
     for ell, lv in enumerate(st.levels):
         val -= 0.5 * st.J[ell] * np.log(sig2[ell])
         if lv.spatial:
-            val += lv.logdet(float(rho[ell]))
+            val += lv.logdet.value(rho[ell])
     return float(val)
 
 
@@ -362,9 +362,7 @@ def test_jax_fit_builds_float64_params_when_x64_starts_off():
         assert jax.config.jax_enable_x64
     finally:
         jax.config.update("jax_enable_x64", was or True)
-    kind, params = m._logdet_jax_cache[1]
-    assert kind == "eig"
-    assert all(np.asarray(a).dtype == np.float64 for a in params)
+    assert all(a.dtype == np.float64 for a in m._level_logdet(1).jax_params())
 
 
 def test_store_theta_and_log_likelihood():

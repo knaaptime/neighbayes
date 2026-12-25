@@ -70,11 +70,11 @@ distributions for covariance matrices. *Bayesian Analysis*, 8(2), 439–452.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable
 
 import numpy as np
 import scipy.sparse as sp
 
+from ..._logdet import Logdet
 from ..._sparse_lu import CachedSparseSolver
 from .._utils._beta_prior import beta_prior_precision
 from .._utils._group_effects import noncentered_effect_sd
@@ -104,13 +104,8 @@ class LevelSpec:
         Its full covariance, which overrides ``beta_sigma`` when given.
     rho_lower, rho_upper : float
         Uniform prior support of ``ρ_ℓ`` (or ``λ_ℓ``).
-    logdet : callable or None
-        ``ρ ↦ log|I − ρW_ℓ|``.
-    logdet_method : str or None
-        The method behind ``logdet``, so the JAX backend builds the same one.
-    logdet_jax : tuple or None
-        ``(kind, params)`` from :func:`neighbayes._logdet._jax.logdet_jax_params`; built on
-        demand by the JAX backend when absent.
+    logdet : Logdet or None
+        ``log|I − ρW_ℓ|`` on ``[rho_lower, rho_upper]``.
     """
 
     X: np.ndarray
@@ -121,9 +116,7 @@ class LevelSpec:
     beta_sigma: np.ndarray
     rho_lower: float = -1.0
     rho_upper: float = 1.0
-    logdet: Callable[[float], float] | None = None
-    logdet_method: str | None = None
-    logdet_jax: tuple | None = None
+    logdet: Logdet | None = None
     beta_cov: np.ndarray | None = None
 
     @property
@@ -513,7 +506,7 @@ def _sample_rho_units(
         c2 = -0.5 * (Wy @ Wy) / s2 + 0.5 * (b @ Pb)
 
         def log_density(r):
-            return lv0.logdet(r) + c0 + r * (c1 + r * c2)
+            return lv0.logdet.value(r) + c0 + r * (c1 + r * c2)
 
         state.rho[0], _, _, _ = slice_sample_1d_adaptive(
             log_density,
@@ -537,7 +530,7 @@ def _sample_rho_units(
                 quad = 0.5 * (q @ factor.solve(q)) - 0.5 * factor.logdet()
             except NotPositiveDefiniteError:
                 return -np.inf  # λ at the edge of its support
-            return lv0.logdet(lam) - 0.5 * (u @ u) / s2 + quad
+            return lv0.logdet.value(lam) - 0.5 * (u @ u) / s2 + quad
 
         state.rho[0], _, _, _ = slice_sample_1d_adaptive(
             log_density,
@@ -594,7 +587,7 @@ def _collapsed_level(
 
         def log_density_rho(r):
             rho[ell] = r
-            return lv.logdet(r) + marginal()
+            return lv.logdet.value(r) + marginal()
 
         state.rho[ell], _, _, _ = slice_sample_1d_adaptive(
             log_density_rho,
@@ -647,7 +640,7 @@ def _centered_level(
     pp, ps, ss = float(p @ p), float(p @ s), float(s @ s)
 
     def log_density(r):
-        return lv.logdet(r) - 0.5 * (pp + r * (2.0 * ps + r * ss)) / s2
+        return lv.logdet.value(r) - 0.5 * (pp + r * (2.0 * ps + r * ss)) / s2
 
     state.rho[ell], _, _, _ = slice_sample_1d_adaptive(
         log_density,
@@ -738,7 +731,7 @@ def unit_log_joint(
     total = float(-0.5 * (e @ e) / sig2_0 - 0.5 * len(e) * np.log(2.0 * np.pi * sig2_0))
     lv0 = st.levels[0]
     if lv0.spatial:
-        total += float(lv0.logdet(rho0))
+        total += lv0.logdet.value(rho0)
     return total
 
 

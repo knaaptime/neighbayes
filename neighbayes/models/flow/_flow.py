@@ -27,8 +27,8 @@ import scipy.sparse as sp
 from ..._lazy_deps import pm, xr
 from ..._logdet import (
     FLOW_LOGDET_METHODS,
-    make_flow_separable_logdet,
-    make_flow_separable_logdet_numpy,
+    fit_key,
+    logdet_key,
 )
 from ...graph import _weights_to_csr, flow_lags
 from .._base._panel import _absorbed_columns, _demean_panel
@@ -514,11 +514,9 @@ class FlowModel(FlowSharedMethods, SpatialModel):
                         stacklevel=2,
                     )
 
-        # Pre-compute logdet data for separable constraint: log|Lo⊗Ld| = n*f(ρ_d) + n*f(ρ_o).
-        # ``_W_eigs`` is populated only by the eigenvalue logdet path.
-        self._W_eigs: Optional[np.ndarray] = None
-        self._separable_logdet_fn = None
-        self._separable_logdet_numpy_fn = None
+        #: ``n log|I − ρW|``: the separable filter's ``log|L_o ⊗ L_d|`` is this at
+        #: ρ_d plus this at ρ_o.
+        self._separable_logdet = None
         if self._flow_filter == "unrestricted":
             if self.logdet_method not in (None, "none", *FLOW_LOGDET_METHODS):
                 raise ValueError(
@@ -526,25 +524,8 @@ class FlowModel(FlowSharedMethods, SpatialModel):
                     f"'resolvent' or None, got {self.logdet_method!r}."
                 )
         elif self._flow_filter == "separable" and self.logdet_method != "none":
-            from ..._logdet._config import logdet_key, resolve_logdet_method
-
             key = logdet_key(self.logdet_method, self.logdet_decomp, W=self._W_sparse)
-            self._separable_logdet_fn = make_flow_separable_logdet(
-                self._W_sparse,
-                self._n,
-                method=key,
-            )
-            self._separable_logdet_numpy_fn = make_flow_separable_logdet_numpy(
-                self._W_sparse,
-                self._n,
-                method=key,
-            )
-            # Populate ``_W_eigs`` only when the resolved key is eigenvalue
-            # (auto-selection may resolve None to eigenvalue for small n).
-            if resolve_logdet_method(key, n=self._n, W=self._W_sparse) == "eigenvalue":
-                self._W_eigs = np.linalg.eigvals(
-                    self._W_sparse.toarray().astype(np.float64)
-                ).real
+            self._separable_logdet = fit_key(self._W_sparse, key, T=self._n)
 
         # Spatial lags of the (demeaned) flows, period by period.
         # Matrix-free: W⊗W alone would hold nnz(W)² entries.
@@ -980,16 +961,15 @@ class FlowModel(FlowSharedMethods, SpatialModel):
 
     def _jacobian_separable(self, posterior) -> np.ndarray:
         """Per-draw Jacobian term of the separable filter, ``n log|L_d| + n log|L_o|``."""
-        if self._separable_logdet_numpy_fn is None:
+        ld = self._separable_logdet
+        if ld is None:
             raise RuntimeError(
-                "Missing separable numeric logdet evaluator. "
+                "This model was built without a log-determinant. "
                 "Initialize with a separable logdet_method (None/auto, "
                 "eigenvalue, cheb, aaa, spline, or stochastic)."
             )
         d, o = self._spatial_draws(posterior, "do")
-        return self._flow_jacobian(
-            self._separable_logdet_numpy_fn(d, o), (1 - d) * (1 - o), np
-        )
+        return self._flow_jacobian(ld.values(d) + ld.values(o), (1 - d) * (1 - o), np)
 
 
 class _Aspatial:

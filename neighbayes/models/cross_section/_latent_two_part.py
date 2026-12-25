@@ -93,12 +93,10 @@ def _draw_truncated_poisson(rng, lam: np.ndarray) -> np.ndarray:
     return 1 + rng.poisson(lam * np.clip(1.0 - t, 0.0, 1.0))
 
 
-def _probe_start(probes, tune: int, backend: str):
+def _probe_start(probes, tune: int):
     """The log-determinant a part's warmup starts on, from its probe check."""
-    if backend == "jax":
-        return "cheb", probes.initial(tune, jax=True).params
     probes.initial(tune)
-    return probes.period_fn()
+    return probes.logdet
 
 
 def _zero_par(chain) -> float:
@@ -243,37 +241,15 @@ class LatentTwoPartMixin:
         count = probes(self._W_sparse)
         return count, count if self._same_W else probes(self._W_zero_sparse)
 
-    def _latent_logdets(self, backend: str):
-        """The count and zero parts' log-determinants for ``backend``."""
-        from ..._logdet import make_logdet_numpy_fn
+    def _latent_logdets(self):
+        """The count and zero parts' log-determinants, of one period."""
+        if self._same_W:
+            return self._logdet, self._logdet
+        from ..._logdet import fit_key
 
         b = self._logdet_bounds
-        parts = [(self._W_sparse, self._logdet_eigs)]
-        parts.append(parts[0] if self._same_W else (self._W_zero_sparse, None))
-        if backend == "jax":
-            from ..._logdet._jax import logdet_jax_params
-
-            return [
-                logdet_jax_params(
-                    W.tocsr(),
-                    b.method,
-                    b.rho_min,
-                    b.rho_max,
-                    eigs=eigs if b.method == "eigenvalue" else None,
-                )
-                for W, eigs in parts
-            ]
-        return [
-            make_logdet_numpy_fn(
-                W.tocsr(),
-                eigs,
-                method=b.method,
-                rho_min=b.rho_min,
-                rho_max=b.rho_max,
-                T=1,
-            )
-            for W, eigs in parts
-        ]
+        zero = fit_key(self._W_zero_sparse, b.method, b.rho_min, b.rho_max)
+        return self._logdet, zero
 
     def _fit_gibbs_latent(
         self,
@@ -308,13 +284,11 @@ class LatentTwoPartMixin:
         probes, probes_zero = self._latent_two_part_probes()
         self._fitted_probes, self._fitted_probes_zero = probes, probes_zero
         if probes is None:
-            logdet, logdet_zero = self._latent_logdets(backend)
+            logdet, logdet_zero = self._latent_logdets()
         else:
-            logdet = _probe_start(probes, tune, backend)
+            logdet = _probe_start(probes, tune)
             logdet_zero = (
-                logdet
-                if probes_zero is probes
-                else _probe_start(probes_zero, tune, backend)
+                logdet if probes_zero is probes else _probe_start(probes_zero, tune)
             )
         common = dict(
             model=self._two_part,
@@ -366,8 +340,8 @@ class LatentTwoPartMixin:
             def _make_chain(chain_rng):
                 return make_chain(
                     **build,
-                    logdet_fn=logdet,
-                    logdet_zero_fn=logdet_zero,
+                    logdet_fn=logdet.value,
+                    logdet_zero_fn=logdet_zero.value,
                     rng=chain_rng,
                 )
 

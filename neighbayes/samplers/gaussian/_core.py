@@ -45,12 +45,12 @@ Econometrics*. CRC Press.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Callable
 
 import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve, solve_triangular
 
+from ..._logdet import Logdet
 from ...models.priors import GaussianGibbsPriors
 from .._utils._beta_prior import priors_precision
 from .._utils._slice import (
@@ -97,10 +97,8 @@ class GaussianGibbsCache:
         Cholesky factor of X^T X from ``scipy.linalg.cho_factor``.
         Used for solving linear systems and quadratic forms involving
         (X^T X)^{-1} without forming the explicit inverse.
-    logdet_fn : callable
-        log|I - rho*W| callable (numpy scalar).
-    logdet_vec_fn : callable
-        Vectorized logdet callable for arrays of rho values.
+    logdet : Logdet
+        The Jacobian's ``log|I - ρW|``.
     rho_lower : float
         Lower bound for ρ/λ.
     rho_upper : float
@@ -115,8 +113,7 @@ class GaussianGibbsCache:
 
     XtX: np.ndarray
     XtX_cho: tuple  # Cholesky factor from cho_factor(XtX)
-    logdet_fn: Callable[[float], float]
-    logdet_vec_fn: Callable
+    logdet: Logdet
     rho_lower: float
     rho_upper: float
     model_type: str = "sar"
@@ -144,7 +141,7 @@ class GaussianGibbsCache:
 
 def _jacobian(cache: GaussianGibbsCache, rho):
     """``log|I - ρW|`` as the likelihood uses it, with any time-effects term."""
-    ld = cache.logdet_fn(rho)
+    ld = cache.logdet.value(rho)
     if cache.jacobian_shift:
         ld = ld - cache.jacobian_shift * np.log1p(-rho)
     return ld

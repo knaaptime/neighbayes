@@ -368,7 +368,7 @@ def gaussian_scores(model) -> GaussianScores:
 
     def jacobian_trace(par):
         """``-d/dr`` of the Jacobian ``m log|I - rW| - shift log(1 - r)``."""
-        grad = np.asarray(model._logdet_grad_numpy_vec_fn(par))
+        grad = model._logdet_gradient(par)
         return -d.m * grad - d.shift / (1.0 - par)
 
     # At zero the Jacobian's derivative needs no logdet: m tr(W) - shift.

@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import importlib.util
 import warnings
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
+from neighbayes._logdet import ChebyshevLogdet
 from neighbayes.samplers._utils._sweeps import (
     SweepMidpoint,
     probe_sweep_midpoint,
@@ -107,21 +109,12 @@ class _Probes:
     def __init__(self, grow: bool):
         self.grow, self.calls = grow, []
 
-    def adapt(self, settled, *, draws, chains, jax=False):
-        from neighbayes._logdet._warmup import Evaluators
+    #: The pool's current log-determinant.
+    logdet = ChebyshevLogdet(np.ones(5), -0.5, 0.9)
 
+    def adapt(self, settled, *, draws, chains):
         self.calls.append(np.shape(settled))
-        if not self.grow:
-            return None
-        params = None
-        if jax:
-            import jax.numpy as jnp
-
-            params = (jnp.ones(5), jnp.float64(-0.5), jnp.float64(0.9))
-        return Evaluators(None, None, -0.5, 0.9, params)
-
-    def period_fn(self):
-        return "grown"
+        return self.logdet if self.grow else None
 
 
 class _TwoParts:
@@ -143,7 +136,7 @@ def test_two_parameters_on_one_W_size_one_pool():
     # One sizing, on both parameters' settled halves, chains apart.
     assert probes.calls == [(2, 3, 10)]
     apply(chain)
-    assert chain.fn_a == chain.fn_b == "grown"
+    assert chain.fn_a == chain.fn_b == probes.logdet.value
 
 
 def test_a_pool_that_does_not_grow_changes_nothing():
@@ -230,17 +223,17 @@ def _tilt(mp):
     """
     from neighbayes._logdet._probe_check import WarmupProbes
 
-    original = WarmupProbes.coefficients
+    original = WarmupProbes.logdet.fget
 
-    def coefficients(self):
-        coeffs, lo, hi = original(self)
+    def logdet(self):
+        fit = original(self)
         if self.probe_check is None:
-            return coeffs, lo, hi
-        tilted = np.array(coeffs)
-        tilted[1] -= 300.0
-        return tilted, lo, hi
+            return fit
+        tilt = np.zeros_like(fit.coeffs)
+        tilt[1] = 300.0
+        return replace(fit, coeffs=fit.coeffs - tilt)
 
-    mp.setattr(WarmupProbes, "coefficients", coefficients)
+    mp.setattr(WarmupProbes, "logdet", property(logdet))
 
 
 def _samples_under_the_sized_pool(make, params, **kw):
@@ -270,11 +263,11 @@ def test_impacts_reuse_the_fitted_pool(tight_bar):
     _fit(m, backend="numpy", n_jobs=1)
     r = np.linspace(-0.5, 0.8, 7)
     np.testing.assert_array_equal(
-        m._logdet_grad_numpy_vec_fn(r), m._fitted_probes.grad_vec_fn()(r)
+        m._logdet_gradient(r), m._fitted_probes.logdet.gradient(r)
     )
     W = m._W_sparse.toarray()
     exact = [-np.trace(W @ np.linalg.inv(np.eye(len(W)) - ri * W)) for ri in r]
-    np.testing.assert_allclose(m._logdet_grad_numpy_vec_fn(r), exact, rtol=0.02)
+    np.testing.assert_allclose(m._logdet_gradient(r), exact, rtol=0.02)
 
 
 @requires_jax
@@ -386,7 +379,7 @@ def test_multilevel_sizes_one_pool_per_level(backend, monkeypatch):
         probes = m._fitted_level_probes[ell]
         assert plain.attrs[f"logdet_probes_{ell}"] == probes.pool.n_probes > 50
         np.testing.assert_array_equal(
-            m._level_logdet_grad(ell)(r), probes.grad_vec_fn()(r)
+            m._level_logdet_gradient(ell, r), probes.logdet.gradient(r)
         )
     assert m._fitted_level_probes[0] is not m._fitted_level_probes[1]
     assert m._fitted_probes is m._fitted_level_probes[0]

@@ -103,7 +103,7 @@ class _GaussianEvidence:
         else:
             self.lo = float(priors[f"{jacobian_param}_lower"])
             self.hi = float(priors[f"{jacobian_param}_upper"])
-            self.logdet_fn = model._logdet_numpy_fn
+            self.logdet_fn = model._jacobian_logdet.value
             Wy = np.asarray(model._Wy, dtype=np.float64)
             if jacobian_param == "rho":
                 c = Wy

@@ -181,7 +181,7 @@ def probe_sweep_midpoint(arms) -> SweepMidpoint:
         for adapter, idx in groups.values():
             by_param = np.moveaxis(settled[..., idx], -1, 0)
             if adapter.adapt(by_param, draws=draws, chains=chains) is not None:
-                fn = adapter.period_fn()
+                fn = adapter.logdet.value
                 changes.extend((arms[i][2], fn) for i in idx)
         if not changes:
             return None

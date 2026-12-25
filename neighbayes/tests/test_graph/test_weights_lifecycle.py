@@ -1,6 +1,6 @@
 """Tests for lazy weight-matrix lifecycle on :class:`SpatialModel`.
 
-Phase 1 refactor moved ``_W_sparse``, ``_W_dense``, ``_W_eigs``, ``_Wy`` and
+Phase 1 refactor moved ``_W_sparse``, ``_W_dense``, ``_Wy`` and
 ``_WX`` from eager fields to :func:`functools.cached_property` accessors keyed
 off ``self._graph``.  Eigenvalues are additionally interned across model
 instances pointing at the same :class:`libpysal.graph.Graph` via the module-
@@ -74,13 +74,12 @@ class TestWeightsLifecycle:
         )
         np.testing.assert_allclose(model._WX, expected_WX)
 
-    def test_eig_values_match_across_instances(self, graph, fitted_inputs):
+    def test_models_on_one_W_share_a_fit(self, graph, fitted_inputs):
         y, X = fitted_inputs
-        m1 = OLS(y=y, X=X, W=graph)
-        m2 = OLS(y=y, X=X, W=graph)
-        # Both instances should compute the same eigenvalue array
-        # (they are not shared objects — each instance computes its own).
-        np.testing.assert_array_equal(m1._W_eigs, m2._W_eigs)
+        a, b = (
+            OLS(y=y, X=X, W=graph, logdet_method="eigenvalue")._logdet for _ in range(2)
+        )
+        assert a.eigs is b.eigs
 
     def test_cached_property_reuses_value(self, graph, fitted_inputs):
         y, X = fitted_inputs

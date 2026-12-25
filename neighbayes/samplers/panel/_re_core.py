@@ -99,6 +99,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve, solve_triangular
 
+from ..._logdet import Logdet
 from ...models.priors import REGibbsPriors
 from .._utils._base import GibbsBaseState
 from .._utils._beta_prior import priors_precision
@@ -154,10 +155,8 @@ class REGibbsCache:
         Cholesky factor of X^T X from ``scipy.linalg.cho_factor``.
         Used for solving linear systems and quadratic forms involving
         (X^T X)^{-1} without forming the explicit inverse.
-    logdet_fn : callable
-        log|I - rho*W| callable (numpy scalar).
-    logdet_vec_fn : callable
-        Vectorized logdet callable for arrays of rho values.
+    logdet : Logdet
+        The Jacobian's ``log|I - ρW|``.
     rho_lower : float
         Lower bound for ρ/λ.
     rho_upper : float
@@ -178,8 +177,7 @@ class REGibbsCache:
 
     XtX: np.ndarray
     XtX_cho: tuple  # Cholesky factor from cho_factor(XtX)
-    logdet_fn: Callable[[float], float]
-    logdet_vec_fn: Callable
+    logdet: Logdet
     rho_lower: float
     rho_upper: float
     model_type: str = "sar"
@@ -607,7 +605,7 @@ def _sample_rho_re_sar(
     )
 
     def log_density(rho):
-        return cache.logdet_fn(rho) + q0 + rho * (q1 + rho * q2)
+        return cache.logdet.value(rho) + q0 + rho * (q1 + rho * q2)
 
     new_rho, _, _, _ = slice_sample_1d_adaptive(
         log_density,
@@ -640,7 +638,7 @@ def _sample_lam_re_sem(
             y,
             X,
             cache.W_sparse,
-            cache.logdet_fn,
+            cache.logdet.value,
             cache.N,
             cache.unit_idx,
             cache.sem_alpha,
@@ -928,9 +926,9 @@ def run_re_chain(
                     - 0.5 * np.log(2.0 * np.pi)
                 )
                 # T·log|I - ρ W_N| spread across all n = N·T observations.
-                # ``cache.logdet_fn`` was built with the panel's T, so this
+                # ``cache.logdet`` was fitted with the panel's T, so this
                 # returns the total log-Jacobian.
-                jacobian = cache.logdet_fn(state.rho)
+                jacobian = cache.logdet.value(state.rho)
                 ll = ll + jacobian / n
                 ll = np.where(np.isfinite(ll), ll, -1e10)
                 log_lik_samples[j] = ll

@@ -67,14 +67,13 @@ class _Static:
     procs: tuple
     schur: bool
     nb0: int  # first index of the top block (β_L, θ_L) in z
-    ld_kinds: tuple  # per level: "eig", "cheb", "aaa", "closure" or None
-    ld_closures: tuple  # per level: the logdet function when its kind is "closure"
+    ld_kinds: tuple  # per level: the log-determinant's kind, or None
     lu_solves: tuple  # per level: sparsax's LU solve (a module function) or None
 
     def key(self, *flags) -> tuple:
         return (
             self.L, self.J, self.k, self.off_b, self.off_t, self.dim, self.procs,
-            self.schur, self.nb0, self.ld_kinds, self.ld_closures, self.lu_solves,
+            self.schur, self.nb0, self.ld_kinds, self.lu_solves,
             *flags,
         )  # fmt: skip
 
@@ -157,27 +156,14 @@ def _consts_and_static(st: MultilevelStructure, priors: MultilevelGibbsPriors):
     c["lo"] = jnp.asarray([lv.rho_lower for lv in levels], dtype=jnp.float64)
     c["hi"] = jnp.asarray([lv.rho_upper for lv in levels], dtype=jnp.float64)
 
-    from ..._logdet._jax import logdet_jax_params
     from .._utils._sparsax_lu import sparsax_lu
 
-    kinds, closures, params, solves = [], [], [], []
-    for ell, lv in enumerate(levels):
-        if not lv.spatial:
-            kinds.append(None), closures.append(None), params.append(None)
-            solves.append(None)
-            continue
-        kind, prm = lv.logdet_jax or logdet_jax_params(
-            lv.W, lv.logdet_method, lv.rho_lower, lv.rho_upper
-        )
-        kinds.append(kind)
-        closures.append(prm if kind == "closure" else None)
-        params.append(None if kind == "closure" else prm)
-        if ell >= 1:
-            Ai, Aj, eye, w = c["lu"][ell]
-            solves.append(sparsax_lu(Ai, Aj, st.J[ell]).solve)
-        else:
-            solves.append(None)
-    c["ld"] = tuple(params)
+    solves = [None] * len(levels)
+    for ell in range(1, L + 1):
+        if levels[ell].spatial:
+            Ai, Aj, _, _ = c["lu"][ell]
+            solves[ell] = sparsax_lu(Ai, Aj, st.J[ell]).solve
+    c["ld"] = tuple(lv.logdet.jax_params() if lv.spatial else None for lv in levels)
 
     # The top block (β_L, θ_L) is z's tail.  When it is small, its rows of P
     # are handled as a dense Schur complement (see the module docstring).
@@ -214,8 +200,7 @@ def _consts_and_static(st: MultilevelStructure, priors: MultilevelGibbsPriors):
         procs=tuple(procs),
         schur=schur,
         nb0=nb0,
-        ld_kinds=tuple(kinds),
-        ld_closures=tuple(closures),
+        ld_kinds=tuple(lv.logdet.kind if lv.spatial else None for lv in levels),
         lu_solves=tuple(solves),
     )
     return c, static
@@ -236,7 +221,7 @@ def _make_sweep(
     import jax.numpy as jnp
     import sparsax
 
-    from ..._logdet._jax import eval_logdet_params
+    from ..._logdet import jax_evaluator
     from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
 
     S = static
@@ -259,11 +244,11 @@ def _make_sweep(
         pad = _EDGE * (hi - lo)
         return lo + pad, hi - pad
 
+    logdets = [kind and jax_evaluator(kind) for kind in S.ld_kinds]
+
     def logdet_at(c, ell, r):
         """``log|I − rW_ℓ|`` from the level's parameters."""
-        kind = S.ld_kinds[ell]
-        prm = S.ld_closures[ell] if kind == "closure" else c["ld"][ell]
-        return eval_logdet_params(kind, prm, r)
+        return logdets[ell](r, c["ld"][ell])
 
     def slice1(logf, x0, lo, hi, w, key, f0=None):
         x, ld, left, right = jax_slice_sample_1d(
@@ -697,7 +682,7 @@ def run_multilevel_jax(
     ``probes`` maps a level to the
     :class:`~neighbayes._logdet._probe_check.WarmupProbes` that sizes its
     stochastic log-determinant halfway through warmup; that level's
-    ``logdet_jax`` must hold the parameters it starts from.
+    ``logdet`` must be the one it starts from.
     """
     import jax
     import jax.numpy as jnp

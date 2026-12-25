@@ -381,7 +381,7 @@ class SARTobit(_SpatialTobitBase):
         rho_lower = self.priors.get("rho_lower", -1.0)
         rho_upper = self.priors.get("rho_upper", 1.0)
         beta_mu, beta_cov = self._tobit_beta_cov()
-        logdet_fn = self._logdet_pytensor_fn
+        logdet_fn = self._symbolic_jacobian
         W_pt = self._W_pt_sparse
         with pm.Model(coords=self._model_coords()) as model:
             rho = pm.Uniform("rho", lower=rho_lower, upper=rho_upper)
@@ -456,7 +456,7 @@ class SARTobit(_SpatialTobitBase):
         ll = _tobit_pointwise_loglik(
             self._y, mu, sigma_f, self._censored_mask, self.censoring, nu_f
         )
-        jac = self._logdet_numpy_vec_fn(rho_f)
+        jac = self._jacobian_logdet.values(rho_f)
         ll = (ll + jac[:, None] / n).reshape(c, d, n)
         _write_log_likelihood_to_idata(idata, ll)
         return idata
@@ -479,9 +479,8 @@ class SARTobit(_SpatialTobitBase):
         ll = _tobit_pointwise_loglik(
             self._y, mu, sigma_f, self._censored_mask, self.censoring, nu_f
         )
-        # ``_logdet_numpy_vec_fn`` is built with ``T=self._T`` and already
-        # returns T·log|I_N - ρW_N|; scaling by T again squared the Jacobian.
-        jac = self._logdet_numpy_vec_fn(rho_f)
+        # Already T·log|I_N - ρW_N|.
+        jac = self._jacobian_logdet.values(rho_f)
         ll = (ll + jac[:, None] / n).reshape(c, d, n)
         _write_log_likelihood_to_idata(idata, ll)
         return idata
@@ -584,7 +583,7 @@ class SEMTobit(_SpatialTobitBase):
         lam_lower = self.priors.get("lam_lower", -1.0)
         lam_upper = self.priors.get("lam_upper", 1.0)
         beta_mu, beta_cov = self._tobit_beta_cov()
-        logdet_fn = self._logdet_pytensor_fn
+        logdet_fn = self._symbolic_jacobian
         W_pt = self._W_pt_sparse
         n_obs = int(self._y.shape[0])
         inv_n = 1.0 / n_obs
@@ -741,7 +740,7 @@ class SEMTobit(_SpatialTobitBase):
         ll = _tobit_pointwise_loglik(
             self._y, mu, sigma_f, self._censored_mask, self.censoring, nu_f
         )
-        jac = self._logdet_numpy_vec_fn(lam_f)
+        jac = self._jacobian_logdet.values(lam_f)
         ll = (ll + jac[:, None] / n).reshape(c, d, n)
         _write_log_likelihood_to_idata(idata, ll)
         return idata
@@ -842,7 +841,7 @@ class SDMTobit(_SpatialTobitBase):
         beta_mu, beta_cov = self._resolved_beta_cov(
             Z, list(self._model_coords()["coefficient"])
         )
-        logdet_fn = self._logdet_pytensor_fn
+        logdet_fn = self._symbolic_jacobian
         W_pt = self._W_pt_sparse
         with pm.Model(coords=self._model_coords()) as model:
             rho = pm.Uniform("rho", lower=rho_lower, upper=rho_upper)
@@ -909,7 +908,7 @@ class SDMTobit(_SpatialTobitBase):
         ll = _tobit_pointwise_loglik(
             self._y, mu, sigma_f, self._censored_mask, self.censoring, nu_f
         )
-        jac = self._logdet_numpy_vec_fn(rho_f)
+        jac = self._jacobian_logdet.values(rho_f)
         ll = (ll + jac[:, None] / n).reshape(c, d, n)
         _write_log_likelihood_to_idata(idata, ll)
         return idata

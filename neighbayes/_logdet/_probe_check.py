@@ -8,7 +8,7 @@ there (:func:`._cheb_stochastic.size_pool`), so the pool starts at the fixed
 count and grows where that count falls short.
 
 :class:`WarmupProbes` offers a Gibbs sampler the steps of
-:class:`._warmup.WarmupJacobian`: the evaluators warmup starts on, one
+:class:`._warmup.WarmupJacobian`: the log-determinant warmup starts on, one
 adaptation at the warmup midpoint on draws pooled across chains, frozen before
 the first retained draw, and a record on the DataTree.  Adapting only
 appends probes, and the Chebyshev-in-ρ series has the same length at any probe
@@ -31,9 +31,9 @@ from ._cheb_stochastic import (
     probe_cap,
     run_bar,
     size_pool,
+    stochastic_series,
 )
-from ._clenshaw import clenshaw_scalar, clenshaw_vec
-from ._warmup import Evaluators
+from ._representations import ChebyshevLogdet
 
 _log = logging.getLogger(__name__)
 
@@ -43,14 +43,14 @@ FIXED_PROBES = 50
 
 
 class WarmupProbes:
-    """Stochastic Chebyshev evaluators for Gibbs warmup, with the probe count set at its midpoint.
+    """The stochastic Chebyshev log-determinant for Gibbs warmup, with the probe count set at its midpoint.
 
     Parameters
     ----------
     W : scipy.sparse matrix
         The per-period ``N × N`` weights.
     T : int, default 1
-        Panel replication factor applied to every evaluator.
+        Panel replication factor.
     rho_min, rho_max : float
         Prior support of the spatial parameter; the Chebyshev-in-ρ series is fit
         on it.
@@ -80,6 +80,8 @@ class WarmupProbes:
     method = "stoch_cheb"
     window = None
     check = None
+    #: The series has one length at every probe count, so it needs no padding.
+    capacity = None
 
     def __init__(
         self,
@@ -106,7 +108,7 @@ class WarmupProbes:
         self.seed = int(seed)
         self.pool = None
         self.probe_check: ProbeCheck | None = None
-        self._coeffs = None  # (pool, its coefficients)
+        self._fitted = None  # (pool, its series)
 
     @classmethod
     def for_sampler(
@@ -126,21 +128,8 @@ class WarmupProbes:
         """Whether a warmup of ``tune`` iterations has a midpoint to size the pool at."""
         return int(tune) >= 2
 
-    def param_fn(self):
-        """The JAX evaluator ``(rho, params) -> log|I - rho W|`` for :attr:`Evaluators.params`."""
-        from ._jax import jax_logdet_chebyshev_traced
-
-        T = self.T
-
-        def _fn(rho, params):
-            coeffs, rmin, rmax = params
-            val = jax_logdet_chebyshev_traced(rho, coeffs, rmin, rmax)
-            return val if T == 1 else T * val
-
-        return _fn
-
-    def initial(self, tune: int, *, jax: bool = False) -> Evaluators:
-        """The evaluators warmup starts on, from ``min_probes`` probes.
+    def initial(self, tune: int) -> ChebyshevLogdet:
+        """The log-determinant warmup starts on, from ``min_probes`` probes.
 
         Without a midpoint to size the pool at, the pool is never smaller than the
         fixed estimator's.
@@ -157,12 +146,10 @@ class WarmupProbes:
             rho_max=self.rho_max,
             seed=self.seed,
         )
-        return self._evaluators(jax)
+        return self.logdet.repeated(self.T)
 
-    def adapt(
-        self, warmup_draws, *, draws: int, chains: int, jax: bool = False
-    ) -> Evaluators | None:
-        """Size the pool on the warmup posterior; ``None`` keeps the installed evaluators.
+    def adapt(self, warmup_draws, *, draws: int, chains: int) -> ChebyshevLogdet | None:
+        """Size the pool on the warmup posterior; ``None`` keeps the installed estimate.
 
         ``warmup_draws`` is ``(chains, iters)``, the settled warmup draws of ρ
         with the chains apart, or ``(m, chains, iters)`` for ``m`` spatial
@@ -203,7 +190,7 @@ class WarmupProbes:
                     RuntimeWarning,
                     stacklevel=4,
                 )
-        return self._evaluators(jax) if grew else None
+        return self.logdet.repeated(self.T) if grew else None
 
     def record(self, idata, retained_draws, *, suffix: str = "") -> None:
         """Attach the probe count and, when it was sized, how, to ``idata``.
@@ -221,57 +208,18 @@ class WarmupProbes:
         idata.attrs[f"logdet_probe_z{suffix}"] = float(chk.z)
         idata.attrs[f"logdet_probe_capped{suffix}"] = int(chk.capped)
 
-    def coefficients(self):
-        """``(coeffs, lo, hi)``: the current pool's Chebyshev series in ρ, of one period."""
-        from ._factories import _cheb_stochastic_coeffs_from
+    @property
+    def logdet(self) -> ChebyshevLogdet:
+        """``log|I − ρW|`` of one period from the current pool.
 
-        if self._coeffs is None or self._coeffs[0] is not self.pool:
-            self._coeffs = (
-                self.pool,
-                _cheb_stochastic_coeffs_from(
-                    pool_precompute(self.pool), self.rho_min, self.rho_max
-                ),
+        One period, for the samplers that apply the panel's ``T`` themselves and
+        for the impacts' trace; the pool is still sized against the ``T``-period
+        Jacobian.  Its gradient serves the impacts because the pool was sized to
+        keep the slope's error from moving the posterior of ρ.
+        """
+        if self._fitted is None or self._fitted[0] is not self.pool:
+            series = stochastic_series(
+                pool_precompute(self.pool), self.rho_min, self.rho_max
             )
-        return self._coeffs[1]
-
-    def period_fn(self):
-        """``log|I - ρW|`` of one period from the current pool.
-
-        For samplers that apply the panel's ``T`` themselves; the pool is still
-        sized against the ``T``-period Jacobian.
-        """
-        coeffs, lo, hi = self.coefficients()
-        return lambda r: clenshaw_scalar(coeffs, r, lo, hi, 1)
-
-    def grad_vec_fn(self):
-        """Vectorized ``g(ρ) = d/dρ log|I - ρW|`` of one period from the current pool.
-
-        The impacts' direct-effect trace uses it.  The pool was sized to keep
-        the log-determinant's slope error from moving the posterior of ρ, which
-        is the error this gradient carries into the trace.
-        """
-        from ._resolvent import logdet_grad_chebyshev
-
-        coeffs, lo, hi = self.coefficients()
-        return lambda a: np.asarray(
-            logdet_grad_chebyshev(np.asarray(a, dtype=np.float64), coeffs, lo, hi)
-        )
-
-    def _evaluators(self, jax: bool) -> Evaluators:
-        coeffs, lo, hi = self.coefficients()
-        T = self.T
-        params = None
-        if jax:
-            from .._jax_dispatch import ensure_x64
-
-            ensure_x64()
-            import jax.numpy as jnp
-
-            params = (jnp.asarray(coeffs), jnp.float64(lo), jnp.float64(hi))
-        return Evaluators(
-            scalar_fn=lambda r: clenshaw_scalar(coeffs, r, lo, hi, T),
-            vec_fn=lambda a: clenshaw_vec(coeffs, a, lo, hi, T),
-            rho_min=lo,
-            rho_max=hi,
-            params=params,
-        )
+            self._fitted = (self.pool, series)
+        return self._fitted[1]

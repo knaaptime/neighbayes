@@ -218,7 +218,7 @@ class _SARRandomEffects(_RandomEffectsMixin):
         beta_mu, beta_cov = pv["beta_mu"], pv["beta_cov"]
         sigma2_alpha, sigma2_beta = pv["sigma2_alpha"], pv["sigma2_beta"]
 
-        logdet_fn = self._logdet_pytensor_fn
+        logdet_fn = self._symbolic_jacobian
         unit_idx = self._unit_idx
 
         with pm.Model(coords=self._model_coords()) as model:
@@ -297,13 +297,11 @@ class _SARRandomEffects(_RandomEffectsMixin):
             priors=priors,
             # A stochastic log-determinant is built by the sampler, which sizes
             # its probe pool in warmup.
-            logdet_fn=None if probes else self._logdet_numpy_fn,
-            logdet_vec_fn=None if probes else self._logdet_numpy_vec_fn,
+            logdet=None if probes else self._jacobian_logdet,
             feature_names=list(self._feature_names),
             N=self._N,
             T=self._T,
             unit_idx=self._unit_idx,
-            W_eigs=self._logdet_eigs,
             logdet_method=self._logdet_bounds.method,
             logdet_adapt=self.logdet_adapt,
         )
@@ -369,12 +367,12 @@ class _SEMRandomEffects(_RandomEffectsMixin):
         beta_mu, beta_cov = pv["beta_mu"], pv["beta_cov"]
         sigma2_alpha, sigma2_beta = pv["sigma2_alpha"], pv["sigma2_beta"]
 
-        logdet_fn = self._logdet_pytensor_fn
+        logdet_fn = self._symbolic_jacobian
         W_pt = self._W_pt_sparse
         unit_idx = self._unit_idx
 
         n_obs = int(self._y.shape[0])
-        inv_n = 1.0 / n_obs  # _logdet_pytensor_fn already includes T multiplier
+        inv_n = 1.0 / n_obs  # the Jacobian already includes the T multiplier
         jax_logp = use_jax_likelihood(nuts_sampler)
 
         with pm.Model(coords=self._model_coords()) as model:
@@ -507,13 +505,11 @@ class _SEMRandomEffects(_RandomEffectsMixin):
             priors=priors,
             # A stochastic log-determinant is built by the sampler, which sizes
             # its probe pool in warmup.
-            logdet_fn=None if probes else self._logdet_numpy_fn,
-            logdet_vec_fn=None if probes else self._logdet_numpy_vec_fn,
+            logdet=None if probes else self._jacobian_logdet,
             feature_names=list(self._feature_names),
             N=self._N,
             T=self._T,
             unit_idx=self._unit_idx,
-            W_eigs=self._logdet_eigs,
             logdet_method=self._logdet_bounds.method,
             logdet_adapt=self.logdet_adapt,
         )
@@ -583,12 +579,12 @@ class _SDEMRandomEffects(_RandomEffectsMixin):
         beta_mu, beta_cov = pv["beta_mu"], pv["beta_cov"]
         sigma2_alpha, sigma2_beta = pv["sigma2_alpha"], pv["sigma2_beta"]
 
-        logdet_fn = self._logdet_pytensor_fn
+        logdet_fn = self._symbolic_jacobian
         W_pt = self._W_pt_sparse
         unit_idx = self._unit_idx
 
         n_obs = int(self._y.shape[0])
-        inv_n = 1.0 / n_obs  # _logdet_pytensor_fn already includes T multiplier
+        inv_n = 1.0 / n_obs  # the Jacobian already includes the T multiplier
         jax_logp = use_jax_likelihood(nuts_sampler)
 
         with pm.Model(coords=self._model_coords()) as model:

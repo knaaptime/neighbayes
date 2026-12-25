@@ -24,7 +24,7 @@ def gaussian_mock(X, W_sparse) -> MagicMock:
     """
     model = MagicMock()
     model._nonintercept_indices = list(range(1, X.shape[1]))
-    model._logdet_grad_numpy_vec_fn = exact_logdet_grad(W_sparse)
+    model._logdet_gradient = exact_logdet_grad(W_sparse)
     return model
 
 

@@ -9,9 +9,9 @@ two-part flow samplers (:mod:`neighbayes.samplers.zinb`,
 
 Per-period terms run under ``lax.scan``/``lax.map`` so temporaries stay
 ``O(k n²)``.  ``A X = L_o X L_dᵀ`` uses sparse ``W`` (BCOO) and the effects'
-``log|L_o||L_d|`` the traced log-determinant of
-:func:`neighbayes._logdet._jax.logdet_jax_params`, so no compiled program
-closes over a particular ``W``.  :func:`welford_update` keeps running moments
+``log|L_o||L_d|`` a log-determinant whose arrays are arguments
+(:func:`neighbayes._logdet.jax_evaluator`), so no compiled program closes over a
+particular ``W``.  :func:`welford_update` keeps running moments
 of effects too large to trace per draw.
 """
 
@@ -115,11 +115,12 @@ def _equation_parts(
     if has_pairs:
         import scipy.sparse as sp
 
-        from ..._logdet._jax import logdet_jax_params
+        from ..._logdet import fit_key
         from .._utils._jax_utils import build_w_bcoo
 
         W = sp.csr_matrix(W_csc, dtype=np.float64)
-        ld_kind, ld_params = logdet_jax_params(W, None, *rho_bounds)
+        logdet = fit_key(W, None, *rho_bounds)
+        ld_kind = logdet.kind
         W_bcoo, Wt_bcoo = build_w_bcoo(W)
         ti_J, ti_recipes, Z_ti = _time_invariant_columns(struct)
         pair_raw = {
@@ -127,7 +128,7 @@ def _equation_parts(
             "Wt": Wt_bcoo,
             "w_diag": jnp.asarray(W.diagonal()),
             "w_colsq": jnp.asarray(np.asarray(W.multiply(W).sum(axis=0)).ravel()),
-            "logdet": ld_params,
+            "logdet": logdet.jax_params(),
             "Z_ti": jnp.asarray(Z_ti),
         }
     raw = {
@@ -166,7 +167,7 @@ def _equation_fns(
     import jax.numpy as jnp
     from jax.scipy.linalg import solve_triangular
 
-    from ..._logdet._jax import eval_logdet_params
+    from ..._logdet import jax_evaluator
     from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
     from ._flow_jax import _bind_sar_solver
 
@@ -175,6 +176,7 @@ def _equation_fns(
     k_c, k_e = len(cc), len(fc)
     order = np.concatenate([cc, fc]).astype(np.int32)
     t0 = T - n_tau
+    evaluate_logdet = jax_evaluator(ld_kind) if has_pairs else None
     kF, kU, kV = prefix + "F", prefix + "U", prefix + "V"
     kW, kWt = prefix + "W", prefix + "Wt"
 
@@ -300,7 +302,7 @@ def _equation_fns(
             return 1.0 - 2.0 * r * pre("w_diag") + r * r * pre("w_colsq")
 
         def logdet(r):
-            return eval_logdet_params(ld_kind, pre("logdet"), r)
+            return evaluate_logdet(r, pre("logdet"))
 
         def level_vector(rd_, ro_):
             """The filtered constant column ``A⁻¹1 = (L_o⁻¹1)(L_d⁻¹1)ᵀ``."""

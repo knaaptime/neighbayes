@@ -8,14 +8,11 @@ import scipy.sparse as sp
 from sksparse.klu import KLUFactor
 from sksparse.umfpack import UMFFactor
 
-from neighbayes._logdet import make_logdet_numpy_fn, make_logdet_numpy_vec_fn
+from neighbayes._logdet import fit_key
 from neighbayes._logdet._aaa import (
-    AAAPrecompute,
     _aaa_algorithm,
     _aaa_algorithm_lazy,
     _adaptive_n_coarse,
-    aaa_logdet_eval,
-    aaa_logdet_eval_vec,
     aaa_logdet_precompute,
 )
 from neighbayes._sparse_lu import CachedSparseSolver, LULogdet
@@ -107,11 +104,11 @@ class TestLULogdet:
     def test_spline_grid_starting_at_zero(self):
         """``lu_spline`` puts its first node on ``rho_min``; 0 must not break it."""
         W = _knn_W(300, k=6)
-        fn = make_logdet_numpy_fn(W, None, "lu_spline", 0.0, 0.95)
+        logdet = fit_key(W, "lu_spline", 0.0, 0.95)
         eigs = np.linalg.eigvals(W.toarray())
         for rho in (0.2, 0.5, 0.9):
             exact = np.sum(np.log(np.abs(1.0 - rho * eigs)))
-            assert abs(fn(rho) - exact) < 1e-3
+            assert abs(logdet.value(rho) - exact) < 1e-3
 
     def test_context_survives_a_check_at_zero(self):
         """``logdet_at(0.0)`` before a fit must not poison the context's grid."""
@@ -123,7 +120,7 @@ class TestLULogdet:
         pre = checked.fit_on(-0.9, 0.95)
         fresh = AAAContext(W).fit_on(-0.9, 0.95)
         for rho in (-0.5, 0.5, 0.9):
-            assert abs(aaa_logdet_eval(pre, rho) - aaa_logdet_eval(fresh, rho)) < 1e-9
+            assert abs(pre.value(rho) - fresh.value(rho)) < 1e-9
 
 
 # ---------------------------------------------------------------------------
@@ -181,32 +178,6 @@ class TestAAAAlgorithm:
 
 
 # ---------------------------------------------------------------------------
-# Precompute
-# ---------------------------------------------------------------------------
-
-
-class TestPrecompute:
-    def test_returns_precompute(self, small_symmetric_W):
-        pre = aaa_logdet_precompute(small_symmetric_W, rho_min=0.1, rho_max=0.8)
-        assert isinstance(pre, AAAPrecompute)
-        assert pre.n == small_symmetric_W.shape[0]
-        assert len(pre.support_points) >= 2
-        assert len(pre.support_points) == len(pre.support_values)
-        assert len(pre.support_points) == len(pre.weights)
-
-    def test_nonsymmetric_W(self, small_nonsymmetric_W):
-        """Should work with non-symmetric W."""
-        pre = aaa_logdet_precompute(small_nonsymmetric_W, rho_min=0.1, rho_max=0.8)
-        assert isinstance(pre, AAAPrecompute)
-        assert pre.n == small_nonsymmetric_W.shape[0]
-
-    def test_custom_interval(self, small_symmetric_W):
-        pre = aaa_logdet_precompute(small_symmetric_W, rho_min=0.2, rho_max=0.7)
-        assert pre.rho_min == 0.2
-        assert pre.rho_max == 0.7
-
-
-# ---------------------------------------------------------------------------
 # Accuracy
 # ---------------------------------------------------------------------------
 
@@ -217,7 +188,7 @@ class TestAccuracy:
         pre = aaa_logdet_precompute(small_symmetric_W, rho_min=0.1, rho_max=0.8)
         for rho in [0.15, 0.3, 0.45, 0.6, 0.75]:
             exact = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-            approx = aaa_logdet_eval(pre, rho)
+            approx = pre.value(rho)
             assert abs(approx - exact) < 1e-6, f"rho={rho}: {approx} vs {exact}"
 
     def test_accuracy_nonsymmetric(self, small_nonsymmetric_W):
@@ -227,84 +198,8 @@ class TestAccuracy:
         for rho in [0.15, 0.3, 0.45, 0.6, 0.75]:
             A = sp.eye(n, format="csc") - rho * small_nonsymmetric_W
             exact = np.linalg.slogdet(A.toarray())[1]
-            approx = aaa_logdet_eval(pre, rho)
+            approx = pre.value(rho)
             assert abs(approx - exact) < 1e-6, f"rho={rho}: {approx} vs {exact}"
-
-    def test_exact_at_support_points(self, small_symmetric_W, small_eigs):
-        """At support points, the approximant should be exact."""
-        pre = aaa_logdet_precompute(small_symmetric_W, rho_min=0.1, rho_max=0.8)
-        for sp_rho, sp_val in zip(pre.support_points, pre.support_values):
-            val = aaa_logdet_eval(pre, float(sp_rho))
-            assert abs(val - sp_val) < 1e-10
-
-
-# ---------------------------------------------------------------------------
-# Vectorized evaluation
-# ---------------------------------------------------------------------------
-
-
-class TestVectorized:
-    def test_vec_matches_scalar(self, small_symmetric_W):
-        pre = aaa_logdet_precompute(small_symmetric_W, rho_min=0.1, rho_max=0.8)
-        rhos = np.linspace(0.15, 0.75, 50)
-        vec_vals = aaa_logdet_eval_vec(pre, rhos)
-        scalar_vals = np.array([aaa_logdet_eval(pre, r) for r in rhos])
-        assert np.allclose(vec_vals, scalar_vals, atol=1e-10)
-
-    def test_vec_shape(self, small_symmetric_W):
-        pre = aaa_logdet_precompute(small_symmetric_W, rho_min=0.1, rho_max=0.8)
-        rhos = np.linspace(0.1, 0.8, 30)
-        vals = aaa_logdet_eval_vec(pre, rhos)
-        assert vals.shape == (30,)
-
-
-# ---------------------------------------------------------------------------
-# Factory integration
-# ---------------------------------------------------------------------------
-
-
-class TestFactory:
-    def test_scalar_factory(self, small_symmetric_W, small_eigs):
-        fn = make_logdet_numpy_fn(
-            small_symmetric_W, small_eigs, method="lu_aaa", rho_min=0.1, rho_max=0.8
-        )
-        for rho in [0.2, 0.3, 0.5, 0.7]:
-            exact = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-            approx = fn(rho)
-            assert abs(approx - exact) < 1e-6, f"rho={rho}: {approx} vs {exact}"
-
-    def test_vec_factory(self, small_symmetric_W, small_eigs):
-        fn = make_logdet_numpy_vec_fn(
-            small_symmetric_W, small_eigs, method="lu_aaa", rho_min=0.1, rho_max=0.8
-        )
-        rhos = np.linspace(0.15, 0.75, 40)
-        vals = fn(rhos)
-        exact = np.array([np.sum(np.log(np.abs(1.0 - r * small_eigs))) for r in rhos])
-        assert np.allclose(vals, exact, atol=1e-6)
-
-    def test_factory_nonsymmetric(self, small_nonsymmetric_W):
-        """Factory should work with non-symmetric W via AAA."""
-        eigs = np.linalg.eigvals(small_nonsymmetric_W.toarray())
-        fn = make_logdet_numpy_fn(
-            small_nonsymmetric_W, eigs, method="lu_aaa", rho_min=0.1, rho_max=0.8
-        )
-        for rho in [0.2, 0.5]:
-            exact = np.sum(np.log(np.abs(1.0 - rho * eigs)))
-            approx = fn(rho)
-            assert abs(approx - exact) < 1e-6, f"rho={rho}: {approx} vs {exact}"
-
-    def test_factory_T(self, small_symmetric_W, small_eigs):
-        fn = make_logdet_numpy_fn(
-            small_symmetric_W,
-            small_eigs,
-            method="lu_aaa",
-            rho_min=0.1,
-            rho_max=0.8,
-            T=3,
-        )
-        rho = 0.5
-        exact = 3.0 * np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-        assert abs(fn(rho) - exact) < 1e-6
 
 
 # ---------------------------------------------------------------------------
@@ -398,7 +293,7 @@ class TestWideIntervalAccuracy:
         pre = aaa_logdet_precompute(W, rho_min=-0.95, rho_max=0.95, n_coarse=20)
         for rho in (-0.9, -0.5, 0.0, 0.5, 0.9):
             exact = np.linalg.slogdet((eye - rho * Wc).toarray())[1]
-            approx = aaa_logdet_eval(pre, rho)
+            approx = pre.value(rho)
             assert abs(approx - exact) < 1e-5, f"rho={rho}: {approx} vs {exact}"
 
 

@@ -658,14 +658,13 @@ def _make_panel_data(N=6, T=3, k_wx=0, seed=42):
         Wy[start:end] = W_dense @ y[start:end]
 
     # W eigenvalues
-    W_eigs = np.linalg.eigvals(W_dense)
 
-    return y, X, WX, Wy, W_dense, W_sparse, W_eigs, N, T
+    return y, X, WX, Wy, W_dense, W_sparse, N, T
 
 
 def _make_mock_panel_ols_model(N=6, T=3, k_wx=0, beta_noise=0.1, draws=100, seed=42):
     """Build a mock OLS panel model for panel LM tests."""
-    y, X, WX, Wy, W_dense, W_sparse, W_eigs, N, T = _make_panel_data(N, T, k_wx, seed)
+    y, X, WX, Wy, W_dense, W_sparse, N, T = _make_panel_data(N, T, k_wx, seed)
 
     beta_ols = np.linalg.lstsq(X, y, rcond=None)[0]
     beta_samples = np.tile(beta_ols, (draws, 1))
@@ -688,7 +687,6 @@ def _make_mock_panel_ols_model(N=6, T=3, k_wx=0, beta_noise=0.1, draws=100, seed
     model._WX = WX
     model._Wy = Wy
     model._W_sparse = W_sparse
-    model._W_eigs = W_eigs
     model._N = N
     model._T = T
     model.inference_data = idata
@@ -699,7 +697,7 @@ def _make_mock_panel_sar_model(
     N=6, T=3, k_wx=2, beta_noise=0.1, rho_noise=0.05, draws=100, seed=42
 ):
     """Build a mock SAR panel model for panel LM tests."""
-    y, X, WX, Wy, W_dense, W_sparse, W_eigs, N, T = _make_panel_data(N, T, k_wx, seed)
+    y, X, WX, Wy, W_dense, W_sparse, N, T = _make_panel_data(N, T, k_wx, seed)
 
     beta_ols = np.linalg.lstsq(X, y, rcond=None)[0]
     beta_samples = np.tile(beta_ols, (draws, 1))
@@ -724,7 +722,6 @@ def _make_mock_panel_sar_model(
     model._WX = WX
     model._Wy = Wy
     model._W_sparse = W_sparse
-    model._W_eigs = W_eigs
     model._N = N
     model._T = T
     model.inference_data = idata
@@ -733,7 +730,7 @@ def _make_mock_panel_sar_model(
 
 def _make_mock_panel_slx_model(N=6, T=3, k_wx=2, beta_noise=0.1, draws=100, seed=42):
     """Build a mock SLX panel model for panel LM tests."""
-    y, X, WX, Wy, W_dense, W_sparse, W_eigs, N, T = _make_panel_data(N, T, k_wx, seed)
+    y, X, WX, Wy, W_dense, W_sparse, N, T = _make_panel_data(N, T, k_wx, seed)
 
     Z = np.hstack([X, WX])
     beta_slx = np.linalg.lstsq(Z, y, rcond=None)[0]
@@ -757,7 +754,6 @@ def _make_mock_panel_slx_model(N=6, T=3, k_wx=2, beta_noise=0.1, draws=100, seed
     model._WX = WX
     model._Wy = Wy
     model._W_sparse = W_sparse
-    model._W_eigs = W_eigs
     model._N = N
     model._T = T
     model.inference_data = idata
@@ -1020,7 +1016,7 @@ class TestSpatialDiagnosticsMethod:
         W_dense_arr = np.asarray(W_sparse.todense())
         obj._graph = None
         obj.__dict__["_W_dense"] = W_dense_arr
-        obj.__dict__["_logdet_grad_surrogate_vec_fn"] = exact_logdet_grad(W_sparse)
+        obj._logdet_gradient = exact_logdet_grad(W_sparse)
         obj._idata = idata
         return obj
 
