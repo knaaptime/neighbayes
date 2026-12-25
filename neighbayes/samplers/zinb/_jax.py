@@ -278,7 +278,6 @@ def _zinb_data(y, Z, X, sel_arrays, cnt_arrays, priors, krylov_dmax, offset=None
 
 def run_chains_jax_zinb(
     y,
-    d,
     Z,
     X,
     W_zero_sparse,
@@ -299,16 +298,15 @@ def run_chains_jax_zinb(
 ):
     """Run the reduced-form ZINB PG-Gibbs sampler (chains in parallel threads).
 
-    Returns one dict per chain with keys ``lam``, ``gamma``, ``rho``, ``beta``,
-    ``alpha``, ``log_lik``, ``pi_mean``.  ``log_lik`` is the **marginal**
-    ZINB log-pmf of ``y`` with the latent allocation integrated out.
+    Returns one dict per chain with keys ``rho_zero``, ``beta_zero``, ``rho``,
+    ``beta``, ``alpha``, ``log_lik``.  ``log_lik`` is the **marginal** ZINB
+    log-pmf of ``y`` with the latent allocation integrated out.
+
+    ``inits`` holds each chain's ``(selection, count)`` pair of
+    :class:`~neighbayes.samplers._utils._profile_start.GibbsStart`.
 
     ``slice_width`` is the initial width of the λ and ρ slices; each chain
     adapts both during warmup and holds them for the draws.
-
-    ``d`` (``= 1(y > 0)``) is unused — the selection equation is fit against
-    the latent allocation ``z`` — and is kept only for signature parity with
-    :func:`neighbayes.samplers.zinb._core.run_zinb_chain`.
     """
     import jax
     import jax.numpy as jnp
@@ -333,13 +331,21 @@ def run_chains_jax_zinb(
     if jax_seeds is None:
         jax_seeds = list(range(chains))
 
+    def stack(part, name):
+        return jnp.asarray(np.stack([getattr(i[part], name) for i in inits]))
+
+    # Half of the zeros start as active.
+    z = [
+        (y > 0) | (np.random.default_rng(int(s)).uniform(size=n) < 0.5)
+        for s in jax_seeds
+    ]
     state0 = {
-        "beta_zero": jnp.asarray(np.stack([i.gamma for i in inits]), dtype=jnp.float64),
-        "rho_zero": jnp.asarray([float(i.lam) for i in inits], dtype=jnp.float64),
-        "beta": jnp.asarray(np.stack([i.beta for i in inits]), dtype=jnp.float64),
-        "rho": jnp.asarray([float(i.rho) for i in inits], dtype=jnp.float64),
-        "alpha": jnp.asarray([float(i.alpha) for i in inits], dtype=jnp.float64),
-        "z": jnp.asarray(np.stack([np.asarray(i.z, dtype=np.float64) for i in inits])),
+        "beta_zero": stack(0, "beta"),
+        "rho_zero": stack(0, "rho"),
+        "beta": stack(1, "beta"),
+        "rho": stack(1, "rho"),
+        "alpha": stack(1, "alpha"),
+        "z": jnp.asarray(np.stack(z), dtype=jnp.float64),
         "slice_widths": (jnp.full(chains, slice_width, dtype=jnp.float64),) * 2,
     }
     warm_keys = jnp.stack([jax.random.PRNGKey(int(s)) for s in jax_seeds])
@@ -375,11 +381,8 @@ def run_chains_jax_zinb(
                 adapt_slice_width(w, left, right, tuning)
                 for w, (left, right) in zip(widths, steps)
             )
-            if not store_log_lik:
-                # Keep the per-draw mean selection probability, not the two
-                # length-n linear predictors the log-likelihood would need.
-                eta_sel = trace[5]
-                trace = trace[:5] + (jnp.mean(1.0 / (1.0 + jnp.exp(-eta_sel))),)
+            if not store_log_lik:  # the two η are traced only to build it
+                trace = trace[:5]
             return dict(core, slice_widths=widths), trace
 
         return _sweep
@@ -401,8 +404,6 @@ def run_chains_jax_zinb(
     lam_all, gamma_all, rho_all, beta_all, alpha_all = traces[:5]
     if store_log_lik:
         etasel_all, etacnt_all = traces[5:]
-    else:
-        pi_all = traces[5]
 
     sl = slice(None, None, thin) if thin > 1 else slice(None)
     y_np = np.asarray(y, dtype=np.float64)
@@ -416,9 +417,6 @@ def run_chains_jax_zinb(
             # Marginal ZINB log-pmf of the observed count, latent z integrated
             # out — the same helper the NumPy backend stores.
             log_lik = _zinb_loglik_pointwise(y_np, eta_sel, eta_cnt, a)
-            pi_mean = (1.0 / (1.0 + np.exp(-eta_sel))).mean(axis=1)
-        else:
-            pi_mean = np.asarray(pi_all[c, sl])
         results.append(
             {
                 "rho_zero": lam_all[c, sl],
@@ -427,7 +425,6 @@ def run_chains_jax_zinb(
                 "beta": beta_all[c, sl],
                 "alpha": alpha_all[c, sl],
                 "log_lik": log_lik,
-                "pi_mean": pi_mean,
             }
         )
     return results

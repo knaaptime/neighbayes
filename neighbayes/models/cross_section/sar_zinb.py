@@ -52,15 +52,12 @@ import numpy as np
 from ..._lazy_deps import xr
 from ..._sparse_lu import CachedSparseSolver
 from ...samplers._utils._idata import gibbs_to_inference_data
-from ...samplers._utils._slice import SliceWidthState
+from ...samplers._utils._profile_start import ProfileStart
+from ...samplers.count_panel._core import CountPanelFE
+from ...samplers.count_panel._filters import SARFilter
 from ...samplers.gaussian._chain_runner import run_chains
-from ...samplers.negbin_reduced import ReducedGibbsCache
-from ...samplers.zinb import (
-    ZINBGibbsCache,
-    ZINBGibbsPriors,
-    ZINBGibbsState,
-    run_zinb_chain,
-)
+from ...samplers.zinb import ZINBGibbsPriors  # registers the Gibbs entry
+from ...samplers.zinb._generic import ZINBPriors, run_chain
 from .._base._nb import nb_alpha_fixed, nb_alpha_rv
 from .._mixins._designs import CountDesigns
 from .._mixins._zero_part import ZeroPartMixin
@@ -197,122 +194,25 @@ class SARZINB(
         # Binary activity indicator: d = 1(y > 0)
         self._d = (self._y > 0).astype(np.float64)
 
-    def _initialize_from_ols(self, rng):
-        """Warm-start the ZINB Gibbs sampler.
-
-        Uses profile-log-likelihood initialization for both equations:
-        the selection equation is initialized from a spatial logit
-        profile, and the count equation from a spatial NB profile on
-        log(y+0.5).
-        """
-        n = len(self._y)
-        y = self._y
-        d = self._d
-        X = self._X
-        Z = self._Z
-        W_cnt_csc = self._W_sparse.tocsc()
-        W_zero_csc = self._W_zero_sparse.tocsc()
-        k = X.shape[1]
-        p = Z.shape[1]
-
-        # --- Selection equation initialization ---
-        # Profile log-likelihood on d (binary) using linear probability model.
-        # Cached sparse solver: A = I - λW shares its pattern across the grid.
-        from ...samplers._utils._sparse_solve import profile_loglik_rho_grid
-
-        _best_lam, _best_gamma, _best_ll_sel = profile_loglik_rho_grid(d, Z, W_zero_csc)
-
-        lam_init = float(
-            np.clip(
-                _best_lam + 0.02 * rng.standard_normal(),
-                self._logdet_bounds.rho_min + 0.01,
-                self._logdet_bounds.rho_max - 0.01,
-            )
+    def _profile_starts(self, priors: ZINBGibbsPriors) -> tuple[ProfileStart, ...]:
+        """Where the selection and the count start: the activity indicator, and the
+        logs of the positive counts (some zeros are structural), on their designs."""
+        sel = ProfileStart(
+            self._d, self._Z, self._W_zero_sparse, priors.lam_lower, priors.lam_upper
         )
-        gamma_init = _best_gamma + 0.1 * rng.standard_normal(p)
-
-        # η^sel from the selection profile
-        _sel_solver = CachedSparseSolver([W_zero_csc], n)
-        eta_sel_init = _sel_solver.solve([-lam_init], Z @ gamma_init)
-
-        # ω^sel: PG(1, η^sel)
-        from ...samplers._utils._polyagamma import sample_polyagamma
-
-        omega_sel_init = sample_polyagamma(np.ones(n), eta_sel_init, rng=rng)
-
-        # --- Count equation initialization ---
-        # Profile log-likelihood on log(y+0.5) using ONLY positive
-        # observations.  Structural zeros (d=0) should not influence
-        # the count equation initialization.  The cached sparse solver
-        # reuses the (I - ρW) pattern across the grid.
-        pos_mask = y > 0
-        n_pos = int(np.sum(pos_mask))
-        _off = np.zeros(n) if self._offset is None else self._offset
-        if n_pos > k:
-            _log_y = np.log(y[pos_mask] + 0.5) - _off[pos_mask]
-        else:
-            # Too few positive obs — use all with log(y+0.5)
-            _log_y = np.log(y + 0.5) - _off
-            pos_mask = np.ones(n, dtype=bool)
-            n_pos = n
-        # The filter mixes every row, zeros included, so the grid filters all
-        # of X and fits on the positive rows.
-        _best_rho, _best_beta, _ = profile_loglik_rho_grid(
-            _log_y, X, W_cnt_csc, rows=pos_mask
+        log_y = np.log(self._y + 0.5) - (0.0 if self._offset is None else self._offset)
+        rows = self._y > 0
+        if rows.sum() <= self._X.shape[1]:
+            rows = np.ones_like(rows)
+        cnt = ProfileStart(
+            log_y[rows],
+            self._X,
+            self._W_sparse,
+            priors.rho_lower,
+            priors.rho_upper,
+            rows=rows,
         )
-        _cnt_grid_solver = CachedSparseSolver([W_cnt_csc], n)
-
-        rho_init = float(
-            np.clip(
-                _best_rho + 0.02 * rng.standard_normal(),
-                self._logdet_bounds.rho_min + 0.01,
-                self._logdet_bounds.rho_max - 0.01,
-            )
-        )
-        beta_init = _best_beta + 0.1 * rng.standard_normal(k)
-
-        # Estimate α from Pearson residuals on positive observations
-        _Xtilde_init = _cnt_grid_solver.solve([-rho_init], X)
-        _eta_init = _Xtilde_init[pos_mask] @ beta_init
-        _resid2 = float(np.mean((_log_y - _eta_init) ** 2))
-        alpha_init = float(np.clip(1.0 / max(_resid2, 0.01), 0.5, 50.0))
-
-        # Jitter α
-        alpha_init = float(
-            np.clip(
-                alpha_init * np.exp(0.1 * rng.standard_normal()),
-                0.05,
-                50.0,
-            )
-        )
-
-        fixed = nb_alpha_fixed(self.priors)
-        if fixed is not None:
-            alpha_init = fixed
-
-        # ω^cnt: start at 0.25 (uninformative)
-        omega_cnt_init = 0.25 * np.ones(n, dtype=np.float64)
-
-        # z: initialize from data (z=1 for y>0, draw for y=0)
-        z_init = np.ones(n, dtype=np.int8)
-        zero_mask = y == 0
-        if np.any(zero_mask):
-            # Rough estimate: 50% of zeros are from the count process
-            z_init[zero_mask] = rng.binomial(
-                1, 0.5, size=int(np.sum(zero_mask))
-            ).astype(np.int8)
-
-        return ZINBGibbsState(
-            eta_sel=eta_sel_init,
-            gamma=gamma_init,
-            lam=lam_init,
-            omega_sel=omega_sel_init,
-            beta=beta_init,
-            rho=rho_init,
-            alpha=alpha_init,
-            omega_cnt=omega_cnt_init,
-            z=z_init,
-        )
+        return sel, cnt
 
     def _zinb_priors(self) -> ZINBGibbsPriors:
         """Resolved priors, shared by the Gibbs and NUTS paths.
@@ -378,10 +278,10 @@ class SARZINB(
             Show per-chain progress bars.
         backend : {"numpy", "jax"}
             Execution backend — both fit the *same* reduced-form ZINB (a
-            reduced SAR logit zero part and a reduced SAR NB count part).  ``"jax"`` (the default
-            via ``"auto"``) runs the chains in parallel threads with
-            sparsax-KLU solves and on-device Pólya-Gamma; ``"numpy"`` uses the
-            CHOLMOD 9-block Gibbs.
+            reduced SAR logit zero part and a reduced SAR NB count part).  ``"jax"``
+            (the default via ``"auto"``) runs the chains in parallel threads;
+            ``"numpy"`` runs the panels' kernel
+            (:mod:`~neighbayes.samplers.zinb._generic`) on one period.
         timeout : float or None
             Maximum wall-clock seconds for parallel chains.
 
@@ -391,7 +291,7 @@ class SARZINB(
             Posterior draws of ``rho_zero``, ``beta_zero``, ``rho``, ``beta``,
             ``alpha`` and pointwise ``log_likelihood``.
         """
-        n, k = self._X.shape
+        n = self._X.shape[0]
 
         if n < 900:
             warnings.warn(
@@ -404,192 +304,91 @@ class SARZINB(
             )
 
         priors = self._zinb_priors()
+        profiles = self._profile_starts(priors)
+        seeds = np.random.default_rng(random_seed).integers(0, 2**31, size=chains)
+        seeds = [int(s) for s in seeds]
 
-        # ── JAX path ──
-        # Both equations reduced-form (Krylov-only slice, sparsax-KLU solves,
-        # on-device Pólya-Gamma via augax, chains in parallel threads).
-        # The NumPy path (below) fits the identical reduced-form model.
         if backend == "jax":
             from ...samplers.zinb._jax import run_chains_jax_zinb
 
-            seed_rng = np.random.default_rng(random_seed)
-            chain_seeds = [int(s) for s in seed_rng.integers(0, 2**31, size=chains)]
-            chain_inits = [
-                self._initialize_from_ols(np.random.default_rng(seed))
-                for seed in chain_seeds
-            ]
-
-            chain_results = run_chains_jax_zinb(
+            inits = []
+            for seed in seeds:
+                rng = np.random.default_rng(seed)
+                inits.append(tuple(profile.draw(rng) for profile in profiles))
+            results = run_chains_jax_zinb(
                 y=self._y,
-                d=self._d,
                 Z=self._Z,
                 X=self._X,
-                W_zero_sparse=self._W_zero_sparse.tocsr(),
-                W_cnt_sparse=self._W_sparse.tocsr(),
+                W_zero_sparse=self._W_zero_sparse,
+                W_cnt_sparse=self._W_sparse,
                 priors=priors,
-                inits=chain_inits,
+                inits=inits,
                 draws=draws,
                 tune=tune,
                 thin=thin,
-                jax_seeds=chain_seeds,
+                jax_seeds=seeds,
                 progressbar=progressbar,
                 store_log_lik=log_likelihood,
                 offset=self._offset,
             )
-
-            stacked = {
-                "rho_zero": np.stack([c["rho_zero"] for c in chain_results], axis=0),
-                "beta_zero": np.stack([c["beta_zero"] for c in chain_results], axis=0),
-                "rho": np.stack([c["rho"] for c in chain_results], axis=0),
-                "beta": np.stack([c["beta"] for c in chain_results], axis=0),
-                "alpha": np.stack([c["alpha"] for c in chain_results], axis=0),
-            }
-            log_lik = (
-                np.stack([c["log_lik"] for c in chain_results], axis=0)
-                if log_likelihood
-                else None
-            )
-
-            idata = gibbs_to_inference_data(
-                posterior_samples=stacked,
-                log_likelihood={"obs": log_lik} if log_likelihood else None,
-                observed_data={"obs": self._y_int},
-                coords={
-                    "coefficient_zero": list(self._sel_feature_names),
-                    "coefficient": list(self._feature_names),
-                    "obs_id": list(range(n)),
-                },
-                dims={
-                    "beta_zero": ["coefficient_zero"],
-                    "beta": ["coefficient"],
-                    "obs": ["obs_id"],
-                },
-            )
-            self._idata = idata
-            return idata
-
-        # --- Count equation cache (reduced-form SAR-NB) ---
-        W_cnt_csr = self._W_sparse.tocsr()
-        W_cnt_csc = self._W_sparse.tocsc()
-
-        # Spectrum bounds for the solve path.  Deliberately *not* from
-        # ``_W_eigs``: that densifies W for an O(n^3) eigendecomposition, and
-        # only bounds are needed here.  See ``_W_spectral_bounds``.
-        W_eig_max, W_eig_min = self._W_spectral_bounds
-
-        # --- Selection equation cache (reduced-form SAR-logit on W_zero) ---
-        # Same ReducedGibbsCache shape as the count; the λ slice uses the
-        # direct-CG path (basis=None), so krylov_degree is unused here.  For
-        # W_zero eigen bounds reuse the count's when the weights match, else use
-        # the row-standardized default [−1, 1] (safe for the CG SPD check).
-        W_zero_csr = self._W_zero_sparse.tocsr()
-        W_zero_csc = self._W_zero_sparse.tocsc()
-        if self._same_W:
-            W_zero_eig_max, W_zero_eig_min = W_eig_max, W_eig_min
         else:
-            W_zero_eig_max, W_zero_eig_min = 1.0, -1.0
+            kernel_priors = ZINBPriors(
+                gamma_mu=priors.gamma_mu,
+                gamma_sigma=priors.gamma_sigma,
+                gamma_cov=priors.gamma_cov,
+                theta_mu=priors.beta_mu,
+                theta_sigma=priors.beta_sigma,
+                theta_cov=priors.beta_cov,
+                alpha_sigma=priors.alpha_sigma,
+                alpha_nu=priors.alpha_nu,
+                alpha_fixed=priors.alpha_fixed,
+            )
 
-        sel_cache = ReducedGibbsCache(
-            W_sparse=W_zero_csr,
-            W_csc=W_zero_csc,
-            rho_lower=priors.lam_lower,
-            rho_upper=priors.lam_upper,
-            rho_adaptive_width=True,
-            rho_slice_width_state=SliceWidthState(w=0.2),
-            krylov_degree=0,
-            krylov_dmax=0.15,
-            W_eig_max=W_zero_eig_max,
-            W_eig_min=W_zero_eig_min,
-            n_rho_omega_cycles=1,
-        )
+            def chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
+                rng = np.random.default_rng(seed)
+                return run_chain(
+                    self._y,
+                    self._X,
+                    self._Z,
+                    SARFilter(self._W_sparse, 1, priors.rho_lower, priors.rho_upper),
+                    SARFilter(
+                        self._W_zero_sparse, 1, priors.lam_lower, priors.lam_upper
+                    ),
+                    CountPanelFE(),
+                    kernel_priors,
+                    draws,
+                    tune,
+                    thin=thin,
+                    rng=rng,
+                    chain_id=chain_id if chain_id_kw is None else chain_id_kw,
+                    progress_manager=progress_manager,
+                    store_log_lik=log_likelihood,
+                    offset=self._offset,
+                    start=tuple(profile.draw(rng) for profile in profiles),
+                )
 
-        cnt_cache = ReducedGibbsCache(
-            W_sparse=W_cnt_csr,
-            W_csc=W_cnt_csc,
-            rho_lower=priors.rho_lower,
-            rho_upper=priors.rho_upper,
-            rho_adaptive_width=True,
-            rho_slice_width_state=SliceWidthState(w=0.2),
-            krylov_degree=8,
-            krylov_dmax=0.15,
-            W_eig_max=W_eig_max,
-            W_eig_min=W_eig_min,
-            n_rho_omega_cycles=1,
-        )
-
-        # --- ZINB cache ---
-        zinb_cache = ZINBGibbsCache(
-            sel_cache=sel_cache,
-            cnt_cache=cnt_cache,
-            y=self._y,
-            d=self._d,
-            Z=self._Z,
-            X=self._X,
-            W_zero_sparse=W_zero_csr,
-            W_cnt_sparse=W_cnt_csr,
-            same_W=self._same_W,
-        )
-
-        # Derive per-chain seeds
-        from ...samplers._utils._seeds import seed_sequence_to_int, spawn_chain_seeds
-
-        child_seeds = spawn_chain_seeds(random_seed, chains)
-        seeds = [seed_sequence_to_int(s) for s in child_seeds]
-
-        def _run_one_chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
-            chain_rng = np.random.default_rng(seed)
-            init = self._initialize_from_ols(chain_rng)
-            progress_chain_id = chain_id if chain_id_kw is None else chain_id_kw
-            return run_zinb_chain(
-                y=self._y,
-                d=self._d,
-                Z=self._Z,
-                X=self._X,
-                W_zero_sparse=W_zero_csr,
-                W_cnt_sparse=W_cnt_csr,
-                priors=priors,
-                cache=zinb_cache,
-                init=init,
+            results = run_chains(
+                chain_fn=chain,
+                n_chains=chains,
+                seeds=seeds,
+                n_jobs=n_jobs,
+                progressbar=progressbar,
+                parallel=(n_jobs != 1),
                 draws=draws,
                 tune=tune,
-                thin=thin,
-                rng=chain_rng,
-                chain_id=progress_chain_id,
-                progress_manager=progress_manager,
-                store_log_lik=log_likelihood,
-                offset=self._offset,
+                model_type="zinb_sar",
+                timeout=timeout,
             )
 
-        chain_results = run_chains(
-            chain_fn=_run_one_chain,
-            n_chains=chains,
-            seeds=seeds,
-            n_jobs=n_jobs,
-            progressbar=progressbar,
-            parallel=(n_jobs != 1),
-            draws=draws,
-            tune=tune,
-            model_type="zinb_sar",
-            timeout=timeout,
-        )
+        def stacked(name):
+            return np.stack([r[name] for r in results])
 
-        # Stack chains
-        stacked = {
-            "rho_zero": np.stack([c["rho_zero"] for c in chain_results], axis=0),
-            "beta_zero": np.stack([c["beta_zero"] for c in chain_results], axis=0),
-            "rho": np.stack([c["rho"] for c in chain_results], axis=0),
-            "beta": np.stack([c["beta"] for c in chain_results], axis=0),
-            "alpha": np.stack([c["alpha"] for c in chain_results], axis=0),
-        }
-        log_lik = (
-            np.stack([c["log_lik"] for c in chain_results], axis=0)
-            if log_likelihood
-            else None
-        )
-
-        idata = gibbs_to_inference_data(
-            posterior_samples=stacked,
-            log_likelihood={"obs": log_lik} if log_likelihood else None,
+        self._idata = gibbs_to_inference_data(
+            posterior_samples={
+                name: stacked(name)
+                for name in ("rho_zero", "beta_zero", "rho", "beta", "alpha")
+            },
+            log_likelihood={"obs": stacked("log_lik")} if log_likelihood else None,
             observed_data={"obs": self._y_int},
             coords={
                 "coefficient_zero": list(self._sel_feature_names),
@@ -602,9 +401,7 @@ class SARZINB(
                 "obs": ["obs_id"],
             },
         )
-
-        self._idata = idata
-        return idata
+        return self._idata
 
     def _build_pymc_model_static(self):
         r"""Reduced-form ZINB for NUTS: the same model and priors as the Gibbs path.

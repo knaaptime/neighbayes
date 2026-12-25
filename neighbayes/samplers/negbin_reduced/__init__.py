@@ -20,13 +20,7 @@ disturbance.
 """
 
 from .._registry import register
-from ._core import (
-    ReducedGibbsCache,
-    ReducedGibbsPriors,
-    ReducedGibbsState,
-    ReducedKrylovBasis,
-    run_chain,
-)
+from ._core import ReducedGibbsPriors
 from ._flow import (
     FlowReducedGibbsCache,
     FlowReducedGibbsPriors,
@@ -36,10 +30,7 @@ from ._flow import (
 from ._jax import run_chains_jax_reduced
 
 __all__ = [
-    "ReducedGibbsCache",
     "ReducedGibbsPriors",
-    "ReducedGibbsState",
-    "run_chain",
     "FlowReducedGibbsCache",
     "FlowReducedGibbsPriors",
     "FlowReducedGibbsState",
@@ -53,8 +44,7 @@ __all__ = [
 #
 # SARNegBin also supports NUTS (``sampler="nuts"`` builds a reduced-form PyMC
 # model); the base dispatcher routes that path.  ``auto`` prefers the ``jax``
-# path (fastest for cross-section); the CHOLMOD NumPy path is available via
-# backend="numpy".
+# path (fastest for cross-section); backend="numpy" runs the count panel's sweep.
 
 
 def _run_count_reduced_gibbs(

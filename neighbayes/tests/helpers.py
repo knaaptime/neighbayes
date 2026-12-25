@@ -913,7 +913,7 @@ def separable_flow_pg_reference(y, X, W_csc, n, priors, init, draws, tune, rng, 
         Xt = _solve_A_separable(state.rho_d, state.rho_o, X, W_csc, n, T=T)
         state.beta = _sample_beta(
             beta_current=state.beta, Xtilde=Xt, omega=state.omega, y=y,
-            alpha=state.alpha, priors=core, rng=rng, rho=0.0, intercept_col=-1,
+            alpha=state.alpha, priors=core, rng=rng,
         )  # fmt: skip
         eta = Xt @ state.beta
         state.alpha = _sample_alpha(

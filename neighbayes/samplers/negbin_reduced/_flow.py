@@ -854,8 +854,6 @@ def run_chain_unrestricted(
                 alpha=state.alpha,
                 priors=core_priors,
                 rng=rng,
-                rho=0.0,  # no single-ρ intercept reparam for flow
-                intercept_col=-1,  # disable intercept reparam
                 offset=off,
             )
 

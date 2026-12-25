@@ -42,6 +42,7 @@ import numpy as np
 from .._utils._beta_prior import beta_prior_precision
 from .._utils._count_loglik import zinb_count_eta_loglik
 from .._utils._glm_equation import MaterializedEquation, init_from_counts
+from .._utils._profile_start import GibbsStart
 from ..count_panel._core import CountPanelFE, _GroupStore
 
 
@@ -88,11 +89,15 @@ def run_chain(
     store_log_lik: bool = False,
     store_group_draws: bool = True,
     offset: Optional[np.ndarray] = None,
+    start: Optional[tuple[GibbsStart, GibbsStart]] = None,
 ) -> dict[str, np.ndarray]:
     """One chain of the generic ZINB sampler.
 
     ``offset`` (stacked like ``y``) is added to the count part's log mean
-    outside its filter; the selection part takes none.
+    outside its filter; the selection part takes none.  ``start`` gives the
+    selection's and the count's starting values when both filters are
+    :class:`~neighbayes.samplers.count_panel._filters.SARFilter` and there are no
+    group or period effects; by default each filter draws its parameters near zero.
 
     Returns
     -------
@@ -126,19 +131,26 @@ def run_chain(
 
     # --- initial state ---
     positive = y > 0
-    lam = filt_sel.init(rng)
-    rho = filt_cnt.init(rng)
-    share = float(np.clip(positive.mean() * 1.5, 0.05, 0.95))
-    gamma = np.zeros(p)
-    const = np.flatnonzero(np.all(Z == Z[:1], axis=0) & (Z[0] != 0))
-    if const.size:
-        gamma[const[0]] = np.log(share / (1.0 - share)) / Z[0, const[0]]
-    gamma += rng.normal(0.0, 0.1, size=p)
-    # Count start from the positive counts only: the zeros are partly structural.
-    rows = positive if positive.sum() > k + n_tau else np.ones(n_rows, bool)
     off = np.zeros(n_rows) if offset is None else np.asarray(offset, dtype=np.float64)
-    theta, c = init_from_counts(y, X, fe, rows, rng, offset=off)
-    alpha = 1.0 if priors.alpha_fixed is None else float(priors.alpha_fixed)
+    if start is None:
+        lam = filt_sel.init(rng)
+        rho = filt_cnt.init(rng)
+        share = float(np.clip(positive.mean() * 1.5, 0.05, 0.95))
+        gamma = np.zeros(p)
+        const = np.flatnonzero(np.all(Z == Z[:1], axis=0) & (Z[0] != 0))
+        if const.size:
+            gamma[const[0]] = np.log(share / (1.0 - share)) / Z[0, const[0]]
+        gamma += rng.normal(0.0, 0.1, size=p)
+        # Count start from the positive counts only: the zeros are partly structural.
+        rows = positive if positive.sum() > k + n_tau else np.ones(n_rows, bool)
+        theta, c = init_from_counts(y, X, fe, rows, rng, offset=off)
+        alpha = 1.0
+    else:
+        s0, c0 = start
+        lam, gamma = {"rho": s0.rho}, s0.beta
+        rho, theta, c, alpha = {"rho": c0.rho}, c0.beta, None, c0.alpha
+    if priors.alpha_fixed is not None:
+        alpha = float(priors.alpha_fixed)
     z = np.where(positive, 1, rng.binomial(1, 0.5, size=n_rows)).astype(np.int8)
 
     sel = MaterializedEquation(

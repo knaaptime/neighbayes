@@ -15,7 +15,7 @@ Import from the subpackages directly::
 
     from neighbayes.samplers.gaussian import GaussianSARGibbs
     from neighbayes.samplers.panel import REGibbsEstimation
-    from neighbayes.samplers.negbin_reduced import run_chain
+    from neighbayes.samplers.count_panel import run_chain
 
 This module intentionally re-exports nothing: sampler families register
 their Gibbs entries on *their own* import, and every model module imports

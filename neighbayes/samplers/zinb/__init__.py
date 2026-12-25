@@ -1,21 +1,9 @@
 """ZINB Gibbs sampler package."""
 
+from ...models.priors import ZINBGibbsPriors
 from .._registry import register
-from ._core import (
-    ZINBGibbsCache,
-    ZINBGibbsPriors,
-    ZINBGibbsState,
-    _sample_z,
-    run_zinb_chain,
-)
 
-__all__ = [
-    "ZINBGibbsCache",
-    "ZINBGibbsPriors",
-    "ZINBGibbsState",
-    "_sample_z",
-    "run_zinb_chain",
-]
+__all__ = ["ZINBGibbsPriors"]
 
 
 # ---------------------------------------------------------------------------
