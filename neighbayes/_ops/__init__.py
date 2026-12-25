@@ -1,9 +1,9 @@
 """Custom pytensor Ops for differentiable sparse linear solves.
 
 This subpackage provides two families of differentiable pytensor
-:class:`~pytensor.graph.op.Op` classes that wrap
-:func:`scipy.sparse.linalg.spsolve` with analytically derived gradients via
-the **adjoint method**.
+:class:`~pytensor.graph.op.Op` classes that wrap a sparse LU solve
+(:class:`~neighbayes._sparse_lu.CachedSparseSolver`) with analytically derived
+gradients via the **adjoint method**.
 
 **General (unrestricted) flow models** — :class:`SparseFlowSolveOp` and
 :class:`SparseFlowSolveMatrixOp` — handle the full three-parameter system
@@ -26,23 +26,10 @@ The public API is re-exported from the submodules so that
 
 from __future__ import annotations
 
-import scipy.sparse as sp  # re-exported for test compatibility
-
 # ---------------------------------------------------------------------------
 # Public re-exports
 # ---------------------------------------------------------------------------
-from ._backend import (
-    _DenseLU,
-    _factor_kron_factor,
-    _klu_available,
-    _kron_dense_max,
-    _make_cached_sparse_solver,
-    _select_sparse_backend,
-    _solve_sparse_matrix,
-    _solve_sparse_vector,
-    _SparseFactorSolver,
-    _warn_sparse_auto_scipy_fallback_once,
-)
+from ._backend import _DenseLU, _factor_kron_factor, _kron_dense_max
 from ._flow import (
     FlowLogdetOp,
     SparseFlowSolveMatrixOp,
@@ -57,7 +44,6 @@ from ._instrument import (
     get_callback_stats,
     reset_callback_stats,
 )
-from ._kron_solve import kron_solve_matrix
 from ._kronecker import (
     KroneckerFlowSolveMatrixOp,
     KroneckerFlowSolveOp,
@@ -79,14 +65,9 @@ __all__ = [
     "KroneckerFlowSolveMatrixOp",
     # SAR Ops
     "SparseSARSolveOp",
-    # Standalone utilities
-    "kron_solve_matrix",
     # Instrumentation
     "reset_callback_stats",
     "get_callback_stats",
-    # Backend helpers
-    "_select_sparse_backend",
-    "_make_cached_sparse_solver",
 ]
 
 

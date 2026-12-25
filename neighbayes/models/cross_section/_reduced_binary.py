@@ -36,7 +36,6 @@ from ...samplers.negbin_reduced._core import (
     _KRYLOV_DEGREE_DEFAULT,
     _KRYLOV_DMAX_DEFAULT,
     ReducedGibbsCache,
-    _make_cholmod_pattern,
 )
 from ..priors import BinaryGibbsPriors
 
@@ -77,13 +76,8 @@ class ReducedBinaryMixin:
         n, k = X.shape
 
         # --- Profile-log-likelihood initialization ---
-        # Cached sparse solver: A = I - ρW shares its sparsity pattern across
-        # the grid, so the symbolic analysis is computed once (sparsax) or
-        # the pattern is pre-assembled (scipy fallback).
-        from ...samplers._utils._sparsax_utils import (
-            CachedSparseSolver,
-            profile_loglik_rho_grid,
-        )
+        from ..._sparse_lu import CachedSparseSolver
+        from ...samplers._utils._sparse_solve import profile_loglik_rho_grid
 
         _best_rho, _best_beta, _best_ll = profile_loglik_rho_grid(y, X, W_csc)
 
@@ -230,13 +224,12 @@ class ReducedBinaryMixin:
                 link=link,
             )
         else:
-            # ── NumPy / CHOLMOD path ──
+            # ── NumPy path ──
             W_csc = self._W_sparse.tocsc()
             # Spectrum bounds for the solve path.  Deliberately *not* from
             # ``_W_eigs``: that densifies W for an O(n^3) eigendecomposition, and
             # only bounds are needed here.  See ``_W_spectral_bounds``.
             W_eig_max, W_eig_min = self._W_spectral_bounds
-            W_sym, WtW, cholmod_pattern = _make_cholmod_pattern(W_csc, n)
 
             def _run_one_chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
                 chain_rng = np.random.default_rng(seed)
@@ -250,9 +243,6 @@ class ReducedBinaryMixin:
                     rho_slice_width_state=SliceWidthState(w=slice_width),
                     krylov_degree=krylov_degree,
                     krylov_dmax=krylov_dmax,
-                    cholmod_pattern=cholmod_pattern,
-                    W_sym=W_sym,
-                    WtW=WtW,
                     W_eig_max=W_eig_max,
                     W_eig_min=W_eig_min,
                     n_rho_omega_cycles=1,
@@ -485,10 +475,9 @@ class ReducedBinaryMixin:
         One LU per draw, with the link's density :math:`F'(\eta)` weighting the
         multiplier's Hutchinson diagonal and its row sums.
         """
-        from ..._ops import _make_cached_sparse_solver
+        from ..._sparse_lu import CachedSparseSolver
 
-        W = self._W_sparse
-        I_n = sp.eye(n, format="csr", dtype=np.float64)
+        solver = CachedSparseSolver([self._W_sparse], n)
         ones = np.ones(n, dtype=np.float64)
         rng = np.random.default_rng(42)
         n_probes = 20
@@ -505,19 +494,12 @@ class ReducedBinaryMixin:
             zip(rho_draws, beta_draws, strict=False)
         ):
             rho_f = float(rho)
-            A = (I_n - rho_f * W).tocsc()
-
-            # KLU reusable factor when available, else scipy SuperLU.
-            solver = _make_cached_sparse_solver(A)
-            if solver is None:
-                solver = sp.linalg.splu(A)
-
             Xbeta = self._X @ beta
             if self._is_row_std:
                 rhs = np.empty((n, 1 + n_probes), dtype=np.float64)
                 rhs[:, 0] = Xbeta
                 rhs[:, 1:] = Z
-                sol = np.asarray(solver.solve(rhs), dtype=np.float64)
+                sol = solver.solve([-rho_f], rhs)
                 eta = sol[:, 0]
                 AinvZ = sol[:, 1:]
                 multiplier_row_sums = self._multiplier_row_sums(rho_f)
@@ -526,7 +508,7 @@ class ReducedBinaryMixin:
                 rhs[:, 0] = Xbeta
                 rhs[:, 1] = ones
                 rhs[:, 2:] = Z
-                sol = np.asarray(solver.solve(rhs), dtype=np.float64)
+                sol = solver.solve([-rho_f], rhs)
                 eta = sol[:, 0]
                 multiplier_row_sums = sol[:, 1]
                 AinvZ = sol[:, 2:]

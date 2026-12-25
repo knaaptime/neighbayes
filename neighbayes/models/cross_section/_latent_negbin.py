@@ -16,11 +16,12 @@ from typing import Optional
 import numpy as np
 from scipy.special import digamma, gammaln, polygamma
 
+from ..._sparse_lu import CachedSparseSolver
+
 # Importing the sampler registers its Gibbs entry.
 from ...samplers._utils._latent_loglik import log_gamma_noise
-from ...samplers._utils._sparsax_utils import (
+from ...samplers._utils._sparse_solve import (
     _NODE_BATCH,
-    CachedSparseSolver,
     ResolventInterpolant,
     _lagrange_weights,
     _lobatto,
@@ -249,7 +250,7 @@ def latent_count_effects(
         d = rows = None
         if sar:
             rhs = m.reshape(idx.size, periods, N).transpose(0, 2, 1)
-            sol = solver.solve_batch(-par[idx, None], rhs, pad_to=chunk)
+            sol = solver.solve_batch(-par[idx, None], rhs)
             m = sol.transpose(0, 2, 1).reshape(idx.size, -1)
             d = np.tile(L[idx] @ F.values["diag"], periods)
             rows = np.tile(L[idx] @ F.values["row_sums"], periods)
@@ -398,7 +399,7 @@ class LatentNegBinMixin(LatentMixin):
                     for e, g in zip(eps, idx)
                 ]
             )
-            sol = solver.solve_batch(-par[idx, None], rhs, pad_to=chunk)
+            sol = solver.solve_batch(-par[idx, None], rhs)
             for i, g in enumerate(idx):
                 x = stacked_columns(sol[i], N, T).ravel()
                 eta = (x if sar else systematic[g] + x) + outer

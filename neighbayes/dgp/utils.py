@@ -220,23 +220,15 @@ def _check_n_side(n_side: int | None, n_units: int) -> None:
 def spatial_filter_factor(W: sp.spmatrix, coef: float) -> Callable:
     """Factor ``I - coef * W`` with SuiteSparse; returns a ``solve(rhs)`` callable.
 
-    Routing follows the samplers' :func:`make_sar_solver`: CHOLMOD on the
-    D-symmetrized twin for undirected (D-symmetrizable) W, KLU for directed W
-    when sparsax is installed, else CHOLMOD on the normal equations.
+    The samplers' :func:`make_sar_solver` picks Cholesky or LU from ``W``.
     ``rhs`` may be a vector or an ``(n, m)`` matrix, which CHOLMOD solves with
     blocked kernels, so panel and flow simulators factor once and solve many
     right-hand sides together.
     """
-    from ..samplers._utils._spatial_normal import CholmodFactor
-    from ..samplers.negbin_reduced._core import (
-        _make_cholmod_pattern,
-        make_sar_solver,
-    )
+    from ..samplers._utils._sparse_solve import make_sar_solver
 
     W_csc = sp.csc_matrix(W, dtype=np.float64)
-    n = W_csc.shape[0]
-    W_sym, WtW, pattern = _make_cholmod_pattern(W_csc, n)
-    solver = make_sar_solver(CholmodFactor(pattern), W_csc, W_sym, WtW, n)
+    solver = make_sar_solver(W_csc)
     coef = float(coef)
     solver.factorize(coef)
 

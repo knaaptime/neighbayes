@@ -7,18 +7,11 @@ import pytensor.tensor as pt
 import scipy.sparse as sp
 from pytensor.graph.basic import Apply
 
-from ._backend import (
-    _CachedSolverOpMixin,
-    _DenseLU,
-    _kron_dense_max,
-    _make_cached_sparse_solver,
-    _select_sparse_backend,
-    _solve_sparse_vector,
-)
+from ._backend import _dense_or_sparse_solver, _kron_dense_max
 from ._instrument import _op_id_counter
 
 
-class _SparseSARVJPOp(_CachedSolverOpMixin, pt.Op):
+class _SparseSARVJPOp(pt.Op):
     r"""Vector-Jacobian product for :class:`SparseSARSolveOp`.
 
     Computes partial derivatives of a scalar loss :math:`L` with respect to
@@ -47,54 +40,15 @@ class _SparseSARVJPOp(_CachedSolverOpMixin, pt.Op):
     def __init__(self, W: sp.csr_matrix, eigendecomposition=None) -> None:
         self._W = W.tocsr().astype(np.float64)
         self._n = W.shape[0]
-        self._I = sp.eye(self._n, format="csr", dtype=np.float64)
         self._W_dense = W.toarray() if self._n <= _kron_dense_max() else None
         self._eigendecomposition = eigendecomposition
-        self._cached_rho: float | None = None
-        self._cached_backend: str | None = None
-        self._cached_solver = None
+        self._solver = _dense_or_sparse_solver(self._W.T)
         self._op_id = next(_op_id_counter)
         super().__init__()
 
-    def _solve_adjoint(self, rho_val: float, g: np.ndarray) -> np.ndarray:
-        """Solve ``(I - rho W^T) v = g`` with lightweight factor cache reuse."""
-        n = self._n
-        rho_f = float(rho_val)
-        g64 = np.asarray(g, dtype=np.float64)
-
-        if n <= _kron_dense_max() and self._W_dense is not None:
-            if self._cached_backend != "dense" or self._cached_rho != rho_f:
-                A_T_dense = np.eye(n, dtype=np.float64) - rho_f * self._W_dense.T
-                self._cached_solver = _DenseLU(A_T_dense)
-                self._cached_backend = "dense"
-                self._cached_rho = rho_f
-            return np.asarray(self._cached_solver.solve(g64), dtype=np.float64)
-
-        backend = _select_sparse_backend()
-        if backend == "scipy":
-            if self._cached_backend != "scipy" or self._cached_rho != rho_f:
-                A_T = self._I - rho_f * self._W.transpose()
-                self._cached_solver = sp.linalg.splu(A_T.tocsc())
-                self._cached_backend = "scipy"
-                self._cached_rho = rho_f
-            return np.asarray(self._cached_solver.solve(g64), dtype=np.float64)
-
-        if (
-            self._cached_backend == backend
-            and self._cached_rho == rho_f
-            and self._cached_solver is not None
-        ):
-            return np.asarray(self._cached_solver.solve(g64), dtype=np.float64)
-
-        A_T = self._I - rho_f * self._W.transpose()
-        cached_solver = _make_cached_sparse_solver(A_T, backend)
-        if cached_solver is not None:
-            self._cached_solver = cached_solver
-            self._cached_backend = backend
-            self._cached_rho = rho_f
-            return np.asarray(self._cached_solver.solve(g64), dtype=np.float64)
-
-        return _solve_sparse_vector(A_T, g64)
+    def _solve_adjoint(self, rho: float, g: np.ndarray) -> np.ndarray:
+        """Solve ``(I - rho W^T) v = g``."""
+        return self._solver.solve([-rho], g)
 
     def make_node(self, rho, eta, g):
         rho = pt.as_tensor_variable(rho)
@@ -124,7 +78,7 @@ class _SparseSARVJPOp(_CachedSolverOpMixin, pt.Op):
         return [pt.zeros_like(inp) for inp in inputs]
 
 
-class SparseSARSolveOp(_CachedSolverOpMixin, pt.Op):
+class SparseSARSolveOp(pt.Op):
     r"""Differentiable sparse solve :math:`\eta = (I - \rho W)^{-1} b`.
 
     Wraps :func:`scipy.sparse.linalg.splu` as a pytensor
@@ -199,64 +153,20 @@ class SparseSARSolveOp(_CachedSolverOpMixin, pt.Op):
     def __init__(self, W: sp.csr_matrix, eigendecomposition=None) -> None:
         self._W = W.tocsr().astype(np.float64)
         self._n = W.shape[0]
-        self._I = sp.eye(self._n, format="csr", dtype=np.float64)
         self._W_dense = W.toarray() if self._n <= _kron_dense_max() else None
-        # Pre-allocate dense identity once to avoid repeated np.eye() calls
-        # during NUTS sampling when rho changes frequently.
-        self._I_dense = (
-            np.eye(self._n, dtype=np.float64) if self._W_dense is not None else None
-        )
         # Shared eigendecomposition cache (eigs, V, Vinv) in complex128,
         # consumed from the model's _W_eigendecomposition property.
         # When provided, _build_eigen_sar_paths reuses it instead of
         # computing its own decomposition.
         self._eigendecomposition = eigendecomposition
-        self._cached_rho: float | None = None
-        self._cached_backend: str | None = None
-        self._cached_solver = None
+        self._solver = _dense_or_sparse_solver(self._W)
         self._vjp_op = _SparseSARVJPOp(self._W, eigendecomposition=eigendecomposition)
         self._op_id = next(_op_id_counter)
         super().__init__()
 
-    def _solve_forward(self, rho_val: float, b: np.ndarray) -> np.ndarray:
-        """Solve ``(I - rho W) eta = b`` with lightweight factor cache reuse."""
-        n = self._n
-        rho_f = float(rho_val)
-        b64 = np.asarray(b, dtype=np.float64)
-
-        if n <= _kron_dense_max() and self._W_dense is not None:
-            if self._cached_backend != "dense" or self._cached_rho != rho_f:
-                A_dense = self._I_dense - rho_f * self._W_dense
-                self._cached_solver = _DenseLU(A_dense)
-                self._cached_backend = "dense"
-                self._cached_rho = rho_f
-            return np.asarray(self._cached_solver.solve(b64), dtype=np.float64)
-
-        backend = _select_sparse_backend()
-        if backend == "scipy":
-            if self._cached_backend != "scipy" or self._cached_rho != rho_f:
-                A = self._I - rho_f * self._W
-                self._cached_solver = sp.linalg.splu(A.tocsc())
-                self._cached_backend = "scipy"
-                self._cached_rho = rho_f
-            return np.asarray(self._cached_solver.solve(b64), dtype=np.float64)
-
-        if (
-            self._cached_backend == backend
-            and self._cached_rho == rho_f
-            and self._cached_solver is not None
-        ):
-            return np.asarray(self._cached_solver.solve(b64), dtype=np.float64)
-
-        A = self._I - rho_f * self._W
-        cached_solver = _make_cached_sparse_solver(A, backend)
-        if cached_solver is not None:
-            self._cached_solver = cached_solver
-            self._cached_backend = backend
-            self._cached_rho = rho_f
-            return np.asarray(self._cached_solver.solve(b64), dtype=np.float64)
-
-        return _solve_sparse_vector(A, b64)
+    def _solve_forward(self, rho: float, b: np.ndarray) -> np.ndarray:
+        """Solve ``(I - rho W) eta = b``."""
+        return self._solver.solve([-rho], b)
 
     def make_node(self, rho, b):
         rho = pt.as_tensor_variable(rho)

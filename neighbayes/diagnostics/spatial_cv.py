@@ -214,7 +214,7 @@ def _fold_elpd(
     # across all G draws (only rho rescales the values).
     cached_solver = None
     if kind == "lag":
-        from ..samplers._utils._sparsax_utils import CachedSparseSolver
+        from .._sparse_lu import CachedSparseSolver
 
         cached_solver = CachedSparseSolver([W_full], n)
 

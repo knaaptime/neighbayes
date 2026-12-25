@@ -19,10 +19,7 @@ from neighbayes.samplers.binary_reduced._core import (
     _logit_loglik_pointwise,
     run_chain,
 )
-from neighbayes.samplers.negbin_reduced._core import (
-    ReducedGibbsCache,
-    _make_cholmod_pattern,
-)
+from neighbayes.samplers.negbin_reduced._core import ReducedGibbsCache
 from neighbayes.tests.helpers import W_to_graph, make_rook_W
 
 
@@ -42,20 +39,15 @@ def _sar_logit_data(side: int = 12, rho: float = 0.5, seed: int = 3):
 
 
 def _cache(W, *, slice_width=0.4):
-    W_csc = W.tocsc()
-    W_sym, WtW, pattern = _make_cholmod_pattern(W_csc, W.shape[0])
     return ReducedGibbsCache(
         W_sparse=W.tocsr(),
-        W_csc=W_csc,
+        W_csc=W.tocsc(),
         rho_lower=-0.99,
         rho_upper=0.99,
         rho_adaptive_width=True,
         rho_slice_width_state=SliceWidthState(w=slice_width),
         krylov_degree=12,
         krylov_dmax=0.4,
-        cholmod_pattern=pattern,
-        W_sym=W_sym,
-        WtW=WtW,
         W_eig_max=1.0,
         W_eig_min=-1.0,
         n_rho_omega_cycles=1,

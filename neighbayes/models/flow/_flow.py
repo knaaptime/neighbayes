@@ -167,13 +167,13 @@ def _separable_effect_sums(W, rd: np.ndarray, ro: np.ndarray) -> np.ndarray:
     and one in :math:`\rho_d`, and those sum to :math:`S(\rho)\mathbf 1`,
     :math:`S(\rho)^\top \mathbf 1` and :math:`\operatorname{diag} S(\rho)`, with
     :math:`S(\rho) = (I - \rho W)^{-1}`.  They are interpolated across the draws
-    (:class:`~neighbayes.samplers._utils._sparsax_utils.ResolventInterpolant`),
+    (:class:`~neighbayes.samplers._utils._sparse_solve.ResolventInterpolant`),
     so the moment algebra stays the series' with the node values for its powers,
     and the Lagrange weights for its :math:`\rho^p`.  The cost does not depend on
     how near a draw comes to :math:`|\rho| = 1`, where the series would need
     20,000 terms and 38 GB of moments.
     """
-    from ...samplers._utils._sparsax_utils import ResolventInterpolant
+    from ...samplers._utils._sparse_solve import ResolventInterpolant
 
     origin, destination = (
         ResolventInterpolant(W, r, row_sums=True, col_sums=True, diag=True)
@@ -807,9 +807,6 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         rhs = (self._X @ beta).reshape(T, N).T  # (N, T)
         if sigma is not None:
             rhs = rhs + rng.normal(scale=float(sigma), size=(N, T))
-        # Cached symbolic analysis: A = I - ρ_d W_d - ρ_o W_o - ρ_w W_w
-        # shares its sparsity pattern across draws, so sparsax reuses one
-        # fill-reducing analysis; scipy fallback still avoids re-symbolic work.
         out = self._solve_A(rho_d, rho_o, rho_w, rhs)  # (N, T)
         return out.T.reshape(-1)  # back to time-first stacked vector
 

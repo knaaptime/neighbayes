@@ -55,7 +55,6 @@ from ...samplers._utils._idata import gibbs_to_inference_data
 from ...samplers._utils._slice import SliceWidthState
 from ...samplers.gaussian._chain_runner import run_chains
 from ...samplers.negbin_reduced import ReducedGibbsCache
-from ...samplers.negbin_reduced._core import _make_cholmod_pattern
 from ...samplers.zinb import (
     ZINBGibbsCache,
     ZINBGibbsPriors,
@@ -219,10 +218,8 @@ class SARZINB(
         # --- Selection equation initialization ---
         # Profile log-likelihood on d (binary) using linear probability model.
         # Cached sparse solver: A = I - λW shares its pattern across the grid.
-        from ...samplers._utils._sparsax_utils import (
-            CachedSparseSolver,
-            profile_loglik_rho_grid,
-        )
+        from ..._sparse_lu import CachedSparseSolver
+        from ...samplers._utils._sparse_solve import profile_loglik_rho_grid
 
         _best_lam, _best_gamma, _best_ll_sel = profile_loglik_rho_grid(d, Z, W_zero_csc)
 
@@ -481,9 +478,6 @@ class SARZINB(
         # only bounds are needed here.  See ``_W_spectral_bounds``.
         W_eig_max, W_eig_min = self._W_spectral_bounds
 
-        W_cnt_sym, W_cnt_tW, cnt_pattern = _make_cholmod_pattern(W_cnt_csc, n)
-        cnt_cholmod_pattern = cnt_pattern
-
         # --- Selection equation cache (reduced-form SAR-logit on W_zero) ---
         # Same ReducedGibbsCache shape as the count; the λ slice uses the
         # direct-CG path (basis=None), so krylov_degree is unused here.  For
@@ -491,7 +485,6 @@ class SARZINB(
         # the row-standardized default [−1, 1] (safe for the CG SPD check).
         W_zero_csr = self._W_zero_sparse.tocsr()
         W_zero_csc = self._W_zero_sparse.tocsc()
-        W_zero_sym, W_zero_tW, sel_pattern = _make_cholmod_pattern(W_zero_csc, n)
         if self._same_W:
             W_zero_eig_max, W_zero_eig_min = W_eig_max, W_eig_min
         else:
@@ -506,9 +499,6 @@ class SARZINB(
             rho_slice_width_state=SliceWidthState(w=0.2),
             krylov_degree=0,
             krylov_dmax=0.15,
-            cholmod_pattern=sel_pattern,
-            W_sym=W_zero_sym,
-            WtW=W_zero_tW,
             W_eig_max=W_zero_eig_max,
             W_eig_min=W_zero_eig_min,
             n_rho_omega_cycles=1,
@@ -523,9 +513,6 @@ class SARZINB(
             rho_slice_width_state=SliceWidthState(w=0.2),
             krylov_degree=8,
             krylov_dmax=0.15,
-            cholmod_pattern=cnt_cholmod_pattern,
-            W_sym=W_cnt_sym,
-            WtW=W_cnt_tW,
             W_eig_max=W_eig_max,
             W_eig_min=W_eig_min,
             n_rho_omega_cycles=1,

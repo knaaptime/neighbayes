@@ -705,7 +705,7 @@ class TestKronSolveUtilities:
 
     @pytest.fixture(autouse=True)
     def _setup(self):
-        from neighbayes._ops import kron_solve_matrix
+        from neighbayes._sparse_lu import kron_solve_matrix
 
         self.kron_solve_matrix = kron_solve_matrix
 

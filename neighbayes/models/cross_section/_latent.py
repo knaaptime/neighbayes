@@ -31,12 +31,9 @@ import numpy as np
 import scipy.sparse as sp
 
 from ..._lazy_deps import xr
+from ..._sparse_lu import CachedSparseSolver
 from ...samplers._utils._idata import gibbs_to_inference_data
-from ...samplers._utils._sparsax_utils import (
-    _BATCH_BYTES,
-    CachedSparseSolver,
-    ResolventInterpolant,
-)
+from ...samplers._utils._sparse_solve import _BATCH_BYTES, ResolventInterpolant
 from ...samplers._utils._sweeps import probe_sweep_midpoint, run_sweeps_with_midpoint
 
 #: Disturbance vectors per posterior draw.  The effects average over the units,
@@ -608,7 +605,7 @@ def latent_outcome_effects(
     ``ni`` are the effect columns of ``beta``; ``durbin`` is ``(k, wx_idx, w_rows,
     w_diag)`` on the stack for the SDEM instead.  The multiplier's diagonal and
     row sums are exact, interpolated across the draws
-    (:class:`~neighbayes.samplers._utils._sparsax_utils.ResolventInterpolant`),
+    (:class:`~neighbayes.samplers._utils._sparse_solve.ResolventInterpolant`),
     and the disturbances' solves batched.  Each draw has its own random stream
     and its simulations run on threads (the generators and ufuncs release the
     GIL), so ``seed`` fixes the result whatever the chunking or thread count.
@@ -637,7 +634,7 @@ def latent_outcome_effects(
                 return e, period_columns(rhs, N, periods)
 
             E, rhs = zip(*pool.map(simulate, range(idx.size)))
-            sol = solver.solve_batch(-par[idx, None], np.stack(rhs), pad_to=chunk)
+            sol = solver.solve_batch(-par[idx, None], np.stack(rhs))
             d = np.tile(L[idx] @ F.values["diag"], periods)
 
             def weigh(i):

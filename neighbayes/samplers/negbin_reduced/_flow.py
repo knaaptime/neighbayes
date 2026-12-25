@@ -30,13 +30,13 @@ spatial econometrics convention.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Optional
 
 import numpy as np
 import scipy.sparse as sp
-import scipy.sparse.linalg as spla
 
-from ..._ops._backend import _make_cached_sparse_solver
+from ..._sparse_lu import CachedSparseSolver, kron_solve_matrix
 from ...models.priors import FlowReducedGibbsPriors
 from .._utils._beta_prior import priors_precision
 from .._utils._slice import (
@@ -170,24 +170,23 @@ class FlowReducedGibbsCache:
         self.rho_o_slice_width_state = SliceWidthState()
         self.rho_w_slice_width_state = SliceWidthState()
 
+    @cached_property
+    def _lu(self) -> CachedSparseSolver:
+        return CachedSparseSolver([self.Wd, self.Wo, self.Ww], self.Nf)
+
+    def solve(self, rho_d: float, rho_o: float, rho_w: float, X: np.ndarray):
+        """``(I_T ⊗ A)⁻¹ X`` for the unrestricted ``A``, ``X`` stacked time-first.
+
+        One factorization serves every period, and later calls at the same ``ρ``.
+        """
+        X = _stack_periods(X, self.Nf, self.T)
+        U = self._lu.solve([-rho_d, -rho_o, -rho_w], X)
+        return _unstack_periods(U, self.Nf, self.T)
+
 
 # ---------------------------------------------------------------------------
-# Helpers: assemble A and solve A⁻¹X
+# Helpers
 # ---------------------------------------------------------------------------
-
-
-def _assemble_A_unrestricted(
-    rho_d: float,
-    rho_o: float,
-    rho_w: float,
-    Wd: sp.csr_matrix,
-    Wo: sp.csr_matrix,
-    Ww: sp.csr_matrix,
-    N: int,
-) -> sp.csr_matrix:
-    """Assemble A = I_N - rho_d*Wd - rho_o*Wo - rho_w*Ww."""
-    eye = sp.eye(N, format="csr", dtype=np.float64)
-    return eye - rho_d * Wd - rho_o * Wo - rho_w * Ww
 
 
 def real_spectrum_bounds(W) -> tuple[float, float]:
@@ -282,26 +281,6 @@ def _unstack_periods(U: np.ndarray, Nf: int, T: int) -> np.ndarray:
     return U.reshape(Nf, T, k).transpose(1, 0, 2).reshape(T * Nf, k)
 
 
-def _solve_A_unrestricted(
-    A: sp.csr_matrix,
-    X: np.ndarray,
-    T: int = 1,
-) -> np.ndarray:
-    """Solve (I_T ⊗ A) η = X via sparse LU, returning η = A⁻¹X per period.
-
-    ``A`` is the per-period ``Nf × Nf`` system matrix; ``X`` is the
-    time-first stacked ``(Nf·T, k)`` RHS.  One factorization covers all
-    periods.  Uses KLU (scikit-sparse) when available, falling
-    back to scipy SuperLU.
-    """
-    from ..._ops._backend import _solve_sparse_matrix
-
-    if T == 1:
-        return _solve_sparse_matrix(A, X)
-    Nf = A.shape[0]
-    return _unstack_periods(_solve_sparse_matrix(A, _stack_periods(X, Nf, T)), Nf, T)
-
-
 def _solve_A_separable(
     rho_d: float,
     rho_o: float,
@@ -315,8 +294,6 @@ def _solve_A_separable(
     L_k = I_n - rho_k * W (n×n).
     X has shape (Nf·T, k) where Nf = n², stacked time-first.
     """
-    from ..._ops import kron_solve_matrix
-
     I_n = sp.eye(n, format="csr", dtype=np.float64)
     Ld = (I_n - rho_d * W_csc).tocsr()
     Lo = (I_n - rho_o * W_csc).tocsr()
@@ -375,8 +352,6 @@ def _build_kron_krylov_basis(
         shape ``(m+1, N, k)``, and ``solver`` set to ``None`` (the solve
         is done via Kronecker two-step, not a single factor).
     """
-    from ..._ops import kron_solve_matrix
-
     I_n = sp.eye(n, format="csr", dtype=np.float64)
     Ld_c = (I_n - rho_d_c * W_csc).tocsr()
     Lo_c = (I_n - rho_o_c * W_csc).tocsr()
@@ -423,7 +398,6 @@ def _build_kron_krylov_basis(
     rho_basis_val = rho_d_c if direction == "rho_d" else rho_o_c
     return ReducedKrylovBasis(
         rho_basis=rho_basis_val,
-        solver=None,  # Kronecker solve, not a single factor
         V_stack=V_stack,
         degree=m,
     )
@@ -434,12 +408,10 @@ def build_unrestricted_krylov_basis(
     rho_o_c: float,
     rho_w_c: float,
     X: np.ndarray,
-    Wd: sp.csr_matrix,
-    Wo: sp.csr_matrix,
-    Ww: sp.csr_matrix,
+    cache: FlowReducedGibbsCache,
     direction: str,
     degree: int = _KRYLOV_DEGREE_DEFAULT,
-) -> "ReducedKrylovBasis":
+) -> ReducedKrylovBasis:
     r"""Shift-invert Krylov basis for one :math:`\rho` of the unrestricted flow system.
 
     The unrestricted system is affine in each :math:`\rho` separately,
@@ -469,8 +441,8 @@ def build_unrestricted_krylov_basis(
         Center point at which ``A_c`` is factored.
     X : ndarray, shape (N, k)
         Design matrix on the flow lattice.
-    Wd, Wo, Ww : sparse
-        Destination, origin and cross flow-weight operators.
+    cache : FlowReducedGibbsCache
+        The flow weights and the solver.
     direction : {"rho_d", "rho_o", "rho_w"}
         Which :math:`\rho` the basis varies.
     degree : int
@@ -481,54 +453,27 @@ def build_unrestricted_krylov_basis(
     ReducedKrylovBasis
     """
     from .._utils._spatial_normal import _series_radius
-    from ._core import ReducedKrylovBasis
 
-    ops = {"rho_d": Wd, "rho_o": Wo, "rho_w": Ww}
+    ops = {
+        "rho_d": (cache.Wd, rho_d_c),
+        "rho_o": (cache.Wo, rho_o_c),
+        "rho_w": (cache.Ww, rho_w_c),
+    }
     if direction not in ops:
         raise ValueError(f"Unknown direction: {direction!r}")
-    Wk = ops[direction]
-    centers = {"rho_d": rho_d_c, "rho_o": rho_o_c, "rho_w": rho_w_c}
+    Wk, center = ops[direction]
 
-    N = X.shape[0]
-    A_c = _assemble_A_unrestricted(rho_d_c, rho_o_c, rho_w_c, Wd, Wo, Ww, N)
-    solver = _make_cached_sparse_solver(A_c)
-    if solver is None:
-        solver = spla.splu(A_c.tocsc())
-
-    m = degree
-    V_stack = np.empty((m + 1, N, X.shape[1]), dtype=np.float64)
-    V_stack[0] = solver.solve(X)
-    for j in range(m):
-        V_stack[j + 1] = solver.solve(Wk @ V_stack[j])
+    V_stack = np.empty((degree + 1, *X.shape))
+    V_stack[0] = cache.solve(rho_d_c, rho_o_c, rho_w_c, X)
+    for j in range(degree):
+        V_stack[j + 1] = cache.solve(rho_d_c, rho_o_c, rho_w_c, Wk @ V_stack[j])
 
     return ReducedKrylovBasis(
-        rho_basis=centers[direction],
-        solver=solver,
+        rho_basis=center,
         V_stack=V_stack,
-        degree=m,
+        degree=degree,
         safe_dmax=_series_radius(V_stack),
     )
-
-
-def _compute_eta_unrestricted(
-    rho_d: float,
-    rho_o: float,
-    rho_w: float,
-    Xbeta: np.ndarray,
-    cache: FlowReducedGibbsCache,
-) -> np.ndarray:
-    """Compute η = A⁻¹ Xβ (per period) for the unrestricted model.
-
-    Uses KLU (scikit-sparse) when available, falling back to
-    scipy SuperLU.
-    """
-    from ..._ops._backend import _solve_sparse_vector
-
-    Nf = cache.Nf
-    A = _assemble_A_unrestricted(rho_d, rho_o, rho_w, cache.Wd, cache.Wo, cache.Ww, Nf)
-    if cache.T == 1:
-        return _solve_sparse_vector(A, Xbeta)
-    return _solve_A_unrestricted(A, Xbeta.reshape(-1, 1), T=cache.T).ravel()
 
 
 # ---------------------------------------------------------------------------
@@ -626,11 +571,8 @@ def _rho_log_density_marginal_flow(
                 ):
                     U = _eval_U_from_basis(basis, drho)
             if U is None:
-                A = _assemble_A_unrestricted(
-                    rho_d, rho_o, rho_w, cache.Wd, cache.Wo, cache.Ww, cache.Nf
-                )
-                U = _solve_A_unrestricted(A, X, T=cache.T)
-    except (RuntimeError, ValueError, spla.ArpackNoConvergence):
+                U = cache.solve(rho_d, rho_o, rho_w, X)
+    except (RuntimeError, ValueError):
         return -np.inf
 
     # Working response and residual
@@ -824,10 +766,8 @@ def run_chain_unrestricted(
 
     for i in range(total_iters):
         # Compute η = A⁻¹ Xβ at current ρ's (per period for panels)
-        Xbeta = X @ state.beta
-        eta = _compute_eta_unrestricted(
-            state.rho_d, state.rho_o, state.rho_w, Xbeta, cache
-        )
+        Xbeta = (X @ state.beta)[:, None]
+        eta = cache.solve(state.rho_d, state.rho_o, state.rho_w, Xbeta)[:, 0]
         psi = eta + off - np.log(state.alpha)
 
         # --- Block 1: ω ---
@@ -851,9 +791,7 @@ def run_chain_unrestricted(
                     state.rho_o,
                     state.rho_w,
                     X,
-                    Wd,
-                    Wo,
-                    Ww,
+                    cache,
                     _dir,
                     cache.krylov_degree,
                 )
@@ -907,10 +845,7 @@ def run_chain_unrestricted(
             )
 
             # --- β | ρ, ω, α, y ---
-            A = _assemble_A_unrestricted(
-                state.rho_d, state.rho_o, state.rho_w, Wd, Wo, Ww, cache.Nf
-            )
-            Xtilde = _solve_A_unrestricted(A, X, T=cache.T)
+            Xtilde = cache.solve(state.rho_d, state.rho_o, state.rho_w, X)
 
             state.beta = _sample_beta(
                 beta_current=state.beta,

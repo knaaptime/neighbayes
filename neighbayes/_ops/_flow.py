@@ -7,17 +7,11 @@ import pytensor.tensor as pt
 import scipy.sparse as sp
 from pytensor.graph.basic import Apply
 
-from ._backend import (
-    _CachedSolverOpMixin,
-    _make_cached_sparse_solver,
-    _select_sparse_backend,
-    _solve_sparse_matrix,
-    _solve_sparse_vector,
-)
+from .._sparse_lu import CachedSparseSolver
 from ._instrument import _op_id_counter
 
 
-class _SparseFlowVJPOp(_CachedSolverOpMixin, pt.Op):
+class _SparseFlowVJPOp(pt.Op):
     r"""Vector-Jacobian product (VJP) for :class:`SparseFlowSolveOp`.
 
     Computes all four partial derivatives of the scalar loss :math:`L` with
@@ -60,57 +54,15 @@ class _SparseFlowVJPOp(_CachedSolverOpMixin, pt.Op):
         self._Wd = Wd
         self._Wo = Wo
         self._Ww = Ww
-        self._I = sp.eye(Wd.shape[0], format="csr", dtype=np.float64)
-        self._cached_rhos: tuple[float, float, float] | None = None
-        self._cached_backend: str | None = None
-        self._cached_solver = None
+        self._solver = CachedSparseSolver([Wd.T, Wo.T, Ww.T], Wd.shape[0])
         self._op_id = next(_op_id_counter)
         super().__init__()
 
     def _solve_adjoint(
         self, rd: float, ro: float, rw: float, g: np.ndarray
     ) -> np.ndarray:
-        """Solve ``A(rho)^T v = g`` with lightweight LU cache reuse."""
-        rhos = (float(rd), float(ro), float(rw))
-        g64 = np.asarray(g, dtype=np.float64)
-        backend = _select_sparse_backend()
-
-        if backend == "scipy":
-            if self._cached_backend != "scipy" or self._cached_rhos != rhos:
-                A = (
-                    self._I
-                    - rhos[0] * self._Wd
-                    - rhos[1] * self._Wo
-                    - rhos[2] * self._Ww
-                )
-                self._cached_solver = sp.linalg.splu(A.tocsc())
-                self._cached_backend = "scipy"
-                self._cached_rhos = rhos
-            return np.asarray(
-                self._cached_solver.solve(g64, trans="T"), dtype=np.float64
-            )
-
-        # KLU: reuse the cached factor of A^T when backend and rho
-        # are unchanged, otherwise build and cache a fresh one.  (The factor
-        # has no ``trans`` support, so A^T is factorized directly.)
-        if (
-            self._cached_backend == backend
-            and self._cached_rhos == rhos
-            and self._cached_solver is not None
-        ):
-            return np.asarray(self._cached_solver.solve(g64), dtype=np.float64)
-
-        A_t = (
-            self._I - rhos[0] * self._Wd.T - rhos[1] * self._Wo.T - rhos[2] * self._Ww.T
-        )
-        cached_solver = _make_cached_sparse_solver(A_t, backend)
-        if cached_solver is not None:
-            self._cached_solver = cached_solver
-            self._cached_backend = backend
-            self._cached_rhos = rhos
-            return np.asarray(self._cached_solver.solve(g64), dtype=np.float64)
-
-        return _solve_sparse_vector(A_t, g64)
+        """Solve ``A(rho)^T v = g``."""
+        return self._solver.solve([-rd, -ro, -rw], g)
 
     def make_node(self, rho_d, rho_o, rho_w, eta, g):
         rho_d = pt.as_tensor_variable(rho_d)
@@ -145,7 +97,7 @@ class _SparseFlowVJPOp(_CachedSolverOpMixin, pt.Op):
         return [pt.zeros_like(inp) for inp in inputs]
 
 
-class SparseFlowSolveOp(_CachedSolverOpMixin, pt.Op):
+class SparseFlowSolveOp(pt.Op):
     r"""Differentiable sparse solve :math:`\eta = A(\rho)^{-1} b`.
 
     Wraps :func:`scipy.sparse.linalg.spsolve` as a pytensor
@@ -237,10 +189,7 @@ class SparseFlowSolveOp(_CachedSolverOpMixin, pt.Op):
         self._Wd = Wd.tocsr().astype(np.float64)
         self._Wo = Wo.tocsr().astype(np.float64)
         self._Ww = Ww.tocsr().astype(np.float64)
-        self._I = sp.eye(Wd.shape[0], format="csr", dtype=np.float64)
-        self._cached_rhos: tuple[float, float, float] | None = None
-        self._cached_backend: str | None = None
-        self._cached_solver = None
+        self._solver = CachedSparseSolver([self._Wd, self._Wo, self._Ww], Wd.shape[0])
         self._vjp_op = _SparseFlowVJPOp(self._Wd, self._Wo, self._Ww)
         self._op_id = next(_op_id_counter)
         super().__init__()
@@ -248,42 +197,8 @@ class SparseFlowSolveOp(_CachedSolverOpMixin, pt.Op):
     def _solve_forward(
         self, rd: float, ro: float, rw: float, b: np.ndarray
     ) -> np.ndarray:
-        """Solve ``A(rho) eta = b`` with lightweight LU cache reuse."""
-        rhos = (float(rd), float(ro), float(rw))
-        b64 = np.asarray(b, dtype=np.float64)
-        backend = _select_sparse_backend()
-
-        if backend == "scipy":
-            if self._cached_backend != "scipy" or self._cached_rhos != rhos:
-                A = (
-                    self._I
-                    - rhos[0] * self._Wd
-                    - rhos[1] * self._Wo
-                    - rhos[2] * self._Ww
-                )
-                self._cached_solver = sp.linalg.splu(A.tocsc())
-                self._cached_backend = "scipy"
-                self._cached_rhos = rhos
-            return np.asarray(self._cached_solver.solve(b64), dtype=np.float64)
-
-        # KLU: reuse the cached factor when backend and rho are
-        # unchanged, otherwise build and cache a fresh one.
-        if (
-            self._cached_backend == backend
-            and self._cached_rhos == rhos
-            and self._cached_solver is not None
-        ):
-            return np.asarray(self._cached_solver.solve(b64), dtype=np.float64)
-
-        A = self._I - rhos[0] * self._Wd - rhos[1] * self._Wo - rhos[2] * self._Ww
-        cached_solver = _make_cached_sparse_solver(A, backend)
-        if cached_solver is not None:
-            self._cached_solver = cached_solver
-            self._cached_backend = backend
-            self._cached_rhos = rhos
-            return np.asarray(self._cached_solver.solve(b64), dtype=np.float64)
-
-        return _solve_sparse_vector(A, b64)
+        """Solve ``A(rho) eta = b``."""
+        return self._solver.solve([-rd, -ro, -rw], b)
 
     def make_node(self, rho_d, rho_o, rho_w, b):
         rho_d = pt.as_tensor_variable(rho_d)
@@ -338,7 +253,7 @@ class SparseFlowSolveOp(_CachedSolverOpMixin, pt.Op):
         return [grad_rd, grad_ro, grad_rw, grad_b]
 
 
-class _SparseFlowVJPMatrixOp(_CachedSolverOpMixin, pt.Op):
+class _SparseFlowVJPMatrixOp(pt.Op):
     """Vector-Jacobian product (VJP) for :class:`SparseFlowSolveMatrixOp`.
 
     Same adjoint-method derivation as :class:`_SparseFlowVJPOp`, extended to
@@ -366,56 +281,15 @@ class _SparseFlowVJPMatrixOp(_CachedSolverOpMixin, pt.Op):
         self._Wd = Wd
         self._Wo = Wo
         self._Ww = Ww
-        self._I = sp.eye(Wd.shape[0], format="csr", dtype=np.float64)
-        self._cached_rhos: tuple[float, float, float] | None = None
-        self._cached_backend: str | None = None
-        self._cached_solver = None
+        self._solver = CachedSparseSolver([Wd.T, Wo.T, Ww.T], Wd.shape[0])
         self._op_id = next(_op_id_counter)
         super().__init__()
 
     def _solve_adjoint_matrix(
         self, rd: float, ro: float, rw: float, G: np.ndarray
     ) -> np.ndarray:
-        """Solve ``A(rho)^T V = G`` for matrix RHS with cache reuse."""
-        rhos = (float(rd), float(ro), float(rw))
-        G64 = np.asarray(G, dtype=np.float64)
-        backend = _select_sparse_backend()
-
-        if backend == "scipy":
-            if self._cached_backend != "scipy" or self._cached_rhos != rhos:
-                A = (
-                    self._I
-                    - rhos[0] * self._Wd
-                    - rhos[1] * self._Wo
-                    - rhos[2] * self._Ww
-                )
-                self._cached_solver = sp.linalg.splu(A.tocsc())
-                self._cached_backend = "scipy"
-                self._cached_rhos = rhos
-            return np.asarray(
-                self._cached_solver.solve(G64, trans="T"), dtype=np.float64
-            )
-
-        # KLU: reuse the cached factor of A^T (one factorization
-        # covers all T columns) when backend and rho are unchanged.
-        if (
-            self._cached_backend == backend
-            and self._cached_rhos == rhos
-            and self._cached_solver is not None
-        ):
-            return np.asarray(self._cached_solver.solve(G64), dtype=np.float64)
-
-        A_t = (
-            self._I - rhos[0] * self._Wd.T - rhos[1] * self._Wo.T - rhos[2] * self._Ww.T
-        )
-        cached_solver = _make_cached_sparse_solver(A_t, backend)
-        if cached_solver is not None:
-            self._cached_solver = cached_solver
-            self._cached_backend = backend
-            self._cached_rhos = rhos
-            return np.asarray(self._cached_solver.solve(G64), dtype=np.float64)
-
-        return _solve_sparse_matrix(A_t, G64)
+        """Solve ``A(rho)^T V = G``."""
+        return self._solver.solve([-rd, -ro, -rw], G)
 
     def make_node(self, rho_d, rho_o, rho_w, H, G):
         rho_d = pt.as_tensor_variable(rho_d)
@@ -448,7 +322,7 @@ class _SparseFlowVJPMatrixOp(_CachedSolverOpMixin, pt.Op):
         return [pt.zeros_like(inp) for inp in inputs]
 
 
-class SparseFlowSolveMatrixOp(_CachedSolverOpMixin, pt.Op):
+class SparseFlowSolveMatrixOp(pt.Op):
     r"""Differentiable sparse solve :math:`H = A(\rho)^{-1} B` for matrix RHS.
 
     Extends :class:`SparseFlowSolveOp` to a matrix right-hand side
@@ -472,10 +346,7 @@ class SparseFlowSolveMatrixOp(_CachedSolverOpMixin, pt.Op):
         self._Wd = Wd.tocsr().astype(np.float64)
         self._Wo = Wo.tocsr().astype(np.float64)
         self._Ww = Ww.tocsr().astype(np.float64)
-        self._I = sp.eye(Wd.shape[0], format="csr", dtype=np.float64)
-        self._cached_rhos: tuple[float, float, float] | None = None
-        self._cached_backend: str | None = None
-        self._cached_solver = None
+        self._solver = CachedSparseSolver([self._Wd, self._Wo, self._Ww], Wd.shape[0])
         self._vjp_op = _SparseFlowVJPMatrixOp(self._Wd, self._Wo, self._Ww)
         self._op_id = next(_op_id_counter)
         super().__init__()
@@ -483,42 +354,8 @@ class SparseFlowSolveMatrixOp(_CachedSolverOpMixin, pt.Op):
     def _solve_forward_matrix(
         self, rd: float, ro: float, rw: float, B: np.ndarray
     ) -> np.ndarray:
-        """Solve ``A(rho) H = B`` for matrix RHS with cache reuse."""
-        rhos = (float(rd), float(ro), float(rw))
-        B64 = np.asarray(B, dtype=np.float64)
-        backend = _select_sparse_backend()
-
-        if backend == "scipy":
-            if self._cached_backend != "scipy" or self._cached_rhos != rhos:
-                A = (
-                    self._I
-                    - rhos[0] * self._Wd
-                    - rhos[1] * self._Wo
-                    - rhos[2] * self._Ww
-                )
-                self._cached_solver = sp.linalg.splu(A.tocsc())
-                self._cached_backend = "scipy"
-                self._cached_rhos = rhos
-            return np.asarray(self._cached_solver.solve(B64), dtype=np.float64)
-
-        # KLU: reuse the cached factor (one factorization covers all
-        # T columns) when backend and rho are unchanged.
-        if (
-            self._cached_backend == backend
-            and self._cached_rhos == rhos
-            and self._cached_solver is not None
-        ):
-            return np.asarray(self._cached_solver.solve(B64), dtype=np.float64)
-
-        A = self._I - rhos[0] * self._Wd - rhos[1] * self._Wo - rhos[2] * self._Ww
-        cached_solver = _make_cached_sparse_solver(A, backend)
-        if cached_solver is not None:
-            self._cached_solver = cached_solver
-            self._cached_backend = backend
-            self._cached_rhos = rhos
-            return np.asarray(self._cached_solver.solve(B64), dtype=np.float64)
-
-        return _solve_sparse_matrix(A, B64)
+        """Solve ``A(rho) H = B``."""
+        return self._solver.solve([-rd, -ro, -rw], B)
 
     def make_node(self, rho_d, rho_o, rho_w, B):
         rho_d = pt.as_tensor_variable(rho_d)

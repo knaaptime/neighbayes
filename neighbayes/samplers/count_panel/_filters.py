@@ -18,6 +18,8 @@ from __future__ import annotations
 import numpy as np
 import scipy.sparse as sp
 
+from ..._sparse_lu import CachedSparseSolver
+
 
 def _stack(X: np.ndarray, N: int, T: int) -> np.ndarray:
     """``(N·T, k)`` time-first → ``(N, T·k)``: one RHS block per period."""
@@ -136,6 +138,7 @@ class FlowUnrestrictedFilter:
         from ..negbin_reduced._flow import real_spectrum_bounds
 
         self.eig_min, self.eig_max = real_spectrum_bounds(W)
+        self._lu = CachedSparseSolver([Wd, Wo, Ww], self.Nf)
 
     def admissible(self, rho: dict) -> bool:
         from ..negbin_reduced._flow import flow_system_is_invertible
@@ -150,29 +153,20 @@ class FlowUnrestrictedFilter:
         return self._bounds
 
     def solve(self, rho: dict, X: np.ndarray) -> np.ndarray:
-        from ..negbin_reduced._flow import (
-            _assemble_A_unrestricted,
-            _solve_A_unrestricted,
-        )
-
-        A = _assemble_A_unrestricted(
-            rho["rho_d"], rho["rho_o"], rho["rho_w"], self.Wd, self.Wo, self.Ww, self.Nf
-        )
-        return _solve_A_unrestricted(A, X, T=self.T)
+        U = self._lu.solve([-rho[k] for k in self.names], _stack(X, self.Nf, self.T))
+        return _unstack(U, self.Nf, self.T)
 
     def effect_operator(self, rho: dict) -> sp.csc_matrix:
         """``A = I − ρ_d W_d − ρ_o W_o − ρ_w W_w``, which the pair effects pass through."""
-        from ..negbin_reduced._flow import _assemble_A_unrestricted
-
-        return _assemble_A_unrestricted(
-            rho["rho_d"], rho["rho_o"], rho["rho_w"], self.Wd, self.Wo, self.Ww, self.Nf
-        ).tocsc()
+        lag = sum(rho[k] * W for k, W in zip(self.names, (self.Wd, self.Wo, self.Ww)))
+        return (sp.eye(self.Nf) - lag).tocsc()
 
     def effect_gram(self, rho: dict):
-        """``(AᵀA, None)``: no factorization of ``A`` is kept to read
-        ``log|AᵀA|`` from, so the projector factors ``AᵀA`` itself."""
+        """``(AᵀA, log|AᵀA|)`` at ρ, the log-determinant ``2 log|A|`` from the
+        factorization :meth:`solve` holds."""
         A = self.effect_operator(rho)
-        return (A.T @ A).tocsc(), None
+        self._lu.factorize([-rho[k] for k in self.names])
+        return (A.T @ A).tocsc(), 2.0 * self._lu.logdet()
 
     def effect_pattern(self) -> sp.csc_matrix:
         return _gram_pattern(self.Wd, self.Wo, self.Ww)

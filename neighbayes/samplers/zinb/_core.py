@@ -49,7 +49,7 @@ import scipy.sparse as sp
 
 from ...models.priors import BinaryGibbsPriors, ZINBGibbsPriors
 from .._utils._polyagamma import sample_polyagamma
-from .._utils._spatial_normal import CholmodFactor
+from .._utils._sparse_solve import make_sar_solver
 from ..binary_reduced._core import ReducedBinaryGibbsState
 from ..binary_reduced._core import (
     _sample_beta as _sample_gamma_sel,
@@ -66,8 +66,6 @@ from ..negbin_reduced._core import (
     ReducedGibbsCache,
     ReducedGibbsPriors,
     ReducedGibbsState,
-    _make_solver,
-    make_sar_solver,
 )
 from ..negbin_reduced._core import (
     _sample_beta as _sample_beta_cnt,
@@ -405,25 +403,9 @@ def run_zinb_chain(
     sel_cache = cache.sel_cache
     cnt_cache = cache.cnt_cache
 
-    def _build_cholmod_solver(rg_cache):
-        """CHOLMOD normal-equations solver for a ReducedGibbsCache (or None)."""
-        if (
-            rg_cache.cholmod_pattern is not None
-            and rg_cache.W_sym is not None
-            and rg_cache.WtW is not None
-        ):
-            return make_sar_solver(
-                cholmod_factor=CholmodFactor(rg_cache.cholmod_pattern),
-                W_csc=rg_cache.W_csc,
-                W_sym=rg_cache.W_sym,
-                WtW=rg_cache.WtW,
-                n=n,
-            )
-        return None
-
-    # CHOLMOD solvers for both equations (built once per chain, worker-side)
-    cholmod_solver = _build_cholmod_solver(cnt_cache)
-    sel_cholmod_solver = _build_cholmod_solver(sel_cache)
+    # Built here, in the worker, because a factorization does not pickle.
+    cnt_solver = make_sar_solver(cnt_cache.W_csc)
+    sel_solver = make_sar_solver(sel_cache.W_csc)
 
     # Detect intercept columns for the δ₀ = β₀/(1−ρ) reparameterization.
     intercept_col = -1
@@ -449,12 +431,10 @@ def run_zinb_chain(
         # γ is conjugate given Z̃ = A_λ^{-1} Z.
         z_float = state.z.astype(np.float64)
 
-        # η^sel at the current λ (CHOLMOD-reused solve).
+        # η^sel at the current λ.
         try:
-            _sel_solver = _make_solver(
-                state.lam, sel_cache.W_csc, n, cholmod_solver=sel_cholmod_solver
-            )
-            state.eta_sel = _sel_solver.solve(Z @ state.gamma)
+            sel_solver.factorize(state.lam)
+            state.eta_sel = sel_solver.solve(Z @ state.gamma)
         except (RuntimeError, ValueError):
             state.eta_sel = Z @ state.gamma
 
@@ -475,17 +455,15 @@ def run_zinb_chain(
             rng=rng,
             sweep_idx=i,
             tune=tune,
-            basis=None,
+            solver=sel_solver,
             intercept_col=sel_intercept_col,
         )
         sel_state.rho = state.lam
 
         # Block 3: γ | ω^sel, λ, z   (conjugate normal via Z̃ = A_λ^{-1} Z)
         try:
-            _sel_solver = _make_solver(
-                state.lam, sel_cache.W_csc, n, cholmod_solver=sel_cholmod_solver
-            )
-            Ztilde = _sel_solver.solve(Z)
+            sel_solver.factorize(state.lam)
+            Ztilde = sel_solver.solve(Z)
         except (RuntimeError, ValueError):
             Ztilde = Z
         state.gamma = _sample_gamma_sel(
@@ -505,13 +483,8 @@ def run_zinb_chain(
 
         # Compute η^cnt = (I - ρ W_cnt)^{-1} X β for the z draw
         try:
-            solver = _make_solver(
-                state.rho,
-                cnt_cache.W_csc,
-                n,
-                cholmod_solver=cholmod_solver,
-            )
-            eta_cnt = solver.solve(X @ state.beta) + off
+            cnt_solver.factorize(state.rho)
+            eta_cnt = cnt_solver.solve(X @ state.beta) + off
         except (RuntimeError, ValueError):
             eta_cnt = X @ state.beta + off  # fallback: no spatial structure
 
@@ -577,7 +550,7 @@ def run_zinb_chain(
             rng=rng,
             sweep_idx=i,
             tune=tune,
-            cholmod_solver=cholmod_solver,
+            solver=cnt_solver,
             intercept_col=intercept_col,
             offset=off,
         )
@@ -585,13 +558,8 @@ def run_zinb_chain(
 
         # Block 8: β | ω^cnt, ρ, α, y, z   (conjugate normal via X̃ = A_ρ^{-1} X)
         try:
-            solver = _make_solver(
-                state.rho,
-                cnt_cache.W_csc,
-                n,
-                cholmod_solver=cholmod_solver,
-            )
-            Xtilde = solver.solve(X)
+            cnt_solver.factorize(state.rho)
+            Xtilde = cnt_solver.solve(X)
         except (RuntimeError, ValueError):
             Xtilde = X  # fallback
 

@@ -20,16 +20,16 @@ spectral moments and which is catastrophically noise-amplified at scale for larg
 directed ``W`` (the multinomial coefficients blow up Hutchinson error) — each
 gradient component is a **single** resolvent trace.  Its Hutchinson relative error
 scales like :math:`1/\sqrt{N P}` (``P`` probes), so it *improves* with the flow
-sample size ``N``.  Everything here is **matvec-only** (no eigendecomposition,
-directed-``W`` friendly): the Kronecker structure lets
+sample size ``N``.  Nothing here needs an eigendecomposition, so ``W`` may be
+directed: the Kronecker structure lets
 
 .. math::
 
     W_F\,\operatorname{vec}(X)
       = \operatorname{vec}\!\big(\rho_d\,WX + \rho_o\,XW^\top + \rho_w\,WXW^\top\big)
 
-be applied in :math:`O(n\cdot\mathrm{nnz})`, and the resolvent solve
-:math:`(I_N - W_F)^{-\top} z` is done with GMRES on that operator.
+be applied in :math:`O(n\cdot\mathrm{nnz})`, and one sparse LU of
+:math:`(I_N - W_F)^\top` solves for every probe.
 
 This is the scalable, eigenvalue-free path for the unrestricted flow logdet; see
 ``resolvent_paper`` and the plan notes for the validation (relative error falling
@@ -38,11 +38,13 @@ as ``N`` grows).
 
 from __future__ import annotations
 
+from functools import cached_property
+
 import numpy as np
 import scipy.sparse as sp
-import scipy.sparse.linalg as spla
 
 from neighbayes._jax_dispatch import ensure_x64
+from neighbayes._sparse_lu import CachedSparseSolver, _Pencil
 
 __all__ = [
     "FlowKron",
@@ -72,16 +74,8 @@ class FlowKron:
         self.n = int(self.W.shape[0])
         self.N = self.n * self.n
 
-    # -- W_F and its transpose --------------------------------------------
     # NumPy's ``reshape`` is row-major, for which ``(A ⊗ B) vec(X) = vec(A X Bᵀ)``.
     # Hence I⊗W ↦ X Wᵀ, W⊗I ↦ W X, W⊗W ↦ W X Wᵀ.
-
-    def matvec_WF_T(self, x, rho_d, rho_o, rho_w):
-        r"""``W_Fᵀ x`` = vec(ρ_d X W + ρ_o Wᵀ X + ρ_w Wᵀ X W)."""
-        X = x.reshape(self.n, self.n)
-        WtX = self.Wt @ X
-        Y = rho_d * (X @ self.W) + rho_o * WtX + rho_w * (WtX @ self.W)
-        return Y.ravel()
 
     # -- individual W_k (for the trace contractions) ----------------------
     def matvec_Wd(self, x):
@@ -96,112 +90,28 @@ class FlowKron:
         """``(W ⊗ W) x`` = vec(W X Wᵀ)."""
         return (self.W @ (x.reshape(self.n, self.n) @ self.Wt)).ravel()
 
-    def resolvent_T_operator(self, rho_d, rho_o, rho_w):
-        """``LinearOperator`` for ``(I_N − W_Fᵀ)`` at the given ρ."""
-        return spla.LinearOperator(
-            (self.N, self.N),
-            matvec=lambda x: x - self.matvec_WF_T(x, rho_d, rho_o, rho_w),
-            dtype=np.float64,
-        )
+    # -- solves with (I_N − W_Fᵀ) ------------------------------------------
+    @cached_property
+    def _transposed_terms(self) -> list[sp.csc_matrix]:
+        """``I⊗Wᵀ``, ``Wᵀ⊗I`` and ``Wᵀ⊗Wᵀ``, whose sum at −ρ is ``−W_Fᵀ``."""
+        I_n = sp.identity(self.n)
+        pairs = (I_n, self.Wt), (self.Wt, I_n), (self.Wt, self.Wt)
+        return [sp.kron(A, B, format="csc") for A, B in pairs]
 
-    def resolvent_T_sparse(self, rho_d, rho_o, rho_w):
-        """Sparse CSC matrix for ``(I_N − W_Fᵀ)`` at the given ρ.
+    @cached_property
+    def _solver(self) -> CachedSparseSolver:
+        return CachedSparseSolver(self._transposed_terms, self.N)
 
-        ``W_Fᵀ = ρ_d(I⊗Wᵀ) + ρ_o(Wᵀ⊗I) + ρ_w(Wᵀ⊗Wᵀ)`` which, using
-        ``kron(A, B)`` on CSR matrices, is a sparse N×N matrix with
-        ``O(n²·nnz(W))`` nonzeros.  Used for KLU factorization when
-        the dense N×N system is too large but the sparse pattern is
-        manageable.
-        """
-        I_n = sp.eye(self.n, format="csr")
-        WF_T = (
-            rho_d * sp.kron(I_n, self.Wt, format="csr")
-            + rho_o * sp.kron(self.Wt, I_n, format="csr")
-            + rho_w * sp.kron(self.Wt, self.Wt, format="csr")
-        )
-        return (sp.eye(self.N, format="csr") - WF_T).tocsc()
+    def solve_T(self, rho_d, rho_o, rho_w, rhs):
+        """``(I_N − W_Fᵀ)⁻¹ rhs`` for ``rhs`` of shape (N,) or (N, P)."""
+        return self._solver.solve([-rho_d, -rho_o, -rho_w], rhs)
 
     def _resolvent_T_pattern(self):
-        """Cached COO sparsity pattern + value decomposition for ``(I_N − W_Fᵀ)``.
+        """``(I_N − W_Fᵀ)`` as ``(rows, cols, const, d, o, w)``, for the JAX solves.
 
-        The pattern of ``I_N − W_Fᵀ`` is **fixed** regardless of ρ — only the
-        numerical values change.  This decomposes the matrix values into:
-
-        * ``rows``, ``cols`` — COO indices (int32, for sparsax)
-        * ``const_vals`` — values from the identity block (always 1.0)
-        * ``coef_d``, ``coef_o``, ``coef_w`` — per-entry coefficients so that
-          ``Ax = const_vals - ρ_d·coef_d - ρ_o·coef_o - ρ_w·coef_w``
-
-        Computed once and cached so that sparsax's symbolic analysis
-        (``analyze``) can be reused across all ρ evaluations.
+        The entries at ``rows``, ``cols`` are ``const - ρ_d·d - ρ_o·o - ρ_w·w``.
         """
-        if hasattr(self, "_pattern_cache"):
-            return self._pattern_cache
-        I_n = sp.eye(self.n, format="csr")
-        Wd_kron = sp.kron(I_n, self.Wt, format="coo")  # I⊗Wᵀ
-        Wo_kron = sp.kron(self.Wt, I_n, format="coo")  # Wᵀ⊗I
-        Ww_kron = sp.kron(self.Wt, self.Wt, format="coo")  # Wᵀ⊗Wᵀ
-        I_coo = sp.eye(self.N, format="coo")
-
-        # Build combined COO with all entries, then sum duplicates
-        all_rows = np.concatenate([I_coo.row, Wd_kron.row, Wo_kron.row, Ww_kron.row])
-        all_cols = np.concatenate([I_coo.col, Wd_kron.col, Wo_kron.col, Ww_kron.col])
-        shape = (self.N, self.N)
-
-        def _sum_dups(data):
-            m = sp.coo_matrix((data, (all_rows, all_cols)), shape=shape)
-            m.sum_duplicates()
-            return m
-
-        const_mat = _sum_dups(
-            np.concatenate(
-                [
-                    np.ones(I_coo.nnz),
-                    np.zeros(Wd_kron.nnz),
-                    np.zeros(Wo_kron.nnz),
-                    np.zeros(Ww_kron.nnz),
-                ]
-            )
-        )
-        d_mat = _sum_dups(
-            np.concatenate(
-                [
-                    np.zeros(I_coo.nnz),
-                    Wd_kron.data,
-                    np.zeros(Wo_kron.nnz),
-                    np.zeros(Ww_kron.nnz),
-                ]
-            )
-        )
-        o_mat = _sum_dups(
-            np.concatenate(
-                [
-                    np.zeros(I_coo.nnz),
-                    np.zeros(Wd_kron.nnz),
-                    Wo_kron.data,
-                    np.zeros(Ww_kron.nnz),
-                ]
-            )
-        )
-        w_mat = _sum_dups(
-            np.concatenate(
-                [
-                    np.zeros(I_coo.nnz),
-                    np.zeros(Wd_kron.nnz),
-                    np.zeros(Wo_kron.nnz),
-                    Ww_kron.data,
-                ]
-            )
-        )
-
-        rows = np.asarray(const_mat.row, dtype=np.int32)
-        cols = np.asarray(const_mat.col, dtype=np.int32)
-        const_vals = np.asarray(const_mat.data, dtype=np.float64)
-        coef_d = np.asarray(d_mat.data, dtype=np.float64)
-        coef_o = np.asarray(o_mat.data, dtype=np.float64)
-        coef_w = np.asarray(w_mat.data, dtype=np.float64)
-        self._pattern_cache = (rows, cols, const_vals, coef_d, coef_o, coef_w)
-        return self._pattern_cache
+        return _Pencil(self._transposed_terms, self.N).coo()
 
 
 def flow_logdet_grad(
@@ -213,15 +123,13 @@ def flow_logdet_grad(
     n_probes: int = 32,
     rng=None,
     probes: np.ndarray | None = None,
-    tol: float = 1e-8,
-    maxiter: int = 1000,
     return_probes: bool = False,
 ):
-    r"""Stochastic estimate of ``∇_ρ log|I_N − W_F|`` via Kronecker Krylov solves.
+    r"""Stochastic estimate of ``∇_ρ log|I_N − W_F|`` from resolvent solves.
 
     Returns ``g = (g_d, g_o, g_w)`` where
     ``g_k = −tr(W_k (I_N − W_F)^{-1})``.  For each Rademacher probe ``z`` it solves
-    the single system ``x̃ = (I_N − W_Fᵀ)^{-1} z`` (GMRES; directed-``W`` safe) and
+    the single system ``x̃ = (I_N − W_Fᵀ)^{-1} z`` (by sparse LU) and
     accumulates ``x̃ᵀ (W_k z)`` for all three ``k`` — so one solve per probe yields
     the whole gradient.
 
@@ -239,8 +147,6 @@ def flow_logdet_grad(
         **Frozen** probe matrix reused across ρ (columns are ±1 vectors).  Giving
         the same ``probes`` at every call yields a smooth, consistent gradient
         field suitable for MALA / pseudo-marginal correction.
-    tol, maxiter : float, int
-        GMRES ``rtol`` and iteration cap.
     return_probes : bool
         Also return the probe matrix used (handy for freezing on the first call).
 
@@ -264,62 +170,14 @@ def flow_logdet_grad(
         if probes.shape[0] != N:
             raise ValueError(f"probes must have {N} rows; got {probes.shape[0]}.")
 
-    op = kron.resolvent_T_operator(rho_d, rho_o, rho_w)
     P = probes.shape[1]
-    acc = np.zeros(3, dtype=np.float64)
-
-    # Solver priority for the numpy path:
-    #   1. sksparse KLU (factorize once, solve P vectors sequentially)
-    #   2. sparsax (batched solve, but requires JAX array conversion overhead)
-    #   3. GMRES (iterative fallback)
-    # The JAX-native path (_make_flow_kron_jax) uses sparsax directly without
-    # numpy conversion; here we prefer sksparse for pure-numpy performance.
-    from neighbayes._ops._backend import _select_sparse_backend, _sparse_factor
-
-    backend = _select_sparse_backend()
-    if backend == "klu":
-        A_csc = kron.resolvent_T_sparse(rho_d, rho_o, rho_w)
-        factor = _sparse_factor(A_csc, backend)
-        for p in range(P):
-            z = probes[:, p]
-            xt = np.asarray(factor.solve(z), dtype=np.float64)
-            acc[0] += xt @ kron.matvec_Wd(z)
-            acc[1] += xt @ kron.matvec_Wo(z)
-            acc[2] += xt @ kron.matvec_Ww(z)
-    else:
-        from neighbayes._jax_dispatch import _sparsax_available
-
-        if _sparsax_available():
-            import jax.numpy as jnp
-
-            from neighbayes.samplers._utils._sparsax_lu import sparsax_lu
-
-            ensure_x64()
-            rows, cols, const_vals, coef_d, coef_o, coef_w = kron._resolvent_T_pattern()
-            Ai = jnp.asarray(np.asarray(rows, dtype=np.int32))
-            Aj = jnp.asarray(np.asarray(cols, dtype=np.int32))
-            Ax = jnp.asarray(
-                const_vals - rho_d * coef_d - rho_o * coef_o - rho_w * coef_w,
-                dtype=jnp.float64,
-            )
-            lu_solve = sparsax_lu(Ai, Aj, kron.N).solve
-            Xt = np.asarray(
-                lu_solve(Ai, Aj, Ax, jnp.asarray(probes, dtype=jnp.float64)),
-                dtype=np.float64,
-            )
-            for p in range(P):
-                z = probes[:, p]
-                xt = Xt[:, p]
-                acc[0] += xt @ kron.matvec_Wd(z)
-                acc[1] += xt @ kron.matvec_Wo(z)
-                acc[2] += xt @ kron.matvec_Ww(z)
-        else:
-            for p in range(P):
-                z = probes[:, p]
-                xt, _info = spla.lgmres(op, z, rtol=tol, atol=0.0, maxiter=maxiter)
-                acc[0] += xt @ kron.matvec_Wd(z)
-                acc[1] += xt @ kron.matvec_Wo(z)
-                acc[2] += xt @ kron.matvec_Ww(z)
+    Xt = kron.solve_T(rho_d, rho_o, rho_w, probes)
+    acc = np.array(
+        [
+            sum(Xt[:, p] @ matvec(probes[:, p]) for p in range(P))
+            for matvec in (kron.matvec_Wd, kron.matvec_Wo, kron.matvec_Ww)
+        ]
+    )
     grad = -acc / P
 
     if return_probes:
@@ -337,8 +195,6 @@ def flow_logdet_value(
     n_quad: int = 8,
     rng=None,
     probes: np.ndarray | None = None,
-    tol: float = 1e-8,
-    maxiter: int = 1000,
 ):
     r"""Estimate ``log|I_N − W_F(ρ)|`` by integrating the gradient along ``0→ρ``.
 
@@ -374,15 +230,7 @@ def flow_logdet_value(
 
     val = 0.0
     for t, wq in zip(nodes, weights):
-        g = flow_logdet_grad(
-            kron,
-            t * rho_d,
-            t * rho_o,
-            t * rho_w,
-            probes=probes,
-            tol=tol,
-            maxiter=maxiter,
-        )
+        g = flow_logdet_grad(kron, t * rho_d, t * rho_o, t * rho_w, probes=probes)
         val += wq * float(rho @ g)
     return val
 
@@ -397,8 +245,6 @@ def flow_logdet_value_and_grad(
     n_quad: int = 8,
     rng=None,
     probes: np.ndarray | None = None,
-    tol: float = 1e-8,
-    maxiter: int = 1000,
 ):
     """Return ``(value, grad)`` = ``(log|I_N−W_F|, ∇_ρ log|I_N−W_F|)``.
 
@@ -411,19 +257,8 @@ def flow_logdet_value_and_grad(
         probes = rng.choice([-1.0, 1.0], size=(kron.N, int(n_probes))).astype(
             np.float64
         )
-    grad = flow_logdet_grad(
-        kron, rho_d, rho_o, rho_w, probes=probes, tol=tol, maxiter=maxiter
-    )
-    value = flow_logdet_value(
-        kron,
-        rho_d,
-        rho_o,
-        rho_w,
-        n_quad=n_quad,
-        probes=probes,
-        tol=tol,
-        maxiter=maxiter,
-    )
+    grad = flow_logdet_grad(kron, rho_d, rho_o, rho_w, probes=probes)
+    value = flow_logdet_value(kron, rho_d, rho_o, rho_w, n_quad=n_quad, probes=probes)
     return value, grad
 
 

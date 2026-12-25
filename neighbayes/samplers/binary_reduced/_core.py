@@ -12,8 +12,8 @@ with :math:`F` the logistic or the normal distribution function, so —
 exactly as in the reduced-form count model — the :math:`|I - \rho W|`
 Jacobian cancels when :math:`\beta` is marginalized out and the ρ conditional
 is Krylov-accelerable.  This module reuses the reduced-NB machinery almost
-verbatim (the shift-invert Krylov basis, the CHOLMOD normal-equations solver,
-and the adaptive slice sampler).
+verbatim (the shift-invert Krylov basis, the solver for :math:`I - \rho W`, and
+the adaptive slice sampler).
 
 Each sweep first makes the likelihood conditionally Gaussian in :math:`\eta`,
 a weighted regression of the working response :math:`s = \kappa/\omega` with
@@ -45,19 +45,16 @@ from .._utils._slice import (
     slice_sample_1d_adaptive,
     update_slice_width,
 )
-from .._utils._spatial_normal import CholmodFactor
+from .._utils._sparse_solve import SarSolver, make_sar_solver
 from ..binary_latent._core import _rtnorm_lower
 from ..negbin_reduced._core import (
     _KRYLOV_DMAX_DEFAULT,
     ReducedGibbsCache,
     ReducedKrylovBasis,
     _build_krylov_basis,
-    _CholmodNormalEqSolver,
     _eval_U_from_basis,
-    _make_solver,
     _prior_precision_and_mean,
     _reparam_prior,
-    make_sar_solver,
 )
 
 
@@ -124,8 +121,7 @@ def _rho_log_density_marginal(
     omega: np.ndarray,
     kappa: np.ndarray,
     X: np.ndarray,
-    W_csc: sp.csc_matrix,
-    n: int,
+    solver: SarSolver,
     V0_inv: np.ndarray,
     mu0: np.ndarray,
     rho_lower: float,
@@ -133,7 +129,6 @@ def _rho_log_density_marginal(
     *,
     basis: Optional[ReducedKrylovBasis] = None,
     krylov_dmax: float = _KRYLOV_DMAX_DEFAULT,
-    cholmod_solver: Optional[_CholmodNormalEqSolver] = None,
     intercept_col: int = 0,
 ) -> float:
     r"""β-marginalized conditional log-density of ρ for the reduced logit or probit.
@@ -157,9 +152,8 @@ def _rho_log_density_marginal(
         U = _eval_U_from_basis(basis, rho - basis.rho_basis)
     else:
         try:
-            # Outside the Krylov radius: factor A_rho at this candidate rather
-            # than running a Chebyshev/CG solve off W's spectral bounds.
-            U = _make_solver(rho, W_csc, n, cholmod_solver=cholmod_solver).solve(X)
+            solver.factorize(rho)
+            U = solver.solve(X)
         except (RuntimeError, ValueError):
             return -np.inf
 
@@ -270,8 +264,8 @@ def _sample_rho(
     rng: np.random.Generator,
     sweep_idx: int,
     tune: int,
+    solver: SarSolver,
     basis: Optional[ReducedKrylovBasis] = None,
-    cholmod_solver: Optional[_CholmodNormalEqSolver] = None,
     intercept_col: int = 0,
 ) -> tuple[float, float]:
     """Block 3: 1-D adaptive slice on ρ with β marginalized."""
@@ -286,15 +280,13 @@ def _sample_rho(
             omega=state.omega,
             kappa=kappa,
             X=X,
-            W_csc=cache.W_csc,
-            n=n,
+            solver=solver,
             V0_inv=V0_inv,
             mu0=mu0,
             rho_lower=rho_lower,
             rho_upper=rho_upper,
             basis=basis,
             krylov_dmax=cache.krylov_dmax,
-            cholmod_solver=cholmod_solver,
             intercept_col=intercept_col,
         )
 
@@ -378,21 +370,8 @@ def run_chain(
             intercept_col = _j
             break
 
-    # Build the CHOLMOD normal-equations solver once per chain (worker-side).
-    cholmod_solver: _CholmodNormalEqSolver | None = None
-    if (
-        cache.cholmod_pattern is not None
-        and cache.W_sym is not None
-        and cache.WtW is not None
-    ):
-        cholmod_factor = CholmodFactor(cache.cholmod_pattern)
-        cholmod_solver = make_sar_solver(
-            cholmod_factor=cholmod_factor,
-            W_csc=cache.W_csc,
-            W_sym=cache.W_sym,
-            WtW=cache.WtW,
-            n=n,
-        )
+    # Built here, in the worker, because a factorization does not pickle.
+    solver = make_sar_solver(cache.W_csc)
 
     _n_cycles = cache.n_rho_omega_cycles
 
@@ -415,22 +394,12 @@ def run_chain(
             else:
                 try:
                     basis = _build_krylov_basis(
-                        state.rho,
-                        X,
-                        cache.W_csc,
-                        n,
-                        degree=krylov_degree,
-                        cholmod_solver=cholmod_solver,
+                        state.rho, X, cache.W_csc, solver, krylov_degree
                     )
                 except (RuntimeError, ValueError):
                     state.rho = 0.0
                     basis = _build_krylov_basis(
-                        0.0,
-                        X,
-                        cache.W_csc,
-                        n,
-                        degree=krylov_degree,
-                        cholmod_solver=cholmod_solver,
+                        0.0, X, cache.W_csc, solver, krylov_degree
                     )
                 _prev_basis = basis
                 _prev_rho = state.rho
@@ -443,14 +412,10 @@ def run_chain(
                 eta = _eval_U_from_basis(basis, _drho_eta) @ state.beta
         else:
             try:
-                solver = _make_solver(
-                    state.rho, cache.W_csc, n, cholmod_solver=cholmod_solver
-                )
+                solver.factorize(state.rho)
             except (RuntimeError, ValueError):
                 state.rho = 0.0
-                solver = _make_solver(
-                    0.0, cache.W_csc, n, cholmod_solver=cholmod_solver
-                )
+                solver.factorize(0.0)
             eta = solver.solve(X @ state.beta)
             basis = None
 
@@ -468,8 +433,8 @@ def run_chain(
                 rng=rng,
                 sweep_idx=i,
                 tune=tune,
+                solver=solver,
                 basis=basis,
-                cholmod_solver=cholmod_solver,
                 intercept_col=intercept_col,
             )
 
@@ -486,13 +451,11 @@ def run_chain(
                 if abs(drho) <= min(cache.krylov_dmax, basis.safe_dmax):
                     Xtilde = _eval_U_from_basis(basis, drho)
                 else:
-                    Xtilde = _make_solver(
-                        state.rho, cache.W_csc, n, cholmod_solver=cholmod_solver
-                    ).solve(X)
+                    solver.factorize(state.rho)
+                    Xtilde = solver.solve(X)
             else:
-                Xtilde = _make_solver(
-                    state.rho, cache.W_csc, n, cholmod_solver=cholmod_solver
-                ).solve(X)
+                solver.factorize(state.rho)
+                Xtilde = solver.solve(X)
 
             state.beta = _sample_beta(
                 beta_current=state.beta,

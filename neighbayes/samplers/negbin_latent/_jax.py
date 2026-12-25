@@ -93,7 +93,7 @@ def _latent_data(
     """
     import jax.numpy as jnp
 
-    from ..negbin_reduced._core import _symmetrizing_diagonal
+    from .._utils._sparse_solve import _symmetrizing_diagonal
     from ._core import _lag
 
     W = sp.csr_matrix(W, dtype=np.float64)

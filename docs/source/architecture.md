@@ -245,13 +245,12 @@ working default rather than an error:
   family prefers it, NumPy otherwise. Requesting `"jax"` explicitly without JAX
   installed raises, because a silent downgrade of an explicit request would be
   misleading.
-- **Sparse solves** use KLU or UMFPACK (both from `scikit-sparse` and `sparsax`), chosen
-  for each sparsity pattern by the work per factor entry of its factorization: KLU on
-  the sparse graphs of contiguity and few-neighbor KNN weights, UMFPACK once the
-  factor's fronts grow dense. The choice depends on the pattern alone, never on a
-  timing, so a fixed seed reproduces the same draws. Without `scikit-sparse` they fall
-  back to SciPy's SuperLU, with a one-time advisory warning so the performance loss is
-  visible.
+- **Sparse solves** go through `scikit-sparse` in NumPy code, which never imports JAX,
+  and through `sparsax` in JAX code. Either way KLU or UMFPACK does the LU, chosen for
+  each sparsity pattern by the work per factor entry of its factorization: KLU on the
+  sparse graphs of contiguity and few-neighbor KNN weights, UMFPACK once the factor's
+  fronts grow dense. The choice depends on the pattern alone, never on a timing, so a
+  fixed seed reproduces the same draws.
 - **A dense LAPACK fast path** handles small problems: below `NEIGHBAYES_KRON_DENSE_MAX`
   (512), `lu_factor` on a dense $I - \rho W$ beats `splu`, because SuperLU spends most of
   its time in symbolic-factorization overhead at that size while `dgetrf` is a single
@@ -303,9 +302,7 @@ without touching model code:
 * - `NEIGHBAYES_LOGDET_FACTOR_MAX_N`
   - largest `n` auto-routed to a factorization (default 60000)
 * - `NEIGHBAYES_SPARSE_BACKEND`
-  - force a sparse solver instead of auto-detecting
-* - `NEIGHBAYES_SPARSE_STRICT`
-  - raise instead of falling back when the requested backend is unavailable
+  - `klu` or `umfpack` for every sparse LU, instead of choosing by the pattern
 * - `NEIGHBAYES_KRON_DENSE_MAX`
   - largest `n` using dense LAPACK over SuperLU (default 512)
 * - `NEIGHBAYES_OP_INSTRUMENT`

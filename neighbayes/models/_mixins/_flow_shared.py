@@ -460,23 +460,19 @@ class FlowSharedMethods:
     def _A_solver(self):
         """Lazily-built :class:`CachedSparseSolver` over ``[Wd, Wo, Ww]``.
 
-        ``A = I - ρ_d W_d - ρ_o W_o - ρ_w W_w`` has a fixed sparsity pattern
-        — only the three ρ values rescale per draw.  sparsax (when installed)
-        caches the fill-reducing symbolic analysis keyed on the merged COO
-        pattern, so repeated solves across posterior draws / posterior
-        predictive / LeSage effects pay the symbolic cost once.  Built once
-        per model instance and reused across methods.
+        ``A = I - ρ_d W_d - ρ_o W_o - ρ_w W_w`` keeps its sparsity pattern
+        across draws, so the solver analyzes it once per model.
         """
         cached = getattr(self, "_cached_A_solver", None)
         if cached is None:
-            from ...samplers._utils._sparsax_utils import CachedSparseSolver
+            from ..._sparse_lu import CachedSparseSolver
 
             cached = CachedSparseSolver([self._Wd, self._Wo, self._Ww], self._N)
             self._cached_A_solver = cached
         return cached
 
     def _solve_A(self, rho_d, rho_o, rho_w, rhs):
-        """Solve ``A(ρ_d, ρ_o, ρ_w) x = rhs`` using the cached symbolic analysis."""
+        """Solve ``A(ρ_d, ρ_o, ρ_w) x = rhs``."""
         return self._A_solver.solve([-rho_d, -rho_o, -rho_w], rhs)
 
     def _fitted_mean_from_posterior(self) -> np.ndarray:

@@ -3,7 +3,7 @@
 :class:`ResolventInterpolant` must reproduce dense inverses at every draw, by
 either route to the diagonal, including draws next to ``ρ = ±1``, where a power
 series would need tens of thousands of terms.  :meth:`CachedSparseSolver.solve_batch`
-must agree with separate solves, on either backend, and compile once.
+must agree with separate solves.
 """
 
 from __future__ import annotations
@@ -12,9 +12,9 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
-from neighbayes.samplers._utils import _sparsax_utils
-from neighbayes.samplers._utils._sparsax_utils import (
-    CachedSparseSolver,
+from neighbayes._sparse_lu import CachedSparseSolver
+from neighbayes.samplers._utils import _sparse_solve
+from neighbayes.samplers._utils._sparse_solve import (
     ResolventInterpolant,
     _multiplier_diagonal,
     fold_resolvent_columns,
@@ -101,17 +101,13 @@ def test_the_node_count_does_not_grow_near_the_bound():
     assert everywhere.values["row_sums"].shape[0] <= 129
 
 
-@pytest.mark.requires_jax
 def test_selected_inversion_matches_the_columns(monkeypatch):
     W = sp.csc_matrix(GRAPHS["rook"])
     n = W.shape[0]
     solver = CachedSparseSolver([W], n)
     rho = np.array([-0.7, 0.2, 0.95])
     selected = _multiplier_diagonal(W, solver)(rho)
-    monkeypatch.setattr(
-        "neighbayes.samplers.negbin_reduced._core._symmetrizing_diagonal",
-        lambda W_csc: None,
-    )
+    monkeypatch.setattr(_sparse_solve, "_symmetrizing_diagonal", lambda W_csc: None)
     by_columns = _multiplier_diagonal(W, solver)(rho)
     np.testing.assert_allclose(selected, by_columns, rtol=1e-11)
     for r, d in zip(rho, selected):
@@ -123,7 +119,7 @@ def test_fold_sums_every_column_across_blocks(monkeypatch):
     n = W.shape[0]
     solver = CachedSparseSolver([W], n)
     # A budget of three columns a node forces several blocks.
-    monkeypatch.setattr(_sparsax_utils, "_BATCH_BYTES", 3 * 8 * n * 8)
+    monkeypatch.setattr(_sparse_solve, "_BATCH_BYTES", 3 * 8 * n * 8)
     rho = np.array([0.1, 0.5, 0.8])
     got = fold_resolvent_columns(solver, rho, lambda C, i: (C**2).sum(axis=1) + i)
     for i, r in enumerate(rho):
@@ -133,15 +129,14 @@ def test_fold_sums_every_column_across_blocks(monkeypatch):
         )
 
 
-@pytest.mark.parametrize("pad_to", [None, 8])
-def test_solve_batch_matches_separate_solves(pad_to):
+def test_solve_batch_matches_separate_solves():
     W1, W2 = GRAPHS["directed"], sp.csr_matrix(_directed(25, seed=1))
     n = W1.shape[0]
     rng = np.random.default_rng(3)
     coeffs = np.array([[-0.3, 0.1], [0.2, -0.4], [-0.5, -0.1]])
     rhs = rng.standard_normal((3, n, 4))
     solver = CachedSparseSolver([W1, W2], n)
-    got = solver.solve_batch(coeffs, rhs, pad_to=pad_to)
+    got = solver.solve_batch(coeffs, rhs)
     assert got.shape == rhs.shape
     for b in range(3):
         np.testing.assert_allclose(got[b], solver.solve(coeffs[b], rhs[b]), rtol=1e-10)
@@ -152,42 +147,3 @@ def test_solve_batch_checks_its_shapes():
     solver = CachedSparseSolver([W], W.shape[0])
     with pytest.raises(ValueError, match="rhs must be"):
         solver.solve_batch(np.zeros((2, 1)), np.zeros((3, W.shape[0], 1)))
-
-
-def test_without_sparsax_the_answers_are_the_same(monkeypatch):
-    W = GRAPHS["rook"]
-    rho = np.array([0.1, 0.5, 0.97])
-    F = ResolventInterpolant(W, rho, row_sums=True, col_sums=True, diag=True)
-    monkeypatch.setattr("neighbayes._jax_dispatch._sparsax_available", lambda: False)
-    plain = ResolventInterpolant(W, rho, row_sums=True, col_sums=True, diag=True)
-    for name in ("row_sums", "col_sums", "diag"):
-        np.testing.assert_allclose(
-            F.weights(rho) @ F.values[name],
-            plain.weights(rho) @ plain.values[name],
-            rtol=1e-9,
-        )
-
-
-@pytest.mark.requires_jax
-def test_solve_batch_compiles_once_per_structure():
-    """A new solver on the same pattern, and a short padded batch, reuse the program."""
-    import jax.monitoring
-
-    events = []
-
-    def listener(name, _secs, **_kw):
-        if name == "/jax/core/compile/backend_compile_duration":
-            events.append(name)
-
-    W = _rook(6)
-    n = W.shape[0]
-    rhs = np.ones((8, n, 3))
-    first = CachedSparseSolver([W], n)
-    first.solve_batch(np.full((8, 1), -0.2), rhs)
-    jax.monitoring.register_event_duration_secs_listener(listener)
-    try:
-        CachedSparseSolver([W], n).solve_batch(np.full((8, 1), -0.3), rhs)
-        first.solve_batch(np.full((3, 1), -0.4), rhs[:3], pad_to=8)
-    finally:
-        jax.monitoring.unregister_event_duration_listener(listener)
-    assert not events

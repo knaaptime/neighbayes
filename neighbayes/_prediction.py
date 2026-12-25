@@ -375,7 +375,7 @@ def lag_trend(
     """
     import warnings
 
-    from .samplers._utils._sparsax_utils import CachedSparseSolver
+    from ._sparse_lu import CachedSparseSolver
 
     Z = np.asarray(Z, dtype=np.float64)
     beta = np.asarray(beta, dtype=np.float64)

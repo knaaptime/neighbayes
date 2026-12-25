@@ -13,7 +13,7 @@ binomial: the spatial lag enters the *linear predictor*, so the ``|I − ρW|``
 Jacobian cancels when β is marginalized out and the system is *linear* in ρ.
 That makes the ρ conditional Krylov-accelerable and the sweep arithmetic-heavy.
 It reuses the reduced-NB machinery almost verbatim — the shift-invert Krylov
-basis, the CHOLMOD normal-equations solver (NumPy) / sparsax sparse-LU (JAX),
+basis, the solver for ``I − ρW`` (scikit-sparse on NumPy, sparsax on JAX),
 and the thread-parallel chain runner.
 
 Differences from the count model: the augmentation is Pólya–Gamma with h = 1

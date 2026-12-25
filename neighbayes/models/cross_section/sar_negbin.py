@@ -346,10 +346,8 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
             _log_y = np.log(self._y + 0.5) - (
                 0.0 if self._offset is None else self._offset
             )
-            from ...samplers._utils._sparsax_utils import (
-                CachedSparseSolver,
-                profile_loglik_rho_grid,
-            )
+            from ..._sparse_lu import CachedSparseSolver
+            from ...samplers._utils._sparse_solve import profile_loglik_rho_grid
 
             _best_rho, _best_beta, _best_ll = profile_loglik_rho_grid(_log_y, X, W_csc)
             _rho_init_mle = float(
@@ -470,23 +468,6 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         # only bounds are needed here.  See ``_W_spectral_bounds``.
         W_eig_max, W_eig_min = self._W_spectral_bounds
 
-        # Precompute CHOLMOD pattern for the normal-equations matrix
-        # A^T A = I − ρ(W+W^T) + ρ² W^T W  (SPD for any valid ρ).
-        # When CHOLMOD is available, the sampler uses this instead of
-        # ``splu`` (scipy SuperLU) to avoid Apple Accelerate BLAS deadlocks
-        # on macOS under concurrent process access.
-        #
-        # IMPORTANT: We pass the *pattern matrix* (a sparse CSC matrix)
-        # to the worker, NOT a CholmodFactor object.  Creating a
-        # CholmodFactor in the parent process calls CHOLMOD/BLAS, which
-        # accumulates state across many fit() calls and eventually
-        # causes deadlocks on macOS.  The worker creates the
-        # CholmodFactor from the pattern matrix on its side.
-        from ...samplers.negbin_reduced._core import _make_cholmod_pattern
-
-        W_sym, WtW, pattern = _make_cholmod_pattern(W_csc, n)
-        cholmod_pattern = pattern
-
         rng = np.random.default_rng(random_seed)
         chain_seeds = [int(s) for s in rng.integers(0, 2**31, size=chains)]
 
@@ -503,10 +484,8 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         #   2. Pick the (ρ, β) that maximizes the Gaussian log-lik
         #   3. Estimate α from method-of-moments on Pearson residuals
         _log_y = np.log(self._y + 0.5) - (0.0 if self._offset is None else self._offset)
-        from ...samplers._utils._sparsax_utils import (
-            CachedSparseSolver,
-            profile_loglik_rho_grid,
-        )
+        from ..._sparse_lu import CachedSparseSolver
+        from ...samplers._utils._sparse_solve import profile_loglik_rho_grid
 
         _best_rho, _best_beta, _best_ll = profile_loglik_rho_grid(_log_y, X, W_csc)
         _rho_init_mle = float(np.clip(_best_rho, rho_lower + 0.05, rho_upper - 0.05))
@@ -562,9 +541,6 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
                 rho_slice_width_state=SliceWidthState(w=0.2),
                 krylov_degree=krylov_degree,
                 krylov_dmax=krylov_dmax,
-                cholmod_pattern=cholmod_pattern,
-                W_sym=W_sym,
-                WtW=WtW,
                 W_eig_max=W_eig_max,
                 W_eig_min=W_eig_min,
                 n_rho_omega_cycles=n_rho_omega_cycles,
@@ -706,11 +682,11 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         :math:`(I - \rho W)^{-1}X`, the multiplier's diagonal and its row sums
         are all functions of the scalar :math:`\rho`, computed exactly at a few
         values and interpolated across the draws
-        (:class:`~neighbayes.samplers._utils._sparsax_utils.ResolventInterpolant`),
+        (:class:`~neighbayes.samplers._utils._sparse_solve.ResolventInterpolant`),
         so no draw factors anything.
         """
         from ...diagnostics.lmtests import _get_posterior_draws
-        from ...samplers._utils._sparsax_utils import ResolventInterpolant
+        from ...samplers._utils._sparse_solve import ResolventInterpolant
 
         idata = self.inference_data
         rho = _get_posterior_draws(idata, "rho")

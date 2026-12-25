@@ -52,6 +52,7 @@ which it is remembered.
 
 from __future__ import annotations
 
+import os
 import threading
 
 import numpy as np
@@ -66,6 +67,18 @@ LOGDET_THRESHOLD = 47.0
 
 _DENSITY: dict[tuple, float | None] = {}
 _DENSITY_LOCK = threading.Lock()
+
+
+def pinned_backend() -> str | None:
+    """``"klu"`` or ``"umfpack"`` when ``NEIGHBAYES_SPARSE_BACKEND`` names one."""
+    requested = os.environ.get("NEIGHBAYES_SPARSE_BACKEND", "").strip().lower()
+    if requested in {"", "auto"}:
+        return None
+    if requested not in {"klu", "umfpack"}:
+        raise ValueError(
+            f"NEIGHBAYES_SPARSE_BACKEND={requested!r}: use 'auto', 'klu' or 'umfpack'"
+        )
+    return requested
 
 
 def lu_backend_errors() -> tuple[type[BaseException], ...]:

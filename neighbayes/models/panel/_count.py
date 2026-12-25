@@ -42,8 +42,8 @@ import numpy as np
 import pytensor.tensor as pt
 
 from ..._lazy_deps import pm, xr
+from ..._sparse_lu import CachedSparseSolver
 from ...samplers._registry import register
-from ...samplers._utils._sparsax_utils import CachedSparseSolver
 from .._base._nb import nb_alpha_fixed, nb_alpha_rv
 from .._base._panel import _EFFECTS_NAMES
 from .._base._shared import beta_prior_rv
@@ -210,7 +210,6 @@ class _CountPanel(CountPanelFEMixin):
                 sol = self._filter_solver.solve_batch(
                     -rho[idx, None],
                     Xb.reshape(-1, T, N).transpose(0, 2, 1),
-                    pad_to=chunk,
                 )
                 eta = sol.transpose(0, 2, 1).reshape(idx.size, -1)
             if outer is not None:

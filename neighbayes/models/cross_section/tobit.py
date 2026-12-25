@@ -33,10 +33,7 @@ def _batched_sar_mean(W_sp, rho_f, rhs, n):
     r"""Batched latent mean ``mu[i] = (I - rho_f[i] W)^{-1} rhs[i]``.
 
     Host-side reconstruction (one solve per posterior draw) used by the Tobit
-    log-likelihood rebuilders.  Prefers sparsax's cached LU — the fixed
-    ``(I - rho W)`` sparsity pattern is analyzed once and reused across draws
-    (only the values rescale with ``rho``) — and falls back to a per-draw scipy
-    sparse solve when sparsax is unavailable.
+    log-likelihood rebuilders.
 
     Parameters
     ----------
@@ -53,55 +50,10 @@ def _batched_sar_mean(W_sp, rho_f, rhs, n):
     -------
     mu : ndarray, shape (s, n)
     """
-    import scipy.sparse as _sp
+    from ..._sparse_lu import CachedSparseSolver
 
-    s = rhs.shape[0]
-    mu = np.empty((s, n), dtype=np.float64)
-
-    from ..._jax_dispatch import _sparsax_available
-
-    if _sparsax_available():
-        import jax.numpy as jnp
-
-        from ..._jax_dispatch import ensure_x64
-        from ...samplers._utils._sparsax_lu import sparsax_lu
-
-        ensure_x64()
-        # Fixed COO pattern for (I - ρW): merge the I and W patterns so a single
-        # (Ai, Aj) with separate const/W value vectors drives every draw.
-        I_coo = _sp.eye(n, format="coo")
-        W_coo = W_sp.tocoo()
-        rows = np.concatenate([I_coo.row, W_coo.row])
-        cols = np.concatenate([I_coo.col, W_coo.col])
-        const_coo = _sp.coo_matrix(
-            (np.concatenate([np.ones(I_coo.nnz), np.zeros(W_coo.nnz)]), (rows, cols)),
-            shape=(n, n),
-        )
-        const_coo.sum_duplicates()
-        w_coo = _sp.coo_matrix(
-            (np.concatenate([np.zeros(I_coo.nnz), W_coo.data]), (rows, cols)),
-            shape=(n, n),
-        )
-        w_coo.sum_duplicates()
-        Ai = jnp.asarray(const_coo.row, dtype=jnp.int32)
-        Aj = jnp.asarray(const_coo.col, dtype=jnp.int32)
-        const_vals = jnp.asarray(const_coo.data, dtype=jnp.float64)
-        w_vals = jnp.asarray(w_coo.data, dtype=jnp.float64)
-        lu_solve = sparsax_lu(Ai, Aj, n).solve
-        for i in range(s):
-            Ax = const_vals - float(rho_f[i]) * w_vals
-            mu[i] = np.asarray(
-                lu_solve(Ai, Aj, Ax, jnp.asarray(rhs[i])), dtype=np.float64
-            )
-        return mu
-
-    from ..._ops._backend import _solve_sparse_vector
-
-    I_sp = _sp.eye(n, format="csc")
-    for i in range(s):
-        A_csc = (I_sp - rho_f[i] * W_sp).tocsc()
-        mu[i] = _solve_sparse_vector(A_csc, rhs[i])
-    return mu
+    solver = CachedSparseSolver([W_sp], n)
+    return solver.solve_batch(-rho_f[:, None], rhs[:, :, None])[:, :, 0]
 
 
 class _SpatialTobitBase(SpatialModel):

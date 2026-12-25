@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
-from neighbayes._ops import kron_solve_matrix
+from neighbayes._sparse_lu import kron_solve_matrix
 from neighbayes.samplers.negbin_reduced._flow import _build_kron_krylov_basis
 
 
@@ -164,39 +164,36 @@ class TestUnrestrictedKrylovBasis:
     @staticmethod
     def _setup(n_units=9):
         from neighbayes.dgp import simulate_sar_poisson_flow
+        from neighbayes.samplers.negbin_reduced._flow import FlowReducedGibbsCache
 
         d = simulate_sar_poisson_flow(n=n_units, seed=3)
         n = d["W"].shape[0]
         W = sp.csr_matrix(d["W"])
-        return dict(
-            X=d["X"],
-            n=n,
-            N=n * n,
-            Wd=sp.kron(sp.eye(n), W, format="csr"),
-            Wo=sp.kron(W, sp.eye(n), format="csr"),
-            Ww=sp.kron(W, W, format="csr"),
+        cache = FlowReducedGibbsCache(
+            sp.kron(sp.eye(n), W, format="csr"),
+            sp.kron(W, sp.eye(n), format="csr"),
+            sp.kron(W, W, format="csr"),
+            W.tocsc(),
+            n,
         )
+        return d["X"], cache
 
     @pytest.mark.parametrize("direction", ["rho_d", "rho_o", "rho_w"])
     @pytest.mark.parametrize("drho", [0.0, 0.01, 0.05])
     def test_matches_exact_solve(self, direction, drho):
         from neighbayes.samplers.negbin_reduced._core import _eval_U_from_basis
         from neighbayes.samplers.negbin_reduced._flow import (
-            _assemble_A_unrestricted,
-            _solve_A_unrestricted,
             build_unrestricted_krylov_basis,
         )
 
-        s = self._setup()
+        X, cache = self._setup()
         center = [0.30, 0.20, 0.10]
-        basis = build_unrestricted_krylov_basis(
-            *center, s["X"], s["Wd"], s["Wo"], s["Ww"], direction, 12
-        )
+        basis = build_unrestricted_krylov_basis(*center, X, cache, direction, 12)
         slot = {"rho_d": 0, "rho_o": 1, "rho_w": 2}[direction]
         rho = list(center)
         rho[slot] += drho
-        A = _assemble_A_unrestricted(*rho, s["Wd"], s["Wo"], s["Ww"], s["N"])
-        exact = _solve_A_unrestricted(A, s["X"], T=1)
+        A = np.eye(cache.Nf) - rho[0] * cache.Wd - rho[1] * cache.Wo - rho[2] * cache.Ww
+        exact = np.linalg.solve(np.asarray(A), X)
         approx = _eval_U_from_basis(basis, drho)
         rel = np.abs(approx - exact).max() / np.abs(exact).max()
         assert rel < 1e-9, f"{direction} drho={drho}: rel err {rel:.2e}"
@@ -206,12 +203,10 @@ class TestUnrestrictedKrylovBasis:
             build_unrestricted_krylov_basis,
         )
 
-        s = self._setup()
+        X, cache = self._setup()
         center = [0.30, 0.20, 0.10]
         for direction, want in zip(("rho_d", "rho_o", "rho_w"), center):
-            b = build_unrestricted_krylov_basis(
-                *center, s["X"], s["Wd"], s["Wo"], s["Ww"], direction, 4
-            )
+            b = build_unrestricted_krylov_basis(*center, X, cache, direction, 4)
             assert b.rho_basis == pytest.approx(want)
             assert b.safe_dmax > 0
 
@@ -220,22 +215,18 @@ class TestUnrestrictedKrylovBasis:
             build_unrestricted_krylov_basis,
         )
 
-        s = self._setup()
+        X, cache = self._setup()
         with pytest.raises(ValueError, match="direction"):
-            build_unrestricted_krylov_basis(
-                0.3, 0.2, 0.1, s["X"], s["Wd"], s["Wo"], s["Ww"], "rho_x", 4
-            )
+            build_unrestricted_krylov_basis(0.3, 0.2, 0.1, X, cache, "rho_x", 4)
 
     def test_directions_produce_different_bases(self):
         from neighbayes.samplers.negbin_reduced._flow import (
             build_unrestricted_krylov_basis,
         )
 
-        s = self._setup()
+        X, cache = self._setup()
         bs = [
-            build_unrestricted_krylov_basis(
-                0.3, 0.2, 0.1, s["X"], s["Wd"], s["Wo"], s["Ww"], d_, 4
-            )
+            build_unrestricted_krylov_basis(0.3, 0.2, 0.1, X, cache, d_, 4)
             for d_ in ("rho_d", "rho_o", "rho_w")
         ]
         for i in range(3):

@@ -1,18 +1,14 @@
-"""Sparse backend selection, dense LU fast path, and Kronecker factor helpers."""
+"""Dense LAPACK factorizations for small systems, and the choice between them."""
 
 from __future__ import annotations
 
-import importlib
-import importlib.util
 import os
-import threading
-import warnings
-from collections import OrderedDict
-from functools import lru_cache
 
 import numpy as np
 import scipy.linalg as sla
 import scipy.sparse as sp
+
+from .._sparse_lu import CachedSparseSolver
 
 # For n in the regime that fits in memory (n^2 weights matrix), calling
 # ``scipy.linalg.lu_factor`` (LAPACK ``dgetrf``) on the dense ``L_k = I - rho_k W``
@@ -35,320 +31,28 @@ def _kron_dense_max() -> int:
         return 512
 
 
-@lru_cache(maxsize=1)
-def _klu_available() -> bool:
-    """Return ``True`` when ``sksparse.klu`` (scikit-sparse) is importable."""
-    try:
-        return importlib.util.find_spec("sksparse.klu") is not None
-    except ModuleNotFoundError:
-        return False
+class _CachedDenseSolver:
+    """:class:`CachedSparseSolver` for one small ``W``, by dense LAPACK."""
+
+    def __init__(self, W: sp.spmatrix) -> None:
+        self._W = W.toarray()
+        self._held = None  # the last θ and its factorization
+
+    def solve(self, theta, rhs: np.ndarray) -> np.ndarray:
+        """Solve ``(I + θW) x = rhs``."""
+        held, theta = self._held, float(theta[0])
+        if held is None or held[0] != theta:
+            held = theta, _DenseLU(np.eye(len(self._W)) + theta * self._W)
+            self._held = held
+        return held[1].solve(np.asarray(rhs, dtype=np.float64))
 
 
-@lru_cache(maxsize=1)
-def _umfpack_available() -> bool:
-    """Return ``True`` when ``sksparse.umfpack`` (scikit-sparse) is importable."""
-    try:
-        return importlib.util.find_spec("sksparse.umfpack") is not None
-    except ModuleNotFoundError:
-        return False
-
-
-@lru_cache(maxsize=1)
-def _warn_sparse_auto_scipy_fallback_once() -> None:
-    """Emit a one-time advisory warning for auto fallback to scipy sparse solve."""
-    warnings.warn(
-        "NEIGHBAYES_SPARSE_BACKEND=auto selected scipy sparse solves because "
-        "KLU (from 'scikit-sparse') is not available. Estimation is typically "
-        "faster with 'scikit-sparse' installed.",
-        RuntimeWarning,
-        stacklevel=3,
-    )
-
-
-_SPARSE_BACKEND_AVAILABLE = {
-    "klu": _klu_available,
-    "umfpack": _umfpack_available,
-}
-
-
-@lru_cache(maxsize=1)
-def _select_sparse_backend() -> str:
-    """Resolve sparse solve backend from env vars with robust fallback.
-
-    Environment
-    -----------
-    NEIGHBAYES_SPARSE_BACKEND : {"auto", "scipy", "klu", "umfpack"}
-        Default ``auto``. ``auto`` prefers ``klu`` (fastest for the
-        structured ``I - rho W`` systems at the mean degrees typical of
-        contiguity and KNN weights), then falls back to scipy's SuperLU.
-        ``klu`` and ``umfpack`` are both provided by ``scikit-sparse``.
-    NEIGHBAYES_SPARSE_STRICT : {"0", "1", "false", "true"}
-        If truthy, missing requested optional backends raise ImportError.
-
-    Notes
-    -----
-    Under ``auto`` the returned name is ``"klu"``, but
-    :func:`_sparse_factor` then routes each sparsity pattern to KLU or
-    UMFPACK by the work per factor entry of its factorization
-    (:func:`neighbayes._lu_route.route`, see :func:`_new_working_factor`).
-    The crossover is a property of the graph, not of its size: with the
-    symbolic analysis reused, KLU is 6× faster than UMFPACK on a KNN graph
-    with 4 neighbors at ``n = 6,400`` and UMFPACK 2.6× faster with 32.
-    Naming a backend explicitly disables the routing.
-    """
-    requested = os.environ.get("NEIGHBAYES_SPARSE_BACKEND", "auto").strip().lower()
-    strict = os.environ.get("NEIGHBAYES_SPARSE_STRICT", "0").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-        "on",
-    }
-
-    if requested in {"", "auto"}:
-        if _klu_available():
-            return "klu"
-        _warn_sparse_auto_scipy_fallback_once()
-        return "scipy"
-
-    if requested in {"scipy", "superlu"}:
-        return "scipy"
-
-    if requested in _SPARSE_BACKEND_AVAILABLE:
-        if _SPARSE_BACKEND_AVAILABLE[requested]():
-            return requested
-        msg = (
-            f"NEIGHBAYES_SPARSE_BACKEND={requested} requested, but "
-            f"'sksparse.{requested}' is not available. Install 'scikit-sparse' "
-            "for this backend. Falling back to scipy backend."
-        )
-        if strict:
-            raise ImportError(msg)
-        warnings.warn(msg, RuntimeWarning)
-        return "scipy"
-
-    msg = (
-        f"Unknown NEIGHBAYES_SPARSE_BACKEND='{requested}'. "
-        "Valid values are: auto, scipy, klu, umfpack. Falling back to auto."
-    )
-    if strict:
-        raise ValueError(msg)
-    warnings.warn(msg, RuntimeWarning)
-    return "klu" if _klu_available() else "scipy"
-
-
-@lru_cache(maxsize=1)
-def _get_klu_factor():
-    """Import and return ``sksparse.klu.KLUFactor``."""
-    return importlib.import_module("sksparse.klu").KLUFactor
-
-
-@lru_cache(maxsize=1)
-def _get_umf_factor():
-    """Import and return ``sksparse.umfpack.UMFFactor``."""
-    return importlib.import_module("sksparse.umfpack").UMFFactor
-
-
-_FACTOR_CLASSES = {"klu": _get_klu_factor, "umfpack": _get_umf_factor}
-
-# Working factors per thread, keyed on sparsity pattern (LRU).  Each holds one
-# symbolic analysis and is refactored in place for every new set of values, so
-# a repeated pattern pays the analysis once — 1.3–2.3× cheaper per call than a
-# fresh factorization.  Thread-local, so concurrent callers never share one.
-_FACTOR_CACHE_SIZE = 16
-_factor_cache = threading.local()
-
-
-def _auto_backend_requested() -> bool:
-    requested = os.environ.get("NEIGHBAYES_SPARSE_BACKEND", "auto").strip().lower()
-    return requested in {"", "auto"}
-
-
-def _pattern_key(A_csc, backend: str):
+def _dense_or_sparse_solver(W: sp.spmatrix):
+    """A solver for ``(I + θW) x = b``, dense up to ``NEIGHBAYES_KRON_DENSE_MAX``."""
+    n = W.shape[0]
     return (
-        backend,
-        A_csc.shape,
-        A_csc.nnz,
-        hash(A_csc.indptr.tobytes()),
-        hash(A_csc.indices.tobytes()),
+        _CachedDenseSolver(W) if n <= _kron_dense_max() else CachedSparseSolver([W], n)
     )
-
-
-def _new_working_factor(A_csc, backend: str):
-    """``(backend, factor)`` for a new pattern, numerically factored at ``A_csc``.
-
-    Under ``auto`` with both bindings importable, the pattern is routed to KLU
-    or UMFPACK at the factor-and-solve threshold of
-    :func:`neighbayes._lu_route.route`.  The route depends on the pattern
-    alone, so every thread and every run makes the same choice, and with it
-    the same rounding.
-    """
-    if backend == "klu" and _auto_backend_requested() and _umfpack_available():
-        from .._lu_route import SOLVE_THRESHOLD, route_matrix
-
-        backend = route_matrix(A_csc, SOLVE_THRESHOLD)
-    factor = _FACTOR_CLASSES[backend]()(A_csc)  # symbolic analysis
-    factor.factorize(A_csc)
-    return backend, factor
-
-
-def _refactor(A_csc, backend: str):
-    """This thread's working factor for ``A_csc``'s pattern, refactored at ``A_csc``.
-
-    The factor is shared by every later call on the same pattern and thread;
-    callers that keep it past their next factorization must copy it (as
-    :func:`_sparse_factor` does).
-    """
-    if backend not in _FACTOR_CLASSES:
-        raise ValueError(f"Unknown sparse backend: {backend!r}")
-    if not A_csc.has_sorted_indices:
-        A_csc = A_csc.sorted_indices()
-    cache = getattr(_factor_cache, "entries", None)
-    if cache is None:
-        cache = _factor_cache.entries = OrderedDict()
-    key = _pattern_key(A_csc, backend)
-    entry = cache.get(key)
-    if entry is not None and (
-        np.array_equal(entry[0], A_csc.indptr)
-        and np.array_equal(entry[1], A_csc.indices)
-    ):
-        cache.move_to_end(key)
-        factor = entry[2]
-        factor.factorize(A_csc)
-        return factor
-    _, factor = _new_working_factor(A_csc, backend)
-    cache[key] = (A_csc.indptr.copy(), A_csc.indices.copy(), factor)
-    if len(cache) > _FACTOR_CACHE_SIZE:
-        cache.popitem(last=False)
-    return factor
-
-
-def _sparse_factor(A_csc, backend: str):
-    """Factorize ``A_csc`` with the requested SuiteSparse backend.
-
-    Reuses the symbolic analysis of an earlier call with the same sparsity
-    pattern (:func:`_refactor`) and returns a private copy of the numeric
-    factor, so the caller may hold it across later factorizations.  Under
-    ``auto`` the factor may be UMFPACK's even though ``backend`` is ``"klu"``;
-    both expose ``solve``.
-    """
-    return _refactor(A_csc, backend).copy()
-
-
-def _is_suitesparse(backend: str) -> bool:
-    """Return ``True`` for backends that yield a reusable ``scikit-sparse`` factor."""
-    return backend in _SPARSE_BACKEND_AVAILABLE
-
-
-def _writable_f64(rhs: np.ndarray) -> np.ndarray:
-    """``rhs`` as a writable float64 array, copying only when it must.
-
-    ``scikit-sparse`` solves take typed memoryviews, which reject read-only
-    buffers, and JAX hands ``pure_callback`` functions read-only views of its
-    device arrays.  ``np.asarray`` keeps those views, so the UMFPACK solve
-    raised ``buffer source array is read-only`` from every JAX host callback.
-    """
-    return np.require(rhs, dtype=np.float64, requirements=["W"])
-
-
-def _solve_sparse_vector(A: sp.spmatrix, rhs: np.ndarray) -> np.ndarray:
-    """Solve ``A x = rhs`` for vector RHS using configured sparse backend."""
-    backend = _select_sparse_backend()
-    rhs64 = _writable_f64(rhs)
-    if _is_suitesparse(backend):
-        factor = _refactor(A.tocsc(), backend)
-        return np.asarray(factor.solve(rhs64), dtype=np.float64)
-    lu = sp.linalg.splu(A.tocsc())
-    return np.asarray(lu.solve(rhs64), dtype=np.float64)
-
-
-def _solve_sparse_matrix(A: sp.spmatrix, rhs: np.ndarray) -> np.ndarray:
-    """Solve ``A X = rhs`` for matrix RHS using configured sparse backend."""
-    backend = _select_sparse_backend()
-    rhs64 = _writable_f64(rhs)
-    if _is_suitesparse(backend):
-        # KLU and UMFPACK factors both accept a 2-D RHS directly (single
-        # factorization, batched solve).
-        factor = _refactor(A.tocsc(), backend)
-        return np.asarray(factor.solve(rhs64), dtype=np.float64)
-    lu = sp.linalg.splu(A.tocsc())
-    return np.asarray(lu.solve(rhs64), dtype=np.float64)
-
-
-class _CachedSolverOpMixin:
-    """Pickling for Ops that keep a numeric factor between ``perform`` calls.
-
-    The cached factor (scikit-sparse, SuperLU or LAPACK) cannot be pickled, and
-    PyTensor pickles Ops -- the Numba backend does so to cache compiled graphs
-    that call back into Python.  The cache is dropped from the pickled state and
-    rebuilt on the next ``perform``.
-    """
-
-    _CACHE_ATTRS = ("_cached_solver", "_cached_backend", "_cached_rho", "_cached_rhos")
-
-    def __getstate__(self):
-        state = self.__dict__.copy()
-        for name in self._CACHE_ATTRS:
-            if name in state:
-                state[name] = None
-        return state
-
-
-class _SparseFactorSolver:
-    """Adapter exposing a ``SuperLU``-like ``solve`` over a ``scikit-sparse`` factor.
-
-    ``sksparse`` KLU factors solve ``A x = rhs`` for both 1-D and
-    2-D right-hand sides but do not accept a ``trans`` argument.  Callers
-    that need the adjoint build ``A^T`` explicitly and solve with
-    ``trans="N"``.  UMFPACK factors *do* take ``trans``, but this adapter
-    holds the KLU restriction for both so the two backends stay
-    interchangeable at every call site.
-    """
-
-    __slots__ = ("_factor",)
-
-    def __init__(self, factor) -> None:
-        self._factor = factor
-
-    def solve(self, rhs: np.ndarray, trans: str = "N") -> np.ndarray:
-        if trans != "N":
-            raise ValueError("sparse factor solver supports trans='N' only")
-        return np.asarray(self._factor.solve(_writable_f64(rhs)), dtype=np.float64)
-
-
-def _make_cached_sparse_solver(
-    A: sp.spmatrix, backend: str | None = None
-) -> _SparseFactorSolver | None:
-    """Build a reusable SuiteSparse factor solver for repeated solves.
-
-    Parameters
-    ----------
-    A : scipy.sparse matrix
-        Matrix to factorize.
-    backend : {"klu", "umfpack", "scipy"} or None, optional
-        Backend to use.  When ``None`` the configured backend is resolved.
-
-    Returns
-    -------
-    _SparseFactorSolver | None
-        Reusable solver, or ``None`` when the resolved backend is scipy
-        (no reusable SuiteSparse factor) or factorization fails.
-    """
-    if backend is None:
-        backend = _select_sparse_backend()
-    if not _is_suitesparse(backend):
-        return None
-    from .._lu_route import lu_backend_errors
-
-    try:
-        return _SparseFactorSolver(_sparse_factor(A.tocsc(), backend))
-    except lu_backend_errors() as exc:
-        warnings.warn(
-            f"Sparse LU backend {backend!r} failed ({type(exc).__name__}: {exc}); "
-            "falling back to SciPy's SuperLU.",
-            RuntimeWarning,
-            stacklevel=2,
-        )
-        return None
 
 
 class _DenseLU:

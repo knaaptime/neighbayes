@@ -35,10 +35,10 @@ import numpy as np
 import scipy.sparse as sp
 
 from ..._lazy_deps import xr
+from ..._sparse_lu import CachedSparseSolver
 from ...samplers import two_part_latent as _two_part_latent  # noqa: F401
 from ...samplers._utils._idata import gibbs_to_inference_data
 from ...samplers._utils._latent_loglik import log_gamma_noise
-from ...samplers._utils._sparsax_utils import CachedSparseSolver
 from .._mixins._two_part import _SUMMARY_DRAWS, PART_SCALES
 from ._latent import _OUTCOME_SIMS, period_columns, stacked_columns
 
