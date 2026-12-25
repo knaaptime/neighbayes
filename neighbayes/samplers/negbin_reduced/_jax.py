@@ -559,7 +559,7 @@ def _make_reduced_gibbs_step(
             gibbs_step(state, key, slice_width, data) -> (new_state, eta, rho_steps)
 
         where ``state`` is a dict with keys ``beta``, ``rho``, ``alpha``,
-        ``omega``, ``V_stack``, ``rho_basis``; ``key`` is a JAX PRNG key;
+        ``V_stack``, ``rho_basis``; ``key`` is a JAX PRNG key;
         ``slice_width`` is the ρ slice's stepping-out width; ``eta`` is the
         fitted latent index at the new state; and ``rho_steps`` is the
         ``(left, right)`` pair of step-out counts from the ρ slice.
@@ -587,8 +587,7 @@ def _make_reduced_gibbs_step(
         Parameters
         ----------
         state : dict
-            Current state with keys ``beta``, ``rho``, ``alpha``,
-            ``omega``.
+            Current state with keys ``beta``, ``rho`` and ``alpha``.
         key : jax.random.PRNGKey
             JAX random key.
         slice_width : jax.numpy.float64
@@ -753,7 +752,6 @@ def _make_reduced_gibbs_step(
             "beta": beta_new,
             "rho": rho_new,
             "alpha": alpha_new,
-            "omega": omega,
             "V_stack": V_stack,
             "rho_basis": rho_basis,
         }
@@ -954,7 +952,7 @@ def run_chains_jax_reduced(
     X : ndarray, shape (n, k)
     W_sparse : scipy.sparse matrix
     priors : ReducedGibbsPriors
-    inits : list of ReducedGibbsState
+    inits : list of GibbsStart
     draws, tune : int
     thin : int, default 1
     jax_seeds : list of int, optional
@@ -1040,7 +1038,6 @@ def run_chains_jax_reduced(
             "beta": jnp.asarray(i.beta, dtype=jnp.float64),
             "rho": jnp.float64(float(i.rho)),
             "alpha": jnp.float64(float(i.alpha)),
-            "omega": jnp.asarray(i.omega, dtype=jnp.float64),
             "V_stack": _V_init,
             # No basis yet: the first sweep builds one.
             "rho_basis": jnp.float64(jnp.inf),

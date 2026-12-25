@@ -44,13 +44,12 @@ import pytensor.tensor as pt
 
 from ..._lazy_deps import pm, xr
 from ..._sparse_lu import CachedSparseSolver
-from ...samplers._utils._slice import SliceWidthState
-from ...samplers.negbin_reduced import (  # noqa: F401 — import side-effect registers the Gibbs entry
-    ReducedGibbsCache,
-    ReducedGibbsPriors,
-    ReducedGibbsState,
-    run_chain,
-)
+from ...samplers._utils._idata import gibbs_to_inference_data
+from ...samplers._utils._profile_start import ProfileStart, intercept_column
+from ...samplers.count_panel._core import CountPanelFE, CountPanelPriors, run_chain
+from ...samplers.count_panel._filters import SARFilter
+from ...samplers.gaussian._chain_runner import run_chains
+from ...samplers.negbin_reduced import ReducedGibbsPriors  # registers the Gibbs entry
 from ...samplers.negbin_reduced._core import (
     _KRYLOV_DEGREE_DEFAULT,
     _KRYLOV_DMAX_DEFAULT,
@@ -246,7 +245,6 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         slice_width: float = 0.4,
         krylov_degree: int = _KRYLOV_DEGREE_DEFAULT,
         krylov_dmax: float = _KRYLOV_DMAX_DEFAULT,
-        n_rho_omega_cycles: int = 1,
         krylov_reuse: bool = True,
         timeout: float | None = None,
         log_likelihood: bool = False,
@@ -263,16 +261,15 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         thin : int, default 1
             Keep every ``thin``-th post-warmup draw.
         n_jobs : int, default 1
-            Number of parallel worker processes.  ``1`` runs chains
+            Number of parallel worker processes (NumPy path).  ``1`` runs chains
             sequentially (recommended for small problems); ``-1`` uses all
             available CPUs.
         progressbar : bool, default True
             Show per-chain progress bars.
         backend : {"numpy", "jax"}
-            Execution backend.  ``"numpy"`` uses the CHOLMOD/SPLU
-            factorization path with adaptive slice sampling for ρ (the
-            default); ``"jax"`` uses the JAX-accelerated sparse path with
-            slice+Krylov sampling (requires float64; viable for n ≲ 10 000).
+            Execution backend.  ``"numpy"`` runs the count panel's sweep
+            (:mod:`~neighbayes.samplers.count_panel`) on one period; ``"jax"`` runs
+            the chains in threads, one compiled program each.
         init_jitter : float, default 0.1
             Std-dev of the Gaussian jitter applied to the profile-loglik
             initial state.
@@ -282,13 +279,12 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         krylov_degree : int, default 12
             Krylov basis degree for the shift-invert polynomial
             approximation of :math:`(I - \rho W)^{-1} X` inside the ρ-slice
-            density.  Used by both backends.
+            density.
         krylov_dmax : float, default 0.4
             Maximum :math:`|\Delta\rho|` for which the Krylov basis is used.
-            Used by both backends.
-        n_rho_omega_cycles : int, default 1
-            Number of :math:`(\omega, \rho, \beta)` Gibbs cycles per sweep
-            (NumPy path only).
+        krylov_reuse : bool, default True
+            Carry the basis from sweep to sweep while ρ stays near its center
+            (JAX path; the NumPy path always does).
         timeout : float or None, default None
             Maximum wall-clock seconds to wait for all chains to finish when
             ``n_jobs != 1``; ``None`` waits indefinitely.
@@ -299,11 +295,7 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
             Posterior draws of ``rho``, ``beta``, ``alpha`` and pointwise
             ``log_likelihood`` for the observed counts.
         """
-        from ...samplers._utils._idata import gibbs_to_inference_data
-        from ...samplers.gaussian._chain_runner import run_chains
-
-        n, k = self._X.shape
-
+        n = self._X.shape[0]
         if n < 900:
             warnings.warn(
                 f"SAR Negative Binomial models require large samples for "
@@ -315,99 +307,44 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
             )
 
         bounds = self._logdet_bounds
-        rho_lower = float(bounds.rho_min)
-        rho_upper = float(bounds.rho_max)
-
+        lower, upper = float(bounds.rho_min), float(bounds.rho_max)
         beta_mu, beta_cov = self._resolved_beta_cov(link="log")
         beta_sigma = np.sqrt(np.diag(beta_cov))
-        priors = ReducedGibbsPriors(
-            beta_mu=beta_mu,
-            beta_sigma=beta_sigma,
-            beta_cov=beta_cov,
+        dispersion = dict(
             alpha_sigma=self.priors.get("alpha_sigma", 2.5),
             alpha_nu=self.priors.get("alpha_nu", 3.0),
             alpha_fixed=nb_alpha_fixed(self.priors),
-            rho_lower=rho_lower,
-            rho_upper=rho_upper,
         )
-
-        W_csr = self._W_sparse.tocsr()
-        W_csc = self._W_sparse.tocsc()
         X = np.ascontiguousarray(self._X, dtype=np.float64)
+        log_y = np.log(self._y + 0.5) - (0.0 if self._offset is None else self._offset)
+        profile = ProfileStart(log_y, X, self._W_sparse, lower, upper)
+        seeds = np.random.default_rng(random_seed).integers(0, 2**31, size=chains)
+        seeds = [int(s) for s in seeds]
 
-        # ── JAX sparse path ──
         if backend == "jax":
             from ...samplers.negbin_reduced._jax import run_chains_jax_reduced
 
-            rng = np.random.default_rng(random_seed)
-            chain_seeds = [int(s) for s in rng.integers(0, 2**31, size=chains)]
-
-            # Smart initialization (same as NumPy path)
-            _log_y = np.log(self._y + 0.5) - (
-                0.0 if self._offset is None else self._offset
-            )
-            from ...samplers._utils._sparse_solve import profile_loglik_rho_grid
-
-            _best_rho, _best_beta, _best_ll = profile_loglik_rho_grid(_log_y, X, W_csc)
-            _rho_init_mle = float(
-                np.clip(_best_rho, rho_lower + 0.05, rho_upper - 0.05)
-            )
-            _beta_init_mle = _best_beta
-            _init_solver = CachedSparseSolver([W_csc], n)
-            _Xtilde_init = _init_solver.solve([-_rho_init_mle], X)
-            _eta_init = _Xtilde_init @ _beta_init_mle
-            _resid2 = float(np.mean((_log_y - _eta_init) ** 2))
-            _alpha_init_mle = float(np.clip(1.0 / max(_resid2, 0.01), 0.5, 50.0))
-
-            # Detect intercept column
-            intercept_col = -1
-            for _j in range(k):
-                if np.all(X[:, _j] == 1.0):
-                    intercept_col = _j
-                    break
-
-            chain_inits = []
-            for seed in chain_seeds:
-                chain_rng = np.random.default_rng(seed)
-                _rho_jitter = min(init_jitter, 0.02)
-                beta_init = _beta_init_mle + init_jitter * chain_rng.standard_normal(k)
-                rho_init = float(
-                    np.clip(
-                        _rho_init_mle + _rho_jitter * chain_rng.standard_normal(),
-                        rho_lower + 0.01,
-                        rho_upper - 0.01,
-                    )
-                )
-                alpha_init = float(
-                    np.clip(
-                        _alpha_init_mle
-                        * np.exp(init_jitter * chain_rng.standard_normal()),
-                        0.05,
-                        50.0,
-                    )
-                )
-                omega_init = 0.25 * np.ones(n, dtype=np.float64)
-                chain_inits.append(
-                    ReducedGibbsState(
-                        beta=beta_init,
-                        rho=rho_init,
-                        alpha=alpha_init,
-                        omega=omega_init,
-                    )
-                )
-
-            chain_results = run_chains_jax_reduced(
+            results = run_chains_jax_reduced(
                 y=self._y,
                 X=X,
                 W_sparse=self._W_sparse,
-                priors=priors,
-                inits=chain_inits,
+                priors=ReducedGibbsPriors(
+                    beta_mu=beta_mu,
+                    beta_sigma=beta_sigma,
+                    beta_cov=beta_cov,
+                    rho_lower=lower,
+                    rho_upper=upper,
+                    **dispersion,
+                ),
+                inits=[
+                    profile.draw(np.random.default_rng(s), init_jitter) for s in seeds
+                ],
                 draws=draws,
                 tune=tune,
                 thin=thin,
-                jax_seeds=chain_seeds,
+                jax_seeds=seeds,
                 progressbar=progressbar,
-                intercept_col=intercept_col,
+                intercept_col=intercept_column(X),
                 krylov_degree=krylov_degree,
                 krylov_dmax=krylov_dmax,
                 slice_width=slice_width,
@@ -415,191 +352,75 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
                 store_log_lik=log_likelihood,
                 offset=self._offset,
             )
-
-            # Stack chains
-            stacked = {
-                "rho": np.stack([s["rho"] for s in chain_results], axis=0),
-                "beta": np.stack([s["beta"] for s in chain_results], axis=0),
-                "alpha": np.stack([s["alpha"] for s in chain_results], axis=0),
-            }
             # The PG augmentation's tightness, at each chain's first kept draw.
-            self._warn_pg_information(
-                [
-                    pg_information_ratio(
-                        self._y,
-                        _init_solver.solve([-s["rho"][0]], X @ s["beta"][0]),
-                        float(s["alpha"][0]),
-                    )
-                    for s in chain_results
-                ],
-                stacked["alpha"],
-            )
-            log_lik = (
-                np.stack([s["log_lik"] for s in chain_results], axis=0)
-                if log_likelihood
-                else None
-            )
-
-            idata = gibbs_to_inference_data(
-                posterior_samples=stacked,
-                log_likelihood={"obs": log_lik} if log_likelihood else None,
-                observed_data={"obs": self._y_int},
-                coords={
-                    "coefficient": list(self._feature_names),
-                    "obs_id": list(range(n)),
-                },
-                dims={
-                    "beta": ["coefficient"],
-                    "obs": ["obs_id"],
-                },
-            )
-            self._idata = idata
-            return idata
-
-        # ── NumPy / SciPy factorize path ──
-        # For A_ρ = I − ρW: λ_min(A_ρ) = 1 − ρ·λ_max(W), λ_max(A_ρ) = 1 − ρ·λ_min(W).
-        # Spectrum bounds for the solve path.  Deliberately *not* from
-        # ``_W_eigs``: that densifies W for an O(n^3) eigendecomposition, and
-        # only bounds are needed here.  See ``_W_spectral_bounds``.
-        W_eig_max, W_eig_min = self._W_spectral_bounds
-
-        rng = np.random.default_rng(random_seed)
-        chain_seeds = [int(s) for s in rng.integers(0, 2**31, size=chains)]
-
-        # --- Smart initialization ---
-        # At high ρ, β and ρ are strongly correlated: the intercept
-        # β₀ at ρ = 0.8 is much smaller than at ρ = 0 because the
-        # spatial multiplier (I − ρW)⁻¹ amplifies Xβ.  Starting the
-        # chain at (ρ ≈ 0, β ≈ 0) places it in a completely wrong
-        # mode that the Gibbs sampler cannot escape.
-        #
-        # We use a profile-log-likelihood initialization on log(y+0.5):
-        #   1. For each ρ on a coarse grid, compute
-        #      X̃ = (I − ρW)⁻¹ X and OLS β̂ = (X̃ᵀX̃)⁻¹ X̃ᵀ log(y)
-        #   2. Pick the (ρ, β) that maximizes the Gaussian log-lik
-        #   3. Estimate α from method-of-moments on Pearson residuals
-        _log_y = np.log(self._y + 0.5) - (0.0 if self._offset is None else self._offset)
-        from ...samplers._utils._sparse_solve import profile_loglik_rho_grid
-
-        _best_rho, _best_beta, _best_ll = profile_loglik_rho_grid(_log_y, X, W_csc)
-        _rho_init_mle = float(np.clip(_best_rho, rho_lower + 0.05, rho_upper - 0.05))
-        _beta_init_mle = _best_beta
-        # Estimate α from the Pearson dispersion of the Gaussian fit
-        # on log(y).  The residual variance σ² from the profile
-        # log-likelihood gives the dispersion on the log scale.
-        # For NB data: Var(log y) ≈ 1/α + 1/(2μ) (delta method), so
-        # α ≈ 1/σ² when μ is large.  Cap at a reasonable range.
-        _init_solver = CachedSparseSolver([W_csc], n)
-        _Xtilde_init = _init_solver.solve([-_rho_init_mle], X)
-        _eta_init = _Xtilde_init @ _beta_init_mle
-        _resid2 = float(np.mean((_log_y - _eta_init) ** 2))
-        _alpha_init_mle = float(np.clip(1.0 / max(_resid2, 0.01), 0.5, 50.0))
-
-        def _run_one_chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
-            chain_rng = np.random.default_rng(seed)
-            # Jitter around the profile-loglik estimates.
-            # Use a smaller jitter for ρ than for β because the
-            # posterior is extremely peaked in ρ at high spatial
-            # autocorrelation, and a large ρ jitter can push the
-            # chain into a wrong mode that the Gibbs sampler
-            # cannot escape.
-            _rho_jitter = min(init_jitter, 0.02)
-            beta_init = _beta_init_mle + init_jitter * chain_rng.standard_normal(k)
-            rho_init = float(
-                np.clip(
-                    _rho_init_mle + _rho_jitter * chain_rng.standard_normal(),
-                    rho_lower + 0.01,
-                    rho_upper - 0.01,
+            solver = CachedSparseSolver([self._W_sparse], n)
+            for r in results:
+                eta = solver.solve([-r["rho"][0]], X @ r["beta"][0])
+                r["pg_information_ratio"] = pg_information_ratio(
+                    self._y, eta, float(r["alpha"][0])
                 )
+        else:
+            priors = CountPanelPriors(
+                beta_mu, beta_sigma, theta_cov=beta_cov, **dispersion
             )
-            alpha_init = float(
-                np.clip(
-                    _alpha_init_mle * np.exp(init_jitter * chain_rng.standard_normal()),
-                    0.05,
-                    50.0,
+
+            def chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
+                rng = np.random.default_rng(seed)
+                return run_chain(
+                    self._y,
+                    X,
+                    SARFilter(
+                        self._W_sparse,
+                        1,
+                        lower,
+                        upper,
+                        krylov_degree=krylov_degree,
+                        krylov_dmax=krylov_dmax,
+                    ),
+                    CountPanelFE(),
+                    priors,
+                    draws,
+                    tune,
+                    thin=thin,
+                    rng=rng,
+                    chain_id=chain_id if chain_id_kw is None else chain_id_kw,
+                    progress_manager=progress_manager,
+                    store_log_lik=log_likelihood,
+                    offset=self._offset,
+                    start=profile.draw(rng, init_jitter),
                 )
-            )
-            omega_init = 0.25 * np.ones(n, dtype=np.float64)
-            init = ReducedGibbsState(
-                beta=beta_init,
-                rho=rho_init,
-                alpha=alpha_init,
-                omega=omega_init,
-            )
-            cache = ReducedGibbsCache(
-                W_sparse=W_csr,
-                W_csc=W_csc,
-                rho_lower=rho_lower,
-                rho_upper=rho_upper,
-                rho_adaptive_width=True,
-                rho_slice_width_state=SliceWidthState(w=0.2),
-                krylov_degree=krylov_degree,
-                krylov_dmax=krylov_dmax,
-                W_eig_max=W_eig_max,
-                W_eig_min=W_eig_min,
-                n_rho_omega_cycles=n_rho_omega_cycles,
-                krylov_reuse=krylov_reuse,
-            )
-            return run_chain(
-                y=self._y,
-                X=X,
-                W_sparse=W_csr,
-                priors=priors,
-                cache=cache,
-                init=init,
+
+            results = run_chains(
+                chain_fn=chain,
+                n_chains=chains,
+                seeds=seeds,
+                n_jobs=n_jobs,
+                progressbar=progressbar,
+                parallel=(n_jobs != 1),
                 draws=draws,
                 tune=tune,
-                thin=thin,
-                rng=chain_rng,
-                chain_id=chain_id_kw if chain_id_kw is not None else chain_id,
-                progress_manager=progress_manager,
-                store_log_lik=log_likelihood,
-                offset=self._offset,
+                model_type="sar_negbin",
+                timeout=timeout,
             )
 
-        chain_samples = run_chains(
-            chain_fn=_run_one_chain,
-            n_chains=chains,
-            seeds=chain_seeds,
-            n_jobs=n_jobs,
-            progressbar=progressbar,
-            parallel=(n_jobs != 1),
-            draws=draws,
-            tune=tune,
-            model_type="sar_negbin",
-            timeout=timeout,
-        )
+        def stacked(name):
+            return np.stack([r[name] for r in results])
 
-        # Stack chains: each entry → (chains, draws, ...)
-        stacked = {
-            "rho": np.stack([s["rho"] for s in chain_samples], axis=0),
-            "beta": np.stack([s["beta"] for s in chain_samples], axis=0),
-            "alpha": np.stack([s["alpha"] for s in chain_samples], axis=0),
-        }
+        posterior = {name: stacked(name) for name in ("rho", "beta", "alpha")}
         self._warn_pg_information(
-            [s["pg_information_ratio"] for s in chain_samples], stacked["alpha"]
+            [r["pg_information_ratio"] for r in results], posterior["alpha"]
         )
-        log_lik = (
-            np.stack([s["log_lik"] for s in chain_samples], axis=0)
-            if log_likelihood
-            else None
-        )
-
-        idata = gibbs_to_inference_data(
-            posterior_samples=stacked,
-            log_likelihood={"obs": log_lik} if log_likelihood else None,
+        self._idata = gibbs_to_inference_data(
+            posterior_samples=posterior,
+            log_likelihood={"obs": stacked("log_lik")} if log_likelihood else None,
             observed_data={"obs": self._y_int},
             coords={
                 "coefficient": list(self._feature_names),
                 "obs_id": list(range(n)),
             },
-            dims={
-                "beta": ["coefficient"],
-                "obs": ["obs_id"],
-            },
+            dims={"beta": ["coefficient"], "obs": ["obs_id"]},
         )
-        self._idata = idata
-        return idata
+        return self._idata
 
     def _warn_pg_information(self, ratios, alpha_draws) -> None:
         """Warn when the PG augmentation over-states the data (see the sampler)."""

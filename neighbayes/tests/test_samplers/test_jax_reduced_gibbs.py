@@ -26,9 +26,9 @@ import jax
 jax.config.update("jax_enable_x64", True)
 import jax.numpy as jnp
 
+from neighbayes.samplers._utils._profile_start import GibbsStart
 from neighbayes.samplers.negbin_reduced import (
     ReducedGibbsPriors,
-    ReducedGibbsState,
 )
 from neighbayes.samplers.negbin_reduced._jax import (
     _bind_sparse_solvers,
@@ -279,11 +279,7 @@ class TestRunChainsJaxReduced:
         """Output shapes should match draws × parameters."""
         y, X, W = _make_problem(n=25, k=3)
         priors = ReducedGibbsPriors()
-        inits = [
-            ReducedGibbsState(
-                beta=np.zeros(3), rho=0.1, alpha=1.0, omega=0.25 * np.ones(25)
-            )
-        ]
+        inits = [GibbsStart(beta=np.zeros(3), rho=0.1, alpha=1.0)]
 
         results = run_chains_jax_reduced(
             y=y,
@@ -307,11 +303,7 @@ class TestRunChainsJaxReduced:
         """All output values should be finite."""
         y, X, W = _make_problem(n=25, k=3)
         priors = ReducedGibbsPriors()
-        inits = [
-            ReducedGibbsState(
-                beta=np.zeros(3), rho=0.1, alpha=1.0, omega=0.25 * np.ones(25)
-            )
-        ]
+        inits = [GibbsStart(beta=np.zeros(3), rho=0.1, alpha=1.0)]
 
         results = run_chains_jax_reduced(
             y=y,
@@ -334,11 +326,7 @@ class TestRunChainsJaxReduced:
         """α should always be positive."""
         y, X, W = _make_problem(n=25, k=3)
         priors = ReducedGibbsPriors()
-        inits = [
-            ReducedGibbsState(
-                beta=np.zeros(3), rho=0.1, alpha=1.0, omega=0.25 * np.ones(25)
-            )
-        ]
+        inits = [GibbsStart(beta=np.zeros(3), rho=0.1, alpha=1.0)]
 
         results = run_chains_jax_reduced(
             y=y,
@@ -358,11 +346,7 @@ class TestRunChainsJaxReduced:
         """Thinning should reduce the number of stored draws."""
         y, X, W = _make_problem(n=25, k=3)
         priors = ReducedGibbsPriors()
-        inits = [
-            ReducedGibbsState(
-                beta=np.zeros(3), rho=0.1, alpha=1.0, omega=0.25 * np.ones(25)
-            )
-        ]
+        inits = [GibbsStart(beta=np.zeros(3), rho=0.1, alpha=1.0)]
 
         results = run_chains_jax_reduced(
             y=y,

@@ -3,6 +3,9 @@
 Each filter knows its ρ names, their box bounds, the admissible region, and how
 to solve the per-period system for a time-first stacked ``(N·T, k)`` right-hand
 side (``N`` groups per period).  One factorization of ``A`` covers all periods.
+:meth:`center` tells a filter where the next solves with one design will be, so
+that :class:`SARFilter` can expand ``U`` about it rather than factor ``A`` at
+every candidate of a ρ slice.
 
 A filter whose group effects enter inside it also gives the per-period ``A`` at
 ρ (:meth:`effect_operator`), ``AᵀA`` with its log-determinant when the solve's
@@ -20,6 +23,10 @@ import scipy.sparse as sp
 
 from ..._sparse_lu import CachedSparseSolver
 from .._utils._sparse_solve import make_sar_solver
+from ..negbin_reduced._core import _build_krylov_basis, _eval_U_from_basis
+
+#: A basis is kept while ρ stays this close to its center.
+_REUSE_RADIUS = 0.15
 
 
 def _stack(X: np.ndarray, N: int, T: int) -> np.ndarray:
@@ -44,6 +51,9 @@ class NoFilter:
     def bounds(self, name: str) -> tuple[float, float]:
         raise KeyError(name)
 
+    def center(self, rho: dict, X: np.ndarray) -> None:
+        pass
+
     def solve(self, rho: dict, X: np.ndarray) -> np.ndarray:
         return X
 
@@ -65,16 +75,33 @@ def _gram_pattern(*Ws: sp.spmatrix) -> sp.csc_matrix:
 
 
 class SARFilter:
-    """Place-based ``A = I_N − ρW`` with the package's SuiteSparse routing."""
+    """Place-based ``A = I_N − ρW``.
+
+    After :meth:`center`, a solve for the same design within ``krylov_dmax`` of the
+    center, and inside the series' own radius, is a polynomial in ρ
+    (:class:`~neighbayes.samplers.negbin_reduced._core.ReducedKrylovBasis`); any
+    other factors ``A``.  ``krylov_degree = 0`` always factors.
+    """
 
     names = ("rho",)
 
-    def __init__(self, W: sp.spmatrix, T: int, lower: float, upper: float):
+    def __init__(
+        self,
+        W: sp.spmatrix,
+        T: int,
+        lower: float,
+        upper: float,
+        *,
+        krylov_degree: int = 12,
+        krylov_dmax: float = 0.4,
+    ):
         self.W_csc = sp.csc_matrix(W, dtype=np.float64)
         self.N = self.W_csc.shape[0]
         self.T = int(T)
         self._bounds = (float(lower), float(upper))
         self._solver = make_sar_solver(self.W_csc)
+        self._degree, self._dmax = int(krylov_degree), float(krylov_dmax)
+        self._design = self._basis = None
         self._gram_parts = None
 
     def admissible(self, rho: dict) -> bool:
@@ -84,9 +111,27 @@ class SARFilter:
     def bounds(self, name: str) -> tuple[float, float]:
         return self._bounds
 
+    def center(self, rho: dict, X: np.ndarray) -> None:
+        """Expand ``U`` for ``X`` about ``rho``; a no-op near the last center."""
+        if self._degree == 0:
+            return
+        r = float(rho["rho"])
+        if self._design is not X or abs(r - self._basis.rho_basis) >= min(
+            _REUSE_RADIUS, self._basis.safe_dmax
+        ):
+            self._basis = _build_krylov_basis(
+                r, _stack(X, self.N, self.T), self.W_csc, self._solver, self._degree
+            )
+            self._design = X
+
     def solve(self, rho: dict, X: np.ndarray) -> np.ndarray:
-        U = self._solver.factorize(float(rho["rho"])).solve(_stack(X, self.N, self.T))
-        return _unstack(np.asarray(U).reshape(self.N, -1), self.N, self.T)
+        r = float(rho["rho"])
+        if self._design is X:
+            step = r - self._basis.rho_basis
+            if abs(step) <= min(self._dmax, self._basis.safe_dmax):
+                return _unstack(_eval_U_from_basis(self._basis, step), self.N, self.T)
+        U = self._solver.factorize(r).solve(_stack(X, self.N, self.T))
+        return _unstack(U, self.N, self.T)
 
     def effect_operator(self, rho: dict) -> sp.csc_matrix:
         """``A = I − ρW``, which the group effects pass through."""
@@ -150,6 +195,9 @@ class FlowUnrestrictedFilter:
 
     def bounds(self, name: str) -> tuple[float, float]:
         return self._bounds
+
+    def center(self, rho: dict, X: np.ndarray) -> None:
+        pass
 
     def solve(self, rho: dict, X: np.ndarray) -> np.ndarray:
         U = self._lu.solve([-rho[k] for k in self.names], _stack(X, self.Nf, self.T))
