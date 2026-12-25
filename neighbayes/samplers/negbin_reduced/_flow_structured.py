@@ -27,9 +27,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-import scipy.sparse as sp
-
-from .._utils._sparse_solve import make_sar_solver
 
 # ---------------------------------------------------------------------------
 # Design classification
@@ -125,27 +122,6 @@ def classify_flow_design(X: np.ndarray, n: int, T: int = 1) -> FlowDesignStructu
 # ---------------------------------------------------------------------------
 # I − ρW solvers
 # ---------------------------------------------------------------------------
-
-
-class _FilterSolver:
-    """``(I − ρW)⁻¹`` with the package's SuiteSparse routing, refactored per ρ."""
-
-    def __init__(self, W_csc: sp.csc_matrix):
-        self._solver = make_sar_solver(W_csc)
-        self.rho: float | None = None
-
-    def at(self, rho: float) -> "_FilterSolver":
-        if rho != self.rho:
-            self._solver.factorize(float(rho))
-            self.rho = float(rho)
-        return self
-
-    def solve(self, rhs: np.ndarray) -> np.ndarray:
-        return np.asarray(self._solver.solve(np.asarray(rhs, dtype=np.float64)))
-
-    def logdet(self) -> float:
-        """``log|det(I − ρW)|`` from the current factorization."""
-        return float(self._solver.logdet())
 
 
 # ---------------------------------------------------------------------------

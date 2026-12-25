@@ -19,6 +19,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from ..._sparse_lu import CachedSparseSolver
+from .._utils._sparse_solve import make_sar_solver
 
 
 def _stack(X: np.ndarray, N: int, T: int) -> np.ndarray:
@@ -69,13 +70,11 @@ class SARFilter:
     names = ("rho",)
 
     def __init__(self, W: sp.spmatrix, T: int, lower: float, upper: float):
-        from ..negbin_reduced._flow_structured import _FilterSolver
-
         self.W_csc = sp.csc_matrix(W, dtype=np.float64)
         self.N = self.W_csc.shape[0]
         self.T = int(T)
         self._bounds = (float(lower), float(upper))
-        self._solver = _FilterSolver(self.W_csc)
+        self._solver = make_sar_solver(self.W_csc)
         self._gram_parts = None
 
     def admissible(self, rho: dict) -> bool:
@@ -86,7 +85,7 @@ class SARFilter:
         return self._bounds
 
     def solve(self, rho: dict, X: np.ndarray) -> np.ndarray:
-        U = self._solver.at(float(rho["rho"])).solve(_stack(X, self.N, self.T))
+        U = self._solver.factorize(float(rho["rho"])).solve(_stack(X, self.N, self.T))
         return _unstack(np.asarray(U).reshape(self.N, -1), self.N, self.T)
 
     def effect_operator(self, rho: dict) -> sp.csc_matrix:
@@ -105,7 +104,7 @@ class SARFilter:
             )
         eye, W_sym, WtW = self._gram_parts
         gram = (eye - r * W_sym + r * r * WtW).tocsc()
-        return gram, 2.0 * self._solver.at(r).logdet()
+        return gram, 2.0 * self._solver.factorize(r).logdet()
 
     def effect_pattern(self) -> sp.csc_matrix:
         return _gram_pattern(self.W_csc)

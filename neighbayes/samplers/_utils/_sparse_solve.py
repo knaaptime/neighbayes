@@ -89,10 +89,16 @@ class _DSymCholSolver:
         # matrix being factored.
         self._M = _Pencil([0.5 * (S + S.T)], self._sq.size)
         self._chol = CholmodFactor(self._M.at([0.5]))
+        self._rho = None  # the ρ of the held factor
 
-    def factorize(self, rho: float) -> None:
-        """Factor ``M = I − ρS``."""
-        self._chol.factorize(self._M.at([-float(rho)]))
+    def factorize(self, rho: float) -> _DSymCholSolver:
+        """Factor ``M = I − ρS``, unless ``rho`` is the last one factored."""
+        rho = float(rho)
+        if rho != self._rho:
+            self._rho = None
+            self._chol.factorize(self._M.at([-rho]))
+            self._rho = rho
+        return self
 
     def solve(self, rhs: np.ndarray) -> np.ndarray:
         """Solve ``(I − ρW) x = rhs`` (vector or matrix RHS)."""
@@ -131,9 +137,10 @@ class KluSarSolver:
     def __init__(self, W):
         self._lu = CachedSparseSolver([W], W.shape[0])
 
-    def factorize(self, rho: float) -> None:
-        """Factor ``A = I − ρW`` at the given ρ."""
+    def factorize(self, rho: float) -> KluSarSolver:
+        """Factor ``A = I − ρW``, unless ``rho`` is the last one factored."""
         self._lu.factorize([-float(rho)])
+        return self
 
     def solve(self, rhs: np.ndarray) -> np.ndarray:
         """Solve ``(I − ρW) x = rhs`` (vector or matrix RHS)."""

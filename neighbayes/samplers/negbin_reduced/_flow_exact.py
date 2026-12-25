@@ -79,12 +79,12 @@ from scipy.special import expit, logsumexp
 
 from .._utils._beta_prior import priors_precision
 from .._utils._slice import slice_along, slice_sample_1d
+from .._utils._sparse_solve import make_sar_solver
 from ..negbin._core import GibbsState as _StructuralState
 from ..negbin._core import _nb_loglik_pointwise, _sample_alpha
 from ._core import ReducedGibbsPriors
 from ._flow_structured import (
     FlowDesignStructure,
-    _FilterSolver,
     _low_rank,
     classify_flow_design,
 )
@@ -317,7 +317,7 @@ class ExactFlowChain:
         )
         self.rng = rng
         self.tune = int(tune)
-        self.solve_o, self.solve_d = _FilterSolver(W_csc), _FilterSolver(W_csc)
+        self.solve_o, self.solve_d = make_sar_solver(W_csc), make_sar_solver(W_csc)
         self.ab_lo, self.ab_hi = -np.log1p(-rho_lower), -np.log1p(-rho_upper)
         # Periods whose full-rank columns coincide share one sum and its solve.
         self.full_keys = [tuple(int(i) for i in struct.f_idx[t]) for t in range(T)]
@@ -349,7 +349,9 @@ class ExactFlowChain:
     # --- the design through the filter -------------------------------------
     def _factors(self, a: float, b: float):
         """``(L_o, L_d)`` factored at ``ρ_o = 1 − e^{−b}``, ``ρ_d = 1 − e^{−a}``."""
-        return self.solve_o.at(-np.expm1(-b)), self.solve_d.at(-np.expm1(-a))
+        return self.solve_o.factorize(-np.expm1(-b)), self.solve_d.factorize(
+            -np.expm1(-a)
+        )
 
     def _columns(self) -> np.ndarray:
         """``U = A⁻¹X/m`` at the current ``(a, b)``, ``(k, T, n, n)``."""

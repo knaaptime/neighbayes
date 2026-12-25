@@ -58,9 +58,9 @@ from .._utils._slice import (
     slice_sample_1d_adaptive,
     update_slice_width,
 )
+from .._utils._sparse_solve import make_sar_solver
 from ._flow_structured import (
     FlowDesignStructure,
-    _FilterSolver,
     classify_flow_design,
 )
 
@@ -192,8 +192,8 @@ class StructuredEquation:
             else None
         )
         self.rho_lower, self.rho_upper = rho_lower, rho_upper
-        self.solve_o = _FilterSolver(W_csc)
-        self.solve_d = _FilterSolver(W_csc)
+        self.solve_o = make_sar_solver(W_csc)
+        self.solve_d = make_sar_solver(W_csc)
         self.W = sp.csr_matrix(W_csc)
         self.Wt = self.W.T.tocsr()
         self._w_diag = self.W.diagonal()
@@ -234,7 +234,7 @@ class StructuredEquation:
 
     def _transformed(self, rd, ro):
         st = self.struct
-        Lo, Ld = self.solve_o.at(ro), self.solve_d.at(rd)
+        Lo, Ld = self.solve_o.factorize(ro), self.solve_d.factorize(rd)
         A, Bv = Lo.solve(st.U), Ld.solve(st.V)
         Ufull = [Ld.solve(Lo.solve(Fi).T).T for Fi in st.F]
         return A, Bv, Ufull
@@ -250,15 +250,15 @@ class StructuredEquation:
 
     def _solve_A(self, X):
         """``A⁻¹X = L_o⁻¹ X L_d⁻ᵀ`` at the current ρ."""
-        Lo = self.solve_o.at(self.rho["rho_o"])
-        Ld = self.solve_d.at(self.rho["rho_d"])
+        Lo = self.solve_o.factorize(self.rho["rho_o"])
+        Ld = self.solve_d.factorize(self.rho["rho_d"])
         return Ld.solve(Lo.solve(X).T).T
 
     def _ones_filtered(self):
         """``A⁻¹1 = (L_o⁻¹1)(L_d⁻¹1)ᵀ`` at the current ρ."""
         ones = np.ones(self.n)
-        a = self.solve_o.at(self.rho["rho_o"]).solve(ones)
-        b = self.solve_d.at(self.rho["rho_d"]).solve(ones)
+        a = self.solve_o.factorize(self.rho["rho_o"]).solve(ones)
+        b = self.solve_d.factorize(self.rho["rho_d"]).solve(ones)
         return np.outer(a, b)
 
     def _prior_mean(self):
@@ -352,8 +352,8 @@ class StructuredEquation:
                 self.beta[j] += t
 
             ones = np.ones(n)
-            a = self.solve_o.at(self.rho["rho_o"]).solve(ones)
-            b = self.solve_d.at(self.rho["rho_d"]).solve(ones)
+            a = self.solve_o.factorize(self.rho["rho_o"]).solve(ones)
+            b = self.solve_d.factorize(self.rho["rho_d"]).solve(ones)
             v = value * np.outer(a, b)
         elif self.n_tau == self.T and self.T > 0:
             mu, prec = self.mu_tau, self.prec_tau
@@ -404,21 +404,21 @@ class StructuredEquation:
         """``rv ↦ (A, Bv, Ufull)`` at ``name = rv``, the other ρ held."""
         st, rho = self.struct, self.rho
         if name == "rho_d":
-            Lo = self.solve_o.at(rho["rho_o"])
+            Lo = self.solve_o.factorize(rho["rho_o"])
             A_fix = Lo.solve(st.U)
             P = [Lo.solve(Fi) for Fi in st.F]
 
             def parts(rv):
-                Ld = self.solve_d.at(rv)
+                Ld = self.solve_d.factorize(rv)
                 return A_fix, Ld.solve(st.V), [Ld.solve(Pi.T).T for Pi in P]
 
         else:
-            Ld = self.solve_d.at(rho["rho_d"])
+            Ld = self.solve_d.factorize(rho["rho_d"])
             B_fix = Ld.solve(st.V)
             P = [Ld.solve(Fi.T).T for Fi in st.F]
 
             def parts(rv):
-                Lo = self.solve_o.at(rv)
+                Lo = self.solve_o.factorize(rv)
                 return Lo.solve(st.U), B_fix, [Lo.solve(Pi) for Pi in P]
 
         return parts
@@ -540,7 +540,10 @@ class StructuredEquation:
                         if _name == "rho_d"
                         else (self.rho["rho_d"], rv)
                     )
-                    logdet = self.solve_o.at(ro).logdet() + self.solve_d.at(rd).logdet()
+                    logdet = (
+                        self.solve_o.factorize(ro).logdet()
+                        + self.solve_d.factorize(rd).logdet()
+                    )
                     dev = self._apply_A(self.C, rd, ro) - self.m_pair
                     val += n * logdet - 0.5 * float(np.sum(dev**2)) / self.s_pair**2
                 return val
@@ -553,16 +556,16 @@ class StructuredEquation:
             for name in ("rho_d", "rho_o"):
                 parts = self._parts(name)
                 if name == "rho_d":
-                    fixed = self.solve_o.at(self.rho["rho_o"]).solve(C_in)
+                    fixed = self.solve_o.factorize(self.rho["rho_o"]).solve(C_in)
 
                     def moving(rv, _f=fixed):
-                        return self.solve_d.at(rv).solve(_f.T).T
+                        return self.solve_d.factorize(rv).solve(_f.T).T
 
                 else:
-                    fixed = self.solve_d.at(self.rho["rho_d"]).solve(C_in.T).T
+                    fixed = self.solve_d.factorize(self.rho["rho_d"]).solve(C_in.T).T
 
                     def moving(rv, _f=fixed):
-                        return self.solve_o.at(rv).solve(_f)
+                        return self.solve_o.factorize(rv).solve(_f)
 
                 def log_density(rv, _parts=parts, _moving=moving):
                     if not (self.rho_lower < rv < self.rho_upper):

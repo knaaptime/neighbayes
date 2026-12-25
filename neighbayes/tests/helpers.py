@@ -965,16 +965,17 @@ class FlowSeparableFilter:
     def effect_gram(self, rho: dict):
         """``(AᵀA, log|AᵀA|)``, ``log|A| = n(log|L_o| + log|L_d|)`` from two
         ``n × n`` factorizations."""
-        from neighbayes.samplers.negbin_reduced._flow_structured import (
-            _FilterSolver,
-        )
+        from neighbayes.samplers._utils._sparse_solve import make_sar_solver
 
         if self._unit_solvers is None:
-            self._unit_solvers = (_FilterSolver(self.W_csc), _FilterSolver(self.W_csc))
+            self._unit_solvers = (
+                make_sar_solver(self.W_csc),
+                make_sar_solver(self.W_csc),
+            )
         so, sd = self._unit_solvers
         A = self.effect_operator(rho)
         logdet = (
-            so.at(float(rho["rho_o"])).logdet() + sd.at(float(rho["rho_d"])).logdet()
+            so.factorize(rho["rho_o"]).logdet() + sd.factorize(rho["rho_d"]).logdet()
         )
         return (A.T @ A).tocsc(), 2.0 * self.n * logdet
 
