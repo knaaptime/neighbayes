@@ -353,7 +353,7 @@ class LogdetRefitter:
 
     def _build_context(self):
         if self._context is None:
-            if self.method in ("chol_cheb", "lu_cheb"):
+            if self.method == "chol_cheb":
                 from ._chol_cheb import CholChebContext
 
                 self._context = CholChebContext(self.W_sparse)

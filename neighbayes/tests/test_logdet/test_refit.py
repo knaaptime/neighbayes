@@ -205,14 +205,15 @@ class TestRefitter:
         three, _, _ = LogdetRefitter(W, "chol_cheb", T=3).refit(0.5, 0.7, 0.0, 0.95)
         assert three(0.6) == pytest.approx(3.0 * one(0.6))
 
-    def test_aaa_refit_on_directed_weights(self):
+    @pytest.mark.parametrize("method", ["lu_aaa", "lu_cheb"])
+    def test_refit_on_directed_weights(self, method):
         W_dir = _knn()
-        fn, vec_fn, info = LogdetRefitter(W_dir, "lu_aaa").refit(0.5, 0.7, 0.0, 0.95)
+        fn, vec_fn, _ = LogdetRefitter(W_dir, method).refit(0.5, 0.7, 0.0, 0.95)
         grid = np.linspace(0.51, 0.69, 13)
-        np.testing.assert_allclose(
-            vec_fn(grid), [fn(float(r)) for r in grid], atol=1e-9
-        )
-        assert info.order >= 2
+        eye = np.eye(W_dir.shape[0])
+        exact = [np.linalg.slogdet(eye - r * W_dir.toarray())[1] for r in grid]
+        np.testing.assert_allclose(vec_fn(grid), exact, atol=1e-7)
+        np.testing.assert_allclose([fn(float(r)) for r in grid], exact, atol=1e-7)
 
     def test_context_is_reused_across_refits(self, W):
         """The symbolic analysis is paid once, however many windows are fitted."""
