@@ -739,6 +739,44 @@ def make_idata(samples_by_var: dict[str, np.ndarray]) -> xr.DataTree:
     return az.from_dict({"posterior": posterior})
 
 
+#: Positive scale parameters, heavy-tailed on small data: compared in logs.
+_SCALES = ("alpha", "unit_effect_sd", "pair_effect_sd")
+
+
+def assert_same_posterior(a, b, names, *, z=4.0, sd_tol=0.3, min_ess=200, sd_ess=400):
+    """Two samplers' posteriors agree within Monte Carlo error.
+
+    Means must lie within ``z`` combined Monte Carlo standard errors
+    (``sd / sqrt(ESS)``), and standard deviations within ``sd_tol`` where both
+    have ``sd_ess`` effective draws.
+
+    Every component must first have ``min_ess`` effective draws in both.  Below
+    that the ESS is itself too noisy to set the comparison's error, and the test
+    fails for want of data or draws, not because the samplers differ.
+    """
+    for var in names:
+        x, r = (p[var].values.reshape(*p[var].shape[:2], -1) for p in (a, b))
+        if var.removesuffix("_zero") in _SCALES:
+            x, r = np.log(x), np.log(r)
+        for j in range(x.shape[-1]):
+            xj, rj = x[..., j], r[..., j]
+            ex, er = float(az.ess(xj)), float(az.ess(rj))
+            assert min(ex, er) >= min_ess, (
+                f"{var}[{j}] has {ex:.0f} and {er:.0f} effective draws, too few to "
+                f"compare: give it stronger data or longer chains"
+            )
+            gap = abs(xj.mean() - rj.mean())
+            se = np.sqrt(xj.var() / ex + rj.var() / er)
+            assert gap < z * se, (
+                f"{var}[{j}]: {xj.mean():.4f} and {rj.mean():.4f} are {gap / se:.1f} "
+                f"Monte Carlo standard errors apart"
+            )
+            if min(ex, er) >= sd_ess:
+                assert abs(xj.std() / rj.std() - 1.0) < sd_tol, (
+                    f"{var}[{j}]: standard deviations {xj.std():.4f}, {rj.std():.4f}"
+                )
+
+
 def effects_kwargs(
     code: int, index: str = "unit_effects", treatment: str = "fixed"
 ) -> dict:
