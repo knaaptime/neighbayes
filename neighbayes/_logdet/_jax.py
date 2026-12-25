@@ -110,7 +110,7 @@ def make_logdet_jax_param_fn(method: str, T: int = 1):
     retrace — this one takes them as an argument, so a caller can carry them in
     the sampler state and substitute a refit without recompiling the step.
 
-    ``params`` comes from :meth:`~._refit.LogdetRefitter.jax_params` and is
+    ``params`` comes from :meth:`~._refit.LogdetRefitter.params_from` and is
     zero-padded to a fixed capacity, so its shapes never change either.
 
     Parameters

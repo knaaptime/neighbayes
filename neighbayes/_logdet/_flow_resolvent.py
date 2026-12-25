@@ -75,12 +75,6 @@ class FlowKron:
     # -- W_F and its transpose --------------------------------------------
     # NumPy's ``reshape`` is row-major, for which ``(A ⊗ B) vec(X) = vec(A X Bᵀ)``.
     # Hence I⊗W ↦ X Wᵀ, W⊗I ↦ W X, W⊗W ↦ W X Wᵀ.
-    def matvec_WF(self, x, rho_d, rho_o, rho_w):
-        r"""``W_F x`` = vec(ρ_d X Wᵀ + ρ_o W X + ρ_w W X Wᵀ)."""
-        X = x.reshape(self.n, self.n)
-        WX = self.W @ X
-        Y = rho_d * (X @ self.Wt) + rho_o * WX + rho_w * (WX @ self.Wt)
-        return Y.ravel()
 
     def matvec_WF_T(self, x, rho_d, rho_o, rho_w):
         r"""``W_Fᵀ x`` = vec(ρ_d X W + ρ_o Wᵀ X + ρ_w Wᵀ X W)."""

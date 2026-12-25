@@ -84,11 +84,6 @@ class AugmentedDesign:
         self.y_pos = y[self.pos].astype(np.float64)
         self.rows = np.concatenate([np.arange(self.N, dtype=np.intp), self.pos])
 
-    @property
-    def n_aug(self) -> int:
-        """Total number of augmented rows (``N + N_pos``)."""
-        return int(self.rows.shape[0])
-
 
 def build_augmented_index(y: np.ndarray) -> AugmentedDesign:
     """Build the augmented row index for a response vector."""

@@ -10,29 +10,8 @@ Not part of the public API.
 from __future__ import annotations
 
 import functools
-import importlib.util
 from dataclasses import dataclass
 from typing import Callable, Optional
-
-
-def check_jax_available(*, require_equinox: bool = False) -> None:
-    """Raise ``ImportError`` if JAX (and optionally equinox) is not installed.
-
-    Parameters
-    ----------
-    require_equinox : bool, default False
-        If ``True``, also check for the ``equinox`` package.
-    """
-    if importlib.util.find_spec("jax") is None:
-        raise ImportError(
-            "JAX is required for the JAX Gibbs sampler. "
-            "Install with: pip install 'neighbayes[backend]'"
-        )
-    if require_equinox and importlib.util.find_spec("equinox") is None:
-        raise ImportError(
-            "equinox is required for the JAX Gibbs sampler. "
-            "Install with: pip install 'neighbayes[backend]'"
-        )
 
 
 def build_w_bcoo(W_sparse):

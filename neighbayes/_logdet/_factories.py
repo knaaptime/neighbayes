@@ -215,89 +215,6 @@ def make_logdet_numpy_fn(
 # ---------------------------------------------------------------------------
 
 
-def make_logdet_grad_numpy_fn(
-    W_sparse,
-    eigs: np.ndarray | None,
-    method: str | None,
-    rho_min: float = -1.0,
-    rho_max: float = 1.0,
-    T: int = 1,
-):
-    """Return a pure-numpy ``(rho: float) -> float`` **logdet-gradient** evaluator.
-
-    Returns ``g(ρ) = d/dρ log|I − ρW| = −tr(W(I − ρW)⁻¹)`` — the analytic
-    derivative of the matching :func:`make_logdet_numpy_fn` value form, so the
-    two compose into a consistent ``(logp, grad)`` pair for gradient-based
-    samplers (nutpie-custom, MALA, pseudo-marginal).  The negated value,
-    ``−g(ρ)``, is the resolvent trace used by spatial impacts.
-
-    Every branch mirrors :func:`make_logdet_numpy_fn`'s representation choice,
-    so ``grad == d(value)/dρ`` holds exactly for each method.
-    """
-    from ._resolvent import (
-        logdet_grad_aaa,
-        logdet_grad_chebyshev,
-        logdet_grad_eigenvalue,
-    )
-
-    T = int(T)
-    n = eigs.shape[0] if eigs is not None else int(W_sparse.shape[0])
-    method = resolve_logdet_method(method, n=n, W=W_sparse)
-
-    def _scale(g):
-        return float(g) if T == 1 else T * float(g)
-
-    if method == "eigenvalue":
-        if eigs is None:
-            eigs = np.linalg.eigvals(np.asarray(W_sparse.toarray(), dtype=np.float64))
-        _eigs = np.asarray(eigs, dtype=np.complex128)
-        return lambda r: _scale(logdet_grad_eigenvalue(float(r), _eigs))
-
-    if method == "stoch_cheb":
-        coeffs, rmin_cb, rmax_cb = _cheb_stochastic_coeffs(W_sparse, rho_min, rho_max)
-        return lambda r: _scale(
-            logdet_grad_chebyshev(float(r), coeffs, rmin_cb, rmax_cb)
-        )
-
-    if method in ("chol_cheb", "lu_cheb"):
-        pre = _cheb_precompute_for(method)(
-            W_sparse, order=None, rho_min=rho_min, rho_max=rho_max
-        )
-        coeffs, rmin_cb, rmax_cb = pre.coeffs, pre.rho_min, pre.rho_max
-        return lambda r: _scale(
-            logdet_grad_chebyshev(float(r), coeffs, rmin_cb, rmax_cb)
-        )
-
-    if method == "lu_aaa":
-        from ._aaa import aaa_logdet_precompute
-
-        pre = aaa_logdet_precompute(W_sparse, rho_min=rho_min, rho_max=rho_max)
-        sp_z = pre.support_points
-        sp_f = pre.support_values
-        w = pre.weights
-        return lambda r: _scale(logdet_grad_aaa(float(r), sp_z, sp_f, w))
-
-    if method == "chol_aaa":
-        from ._aaa import chol_aaa_logdet_precompute
-
-        pre = chol_aaa_logdet_precompute(W_sparse, rho_min=rho_min, rho_max=rho_max)
-        sp_z = pre.support_points
-        sp_f = pre.support_values
-        w = pre.weights
-        return lambda r: _scale(logdet_grad_aaa(float(r), sp_z, sp_f, w))
-
-    if method == "lu_spline":
-        from ._grid_spline import grid_spline_logdet_precompute
-
-        pre = grid_spline_logdet_precompute(W_sparse, rho_min=rho_min, rho_max=rho_max)
-        deriv = pre.spline.derivative()
-        return lambda r: _scale(
-            float(deriv(min(max(float(r), pre.rho_min), pre.rho_max)))
-        )
-
-    raise ValueError(f"Unsupported logdet method: {method!r}")
-
-
 def make_logdet_grad_numpy_vec_fn(
     W_sparse,
     eigs: np.ndarray | None,
@@ -308,8 +225,8 @@ def make_logdet_grad_numpy_vec_fn(
 ):
     """Vectorized ``(rho_arr) -> np.ndarray`` **logdet-gradient** evaluator.
 
-    Batched form of :func:`make_logdet_grad_numpy_fn`: returns ``g(ρ)`` for a
-    whole array of ρ draws at once.  Used by the spatial-impacts path, where the
+    Returns ``g(ρ) = d/dρ log|I − ρW| = −tr(W(I − ρW)⁻¹)``, the derivative of
+    :func:`make_logdet_numpy_vec_fn`, for a whole array of ρ draws at once.  Used by the spatial-impacts path, where the
     per-draw direct-effect trace quantities are exactly ``g(ρ)`` (see
     :meth:`neighbayes.models.base.SpatialModel._batch_mean_diag`), so impacts
     never need the O(n³) eigendecomposition when a fast logdet method exists.

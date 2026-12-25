@@ -823,11 +823,8 @@ class TestSparseFactorCache:
         monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", "auto")
         A = self._system(seed=2)
         b = np.ones(A(0.4).shape[0])
-        x, logdet = _backend._factor_solve_logdet(A(0.4), b)
+        x = _backend._solve_sparse_vector(A(0.4), b)
         np.testing.assert_allclose(A(0.4) @ x, b, atol=1e-12)
-        np.testing.assert_allclose(
-            logdet, np.linalg.slogdet(A(0.4).toarray())[1], rtol=1e-10
-        )
 
 
 @pytest.mark.parametrize("backend", ["klu", "umfpack"])

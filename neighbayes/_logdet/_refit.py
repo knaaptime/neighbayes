@@ -663,67 +663,6 @@ class LogdetRefitter:
         w[:order] = pre.weights
         return (jnp.asarray(z), jnp.asarray(f), jnp.asarray(w))
 
-    def jax_params(
-        self,
-        rho_min: float,
-        rho_max: float,
-        capacity: int,
-        *,
-        prior_min: float | None = None,
-        prior_max: float | None = None,
-        n_warmup_draws: int = 0,
-        pad_sd: float = float("nan"),
-        with_numpy_fns: bool = False,
-        tol: float | None = None,
-        n_coarse: int | None = None,
-    ):
-        """Interpolant parameters as fixed-shape JAX arrays, plus the window.
-
-        The returned pytree has the same structure and shapes for every
-        interval, so substituting it into a compiled step triggers no retrace.
-        The :class:`RefitWindow` comes back alongside so the caller does not
-        have to fit twice to describe what it just built.
-
-        ``tol`` overrides the instance target, which is how the scouting fit of
-        :data:`DEFAULT_SCOUT_TOL` is built through this same path.
-
-        Set ``with_numpy_fns`` to also get the scalar and vectorized NumPy
-        evaluators for the *same* fit — the JAX Gibbs path needs them for the
-        post-chain pointwise log-likelihood, and refitting to obtain them would
-        double the factorization count.  The return is then
-        ``(params, window, scalar_fn, vec_fn)`` instead of ``(params, window)``.
-        """
-        # x64 must be on *before* the arrays are made: this is often the first
-        # JAX call in a run, and float32 params would later be replaced by
-        # float64 ones at the refit, changing the traced dtype and forcing the
-        # retrace this whole parameterization exists to avoid.
-        from .._jax_dispatch import ensure_x64
-
-        ensure_x64()
-
-        cap = int(capacity)
-        pre, order, err_est = self._fit(
-            rho_min, rho_max, cap=cap, tol=tol, n_coarse=n_coarse
-        )
-        if order > cap:
-            raise ValueError(
-                f"Refit needs {order} terms but the parameter capacity is {cap}."
-            )
-
-        params = self.params_from(pre, cap)
-
-        prior = (
-            rho_min if prior_min is None else prior_min,
-            rho_max if prior_max is None else prior_max,
-        )
-        window = self._window(
-            pre, order, err_est, prior[0], prior[1], (n_warmup_draws, pad_sd)
-        )
-        if with_numpy_fns:
-            scalar_fn, vec_fn = self._numpy_fns(pre)
-            return params, window, scalar_fn, vec_fn
-        return params, window
-
     def worth_refitting(
         self,
         rho_min: float,

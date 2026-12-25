@@ -21,9 +21,6 @@ import pytest
 import scipy.sparse as sp
 
 from neighbayes.diagnostics.lmtests import (
-    _maybe_subtract_unit_effects,
-    _neyman_adjust_scalar,
-    _panel_spatial_lag,
     _resolve_X_for_beta,
     bayesian_lm_error_test,
     bayesian_lm_lag_test,
@@ -79,7 +76,7 @@ def _idata(**posterior):
     return az.from_dict({"posterior": out})
 
 
-def _mock_ols(y, X, WX, W_sp, T_ww, beta_hat, sigma_hat=1.0, draws=1):
+def _mock_ols(y, X, WX, W_sp, beta_hat, sigma_hat=1.0, draws=1):
     Wy = np.asarray(W_sp @ y, dtype=np.float64)
     model = gaussian_mock(X, W_sp)
     model._y = y
@@ -87,7 +84,6 @@ def _mock_ols(y, X, WX, W_sp, T_ww, beta_hat, sigma_hat=1.0, draws=1):
     model._WX = WX
     model._Wy = Wy
     model._W_sparse = W_sp
-    model._T_ww = T_ww
     model.inference_data = _idata(
         beta=np.tile(beta_hat, (draws, 1)),
         sigma=np.full(draws, sigma_hat),
@@ -95,7 +91,7 @@ def _mock_ols(y, X, WX, W_sp, T_ww, beta_hat, sigma_hat=1.0, draws=1):
     return model
 
 
-def _mock_slx(y, X, WX, W_sp, T_ww, beta_hat_full, sigma_hat=1.0, draws=1):
+def _mock_slx(y, X, WX, W_sp, beta_hat_full, sigma_hat=1.0, draws=1):
     Wy = np.asarray(W_sp @ y, dtype=np.float64)
     model = gaussian_mock(X, W_sp)
     model._y = y
@@ -103,7 +99,6 @@ def _mock_slx(y, X, WX, W_sp, T_ww, beta_hat_full, sigma_hat=1.0, draws=1):
     model._WX = WX
     model._Wy = Wy
     model._W_sparse = W_sp
-    model._T_ww = T_ww
     model.inference_data = _idata(
         beta=np.tile(beta_hat_full, (draws, 1)),
         sigma=np.full(draws, sigma_hat),
@@ -125,7 +120,7 @@ class TestClosedFormLagError:
         WX_empty = np.empty((y.size, 0))
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
         sigma_hat = 1.234  # non-unity to catch sigma-scaling bugs
-        model = _mock_ols(y, X, WX_empty, W_sp, T_ww, beta_hat, sigma_hat=sigma_hat)
+        model = _mock_ols(y, X, WX_empty, W_sp, beta_hat, sigma_hat=sigma_hat)
 
         e = y - X @ beta_hat
         Wy = np.asarray(W_sp @ y)
@@ -148,7 +143,7 @@ class TestClosedFormLagError:
         WX_empty = np.empty((y.size, 0))
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
         sigma_hat = 0.7  # non-unity to catch sigma-scaling bugs
-        model = _mock_ols(y, X, WX_empty, W_sp, T_ww, beta_hat, sigma_hat=sigma_hat)
+        model = _mock_ols(y, X, WX_empty, W_sp, beta_hat, sigma_hat=sigma_hat)
 
         e = y - X @ beta_hat
         We = np.asarray(W_sp @ e)
@@ -169,7 +164,7 @@ class TestClosedFormJoint:
         Wy = np.asarray(W_sp @ y)
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
         sigma_hat = 1.3  # non-unity to catch sigma-scaling bugs
-        model = _mock_ols(y, X, WX, W_sp, T_ww, beta_hat, sigma_hat=sigma_hat)
+        model = _mock_ols(y, X, WX, W_sp, beta_hat, sigma_hat=sigma_hat)
 
         e = y - X @ beta_hat
         WXb = np.asarray(W_sp @ (X @ beta_hat))
@@ -202,7 +197,7 @@ class TestClosedFormJoint:
         y, X, WX, _Wd, W_sp, T_ww = _make_data(n=24, k_wx=2)
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
         sigma_hat = 0.85  # non-unity
-        model = _mock_ols(y, X, WX, W_sp, T_ww, beta_hat, sigma_hat=sigma_hat)
+        model = _mock_ols(y, X, WX, W_sp, beta_hat, sigma_hat=sigma_hat)
 
         e = y - X @ beta_hat
         We = np.asarray(W_sp @ e)
@@ -238,7 +233,7 @@ class TestClosedFormRobust:
         y, X, WX, _Wd, W_sp, T_ww = _make_data(n=24, k_wx=2)
         Z = np.hstack([X, WX])
         delta = np.linalg.lstsq(Z, y, rcond=None)[0]
-        model = _mock_slx(y, X, WX, W_sp, T_ww, delta, sigma_hat=sigma_hat)
+        model = _mock_slx(y, X, WX, W_sp, delta, sigma_hat=sigma_hat)
         e = y - Z @ delta
         s2 = sigma_hat**2
         g_r = float(e @ (W_sp @ y)) / s2
@@ -258,31 +253,6 @@ class TestClosedFormRobust:
         expected = (g_l - T / J_rr * g_r) ** 2 / (T * (1.0 - T / J_rr))
         result = bayesian_robust_lm_error_sdem_test(model)
         assert result.lm_samples[0] == pytest.approx(expected, rel=1e-10)
-
-
-class TestNeymanAdjustScalar:
-    def test_known_inputs_match_hand_computation(self):
-        g_t = np.array([1.0, 2.0, 3.0])
-        g_n = np.array([[0.5, 0.0], [1.0, 0.0], [-0.5, 0.0]])
-        J_tt = 4.0
-        J_tn = np.array([1.0, 0.0])
-        J_nn = np.diag([2.0, 1.0])
-
-        g_star, V_star = _neyman_adjust_scalar(g_t, g_n, J_tt, J_tn, J_nn, label="test")
-        # coef = J_nn^-1 @ J_tn = [0.5, 0]; adjustment = g_n @ coef = 0.5 * g_n[:,0]
-        expected_g = g_t - 0.5 * g_n[:, 0]
-        expected_V = J_tt - 0.5  # J_tn @ coef = 0.5
-        np.testing.assert_allclose(g_star, expected_g)
-        assert V_star == pytest.approx(expected_V)
-
-    def test_empty_nuisance_returns_input(self):
-        g_t = np.array([1.0, 2.0])
-        g_n = np.empty((2, 0))
-        g_star, V_star = _neyman_adjust_scalar(
-            g_t, g_n, 5.0, np.empty(0), np.empty((0, 0)), label="empty"
-        )
-        np.testing.assert_array_equal(g_star, g_t)
-        assert V_star == 5.0
 
 
 class TestResolveXForBeta:
@@ -317,34 +287,6 @@ class TestResolveXForBeta:
         assert out.shape == (n, k)
 
 
-class TestMaybeSubtractUnitEffects:
-    def test_no_subtraction_without_unit_idx(self):
-        model = MagicMock(spec=[])  # no _unit_idx attribute
-        idata = _idata(beta=np.zeros((3, 2)))
-        resid = np.ones((3, 4))
-        out = _maybe_subtract_unit_effects(model, idata, resid)
-        np.testing.assert_array_equal(out, resid)
-
-    def test_no_subtraction_without_unit_effects_in_posterior(self):
-        model = MagicMock()
-        model._unit_idx = np.array([0, 1, 0, 1])
-        idata = _idata(beta=np.zeros((3, 2)))  # no unit effects
-        resid = np.ones((3, 4))
-        out = _maybe_subtract_unit_effects(model, idata, resid)
-        np.testing.assert_array_equal(out, resid)
-
-    def test_subtracts_unit_effects_when_present(self):
-        model = MagicMock()
-        unit_idx = np.array([0, 1, 0, 1])
-        model._unit_idx = unit_idx
-        alpha = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])  # (3 draws, 2 units)
-        idata = _idata(unit_effect=alpha, beta=np.zeros((3, 2)))
-        resid = np.zeros((3, 4))
-        out = _maybe_subtract_unit_effects(model, idata, resid)
-        # alpha[:, unit_idx] gives (3, 4); resid - that == -alpha[:, unit_idx]
-        np.testing.assert_allclose(out, -alpha[:, unit_idx])
-
-
 # ===========================================================================
 # Phase 5 — Panel closed-form tests (T-multiplier verification)
 # ===========================================================================
@@ -363,16 +305,20 @@ def _make_panel_data(N: int = 5, T: int = 4, k_wx: int = 2, seed: int = 0):
     return y, X, WX, Wn_sp, T_ww
 
 
-def _mock_panel_ols(y, X, WX, Wn_sp, T_ww, beta_hat, sigma_hat, N, T, draws=1):
+def _panel_lag(W_sp, v, N, T):
+    """``(I_T ⊗ W) v`` for period-major ``v``."""
+    return sp.kron(sp.eye(T), W_sp) @ v
+
+
+def _mock_panel_ols(y, X, WX, Wn_sp, beta_hat, sigma_hat, N, T, draws=1):
     """Panel OLS mock with `_Wy = (W ⊗ I_T) y` (period-major stacking)."""
-    Wy = _panel_spatial_lag(Wn_sp, np.asarray(y), N, T)
+    Wy = _panel_lag(Wn_sp, np.asarray(y), N, T)
     model = panel_mock(X, Wn_sp, N, T)
     model._y = y
     model._X = X
     model._WX = WX
     model._Wy = np.asarray(Wy)
     model._W_sparse = Wn_sp
-    model._T_ww = T_ww
     model._N = N
     model._T = T
     model._nonintercept_indices = list(range(X.shape[1]))
@@ -390,16 +336,14 @@ class TestPanelClosedForm:
         WX_empty = np.empty((y.size, 0))
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
         sigma_hat = 0.8
-        model = _mock_panel_ols(
-            y, X, WX_empty, Wn_sp, T_ww, beta_hat, sigma_hat, N, T_per
-        )
+        model = _mock_panel_ols(y, X, WX_empty, Wn_sp, beta_hat, sigma_hat, N, T_per)
 
         # Hand replicate the implementation:
         e = y - X @ beta_hat
-        Wy = _panel_spatial_lag(Wn_sp, np.asarray(y), N, T_per)
+        Wy = _panel_lag(Wn_sp, np.asarray(y), N, T_per)
         S = float(e @ Wy)
         y_hat = X @ beta_hat
-        Wy_hat = _panel_spatial_lag(Wn_sp, y_hat, N, T_per)
+        Wy_hat = _panel_lag(Wn_sp, y_hat, N, T_per)
         XtX_inv = np.linalg.inv(X.T @ X)
         M_Wy = Wy_hat - X @ (XtX_inv @ (X.T @ Wy_hat))
         WbMWb = float(Wy_hat @ M_Wy)
@@ -417,12 +361,10 @@ class TestPanelClosedForm:
         WX_empty = np.empty((y.size, 0))
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
         sigma_hat = 0.8
-        model = _mock_panel_ols(
-            y, X, WX_empty, Wn_sp, T_ww, beta_hat, sigma_hat, N, T_per
-        )
+        model = _mock_panel_ols(y, X, WX_empty, Wn_sp, beta_hat, sigma_hat, N, T_per)
 
         e = y - X @ beta_hat
-        We = _panel_spatial_lag(Wn_sp, e, N, T_per)
+        We = _panel_lag(Wn_sp, e, N, T_per)
         S = float(e @ We)
         # V = sigma^4 * T * tr(W'W + W²) — note the T multiplier
         V = sigma_hat**4 * T_per * T_ww
@@ -448,7 +390,6 @@ class TestPanelClosedForm:
             X,
             np.empty((y.size, 0)),
             Wn_sp,
-            T_ww,
             beta_hat,
             sigma_hat,
             N,
@@ -466,7 +407,6 @@ class TestPanelClosedForm:
             X,
             np.empty((y.size, 0)),
             Wn_sp,
-            T_ww,
             beta_hat,
             sigma_hat,
             N,
@@ -502,7 +442,6 @@ class TestPanelClosedForm:
             X,
             np.empty((y.size, 0)),
             Wn_sp,
-            T_ww,
             beta_hat,
             sigma_hat,
             N,
@@ -517,7 +456,6 @@ class TestPanelClosedForm:
             X,
             np.empty((y.size, 0)),
             Wn_sp,
-            T_ww,
             beta_hat,
             sigma_hat,
             N,

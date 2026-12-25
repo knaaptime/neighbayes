@@ -598,15 +598,6 @@ class FlowModel(FlowSharedMethods, SpatialModel):
     # FlowSharedMethods — see .._mixins._flow_shared
     # ------------------------------------------------------------------
 
-    @property
-    def _W_eigs_complex(self) -> Optional[np.ndarray]:
-        """Complex eigenvalues of W, or None when not pre-computed.
-
-        Mirrors :attr:`SpatialModel._W_eigs` so that downstream samplers
-        (e.g. the latent NB flow Gibbs) can request eigenvalues uniformly.
-        """
-        return self._W_eigs
-
     # ------------------------------------------------------------------
     # Fixed-effects likelihood (Lee & Yu 2010; see SpatialModel)
     # ------------------------------------------------------------------

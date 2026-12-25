@@ -230,6 +230,12 @@ class TestRefitter:
 jax = pytest.importorskip("jax")
 
 
+def _params(r, lo, hi, cap):
+    """One window's fit as the warmup hands it to the compiled step."""
+    pre, order, _ = r._fit(lo, hi, cap=cap)
+    return r.params_from(pre, cap), order
+
+
 class TestJaxParams:
     """Params must be fixed-shape so a refit does not invalidate the compiled step."""
 
@@ -240,15 +246,14 @@ class TestJaxParams:
         cap = r.capacity(0.0, 0.95)
         shapes = []
         for lo, hi in [(0.0, 0.95), (0.4, 0.8), (0.58, 0.62)]:
-            params, _ = r.jax_params(lo, hi, cap)
+            params, _ = _params(r, lo, hi, cap)
             shapes.append(jax.tree.map(lambda a: (a.shape, a.dtype), params))
         assert shapes[0] == shapes[1] == shapes[2]
 
     def test_params_are_float64(self, W):
         """A float32/float64 mismatch at the swap would force the retrace."""
-        params, _ = LogdetRefitter(W, "chol_cheb").jax_params(
-            0.4, 0.8, LogdetRefitter(W, "chol_cheb").capacity(0.0, 0.95)
-        )
+        r = LogdetRefitter(W, "chol_cheb")
+        params, _ = _params(r, 0.4, 0.8, r.capacity(0.0, 0.95))
         for leaf in jax.tree.leaves(params):
             assert leaf.dtype == np.float64
 
@@ -269,7 +274,7 @@ class TestJaxParams:
         fn = make_logdet_jax_param_fn(method)
         lo, hi = 0.5, 0.7
 
-        tight, _ = r.jax_params(lo, hi, r.capacity(lo, hi))
+        tight, _ = _params(r, lo, hi, r.capacity(lo, hi))
 
         def _extend(leaf, fill):
             return jnp.concatenate([leaf, jnp.full((40,), fill, leaf.dtype)])
@@ -295,7 +300,7 @@ class TestJaxParams:
 
         r = LogdetRefitter(W, "chol_cheb")
         cap = r.capacity(0.0, 0.95)
-        params, _ = r.jax_params(0.5, 0.7, cap)
+        params, _ = _params(r, 0.5, 0.7, cap)
         fn_np, _, _ = r.refit(0.5, 0.7, 0.0, 0.95)
         fn_jax = make_logdet_jax_param_fn("chol_cheb")
         for rho in (0.52, 0.6, 0.68):
@@ -306,8 +311,8 @@ class TestJaxParams:
         r = LogdetRefitter(W, "chol_cheb")
         cap = r.capacity(-0.99, 0.99)
         for lo, hi in [(-0.99, 0.99), (-0.5, 0.9), (0.1, 0.8), (0.59, 0.61)]:
-            params, info = r.jax_params(lo, hi, cap)
-            assert info.order <= cap
+            _, order = _params(r, lo, hi, cap)
+            assert order <= cap
 
     def test_capacity_caps_the_order_rather_than_overflowing(self, W):
         """The Chebyshev order is clamped to capacity, never allowed to exceed it.
@@ -319,15 +324,15 @@ class TestJaxParams:
         """
         r = LogdetRefitter(W, "chol_cheb")
         for cap in (4, 8, 20):
-            _, info = r.jax_params(-0.99, 0.99, cap)
-            assert info.order <= cap
+            _, order = _params(r, -0.99, 0.99, cap)
+            assert order <= cap
 
     def test_gradient_flows(self, W):
         """The refit path must stay differentiable for gradient-based samplers."""
         from neighbayes._logdet._jax import make_logdet_jax_param_fn
 
         r = LogdetRefitter(W, "chol_cheb")
-        params, _ = r.jax_params(0.5, 0.7, r.capacity(0.0, 0.95))
+        params, _ = _params(r, 0.5, 0.7, r.capacity(0.0, 0.95))
         fn = make_logdet_jax_param_fn("chol_cheb")
         g = jax.grad(lambda rho: fn(rho, params))(0.6)
         assert np.isfinite(float(g))

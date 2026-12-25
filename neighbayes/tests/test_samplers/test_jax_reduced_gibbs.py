@@ -31,12 +31,13 @@ from neighbayes.samplers.negbin_reduced import (
     ReducedGibbsState,
 )
 from neighbayes.samplers.negbin_reduced._jax import (
+    _bind_sparse_solvers,
     _build_krylov_basis_jax,
     _build_sparse_ctx,
     _eval_U_from_basis_jax,
-    _make_sparse_solvers,
     _rho_log_density_marginal_jax,
     _slice_sample_rho_jax,
+    _sparse_solve_parts,
     run_chains_jax_reduced,
 )
 
@@ -62,7 +63,7 @@ def _make_problem(n: int = 25, k: int = 3, seed: int = 42):
 def _krylov_basis(W, X_jax, rho_c, n, k, degree):
     """Build a Krylov basis via the sparse sparsax path (W never densified)."""
     ctx = _build_sparse_ctx(sp.csr_matrix(W), n)
-    solve, matvec_W = _make_sparse_solvers(ctx)
+    solve, matvec_W = _bind_sparse_solvers(*_sparse_solve_parts(ctx))
     return _build_krylov_basis_jax(
         lambda rhs: solve(rho_c, rhs), X_jax, matvec_W, n, k, degree
     )

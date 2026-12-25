@@ -57,7 +57,7 @@ from ._instrument import (
     get_callback_stats,
     reset_callback_stats,
 )
-from ._kron_solve import kron_solve_matrix, kron_solve_vec
+from ._kron_solve import kron_solve_matrix
 from ._kronecker import (
     KroneckerFlowSolveMatrixOp,
     KroneckerFlowSolveOp,
@@ -80,7 +80,6 @@ __all__ = [
     # SAR Ops
     "SparseSARSolveOp",
     # Standalone utilities
-    "kron_solve_vec",
     "kron_solve_matrix",
     # Instrumentation
     "reset_callback_stats",

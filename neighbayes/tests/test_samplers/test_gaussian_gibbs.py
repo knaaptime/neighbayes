@@ -18,6 +18,7 @@ import arviz as az
 import numpy as np
 import pytest
 import scipy.sparse as sp
+from scipy.stats import norm
 
 from neighbayes._logdet import make_logdet_numpy_fn, make_logdet_numpy_vec_fn
 from neighbayes.samplers.gaussian._core import (
@@ -26,7 +27,6 @@ from neighbayes.samplers.gaussian._core import (
     GaussianGibbsState,
     _draw_beta_from_cho,
     _initialize_gaussian_gibbs,
-    _sample_beta_conjugate,
     _sample_sigma2,
     _sar_log_density_given_sigma2,
     _sar_sweep_terms,
@@ -36,12 +36,10 @@ from neighbayes.samplers.gaussian._core import (
     run_gaussian_chain,
 )
 from neighbayes.samplers.gaussian._loglik import (
-    ols_pointwise_loglik_numpy,
-    sar_pointwise_loglik_numpy,
     sar_pointwise_loglik_vectorized,
-    sem_pointwise_loglik_numpy,
     sem_pointwise_loglik_vectorized,
 )
+from neighbayes.samplers.panel._re_core import REGibbsPriors, _sample_beta_conjugate
 from neighbayes.tests.helpers import W_to_graph, make_rook_W
 
 # Skip JAX tests when JAX is not installed
@@ -287,7 +285,7 @@ class TestBetaBlock:
         beta_true = np.array([1.0, 2.0, -0.5])
         r = X @ beta_true + 0.5 * rng.standard_normal(n)
         sigma2 = 0.25
-        priors = GaussianGibbsPriors(beta_mu=0.0, beta_sigma=100.0)
+        priors = REGibbsPriors(beta_mu=0.0, beta_sigma=100.0)
         XtX = X.T @ X
 
         # Analytical posterior
@@ -370,61 +368,8 @@ class TestSigma2Block:
 class TestPointwiseLogLik:
     """Tests for pointwise log-likelihood functions."""
 
-    def test_sar_loglik_sums_to_total(self):
-        """Per-obs LL sums to total LL (Gaussian + Jacobian)."""
-        y, X, W_dense, n = _make_sar_data()
-        Wy = W_dense @ y
-        W_sparse = sp.csr_matrix(W_dense)
-        eigs = np.linalg.eigvals(W_dense).real
-        logdet_fn = make_logdet_numpy_fn(W_sparse, eigs=eigs, method="eigenvalue")
-        beta = np.array([1.0, 2.0])
-        sigma = 1.0
-        rho = 0.3
-
-        ll = sar_pointwise_loglik_numpy(y, X, Wy, beta, sigma, rho, logdet_fn, n)
-        total_ll = ll.sum()
-
-        # Manual computation
-        mu = rho * Wy + X @ beta
-        resid = y - mu
-        gauss_total = (
-            -0.5 * np.dot(resid, resid) / sigma**2
-            - n * np.log(sigma)
-            - n / 2 * np.log(2 * np.pi)
-        )
-        jacobian = logdet_fn(rho)
-        expected_total = gauss_total + jacobian
-
-        np.testing.assert_allclose(total_ll, expected_total, rtol=1e-10)
-
-    def test_sem_loglik_sums_to_total(self):
-        """Per-obs LL sums to total LL (Gaussian + Jacobian)."""
-        y, X, W_dense, n = _make_sem_data()
-        W_sparse = sp.csr_matrix(W_dense)
-        eigs = np.linalg.eigvals(W_dense).real
-        logdet_fn = make_logdet_numpy_fn(W_sparse, eigs=eigs, method="eigenvalue")
-        beta = np.array([1.0, 2.0])
-        sigma = 1.0
-        lam = 0.3
-
-        ll = sem_pointwise_loglik_numpy(y, X, W_sparse, beta, sigma, lam, logdet_fn, n)
-        total_ll = ll.sum()
-
-        # Manual computation
-        resid = y - X @ beta
-        eps = resid - lam * (W_sparse @ resid)
-        gauss_total = (
-            -0.5 * np.dot(eps, eps) / sigma**2
-            - n * np.log(sigma)
-            - n / 2 * np.log(2 * np.pi)
-        )
-        jacobian = logdet_fn(lam)
-        expected_total = gauss_total + jacobian
-
-        np.testing.assert_allclose(total_ll, expected_total, rtol=1e-10)
-
     def test_sar_vectorized_matches_per_draw(self):
-        """Vectorized LL should match per-draw computation."""
+        """Each draw is the normal density plus an equal share of the Jacobian."""
         y, X, W_dense, n = _make_sar_data()
         Wy = W_dense @ y
         W_sparse = sp.csr_matrix(W_dense)
@@ -448,14 +393,13 @@ class TestPointwiseLogLik:
         # Per-draw
         ll_per = np.empty((n_keep, n))
         for g in range(n_keep):
-            ll_per[g] = sar_pointwise_loglik_numpy(
-                y, X, Wy, beta_draws[g], sigma_draws[g], rho_draws[g], logdet_fn, n
-            )
+            mu = rho_draws[g] * Wy + X @ beta_draws[g]
+            ll_per[g] = norm.logpdf(y, mu, sigma_draws[g]) + logdet_fn(rho_draws[g]) / n
 
         np.testing.assert_allclose(ll_vec, ll_per, rtol=1e-10)
 
     def test_sem_vectorized_matches_per_draw(self):
-        """Vectorized LL should match per-draw computation."""
+        """Each draw is the normal density plus an equal share of the Jacobian."""
         y, X, W_dense, n = _make_sem_data()
         W_sparse = sp.csr_matrix(W_dense)
         eigs = np.linalg.eigvals(W_dense).real
@@ -478,33 +422,13 @@ class TestPointwiseLogLik:
         # Per-draw
         ll_per = np.empty((n_keep, n))
         for g in range(n_keep):
-            ll_per[g] = sem_pointwise_loglik_numpy(
-                y,
-                X,
-                W_sparse,
-                beta_draws[g],
-                sigma_draws[g],
-                lam_draws[g],
-                logdet_fn,
-                n,
+            resid = y - X @ beta_draws[g]
+            eps = resid - lam_draws[g] * (W_sparse @ resid)
+            ll_per[g] = (
+                norm.logpdf(eps, 0.0, sigma_draws[g]) + logdet_fn(lam_draws[g]) / n
             )
 
         np.testing.assert_allclose(ll_vec, ll_per, rtol=1e-10)
-
-    def test_ols_loglik_no_jacobian(self):
-        """OLS LL should not include Jacobian term."""
-        rng = np.random.default_rng(42)
-        n = 20
-        X = np.column_stack([np.ones(n), rng.standard_normal(n)])
-        beta = np.array([1.0, 2.0])
-        sigma = 1.0
-        y = X @ beta + sigma * rng.standard_normal(n)
-
-        ll = ols_pointwise_loglik_numpy(y, X, beta, sigma)
-        # Sum should equal standard Gaussian LL (no Jacobian)
-        resid = y - X @ beta
-        expected = -0.5 * (resid / sigma) ** 2 - np.log(sigma) - 0.5 * np.log(2 * np.pi)
-        np.testing.assert_allclose(ll, expected, rtol=1e-10)
 
 
 # ===================================================================

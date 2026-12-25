@@ -572,33 +572,6 @@ def _sample_rho_units(
         )
 
 
-def log_marginal(
-    st: MultilevelStructure,
-    rho: np.ndarray,
-    sig2: np.ndarray,
-    factor: CholmodFactor | None = None,
-) -> float:
-    """``log p(y | ρ's, σ's)`` with ``z`` integrated out, up to a constant.
-
-    ``Σ log|A_ℓ| − Σ J_ℓ log σ_ℓ − ½ log|P| − ½‖t_0‖²/σ_0² + ½ qᵀP⁻¹q``, the
-    sum over levels with a process for the log-determinants and over all
-    levels for the scales; ``t_0`` is ``A_0 y`` (or ``y`` with no process).
-    """
-    factor = factor if factor is not None else st.new_factor()
-    factor.factorize(st.precision(rho, sig2))
-    q = _unit_q(st, float(rho[0]), float(sig2[0]))
-    lv0 = st.levels[0]
-    t0 = st.y - rho[0] * st.Wy if lv0.spatial else st.y
-    val = (
-        -0.5 * factor.logdet() + 0.5 * (q @ factor.solve(q)) - 0.5 * (t0 @ t0) / sig2[0]
-    )
-    for ell, lv in enumerate(st.levels):
-        val -= 0.5 * st.J[ell] * np.log(sig2[ell])
-        if lv.spatial:
-            val += lv.logdet(float(rho[ell]))
-    return float(val)
-
-
 def _draw_z(
     st: MultilevelStructure,
     state: MultilevelState,

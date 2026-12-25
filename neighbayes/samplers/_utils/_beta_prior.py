@@ -56,20 +56,6 @@ def priors_precision(priors, k: int, prefix: str = "beta"):
     )
 
 
-def beta_prior_logpdf(beta: np.ndarray, mu: np.ndarray, cov: np.ndarray) -> np.ndarray:
-    """Log density of ``N(mu, cov)`` at each row of ``beta`` (shape ``(..., k)``)."""
-    beta = np.asarray(beta, dtype=np.float64)
-    k = mu.shape[0]
-    L = np.linalg.cholesky(cov)
-    z = np.linalg.solve(L, (beta - mu).reshape(-1, k).T).T
-    out = (
-        -0.5 * np.sum(z**2, axis=-1)
-        - np.sum(np.log(np.diag(L)))
-        - 0.5 * k * np.log(2.0 * np.pi)
-    )
-    return out.reshape(beta.shape[:-1])
-
-
 def append_independent(cov, sd) -> np.ndarray | None:
     """``cov`` extended block-diagonally by independent Normal priors with
     standard deviations ``sd`` (the period effects appended to ``β``, say);

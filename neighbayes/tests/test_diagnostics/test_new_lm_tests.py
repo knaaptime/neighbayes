@@ -72,7 +72,6 @@ def _make_ols_mock(n: int = 20, k: int = 2, draws: int = 50):
 
     W_sp = sp.csr_matrix(W)
     Wy = W @ y
-    T_ww = float(np.trace(W.T @ W + W @ W))
 
     # Synthetic posterior
     beta_draws = rng.standard_normal((draws, k)) * 0.1 + np.array([1.0, 2.0])
@@ -91,7 +90,6 @@ def _make_ols_mock(n: int = 20, k: int = 2, draws: int = 50):
     model._X = X
     model._Wy = Wy
     model._W_sparse = W_sp
-    model._T_ww = T_ww
     model._nonintercept_indices = list(range(X.shape[1]))
     model._logdet_grad_numpy_vec_fn = exact_logdet_grad(W_sp)
     model.inference_data = idata
@@ -126,7 +124,6 @@ def _make_sdm_mock(n: int = 20, k: int = 2, draws: int = 50):
     import scipy.sparse as sp
 
     W_sp = sp.csr_matrix(W)
-    T_ww = float(np.trace(W.T @ W + W @ W))
 
     beta_draws = rng.standard_normal((draws, 2 * k)) * 0.1 + np.array(
         [1.0, 2.0, 0.3, -0.2]
@@ -149,7 +146,6 @@ def _make_sdm_mock(n: int = 20, k: int = 2, draws: int = 50):
     model._WX = WX
     model._Wy = Wy
     model._W_sparse = W_sp
-    model._T_ww = T_ww
     model._nonintercept_indices = list(range(X.shape[1]))
     model._logdet_grad_numpy_vec_fn = exact_logdet_grad(W_sp)
     model.inference_data = idata
@@ -183,7 +179,6 @@ def _make_sdem_mock(n: int = 20, k: int = 2, draws: int = 50):
 
     W_sp = sp.csr_matrix(W)
     Wy = W @ y
-    T_ww = float(np.trace(W.T @ W + W @ W))
 
     beta_draws = rng.standard_normal((draws, 2 * k)) * 0.1 + np.array(
         [1.0, 2.0, 0.3, -0.2]
@@ -207,7 +202,6 @@ def _make_sdem_mock(n: int = 20, k: int = 2, draws: int = 50):
     model._Wy = Wy
     model._W_sparse = W_sp
     model._W_dense = W
-    model._T_ww = T_ww
     model._nonintercept_indices = list(range(X.shape[1]))
     model._logdet_grad_numpy_vec_fn = exact_logdet_grad(W_sp)
     model.inference_data = idata
@@ -234,7 +228,7 @@ def _make_panel_sdm_mock(N: int = 5, T: int = 4, k: int = 2, draws: int = 50):
     import scipy.sparse as sp
 
     W_block = sp.kron(sp.eye(T), W, format="csr")
-    W_sp = sp.csr_matrix(W)  # N×N for _panel_spatial_lag
+    W_sp = sp.csr_matrix(W)  # N×N
     WX = np.asarray(W_block @ X)
     y = (
         X @ np.array([1.0, 2.0])
@@ -242,7 +236,6 @@ def _make_panel_sdm_mock(N: int = 5, T: int = 4, k: int = 2, draws: int = 50):
         + rng.standard_normal(n) * 0.5
     )
     Wy = np.asarray(W_block @ y)
-    T_ww = float(np.trace(W.T @ W + W @ W))
 
     beta_draws = rng.standard_normal((draws, 2 * k)) * 0.1 + np.array(
         [1.0, 2.0, 0.3, -0.2]
@@ -264,8 +257,7 @@ def _make_panel_sdm_mock(N: int = 5, T: int = 4, k: int = 2, draws: int = 50):
     model._X = X
     model._WX = WX
     model._Wy = Wy
-    model._W_sparse = W_sp  # N×N for _panel_spatial_lag
-    model._T_ww = T_ww
+    model._W_sparse = W_sp  # N×N
     model._N = N
     model._T = T
     model._is_panel = True
@@ -297,7 +289,7 @@ def _make_panel_sdem_mock(N: int = 5, T: int = 4, k: int = 2, draws: int = 50):
     import scipy.sparse as sp
 
     W_block = sp.kron(sp.eye(T), W, format="csr")
-    W_sp = sp.csr_matrix(W)  # N×N for _panel_spatial_lag
+    W_sp = sp.csr_matrix(W)  # N×N
     WX = np.asarray(W_block @ X)
     y = (
         X @ np.array([1.0, 2.0])
@@ -305,7 +297,6 @@ def _make_panel_sdem_mock(N: int = 5, T: int = 4, k: int = 2, draws: int = 50):
         + rng.standard_normal(n) * 0.5
     )
     Wy = np.asarray(W_block @ y)
-    T_ww = float(np.trace(W.T @ W + W @ W))
 
     beta_draws = rng.standard_normal((draws, 2 * k)) * 0.1 + np.array(
         [1.0, 2.0, 0.3, -0.2]
@@ -327,9 +318,8 @@ def _make_panel_sdem_mock(N: int = 5, T: int = 4, k: int = 2, draws: int = 50):
     model._X = X
     model._WX = WX
     model._Wy = Wy
-    model._W_sparse = W_sp  # N×N for _panel_spatial_lag
+    model._W_sparse = W_sp  # N×N
     model._W_dense = np.kron(np.eye(T), W)  # (N*T)×(N*T) for whitening
-    model._T_ww = T_ww
     model._N = N
     model._T = T
     model._is_panel = True

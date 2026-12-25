@@ -41,7 +41,6 @@ from ._config import (
 from ._factories import (
     get_cached_logdet_fn,
     make_logdet_fn,
-    make_logdet_grad_numpy_fn,
     make_logdet_grad_numpy_vec_fn,
     make_logdet_numpy_fn,
     make_logdet_numpy_vec_fn,
@@ -75,9 +74,7 @@ def __getattr__(name):
 from ._jax import jax_logdet_chebyshev, make_logdet_jax_fn
 from ._pytensor import logdet_chebyshev, logdet_eigenvalue
 from ._resolvent import (
-    logdet_grad_aaa,
     logdet_grad_chebyshev,
-    logdet_grad_eigenvalue,
 )
 
 __all__ = [
@@ -102,13 +99,10 @@ __all__ = [
     "make_logdet_fn",
     "make_logdet_numpy_fn",
     "make_logdet_numpy_vec_fn",
-    "make_logdet_grad_numpy_fn",
     "make_logdet_grad_numpy_vec_fn",
     "get_cached_logdet_fn",
     # Resolvent trace / logdet gradient core
-    "logdet_grad_eigenvalue",
     "logdet_grad_chebyshev",
-    "logdet_grad_aaa",
     # Flow (separable factorization)
     "make_flow_separable_logdet",
     "make_flow_separable_logdet_numpy",

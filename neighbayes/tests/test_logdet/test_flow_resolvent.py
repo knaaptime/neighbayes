@@ -27,7 +27,7 @@ def _directed_row_std(n, seed, density=0.06):
 
 
 def test_kronecker_matvecs_match_dense():
-    """W_F, W_Fᵀ and each W_k match the explicit Kronecker matrices (row-major vec)."""
+    """W_Fᵀ and each W_k match the explicit Kronecker matrices (row-major vec)."""
     rng = np.random.default_rng(1)
     n = 5
     W = rng.uniform(size=(n, n))
@@ -38,7 +38,6 @@ def test_kronecker_matvecs_match_dense():
 
     k = FlowKron(W)
     x = rng.uniform(size=n * n)
-    np.testing.assert_allclose(k.matvec_WF(x, rd, ro, rw), WF @ x, atol=1e-12)
     np.testing.assert_allclose(k.matvec_WF_T(x, rd, ro, rw), WF.T @ x, atol=1e-12)
     np.testing.assert_allclose(k.matvec_Wd(x), Wd @ x, atol=1e-12)
     np.testing.assert_allclose(k.matvec_Wo(x), Wo @ x, atol=1e-12)

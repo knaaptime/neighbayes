@@ -1,15 +1,14 @@
 """Tests for the resolvent-trace / logdet-gradient core (``_resolvent.py``).
 
-Each ``logdet_grad_*`` returns g(ρ) = d/dρ log|I − ρW| for a representation an
-existing precompute produces.  The core guarantees, verified here:
+``make_logdet_grad_numpy_vec_fn`` returns g(ρ) = d/dρ log|I − ρW| for each
+representation the precomputes produce.  The core guarantees, verified here:
 
 1. **derivative correctness** — matches a central finite-difference of the
    corresponding *value* surrogate (backend-independent, ~1e-6);
 2. **autodiff parity** — matches ``jax.grad`` of the corresponding jax closure
    (~1e-10), so the numpy path and the autodiff paths compute the same object;
 3. **exactness** (eigenvalue) — matches dense-eigenvalue truth and a
-   finite-difference of the exact logdet;
-4. **backend agnosticism** — ``xp=numpy`` and ``xp=jax.numpy`` agree.
+   finite-difference of the exact logdet.
 """
 
 from __future__ import annotations
@@ -21,9 +20,7 @@ import pytest
 import scipy.sparse as sp
 
 from neighbayes._logdet import (
-    aaa_logdet_eval,
-    aaa_logdet_precompute,
-    make_logdet_grad_numpy_fn,
+    make_logdet_grad_numpy_vec_fn,
     make_logdet_numpy_fn,
 )
 from neighbayes._logdet._chol_cheb import (
@@ -32,9 +29,7 @@ from neighbayes._logdet._chol_cheb import (
 from neighbayes._logdet._clenshaw import clenshaw_scalar
 from neighbayes._logdet._resolvent import (
     clenshaw_deriv_x,
-    logdet_grad_aaa,
     logdet_grad_chebyshev,
-    logdet_grad_eigenvalue,
 )
 from neighbayes.tests.helpers import eigen_cheb_coeffs
 
@@ -78,6 +73,14 @@ def _fd(value_fn, rho, h=1e-6):
     return (value_fn(rho + h) - value_fn(rho - h)) / (2 * h)
 
 
+def _grad(W, method, rho_min=-1.0, rho_max=1.0, eigs=None, T=1):
+    """The package's gradient evaluator, read one ρ at a time."""
+    fn = make_logdet_grad_numpy_vec_fn(
+        sp.csr_matrix(W), eigs, method, rho_min=rho_min, rho_max=rho_max, T=T
+    )
+    return lambda rho: float(fn(np.array([rho]))[0])
+
+
 def _exact_logdet(rho, W):
     n = W.shape[0]
     return float(np.linalg.slogdet(np.eye(n) - rho * W)[1])
@@ -117,17 +120,17 @@ class TestClenshawDerivX:
 class TestEigenvalueGrad:
     def test_matches_exact_logdet_fd_symmetric(self):
         W = _rook(5)
-        eigs = np.linalg.eigvals(W)
+        exact = _grad(W, "eigenvalue")
         for rho in [-0.4, 0.0, 0.3, 0.6, 0.85]:
-            g = float(logdet_grad_eigenvalue(rho, eigs))
+            g = exact(rho)
             fd = _fd(lambda r: _exact_logdet(r, W), rho)
             np.testing.assert_allclose(g, fd, rtol=1e-5, atol=1e-6)
 
     def test_matches_exact_logdet_fd_directed(self):
         W = _knn(16, k=3)
-        eigs = np.linalg.eigvals(W)  # complex
+        exact = _grad(W, "eigenvalue")  # complex
         for rho in [-0.3, 0.0, 0.3, 0.6]:
-            g = float(logdet_grad_eigenvalue(rho, eigs))
+            g = exact(rho)
             fd = _fd(lambda r: _exact_logdet(r, W), rho)
             np.testing.assert_allclose(g, fd, rtol=1e-5, atol=1e-6)
 
@@ -161,13 +164,13 @@ class TestChebyshevGrad:
     def test_cheb_cholesky_grad_near_exact(self):
         """chol-cheb is exact, so its gradient tracks the true logdet gradient."""
         W = _rook(5)
-        eigs = np.linalg.eigvals(W)
+        exact = _grad(W, "eigenvalue")
         pre = chol_cheb_logdet_precompute(
             sp.csr_matrix(W), order=None, rho_min=0.1, rho_max=0.8
         )
         for rho in [0.2, 0.5, 0.7]:
             g = float(logdet_grad_chebyshev(rho, pre.coeffs, pre.rho_min, pre.rho_max))
-            g_exact = float(logdet_grad_eigenvalue(rho, eigs))
+            g_exact = exact(rho)
             np.testing.assert_allclose(g, g_exact, rtol=1e-4, atol=1e-5)
 
 
@@ -177,35 +180,19 @@ class TestChebyshevGrad:
 
 
 class TestAAAGrad:
-    def test_aaa_matches_value_fd(self):
-        W = _knn(20, k=4)
-        pre = aaa_logdet_precompute(sp.csr_matrix(W), rho_min=0.1, rho_max=0.8)
-        for rho in [0.2, 0.4, 0.6, 0.75]:
-            g = float(
-                logdet_grad_aaa(
-                    rho, pre.support_points, pre.support_values, pre.weights
-                )
-            )
-            fd = _fd(lambda r: aaa_logdet_eval(pre, r), rho)
-            np.testing.assert_allclose(g, fd, rtol=1e-4, atol=1e-6)
-
     def test_aaa_grad_near_exact(self):
         """AAA is exact for directed W, so its gradient tracks the true one."""
         W = _knn(20, k=4)
-        eigs = np.linalg.eigvals(W)
-        pre = aaa_logdet_precompute(sp.csr_matrix(W), rho_min=0.1, rho_max=0.8)
+        exact = _grad(W, "eigenvalue")
+        aaa = _grad(W, "lu_aaa", 0.1, 0.8)
         for rho in [0.2, 0.5, 0.7]:
-            g = float(
-                logdet_grad_aaa(
-                    rho, pre.support_points, pre.support_values, pre.weights
-                )
-            )
-            g_exact = float(logdet_grad_eigenvalue(rho, eigs))
+            g = aaa(rho)
+            g_exact = exact(rho)
             np.testing.assert_allclose(g, g_exact, rtol=1e-4, atol=1e-4)
 
 
 # ---------------------------------------------------------------------------
-# make_logdet_grad_numpy_fn — matched pair with make_logdet_numpy_fn
+# make_logdet_grad_numpy_vec_fn — matched pair with make_logdet_numpy_fn
 # ---------------------------------------------------------------------------
 
 
@@ -221,9 +208,7 @@ class TestNumpyGradFactory:
         val = make_logdet_numpy_fn(
             W_sparse, eigs, method, rho_min=rho_min, rho_max=rho_max
         )
-        grad = make_logdet_grad_numpy_fn(
-            W_sparse, eigs, method, rho_min=rho_min, rho_max=rho_max
-        )
+        grad = _grad(W_sparse, method, rho_min, rho_max, eigs=eigs)
         for rho in rhos:
             g = grad(rho)
             fd = _fd(val, rho)
@@ -257,9 +242,8 @@ class TestNumpyGradFactory:
     def test_panel_multiplier(self):
         """T scales the gradient (gradient of T·logdet)."""
         W = _rook(5)
-        eigs = np.linalg.eigvals(W)
-        g1 = make_logdet_grad_numpy_fn(sp.csr_matrix(W), eigs, "eigenvalue", T=1)
-        g3 = make_logdet_grad_numpy_fn(sp.csr_matrix(W), eigs, "eigenvalue", T=3)
+        g1 = _grad(W, "eigenvalue", T=1)
+        g3 = _grad(W, "eigenvalue", T=3)
         for rho in [0.2, 0.5]:
             np.testing.assert_allclose(g3(rho), 3.0 * g1(rho), rtol=1e-12)
 
@@ -284,10 +268,10 @@ class TestAutodiffParity:
         from neighbayes._logdet import make_logdet_jax_fn
 
         W = _rook(5)
-        eigs = np.linalg.eigvals(W)
+        exact = _grad(W, "eigenvalue")
         fn = make_logdet_jax_fn(W, method="eigenvalue")
         for rho in [-0.4, 0.0, 0.3, 0.6]:
-            g_core = float(logdet_grad_eigenvalue(rho, eigs))
+            g_core = exact(rho)
             g_ad = float(jax.grad(fn)(jnp.float64(rho)))
             np.testing.assert_allclose(g_core, g_ad, rtol=1e-9, atol=1e-10)
 
@@ -316,49 +300,11 @@ class TestAutodiffParity:
         from neighbayes._logdet import make_logdet_jax_fn
 
         W = _knn(20, k=4)
-        pre = aaa_logdet_precompute(sp.csr_matrix(W), rho_min=0.1, rho_max=0.8)
+        aaa = _grad(W, "lu_aaa", 0.1, 0.8)
         fn = make_logdet_jax_fn(
             sp.csr_matrix(W), method="lu_aaa", rho_min=0.1, rho_max=0.8
         )
         for rho in [0.2, 0.5, 0.7]:
-            g_core = float(
-                logdet_grad_aaa(
-                    rho, pre.support_points, pre.support_values, pre.weights
-                )
-            )
+            g_core = aaa(rho)
             g_ad = float(jax.grad(fn)(jnp.float64(rho)))
             np.testing.assert_allclose(g_core, g_ad, rtol=1e-9, atol=1e-10)
-
-    def test_xp_agnostic_chebyshev_and_aaa(self):
-        """numpy and jax.numpy backends produce identical gradients."""
-        self._setup_jax()
-        import jax.numpy as jnp
-
-        W = _rook(5)
-        out = eigen_cheb_coeffs(W, order=20, rmin=-0.9, rmax=0.9)
-        coeffs, rmin, rmax = out["coeffs"], out["rmin"], out["rmax"]
-        pre = aaa_logdet_precompute(
-            sp.csr_matrix(_knn(20, k=4)), rho_min=0.1, rho_max=0.8
-        )
-        for rho in [0.2, 0.5, 0.7]:
-            g_np = float(logdet_grad_chebyshev(rho, coeffs, rmin, rmax))
-            g_jx = float(
-                logdet_grad_chebyshev(jnp.float64(rho), coeffs, rmin, rmax, xp=jnp)
-            )
-            np.testing.assert_allclose(g_np, g_jx, rtol=1e-10, atol=1e-11)
-
-            a_np = float(
-                logdet_grad_aaa(
-                    rho, pre.support_points, pre.support_values, pre.weights
-                )
-            )
-            a_jx = float(
-                logdet_grad_aaa(
-                    jnp.float64(rho),
-                    pre.support_points,
-                    pre.support_values,
-                    pre.weights,
-                    xp=jnp,
-                )
-            )
-            np.testing.assert_allclose(a_np, a_jx, rtol=1e-10, atol=1e-11)

@@ -138,17 +138,6 @@ def _bind_sparse_solvers(lu_solve, arrays):
     return solve, matvec_W
 
 
-def _make_sparse_solvers(sparse_ctx):
-    """Build vmap-safe sparse-LU solve closures over a sparse context (W never densified).
-
-    Returns ``(solve, matvec_W)``: ``solve(rho, rhs)`` → ``(I − ρW)⁻¹ rhs`` via
-    sparsax's sparse LU, ``matvec_W(v)`` → ``W @ v`` via BCOO.  The closures
-    hold the arrays; a sweep meant to be compiled once per structure takes them
-    as data instead (:func:`_sparse_solve_parts`, :func:`_bind_sparse_solvers`).
-    """
-    return _bind_sparse_solvers(*_sparse_solve_parts(sparse_ctx))
-
-
 def prior_precision_and_mean(mu, sigma, dim, cov=None):
     """``(V₀⁻¹, μ)``: the prior precision as a ``dim × dim`` float64 matrix (the
     inverse of ``cov`` when given, else ``diag(1/σ²)``) and the mean."""

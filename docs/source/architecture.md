@@ -154,8 +154,8 @@ emit each of these from the same precomputed data:
   - `(rho: float) -> float`
 * - `make_logdet_numpy_vec_fn`
   - `(rho_arr) -> ndarray`
-* - `make_logdet_grad_numpy_fn`
-  - `(rho: float) -> float`, the derivative
+* - `make_logdet_grad_numpy_vec_fn`
+  - `(rho_arr) -> ndarray`, the derivative
 * - `make_logdet_fn`
   - `(rho) -> pytensor` symbolic expression
 :::

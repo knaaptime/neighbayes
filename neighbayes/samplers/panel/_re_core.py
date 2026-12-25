@@ -290,9 +290,10 @@ def _sample_beta_conjugate(
     rhs = Xtr / sigma2 + P0_mu
 
     # Cholesky factorization: post_prec = L Lᵀ (SPD, lower-triangular L)
-    # Must request lower=True so that solve_triangular(L, z, trans='T')
-    # produces L⁻ᵀ z with Cov = (L Lᵀ)⁻¹ = post_prec⁻¹.  (See
-    # _gaussian_gibbs._sample_beta_conjugate for the full explanation.)
+    # β = post_mean + L⁻ᵀ z has covariance L⁻ᵀ L⁻¹ = post_prec⁻¹.  Request
+    # lower=True: scipy's default returns the upper factor U, and
+    # solve_triangular(U, z, trans='T') then gives U⁻ᵀ z, whose covariance
+    # U⁻ᵀ U⁻¹ is not post_prec⁻¹ — a silent bug.
     L, lower = cho_factor(post_prec, lower=True)
     post_mean = cho_solve((L, lower), rhs)
     z = rng.standard_normal(k)

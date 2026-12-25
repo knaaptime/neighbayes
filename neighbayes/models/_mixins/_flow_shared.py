@@ -2,10 +2,10 @@ r"""Shared methods of the flow models (:class:`~neighbayes.models.flow.FlowModel
 
 * ``fit`` — NUTS sampling dispatch
 * ``_posterior_var_names`` — filter free_RVs / deterministics
-* ``spatial_diagnostics_decision`` / ``_get_decision_spec`` — decision tree
+* ``spatial_diagnostics_decision`` — decision tree
 * ``_attach_complete_log_likelihood`` — Jacobian-corrected log-likelihood
 * ``_attach_flow_log_abs_det`` — diagnostic log-determinant in sample_stats
-* ``_assemble_A`` / ``_A_solver`` / ``_solve_A`` — sparse flow filter solves
+* ``_A_solver`` / ``_solve_A`` — sparse flow filter solves
 * ``_compute_jacobian_log_det`` — default ``None`` (subclasses override)
 * ``_fitted_mean_from_posterior`` — default ``NotImplementedError``
 
@@ -290,10 +290,6 @@ class FlowSharedMethods:
             title=f"{model_type} decision tree (alpha={alpha})",
         )
 
-    def _get_decision_spec(self, model_type: str):
-        """Return the flow decision-tree spec for this model type."""
-        return self._flow_spec_fn(model_type)
-
     # ------------------------------------------------------------------
     # Pointwise log-likelihood (with Jacobian correction for SAR variants)
     # ------------------------------------------------------------------
@@ -459,16 +455,6 @@ class FlowSharedMethods:
     # ------------------------------------------------------------------
     # Internal helpers — sparse flow filter A = I - ρ_d W_d - ρ_o W_o - ρ_w W_w
     # ------------------------------------------------------------------
-
-    def _assemble_A(
-        self,
-        rho_d: float,
-        rho_o: float,
-        rho_w: float,
-    ) -> sp.csr_matrix:
-        """Assemble ``A = I - ρ_d W_d - ρ_o W_o - ρ_w W_w`` (sparse n²×n²)."""
-        I_N = sp.eye(self._N, format="csr", dtype=np.float64)
-        return I_N - rho_d * self._Wd - rho_o * self._Wo - rho_w * self._Ww
 
     @property
     def _A_solver(self):

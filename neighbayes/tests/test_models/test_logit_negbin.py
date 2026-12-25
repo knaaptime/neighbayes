@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from neighbayes.models import Logit, NegBin
-from neighbayes.models.priors import LogitPriors, NegBinPriors
+from neighbayes.models.priors import NegBinPriors, SARLogitPriors
 from neighbayes.tests.helpers import W_to_graph, make_line_W
 
 # ---------------------------------------------------------------------------
@@ -38,7 +38,7 @@ def test_logit_rejects_robust():
 
 def test_logit_priors_typed():
     y, X, _ = _binary_data()
-    m = Logit(y=y, X=X, priors=LogitPriors(beta_sigma=5.0))
+    m = Logit(y=y, X=X, priors=SARLogitPriors(beta_sigma=5.0))
     assert m.priors["beta_sigma"] == 5.0
 
 

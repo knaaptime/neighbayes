@@ -176,36 +176,6 @@ class _DynamicPanelMixin:
         self._n_time_eff = T - 1
 
     @cached_property
-    def _W_dense_dyn(self) -> np.ndarray:
-        """Dense (N*(T-1)) x (N*(T-1)) block-diagonal W for dynamic period.
-
-        .. warning::
-
-           This property materializes an ``(N*(T-1)) × (N*(T-1))`` dense matrix
-           and grows as ``O(N² (T-1)²)``.  Prefer :meth:`_batch_sparse_lag`
-           with ``T_eff=self._n_time_eff`` for batch log-likelihood paths.
-           This property is retained for diagnostics requiring the full matrix.
-        """
-        import warnings
-
-        n = self._N * self._n_time_eff
-        nbytes = n * n * 8
-        if nbytes > 100 * 1024 * 1024:
-            warnings.warn(
-                f"Materializing a {n}×{n} dense dynamic-panel weight matrix "
-                f"({nbytes / 1024**2:.0f} MB).  Use _batch_sparse_lag with "
-                "T_eff=self._n_time_eff instead.",
-                ResourceWarning,
-                stacklevel=3,
-            )
-        Wn = (
-            self._W_sparse.toarray()
-            if hasattr(self._W_sparse, "toarray")
-            else np.asarray(self._W_sparse)
-        )
-        return np.kron(np.eye(self._n_time_eff), Wn)
-
-    @cached_property
     def _W_sparse_dyn(self):
         """Sparse (N*(T-1))×(N*(T-1)) Kronecker block weight ``I_{T-1} ⊗ W_n``."""
         import scipy.sparse as sp

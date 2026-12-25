@@ -12,7 +12,7 @@ from neighbayes._logdet._aaa import (
     _aaa_algorithm,
     _aaa_algorithm_lazy,
     _adaptive_n_coarse,
-    _lu_logdet,
+    _make_reusable_lu_logdet,
     aaa_logdet_eval,
     aaa_logdet_eval_vec,
     aaa_logdet_precompute,
@@ -74,7 +74,7 @@ class TestLULogdet:
         """LU logdet should match eigenvalue computation."""
         rho = 0.5
         A = sp.eye(small_symmetric_W.shape[0], format="csc") - rho * small_symmetric_W
-        lu_ld = _lu_logdet(A)
+        lu_ld = _make_reusable_lu_logdet()(A)
         eig_ld = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
         assert abs(lu_ld - eig_ld) < 1e-8
 
@@ -83,7 +83,7 @@ class TestLULogdet:
         rho = 0.3
         n = small_nonsymmetric_W.shape[0]
         A = sp.eye(n, format="csc") - rho * small_nonsymmetric_W
-        lu_ld = _lu_logdet(A)
+        lu_ld = _make_reusable_lu_logdet()(A)
         # Compare with numpy dense
         dense_ld = np.linalg.slogdet(A.toarray())[1]
         assert abs(lu_ld - dense_ld) < 1e-6
@@ -275,8 +275,8 @@ class TestLUBackendRouting:
 
 
 class TestReusableLULogdet:
-    def test_reuse_matches_single_shot(self, small_nonsymmetric_W):
-        """Symbolic-reuse evaluator must match single-shot LU across ρ values.
+    def test_reuse_matches_dense(self, small_nonsymmetric_W):
+        """Symbolic-reuse evaluator must match the dense determinant across ρ values.
 
         Exercises the second-and-later calls (numeric refactor reusing the
         symbolic analysis), which is where the KLU path diverges from a
@@ -290,8 +290,8 @@ class TestReusableLULogdet:
         evaluate = _make_reusable_lu_logdet()
         for rho in (0.1, 0.4, 0.7, 0.2):
             reused = evaluate(eye - rho * W)
-            single = _lu_logdet(eye - rho * W)
-            assert abs(reused - single) < 1e-9
+            exact = np.linalg.slogdet((eye - rho * W).toarray())[1]
+            assert abs(reused - exact) < 1e-9
 
     def test_falls_back_without_klu(self, small_nonsymmetric_W, monkeypatch):
         """Evaluator must still be correct when KLU import fails."""

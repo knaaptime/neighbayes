@@ -172,33 +172,6 @@ def _superlu_logdet(A: sp.csc_matrix) -> float:
     )
 
 
-def _lu_logdet(A: sp.csc_matrix) -> float:
-    """Compute ``log|det(A)|`` via sparse LU factorization (single shot).
-
-    Walks the backend ladder — KLU, then UMFPACK, then scipy SuperLU — taking
-    the first that imports and factorizes.  For repeated factorizations of
-    matrices sharing a sparsity pattern (the AAA coarse grid), use
-    :func:`_make_reusable_lu_logdet` instead: it reuses the symbolic analysis
-    *and* routes between the two SuiteSparse backends by measurement.
-    """
-    from .._lu_route import lu_backend_errors
-
-    A = A.tocsc()
-    for name in _LU_BACKENDS:
-        try:
-            factory, logdet_fn = _load_lu_backend(name)
-            return logdet_fn(factory(A))
-        except lu_backend_errors() as exc:
-            if not isinstance(exc, ImportError):
-                warnings.warn(
-                    f"Sparse LU backend {name!r} failed during log-determinant "
-                    f"evaluation ({type(exc).__name__}: {exc}); trying the next.",
-                    RuntimeWarning,
-                    stacklevel=2,
-                )
-    return _superlu_logdet(A)
-
-
 def _same_pattern(pattern, A) -> bool:
     """Whether the CSC matrix ``A`` has the sparsity pattern ``(indptr, indices)``."""
     return (

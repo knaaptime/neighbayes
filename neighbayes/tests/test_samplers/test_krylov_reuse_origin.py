@@ -91,14 +91,6 @@ def test_flow_jax_slice_builds_its_basis_at_the_current_rho():
 class TestSafeRadius:
     """The Neumann radius shrinks with ρ_c; a fixed dmax is not safe."""
 
-    def test_radius_tightens_as_rho_grows(self):
-        from neighbayes.samplers.negbin_reduced._core import krylov_safe_radius
-
-        radii = [krylov_safe_radius(r) for r in (0.0, 0.3, 0.6, 0.9)]
-        assert radii == sorted(radii, reverse=True), radii
-        assert radii[0] == pytest.approx(0.4)  # configured dmax kept where safe
-        assert radii[-1] < 0.1  # heavily tightened near the stability edge
-
     def test_basis_radius_tracks_rho(self):
         """The basis reports a radius that tightens as ρ_c nears stability."""
         n = 300

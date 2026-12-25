@@ -1135,13 +1135,6 @@ class SharedSpatialMethods(metaclass=ABCMeta):
         radius = max(radius, 1e-12)
         return radius, -radius
 
-    @cached_property
-    def _T_ww(self) -> float:
-        """Sparse trace ``tr(WᵀW + WW)`` used by LM diagnostics (lazy)."""
-        from ...graph import sparse_trace_WtW_plus_WW
-
-        return sparse_trace_WtW_plus_WW(self._W_sparse)
-
     @property
     def _logdet_W_operand(self):
         """Non-eigenvalue ``W`` operand handed to the logdet factory.

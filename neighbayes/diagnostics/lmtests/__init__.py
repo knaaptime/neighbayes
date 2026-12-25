@@ -11,7 +11,7 @@ the per-draw statistic
 posterior mean is where Doğan et al. evaluate the score.
 
 - :mod:`neighbayes.diagnostics.lmtests.core` — shared helpers
-  (:class:`BayesianLMTestResult`, ``_compute_residuals``, ``_lm_scalar``, etc.)
+  (:class:`BayesianLMTestResult`, ``_lm_scalar``, ``_lm_vector``, etc.)
 - :mod:`neighbayes.diagnostics.lmtests.cross_sectional` — cross-sectional tests
   (OLS-null, SAR-null, SLX-null, SDM-null, SDEM-null)
 - :mod:`neighbayes.diagnostics.lmtests.panel` — panel tests

@@ -77,7 +77,6 @@ def _make_mock_model(y, X, W_sparse, beta_noise=0.1, draws=100):
     model._WX = np.empty((n, 0), dtype=float)
     model._Wy = Wy
     model._W_sparse = W_sparse
-    model._T_ww = float(W_sparse.power(2).sum() + W_sparse.multiply(W_sparse.T).sum())
     model.inference_data = idata
     return model
 
@@ -153,7 +152,6 @@ def _make_mock_ols_model_with_wx(y, X, WX, W_sparse, beta_noise=0.1, draws=100):
     model._WX = WX
     model._Wy = Wy
     model._W_sparse = W_sparse
-    model._T_ww = float(W_sparse.power(2).sum() + W_sparse.multiply(W_sparse.T).sum())
     model.inference_data = idata
     return model
 
@@ -186,7 +184,6 @@ def _make_mock_sar_model(y, X, WX, W_sparse, beta_noise=0.1, rho_noise=0.05, dra
     model._WX = WX
     model._Wy = Wy
     model._W_sparse = W_sparse
-    model._T_ww = float(W_sparse.power(2).sum() + W_sparse.multiply(W_sparse.T).sum())
     model.inference_data = idata
     return model
 
@@ -218,7 +215,6 @@ def _make_mock_slx_model(y, X, WX, W_sparse, beta_noise=0.1, draws=100):
     model._WX = WX
     model._Wy = Wy
     model._W_sparse = W_sparse
-    model._T_ww = float(W_sparse.power(2).sum() + W_sparse.multiply(W_sparse.T).sum())
     model.inference_data = idata
     return model
 
@@ -449,7 +445,6 @@ def _make_mock_sdm_model(
     model._WX = WX
     model._Wy = Wy
     model._W_sparse = W_sparse
-    model._T_ww = float(W_sparse.power(2).sum() + W_sparse.multiply(W_sparse.T).sum())
     model.inference_data = idata
     return model
 
@@ -485,7 +480,6 @@ def _make_mock_sdem_model(
     model._Wy = Wy
     model._W_sparse = W_sparse
     model._W_dense = W_sparse.toarray()
-    model._T_ww = float(W_sparse.power(2).sum() + W_sparse.multiply(W_sparse.T).sum())
     model.inference_data = idata
     return model
 
@@ -697,7 +691,6 @@ def _make_mock_panel_ols_model(N=6, T=3, k_wx=0, beta_noise=0.1, draws=100, seed
     model._W_eigs = W_eigs
     model._N = N
     model._T = T
-    model._T_ww = float(W_sparse.power(2).sum() + W_sparse.multiply(W_sparse.T).sum())
     model.inference_data = idata
     return model
 
@@ -734,7 +727,6 @@ def _make_mock_panel_sar_model(
     model._W_eigs = W_eigs
     model._N = N
     model._T = T
-    model._T_ww = float(W_sparse.power(2).sum() + W_sparse.multiply(W_sparse.T).sum())
     model.inference_data = idata
     return model
 
@@ -768,7 +760,6 @@ def _make_mock_panel_slx_model(N=6, T=3, k_wx=2, beta_noise=0.1, draws=100, seed
     model._W_eigs = W_eigs
     model._N = N
     model._T = T
-    model._T_ww = float(W_sparse.power(2).sum() + W_sparse.multiply(W_sparse.T).sum())
     model.inference_data = idata
     return model
 
@@ -1023,17 +1014,12 @@ class TestSpatialDiagnosticsMethod:
         obj._Wy = Wy
         obj._W_sparse = W_sparse
         obj._feature_names = [f"x{i}" for i in range(k)]
-        # Eager-fill the lazy cached properties used by ``base.Model._W_dense``
-        # and ``base.Model._T_ww`` so the new robust-after-naive tests
-        # (which require dense W) work on these mock objects.  We set
-        # the attributes directly in __dict__ to shadow the
-        # @cached_property descriptors.
+        # Eager-fill the lazy cached ``base.Model._W_dense`` so the
+        # robust-after-naive tests (which require dense W) work on these mock
+        # objects.  Setting __dict__ shadows the @cached_property descriptor.
         W_dense_arr = np.asarray(W_sparse.todense())
         obj._graph = None
         obj.__dict__["_W_dense"] = W_dense_arr
-        obj.__dict__["_T_ww"] = float(
-            np.sum(W_dense_arr * W_dense_arr) + np.trace(W_dense_arr @ W_dense_arr)
-        )
         obj.__dict__["_logdet_grad_surrogate_vec_fn"] = exact_logdet_grad(W_sparse)
         obj._idata = idata
         return obj

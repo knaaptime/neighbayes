@@ -1,4 +1,4 @@
-"""Tests for Kronecker matvec primitives and flow Gibbs samplers.
+"""Tests for the flow Gibbs samplers.
 
 Smoke tests use small n=5 grids. Recovery tests use n=8.
 """
@@ -7,148 +7,11 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-import scipy.sparse as sp
 
 from neighbayes.models import SARNegBinFlow
-from neighbayes.samplers.panel._kronecker import (
-    kron_At_matvec,
-    kron_eigenvalue_bounds,
-    kron_logdet_A,
-    kron_matvec,
-    kron_P_matvec,
-)
 from neighbayes.tests.helpers import flow_form
 
 sar_negbin_separable = flow_form(SARNegBinFlow, separable=True)
-
-
-# ---------------------------------------------------------------------------
-# Kronecker matvec primitives
-# ---------------------------------------------------------------------------
-
-
-class TestKronMatvec:
-    """Tests for kron_matvec against brute-force Kronecker product."""
-
-    def setup_method(self):
-        rng = np.random.default_rng(42)
-        self.n = 4
-        self.N = self.n * self.n
-        self.Ld = rng.standard_normal((self.n, self.n))
-        self.Lo = rng.standard_normal((self.n, self.n))
-        self.v = rng.standard_normal(self.N)
-
-    def test_kron_matvec_matches_brute_force(self):
-        """kron_matvec(v, Ld, Lo) == (Lo ⊗ Ld) @ v."""
-        Lo_kron_Ld = np.kron(self.Lo, self.Ld)
-        expected = Lo_kron_Ld @ self.v
-        result = kron_matvec(self.v, self.Ld, self.Lo)
-        np.testing.assert_allclose(result, expected, atol=1e-10)
-
-    def test_kron_At_matvec_matches_brute_force(self):
-        """kron_At_matvec(v, Ld.T, Lo.T) == (Lo^T ⊗ Ld^T) @ v."""
-        LoT_kron_LdT = np.kron(self.Lo.T, self.Ld.T)
-        expected = LoT_kron_LdT @ self.v
-        result = kron_At_matvec(self.v, self.Ld.T, self.Lo.T)
-        np.testing.assert_allclose(result, expected, atol=1e-10)
-
-    def test_kron_P_matvec_matches_brute_force(self):
-        """kron_P_matvec matches (Ld^T Ld ⊗ Lo^T Lo)/σ² + diag(ω)."""
-        rng = np.random.default_rng(123)
-        sigma2 = 2.0
-        omega = rng.uniform(0.5, 2.0, size=self.N)
-
-        LdtLd = self.Ld.T @ self.Ld
-        LotLo = self.Lo.T @ self.Lo
-        kron_part = np.kron(LotLo, LdtLd) / sigma2
-        P_dense = kron_part + np.diag(omega)
-
-        v = rng.standard_normal(self.N)
-        expected = P_dense @ v
-        result = kron_P_matvec(v, LdtLd, LotLo, omega, sigma2)
-        np.testing.assert_allclose(result, expected, atol=1e-10)
-
-    def test_kron_matvec_with_identity(self):
-        """kron_matvec with Lo=I gives Ld ⊗ I applied to v."""
-        I_n = np.eye(self.n)
-        result = kron_matvec(self.v, self.Ld, I_n)
-        expected = np.kron(I_n, self.Ld) @ self.v
-        np.testing.assert_allclose(result, expected, atol=1e-10)
-
-
-class TestKronLogdetA:
-    """Tests for kron_logdet_A."""
-
-    def test_zero_rho_gives_zero(self):
-        """log|A| = 0 when both rho_d and rho_o are zero."""
-        n = 5
-
-        def logdet_fn(rho):
-            return n * np.log(abs(1 - rho))  # trivial W with single eigenvalue
-
-        result = kron_logdet_A(0.0, 0.0, n, logdet_fn)
-        np.testing.assert_allclose(result, 0.0, atol=1e-12)
-
-    def test_matches_eigenvalue(self):
-        """kron_logdet_A matches n*log|I-rho_d*W| + n*log|I-rho_o*W|."""
-        n = 5
-        W = sp.random(n, n, density=0.3, format="csr", random_state=0, dtype=np.float64)
-        row_sums = np.asarray(W.sum(axis=1)).ravel()
-        row_sums[row_sums == 0] = 1
-        W = sp.diags(1.0 / row_sums) @ W
-        eigs = np.linalg.eigvals(W.toarray().astype(np.float64)).real
-
-        def logdet_fn(rho):
-            return float(np.sum(np.log(np.maximum(1 - rho * eigs, 1e-300))))
-
-        rho_d, rho_o = 0.3, 0.2
-        expected = n * logdet_fn(rho_d) + n * logdet_fn(rho_o)
-        result = kron_logdet_A(rho_d, rho_o, n, logdet_fn)
-        np.testing.assert_allclose(result, expected, atol=1e-10)
-
-
-class TestKronEigenvalueBounds:
-    """Tests for kron_eigenvalue_bounds."""
-
-    def test_bounds_contain_true_eigenvalues(self):
-        """Gershgorin bounds should contain all true eigenvalues of P."""
-        n = 5
-        W = sp.random(n, n, density=0.3, format="csr", random_state=0, dtype=np.float64)
-        row_sums = np.asarray(W.sum(axis=1)).ravel()
-        row_sums[row_sums == 0] = 1
-        W = sp.diags(1.0 / row_sums) @ W
-        W_dense = W.toarray().astype(np.float64)
-
-        rho_d, rho_o = 0.3, 0.2
-        omega_val, sigma2 = 1.5, 2.0
-
-        Ld = np.eye(n) - rho_d * W_dense
-        Lo = np.eye(n) - rho_o * W_dense
-        LdtLd = Ld.T @ Ld
-        LotLo = Lo.T @ Lo
-        omega = np.full(n * n, omega_val)
-
-        lam_min, lam_max = kron_eigenvalue_bounds(LdtLd, LotLo, omega, sigma2)
-
-        # Build full P matrix using Kronecker product (separable structure)
-        N = n * n
-        P_full = np.kron(LdtLd, LotLo) / sigma2 + omega_val * np.eye(N)
-        true_eigs = np.linalg.eigvalsh(P_full)
-        assert lam_min <= true_eigs.min() + 1e-10
-        assert lam_max >= true_eigs.max() - 1e-10
-
-    def test_zero_rho_bounds(self):
-        """With zero rho, LdtLd = LotLo = I, so P = I/sigma2 + omega*I."""
-        n = 4
-        LdtLd = np.eye(n)
-        LotLo = np.eye(n)
-        omega_val, sigma2 = 1.0, 1.0
-        omega = np.full(n * n, omega_val)
-        lam_min, lam_max = kron_eigenvalue_bounds(LdtLd, LotLo, omega, sigma2)
-        # P = I/sigma2 + omega*I = (1 + omega)*I when rho=0
-        expected = 1.0 / sigma2 + omega_val
-        assert lam_min <= expected + 1e-10
-        assert lam_max >= expected - 1e-10
 
 
 # ---------------------------------------------------------------------------

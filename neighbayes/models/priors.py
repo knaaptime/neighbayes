@@ -336,10 +336,6 @@ class SARLogitPriors:
     beta_sigma: float | Any = None
 
 
-# Alias — the non-spatial Logit model uses the same prior structure.
-LogitPriors = SARLogitPriors
-
-
 @dataclass(frozen=True)
 class SEMLogitPriors:
     """Priors for :class:`neighbayes.models.SEMLogit`, the latent SEM logit.

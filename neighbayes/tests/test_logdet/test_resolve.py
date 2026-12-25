@@ -181,7 +181,7 @@ def test_grid_spline_matches_exact_and_across_backends():
     import scipy.sparse as sp
 
     from neighbayes._logdet import (
-        make_logdet_grad_numpy_fn,
+        make_logdet_grad_numpy_vec_fn,
         make_logdet_numpy_fn,
         make_logdet_numpy_vec_fn,
     )
@@ -202,7 +202,7 @@ def test_grid_spline_matches_exact_and_across_backends():
 
     f = make_logdet_numpy_fn(W, None, "lu_spline", -0.99, 0.99)
     fv = make_logdet_numpy_vec_fn(W, None, "lu_spline", -0.99, 0.99)
-    fg = make_logdet_grad_numpy_fn(W, None, "lu_spline", -0.99, 0.99)
+    fg = make_logdet_grad_numpy_vec_fn(W, None, "lu_spline", -0.99, 0.99)
 
     rhos = np.linspace(-0.9, 0.9, 11)
     eigs = np.linalg.eigvals(W.toarray())
@@ -215,4 +215,4 @@ def test_grid_spline_matches_exact_and_across_backends():
     np.testing.assert_allclose(approx, np.asarray(fv(rhos)), rtol=0, atol=0)
     # Gradient is the analytic spline derivative.
     fd = (f(0.5 + 1e-6) - f(0.5 - 1e-6)) / 2e-6
-    assert abs(fg(0.5) - fd) < 1e-6
+    assert abs(fg(np.array([0.5]))[0] - fd) < 1e-6

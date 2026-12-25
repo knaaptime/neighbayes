@@ -431,77 +431,6 @@ def _make_solver(
 _KRYLOV_DEGREE_DEFAULT = 12
 _KRYLOV_DMAX_DEFAULT = 0.4
 
-# CG is now only a *fallback* for when no direct solver could be built, not a
-# large-n strategy.
-#
-# It used to take over above n = 2500, back when the only direct option was
-# CHOLMOD on the normal equations ``AᵀA`` — which pays ``WᵀW``'s two-hop fill
-# and squares the condition number, so it did lose to CG as n grew.  Routing
-# now picks a factorization matched to the weights (``make_sar_solver``):
-# Cholesky on the D-symmetrized ``I − ρS``, which carries ``W``'s own
-# sparsity, or KLU for genuinely directed ``W``.  Measured on queen
-# contiguity, one degree-12 basis build (13 multi-RHS solves), CG vs the
-# routed factorization:
-#
-#   n =  1600   9.3 ms vs  1.7 ms   (5.55x)
-#   n =  2500  11.6 ms vs  2.7 ms   (4.25x)   <- the old threshold
-#   n =  4900  17.1 ms vs  6.1 ms   (2.81x)
-#   n = 10000  30.8 ms vs 14.6 ms   (2.11x)
-#   n = 16900  42.5 ms vs 30.9 ms   (1.38x)
-#
-# The factorization wins everywhere measured, agreeing with CG to 4e-07 (CG's
-# own iterative tolerance), and the margin was still positive at the largest
-# size tried — so there is no crossover left to switch at.
-_CG_THRESHOLD = None
-
-# Safety factor on the Neumann convergence radius (see krylov_safe_radius).
-# The series error behaves like r^(degree+1) for r = |Δρ|·ϱ(A_c⁻¹W); at the
-# default degree 12, r = 0.6 gives ~1e-3 while r = 0.8 gives ~6e-2.
-_KRYLOV_RADIUS_SAFETY = 0.6
-
-
-def krylov_safe_radius(
-    rho_c: float,
-    W_eig_min: float = -1.0,
-    W_eig_max: float = 1.0,
-    dmax: float = _KRYLOV_DMAX_DEFAULT,
-    safety: float = _KRYLOV_RADIUS_SAFETY,
-) -> float:
-    r"""Largest ``|Δρ|`` the Neumann series can be trusted over at ``ρ_c``.
-
-    :math:`U(\rho_c+\Delta\rho)` is expanded as
-    :math:`\sum_j \Delta\rho^j (A_c^{-1}W)^j A_c^{-1} X`, which converges only
-    while :math:`|\Delta\rho|\,\varrho(A_c^{-1}W) < 1`.  The eigenvalues of
-    :math:`A_c^{-1}W` are :math:`\lambda/(1-\rho_c\lambda)`, so the spectral
-    radius is attained at one end of ``W``'s spectrum.
-
-    A *fixed* ``dmax`` is therefore unsafe: for row-standardized ``W``
-    (:math:`\lambda_{\max}=1`) the radius of convergence is
-    :math:`1-\rho_c`, so the default ``dmax = 0.4`` already diverges once
-    ``ρ_c > 0.6`` — squarely inside the range spatial models care about.
-    Measured relative error of the degree-12 series on a ring lattice:
-
-    =======  ========  ========  ========
-    ρ_c      Δρ = 0.2  Δρ = 0.3  Δρ = 0.4
-    =======  ========  ========  ========
-    0.30     4.5e-07   7.9e-06   3.6e-04
-    0.50     3.5e-06   7.3e-04   3.7e-02
-    0.70     3.2e-03   diverges  diverges
-    =======  ========  ========  ========
-
-    Returns ``min(dmax, safety / ϱ)``, so callers keep their configured
-    radius wherever it is genuinely safe and tighten only where it is not.
-    """
-    denom_max = 1.0 - rho_c * W_eig_max
-    denom_min = 1.0 - rho_c * W_eig_min
-    radius = 0.0
-    for lam, denom in ((W_eig_max, denom_max), (W_eig_min, denom_min)):
-        if denom > 0.0:
-            radius = max(radius, abs(lam) / denom)
-    if radius <= 0.0:
-        return float(dmax)
-    return float(min(dmax, safety / radius))
-
 
 class ReducedKrylovBasis(NamedTuple):
     """Precomputed shift-invert Krylov basis for fast ρ-slice evaluation.
@@ -544,7 +473,7 @@ class ReducedKrylovBasis(NamedTuple):
     V_stack: np.ndarray
     degree: int
     # Largest |Δρ| the series is trustworthy over at this center; see
-    # krylov_safe_radius.  Consumers clamp their configured dmax to this.
+    # _series_radius.  Consumers clamp their configured dmax to this.
     safe_dmax: float = _KRYLOV_DMAX_DEFAULT
 
 

@@ -155,64 +155,6 @@ def _jacobian(cache: GaussianGibbsCache, rho):
 # ---------------------------------------------------------------------------
 
 
-def _sample_beta_conjugate(
-    r: np.ndarray,
-    X: np.ndarray,
-    XtX: np.ndarray,
-    sigma2: float,
-    priors: GaussianGibbsPriors,
-    rng: np.random.Generator,
-) -> np.ndarray:
-    """Sample β from conjugate normal posterior.
-
-    Model: r = X β + ε,  ε ~ N(0, σ² I)
-    Prior: β ~ N(μ₀, Λ₀)
-
-    Posterior: β | · ~ N(β̂, Σ_β)
-    where Σ_β = (X^T X / σ² + Λ₀⁻¹)⁻¹
-          β̂ = Σ_β (X^T r / σ² + Λ₀⁻¹ μ₀)
-
-    Parameters
-    ----------
-    r : ndarray of shape (n,)
-        Response (or residual) vector.
-    X : ndarray of shape (n, k)
-        Design matrix.
-    XtX : ndarray of shape (k, k)
-        X^T X (precomputed).
-    sigma2 : float
-        Current residual variance.
-    priors : GaussianGibbsPriors
-        Prior hyperparameters.
-    rng : numpy.random.Generator
-        Random state.
-
-    Returns
-    -------
-    beta : ndarray of shape (k,)
-        New draw from the conditional posterior.
-    """
-    k = X.shape[1]
-    _, P0, P0mu = priors_precision(priors, k)
-
-    post_prec = XtX / sigma2 + P0
-    Xtr = X.T @ r
-    rhs = Xtr / sigma2 + P0mu
-
-    # Cholesky factorization: post_prec = L Lᵀ (SPD, lower-triangular L)
-    # post_mean = post_prec⁻¹ @ rhs via two triangular solves
-    # β = post_mean + L⁻ᵀ z,  z ~ N(0, I)  avoids forming inv(post_prec)
-    # Cov(L⁻ᵀ z) = L⁻ᵀ L⁻¹ = (L Lᵀ)⁻¹ = post_prec⁻¹  ✓
-    # NB: must request lower=True; the scipy default returns the *upper*
-    # Cholesky U (A = UᵀU), in which case solve_triangular(U, z, trans='T')
-    # yields U⁻ᵀ z whose covariance is U⁻ᵀ U⁻¹ ≠ A⁻¹ — a silent bug.
-    L, lower = cho_factor(post_prec, lower=True)
-    post_mean = cho_solve((L, lower), rhs)
-    z = rng.standard_normal(k)
-    beta = post_mean + solve_triangular(L, z, lower=lower, trans="T")
-    return beta
-
-
 def _sample_sigma2(
     rho: float,
     beta: np.ndarray,

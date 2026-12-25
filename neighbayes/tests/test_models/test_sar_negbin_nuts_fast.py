@@ -175,11 +175,9 @@ def test_sar_negbin_jax_logp_grad(monkeypatch):
 
     from neighbayes._jax_dispatch import (
         _select_jax_sar_solver,
-        _select_jax_sparse_backend,
         register_jax_dispatch,
     )
 
-    _select_jax_sparse_backend.cache_clear()
     _select_jax_sar_solver.cache_clear()
     register_jax_dispatch.cache_clear()
     register_jax_dispatch()
@@ -202,7 +200,6 @@ def test_sar_negbin_jax_logp_grad(monkeypatch):
         assert np.isfinite(lp)
         assert np.all(np.isfinite(np.asarray(grads)))
     finally:
-        _select_jax_sparse_backend.cache_clear()
         _select_jax_sar_solver.cache_clear()
         register_jax_dispatch.cache_clear()
 

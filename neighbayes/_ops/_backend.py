@@ -274,33 +274,6 @@ def _solve_sparse_matrix(A: sp.spmatrix, rhs: np.ndarray) -> np.ndarray:
     return np.asarray(lu.solve(rhs64), dtype=np.float64)
 
 
-def _factor_solve_logdet(A: sp.spmatrix, rhs: np.ndarray) -> tuple[np.ndarray, float]:
-    """Factorize ``A``, solve ``A x = rhs``, and return ``(x, log|det A|)``.
-
-    Uses a ``scikit-sparse`` backend (KLU or UMFPACK) when available, falling
-    back to scipy SuperLU.  The logdet comes from UMFPACK's own determinant
-    routine where that backend factored ``A``, and from the factor diagonals
-    otherwise; see :mod:`neighbayes._logdet._aaa` for why the distinction is
-    worth making.
-    """
-    backend = _select_sparse_backend()
-    rhs64 = _writable_f64(rhs)
-    A_csc = A.tocsc() if not sp.isspmatrix_csc(A) else A
-    if _is_suitesparse(backend):
-        from .._logdet._aaa import _lu_logdet_from_factor, _umf_logdet_from_factor
-
-        factor = _refactor(A_csc, backend)
-        x = np.asarray(factor.solve(rhs64), dtype=np.float64)
-        # Dispatch on the factor, not the name: auto may have chosen UMFPACK.
-        if hasattr(factor, "slogdet"):
-            return x, _umf_logdet_from_factor(factor)
-        return x, _lu_logdet_from_factor(factor)
-    lu = sp.linalg.splu(A_csc)
-    x = np.asarray(lu.solve(rhs64), dtype=np.float64)
-    logdet = float(np.sum(np.log(np.abs(lu.U.diagonal()))))
-    return x, logdet
-
-
 class _CachedSolverOpMixin:
     """Pickling for Ops that keep a numeric factor between ``perform`` calls.
 
