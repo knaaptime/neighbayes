@@ -20,7 +20,7 @@ import scipy.sparse as sp
 
 from ..._backends.sampler_helpers import select_backend
 from ..._lazy_deps import pm, xr
-from ..._ops import kron_solve_matrix
+from ..._sparse_lu import kron_solve_matrix
 from .._base._nb import nb_alpha_rv
 from .._base._shared import beta_prior_rv
 from .._mixins._designs import FlowCountDesigns

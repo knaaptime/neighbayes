@@ -16,7 +16,11 @@ import pytest
 
 from neighbayes import dgp
 from neighbayes.models import SARZINB, ZINB, SARZINBFlow
-from neighbayes.tests.helpers import effects_kwargs, flow_form
+from neighbayes.tests.helpers import (
+    assert_same_posterior,
+    effects_kwargs,
+    flow_form,
+)
 
 sar_zinb_flow = flow_form(SARZINBFlow, separable=True)
 
@@ -52,33 +56,6 @@ def _agree(a, b, var, mean_tol=0.2, sd_tol=0.15):
     r = b[var].values.reshape(-1, *b[var].shape[2:])
     assert np.all(np.abs(x.mean(0) - r.mean(0)) < mean_tol * r.std(0)), var
     np.testing.assert_allclose(x.std(0), r.std(0), rtol=sd_tol, err_msg=var)
-
-
-def _agree_mc(a, b, var, z=4.0, sd_tol=0.3, min_ess=400):
-    """Two posteriors agree within Monte Carlo error.
-
-    Means within ``z`` combined MC standard errors (``sd / sqrt(ESS)``); sds
-    within ``sd_tol`` where both chains have at least ``min_ess`` effective
-    draws (slowly mixing components are compared on means only).  Positive
-    scale parameters (``alpha`` and the effect sds), heavy-tailed on small
-    data, are compared on the log scale.
-    """
-    import arviz as az
-
-    tf = (
-        np.log
-        if var in ("alpha", "unit_effect_sd", "unit_effect_sd_zero")
-        else (lambda v: v)
-    )
-    x = tf(a[var].values.reshape(a[var].shape[0], a[var].shape[1], -1))
-    r = tf(b[var].values.reshape(b[var].shape[0], b[var].shape[1], -1))
-    for j in range(x.shape[-1]):
-        xa, ra = x[..., j], r[..., j]
-        ex, er = float(az.ess(xa)), float(az.ess(ra))
-        se = np.sqrt(xa.var() / ex + ra.var() / er)
-        assert abs(xa.mean() - ra.mean()) < z * se, (var, j, xa.mean(), ra.mean(), se)
-        if min(ex, er) >= min_ess:
-            assert abs(xa.std() / ra.std() - 1.0) < sd_tol, (var, j)
 
 
 # ---------------------------------------------------------------------------
@@ -530,9 +507,13 @@ def test_flow_zinb_panel_pair_effects_identify_selection():
 @pytest.mark.validation
 @pytest.mark.requires_jax
 def test_flow_zinb_jax_matches_numpy():
-    # Data on which the selection half is identified and mixes: on a tiny,
-    # sparse panel λ's ESS is ~1% of draws and the comparison is only noise.
-    d = dgp.simulate_sar_zinb_flow(n=8, T=6, seed=5, beta_d=[0.4, 0.4], beta_o=[0.4, 0.4], gamma_dist=-0.4, alpha=3.0, target_pi=0.7, separable=True, pair_effects="random", pair_effect_sd=0.5, time_effects=True, time_effect_sd=0.3)  # fmt: skip
+    # Strong pair effects and a selection equation of the informative columns
+    # only: with weaker ones the selection half is barely identified, its chains
+    # wander, and an ESS too noisy to trust sets the comparison's error.
+    n, T = 16, 8
+    d = dgp.simulate_sar_zinb_flow(n=n, T=T, seed=8, beta_d=[0.4, 0.4], beta_o=[0.4, 0.4], gamma_dist=-0.4, alpha=3.0, target_pi=0.7, separable=True, pair_effects="random", pair_effect_sd=1.5, time_effects=True, time_effect_sd=0.3)  # fmt: skip
+    names = d["col_names"]
+    idx = [names.index(c) for c in ("intercept", "dest_x0", "orig_x0", "log_distance")]
     m = SARZINBFlow(
         d["y"],
         d["X"],
@@ -540,13 +521,13 @@ def test_flow_zinb_jax_matches_numpy():
         separable=True,
         pair_effects="random",
         time_effects=True,
-        T=6,
-        col_names=d["col_names"],
+        T=T,
+        col_names=names,
+        X_zero=d["X"][:, idx],
     )
     fit = dict(draws=3000, tune=1000, chains=4, progressbar=False)
     a = m.fit(backend="numpy", random_seed=1, n_jobs=4, **fit).posterior
     b = m.fit(backend="jax", random_seed=2, **fit).posterior
-    # Against Monte Carlo error: the selection half still mixes slowest.
-    for var in ("rho_d", "rho_o", "beta", "time_effect", "alpha", "pair_effect_sd",
-                "rho_d_zero", "rho_o_zero", "beta_zero"):  # fmt: skip
-        _agree_mc(b, a, var)
+    names = ("rho_d", "rho_o", "beta", "time_effect", "alpha", "pair_effect_sd",
+             "rho_d_zero", "rho_o_zero", "beta_zero")  # fmt: skip
+    assert_same_posterior(b, a, names)

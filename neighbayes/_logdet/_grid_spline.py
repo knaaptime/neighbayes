@@ -14,30 +14,11 @@ remove -- so ``n_grid`` defaults to the toolbox's 100 and is not adaptive.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import numpy as np
 import scipy.sparse as sp
 
-from ._aaa import _make_reusable_lu_logdet
-
-__all__ = [
-    "GridSplinePrecompute",
-    "grid_spline_logdet_precompute",
-    "grid_spline_logdet_eval",
-    "grid_spline_breaks_coeffs",
-    "grid_spline_eval_jax",
-]
-
-
-@dataclass(frozen=True)
-class GridSplinePrecompute:
-    """Cubic spline through exact log-determinants on an equispaced rho grid."""
-
-    spline: object
-    rho_min: float
-    rho_max: float
-    n_grid: int
+from .._sparse_lu import LULogdet
+from ._representations import SplineLogdet
 
 
 def grid_spline_logdet_precompute(
@@ -45,12 +26,12 @@ def grid_spline_logdet_precompute(
     rho_min: float = -1.0,
     rho_max: float = 1.0,
     n_grid: int = 100,
-) -> GridSplinePrecompute:
+) -> SplineLogdet:
     """Exact LU log-determinants on ``n_grid`` equispaced nodes, then a cubic spline.
 
-    Uses the same reusable KLU evaluator as :func:`aaa_logdet_precompute`, so
-    the symbolic analysis is computed once and each node costs one numeric
-    refactorization.  A comparison against AAA at equal ``n_grid`` therefore
+    Uses the same evaluator as :func:`aaa_logdet_precompute`, so the symbolic
+    analysis is computed once and each node costs one numeric refactorization.
+    A comparison against AAA at equal ``n_grid`` therefore
     isolates the interpolant, not the LU backend.
 
     Parameters
@@ -70,50 +51,7 @@ def grid_spline_logdet_precompute(
     if not rho_max > rho_min:
         raise ValueError(f"rho_max must exceed rho_min, got [{rho_min}, {rho_max}]")
 
-    Wc = sp.csc_matrix(W)
-    n = Wc.shape[0]
-    eye = sp.eye(n, format="csc")
-    lu_logdet = _make_reusable_lu_logdet()
-
+    logdet_at = LULogdet(sp.csc_matrix(W))
     rhos = np.linspace(float(rho_min), float(rho_max), int(n_grid))
-    vals = np.array([lu_logdet(eye - float(r) * Wc) for r in rhos], dtype=np.float64)
-    return GridSplinePrecompute(
-        spline=CubicSpline(rhos, vals),
-        rho_min=float(rho_min),
-        rho_max=float(rho_max),
-        n_grid=int(n_grid),
-    )
-
-
-def grid_spline_logdet_eval(pre: GridSplinePrecompute, rho: float) -> float:
-    """Evaluate the fitted spline at ``rho``, clipped to the fitted interval."""
-    r = min(max(float(rho), pre.rho_min), pre.rho_max)
-    return float(pre.spline(r))
-
-
-def grid_spline_breaks_coeffs(pre: GridSplinePrecompute):
-    """``(breaks, coeffs)`` of the fitted spline, for array-library backends.
-
-    ``coeffs`` has shape ``(4, n_grid - 1)`` in SciPy's descending-power layout:
-    on ``[breaks[i], breaks[i + 1])`` the spline is
-    ``sum_k coeffs[k, i] * (x - breaks[i]) ** (3 - k)``.
-    """
-    return (
-        np.asarray(pre.spline.x, dtype=np.float64),
-        np.asarray(pre.spline.c, dtype=np.float64),
-    )
-
-
-def grid_spline_eval_jax(rho, breaks, coeffs, T: int = 1):
-    """JAX-native piecewise-cubic evaluation, differentiable and JIT-compatible.
-
-    Mirrors :func:`grid_spline_logdet_eval`: ``rho`` is clipped to the fitted
-    interval, since a cubic spline does not extrapolate meaningfully.
-    """
-    import jax.numpy as jnp
-
-    r = jnp.clip(rho, breaks[0], breaks[-1])
-    i = jnp.clip(jnp.searchsorted(breaks, r, side="right") - 1, 0, breaks.shape[0] - 2)
-    dx = r - breaks[i]
-    val = (((coeffs[0, i] * dx + coeffs[1, i]) * dx + coeffs[2, i]) * dx) + coeffs[3, i]
-    return val if T == 1 else T * val
+    vals = np.array([logdet_at(r) for r in rhos])
+    return SplineLogdet(CubicSpline(rhos, vals))

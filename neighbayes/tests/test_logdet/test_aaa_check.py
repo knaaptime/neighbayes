@@ -68,7 +68,7 @@ class TestAdequacy:
             nodes > AAA_PILOT_NODES and (nodes - AAA_PILOT_NODES) % AAA_NODE_STEP == 0
         )
         assert check.nodes == nodes and check.support_points == len(pre.support_points)
-        assert rook.last_pre is pre and rook.last_nodes == nodes
+        assert rook.last_fit is pre and rook.last_nodes == nodes
 
     def test_refinement_stops_at_the_cap(self, rook):
         region = (0.989, 0.99)

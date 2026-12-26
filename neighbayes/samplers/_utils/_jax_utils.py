@@ -10,29 +10,8 @@ Not part of the public API.
 from __future__ import annotations
 
 import functools
-import importlib.util
 from dataclasses import dataclass
 from typing import Callable, Optional
-
-
-def check_jax_available(*, require_equinox: bool = False) -> None:
-    """Raise ``ImportError`` if JAX (and optionally equinox) is not installed.
-
-    Parameters
-    ----------
-    require_equinox : bool, default False
-        If ``True``, also check for the ``equinox`` package.
-    """
-    if importlib.util.find_spec("jax") is None:
-        raise ImportError(
-            "JAX is required for the JAX Gibbs sampler. "
-            "Install with: pip install 'neighbayes[backend]'"
-        )
-    if require_equinox and importlib.util.find_spec("equinox") is None:
-        raise ImportError(
-            "equinox is required for the JAX Gibbs sampler. "
-            "Install with: pip install 'neighbayes[backend]'"
-        )
 
 
 def build_w_bcoo(W_sparse):
@@ -221,12 +200,12 @@ def probe_midpoint(arms) -> WarmupMidpoint:
         where, values = [], []
         for adapter, idx in groups.values():
             settled = np.stack([kept[i][:, kept[i].shape[1] // 2 :] for i in idx])
-            adapted = adapter.adapt(settled, draws=draws, chains=chains, jax=True)
+            adapted = adapter.adapt(settled, draws=draws, chains=chains)
             if adapted is None:
                 continue
             for i in idx:
                 where.append(arms[i][2])
-                values.extend(jax.tree_util.tree_leaves(adapted.params))
+                values.extend(adapted.jax_params())
         if not where:
             return None
 

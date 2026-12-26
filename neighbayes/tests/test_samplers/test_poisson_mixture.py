@@ -113,7 +113,7 @@ class TestAugmentation:
         y = np.array([0.0, 3.0, 0.0, 7.0, 1.0])
         design = build_augmented_index(y)
         assert design.N == 5
-        assert design.n_aug == 5 + 3
+        assert design.rows.size == 5 + 3
         np.testing.assert_array_equal(design.pos, [1, 3, 4])
         np.testing.assert_array_equal(design.rows, [0, 1, 2, 3, 4, 1, 3, 4])
         s, om = draw_augmentation(y, np.zeros(5), design, rng=rng)
@@ -124,7 +124,7 @@ class TestAugmentation:
         rng = np.random.default_rng(1)
         y = np.zeros(6)
         design = build_augmented_index(y)
-        assert design.n_aug == 6
+        assert design.rows.size == 6
         s, om = draw_augmentation(y, np.zeros(6), design, rng=rng)
         assert s.shape == (6,) and np.all(np.isfinite(s))
 

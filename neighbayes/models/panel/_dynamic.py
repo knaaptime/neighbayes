@@ -35,7 +35,7 @@ from pytensor import sparse as pts
 
 from ..._backends.sampler_helpers import select_backend, use_jax_likelihood
 from ..._lazy_deps import pm
-from ..._logdet import get_cached_logdet_fn
+from ..._logdet import fit_key
 from .._base._shared import (
     _pointwise_gaussian_loglik,
     _write_log_likelihood_to_idata,
@@ -176,36 +176,6 @@ class _DynamicPanelMixin:
         self._n_time_eff = T - 1
 
     @cached_property
-    def _W_dense_dyn(self) -> np.ndarray:
-        """Dense (N*(T-1)) x (N*(T-1)) block-diagonal W for dynamic period.
-
-        .. warning::
-
-           This property materializes an ``(N*(T-1)) × (N*(T-1))`` dense matrix
-           and grows as ``O(N² (T-1)²)``.  Prefer :meth:`_batch_sparse_lag`
-           with ``T_eff=self._n_time_eff`` for batch log-likelihood paths.
-           This property is retained for diagnostics requiring the full matrix.
-        """
-        import warnings
-
-        n = self._N * self._n_time_eff
-        nbytes = n * n * 8
-        if nbytes > 100 * 1024 * 1024:
-            warnings.warn(
-                f"Materializing a {n}×{n} dense dynamic-panel weight matrix "
-                f"({nbytes / 1024**2:.0f} MB).  Use _batch_sparse_lag with "
-                "T_eff=self._n_time_eff instead.",
-                ResourceWarning,
-                stacklevel=3,
-            )
-        Wn = (
-            self._W_sparse.toarray()
-            if hasattr(self._W_sparse, "toarray")
-            else np.asarray(self._W_sparse)
-        )
-        return np.kron(np.eye(self._n_time_eff), Wn)
-
-    @cached_property
     def _W_sparse_dyn(self):
         """Sparse (N*(T-1))×(N*(T-1)) Kronecker block weight ``I_{T-1} ⊗ W_n``."""
         import scipy.sparse as sp
@@ -225,26 +195,11 @@ class _DynamicPanelMixin:
 
         return pts.as_sparse_variable(sp.csc_matrix(self._W_sparse_dyn))
 
-    @cached_property
-    def _dynamic_logdet_cache(self) -> dict:
-        """Per-model store of dynamic logdet callables, keyed by rho bounds."""
-        return {}
-
     def _dynamic_logdet_fn(self, lower: float, upper: float):
-        """Build and cache dynamic-panel logdet callable keyed by bounds."""
-        method = self._logdet_bounds.method
-        key = (method, float(lower), float(upper), int(self._n_time_eff))
-        fn = self._dynamic_logdet_cache.get(key)
-        if fn is None:
-            fn = get_cached_logdet_fn(
-                self._W_for_logdet,
-                method=method,
-                rho_min=lower,
-                rho_max=upper,
-                T=self._n_time_eff,
-            )
-            self._dynamic_logdet_cache[key] = fn
-        return fn
+        """The PyTensor log-determinant of the effective periods on ``[lower, upper]``."""
+        return fit_key(
+            self._W_sparse, self._logdet_bounds.method, lower, upper, self._n_time_eff
+        ).symbolic
 
     def _reconstruct_dynamic_log_likelihood(
         self,
@@ -311,12 +266,9 @@ class _DynamicPanelMixin:
             eps = resid - spatial_draws[:, None] * w_resid
 
         ll_data = _pointwise_gaussian_loglik(eps, sigma_draws, nu_draws)
-        # _logdet_numpy_vec_fn is scaled by the full panel length T, but the
-        # dynamic design only spans the T-1 effective periods — rescale so the
-        # Jacobian is T_eff * logdet(I - rho W), matching the sampled model.
-        jacobian = self._logdet_numpy_vec_fn(spatial_draws) * (
-            self._n_time_eff / self._T
-        )
+        # The dynamic design spans the T-1 effective periods, so the sampled
+        # model's Jacobian is T_eff * logdet(I - rho W).
+        jacobian = self._logdet.repeated(self._n_time_eff).values(spatial_draws)
         ll_total = ll_data + jacobian[:, None] / n_obs
 
         n_chains = idata.posterior.sizes["chain"]

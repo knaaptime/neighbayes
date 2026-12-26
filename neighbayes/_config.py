@@ -10,13 +10,12 @@ Env vars
     Off by default for zero overhead.
 
 The other runtime knobs — ``NEIGHBAYES_SPARSE_BACKEND``,
-``NEIGHBAYES_SPARSE_STRICT``, ``NEIGHBAYES_KRON_DENSE_MAX``,
-``NEIGHBAYES_LOGDET_EIGEN_MAX_N``, ``NEIGHBAYES_LOGDET_FACTOR_MAX_N`` — are
-read **at call time** by their consumers
-(:mod:`neighbayes._ops._backend`, :mod:`neighbayes._logdet._config`) with
-``functools.lru_cache``, so tests can override them via
-``monkeypatch.setenv`` + ``cache_clear()``.  Snapshotting them here would
-break that pattern, so this module deliberately owns only the toggle above.
+``NEIGHBAYES_KRON_DENSE_MAX``, ``NEIGHBAYES_LOGDET_EIGEN_MAX_N``,
+``NEIGHBAYES_LOGDET_FACTOR_MAX_N`` — are read **at call time** by their consumers
+(:mod:`neighbayes._lu_route`, :mod:`neighbayes._ops._backend`,
+:mod:`neighbayes._logdet._config`), so tests can override them via
+``monkeypatch.setenv``.  Snapshotting them here would break that pattern, so this
+module deliberately owns only the toggle above.
 """
 
 from __future__ import annotations

@@ -8,8 +8,9 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
+from neighbayes._logdet import jax_evaluator
 from neighbayes._logdet._refit import AAA_PILOT_NODES
-from neighbayes._logdet._warmup import WarmupJacobian, sampler_builds_evaluators
+from neighbayes._logdet._warmup import WarmupJacobian, sampler_fits_logdet
 
 
 def _rook(side: int) -> sp.csr_matrix:
@@ -34,12 +35,12 @@ def W():
     return _rook(30)
 
 
-def test_sampler_builds_evaluators():
-    assert sampler_builds_evaluators("chol_aaa", True, refit=False, aaa_check=True)
-    assert sampler_builds_evaluators("chol_cheb", True, refit=True, aaa_check=False)
-    assert not sampler_builds_evaluators("chol_cheb", True, refit=False, aaa_check=True)
-    assert not sampler_builds_evaluators("eigenvalue", True, refit=True, aaa_check=True)
-    assert not sampler_builds_evaluators("chol_aaa", False, refit=True, aaa_check=True)
+def test_sampler_fits_logdet():
+    assert sampler_fits_logdet("chol_aaa", True, refit=False, aaa_check=True)
+    assert sampler_fits_logdet("chol_cheb", True, refit=True, aaa_check=False)
+    assert not sampler_fits_logdet("chol_cheb", True, refit=False, aaa_check=True)
+    assert not sampler_fits_logdet("eigenvalue", True, refit=True, aaa_check=True)
+    assert not sampler_fits_logdet("chol_aaa", False, refit=True, aaa_check=True)
 
 
 def test_check_keeps_the_pilot_away_from_the_singularity(W):
@@ -82,7 +83,7 @@ def test_no_midpoint_means_the_static_fit(W):
     ev = wj.initial(tune=1)
     # The full stability region reaches past |ρ| = 0.9, so the static count is 18.
     assert wj.check.nodes == 18 and wj.check.region is None
-    assert np.isfinite(ev.scalar_fn(0.3))
+    assert np.isfinite(ev.value(0.3))
 
 
 def test_unsupported_method_is_inactive(W):
@@ -111,7 +112,7 @@ def test_panel_uses_the_per_period_block(W):
     ev = wj.initial(tune=0)
     n = W.shape[0]
     exact = T * np.linalg.slogdet(np.eye(n) - 0.4 * W.toarray())[1]
-    assert ev.scalar_fn(0.4) == pytest.approx(exact, rel=1e-4)
+    assert ev.value(0.4) == pytest.approx(exact, rel=1e-4)
 
 
 @pytest.mark.skipif(
@@ -119,11 +120,12 @@ def test_panel_uses_the_per_period_block(W):
 )
 def test_jax_params_keep_their_shape_across_the_adaptation(W):
     wj = WarmupJacobian(W, "chol_aaa", refit=False)
-    first = wj.initial(tune=100, jax=True)
-    later = wj.adapt(_draws(0.955, sd=0.002), draws=1000, chains=4, jax=True)
-    assert [np.shape(a) for a in first.params] == [np.shape(a) for a in later.params]
-    f = wj.param_fn()
-    assert float(f(0.4, later.params)) == pytest.approx(later.scalar_fn(0.4), rel=1e-9)
+    first = wj.initial(tune=100).jax_params(wj.capacity)
+    refit = wj.adapt(_draws(0.955, sd=0.002), draws=1000, chains=4)
+    later = refit.jax_params(wj.capacity)
+    assert [a.shape for a in first] == [a.shape for a in later]
+    evaluate = jax_evaluator(refit.kind, refit.T)
+    assert float(evaluate(0.4, later)) == pytest.approx(refit.value(0.4), rel=1e-9)
 
 
 def test_pickles_without_the_factorization(W):

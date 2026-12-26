@@ -3,6 +3,9 @@
 Each filter knows its ρ names, their box bounds, the admissible region, and how
 to solve the per-period system for a time-first stacked ``(N·T, k)`` right-hand
 side (``N`` groups per period).  One factorization of ``A`` covers all periods.
+:meth:`center` tells a filter where the next solves with one design will be, so
+that :class:`SARFilter` can expand ``U`` about it rather than factor ``A`` at
+every candidate of a ρ slice.
 
 A filter whose group effects enter inside it also gives the per-period ``A`` at
 ρ (:meth:`effect_operator`), ``AᵀA`` with its log-determinant when the solve's
@@ -17,6 +20,13 @@ from __future__ import annotations
 
 import numpy as np
 import scipy.sparse as sp
+
+from ..._sparse_lu import CachedSparseSolver
+from .._utils._sparse_solve import make_sar_solver
+from ..negbin_reduced._core import _build_krylov_basis, _eval_U_from_basis
+
+#: A basis is kept while ρ stays this close to its center.
+_REUSE_RADIUS = 0.15
 
 
 def _stack(X: np.ndarray, N: int, T: int) -> np.ndarray:
@@ -41,6 +51,9 @@ class NoFilter:
     def bounds(self, name: str) -> tuple[float, float]:
         raise KeyError(name)
 
+    def center(self, rho: dict, X: np.ndarray) -> None:
+        pass
+
     def solve(self, rho: dict, X: np.ndarray) -> np.ndarray:
         return X
 
@@ -62,18 +75,33 @@ def _gram_pattern(*Ws: sp.spmatrix) -> sp.csc_matrix:
 
 
 class SARFilter:
-    """Place-based ``A = I_N − ρW`` with the package's SuiteSparse routing."""
+    """Place-based ``A = I_N − ρW``.
+
+    After :meth:`center`, a solve for the same design within ``krylov_dmax`` of the
+    center, and inside the series' own radius, is a polynomial in ρ
+    (:class:`~neighbayes.samplers.negbin_reduced._core.ReducedKrylovBasis`); any
+    other factors ``A``.  ``krylov_degree = 0`` always factors.
+    """
 
     names = ("rho",)
 
-    def __init__(self, W: sp.spmatrix, T: int, lower: float, upper: float):
-        from ..negbin_reduced._flow_structured import _FilterSolver
-
+    def __init__(
+        self,
+        W: sp.spmatrix,
+        T: int,
+        lower: float,
+        upper: float,
+        *,
+        krylov_degree: int = 12,
+        krylov_dmax: float = 0.4,
+    ):
         self.W_csc = sp.csc_matrix(W, dtype=np.float64)
         self.N = self.W_csc.shape[0]
         self.T = int(T)
         self._bounds = (float(lower), float(upper))
-        self._solver = _FilterSolver(self.W_csc)
+        self._solver = make_sar_solver(self.W_csc)
+        self._degree, self._dmax = int(krylov_degree), float(krylov_dmax)
+        self._design = self._basis = None
         self._gram_parts = None
 
     def admissible(self, rho: dict) -> bool:
@@ -83,9 +111,27 @@ class SARFilter:
     def bounds(self, name: str) -> tuple[float, float]:
         return self._bounds
 
+    def center(self, rho: dict, X: np.ndarray) -> None:
+        """Expand ``U`` for ``X`` about ``rho``; a no-op near the last center."""
+        if self._degree == 0:
+            return
+        r = float(rho["rho"])
+        if self._design is not X or abs(r - self._basis.rho_basis) >= min(
+            _REUSE_RADIUS, self._basis.safe_dmax
+        ):
+            self._basis = _build_krylov_basis(
+                r, _stack(X, self.N, self.T), self.W_csc, self._solver, self._degree
+            )
+            self._design = X
+
     def solve(self, rho: dict, X: np.ndarray) -> np.ndarray:
-        U = self._solver.at(float(rho["rho"])).solve(_stack(X, self.N, self.T))
-        return _unstack(np.asarray(U).reshape(self.N, -1), self.N, self.T)
+        r = float(rho["rho"])
+        if self._design is X:
+            step = r - self._basis.rho_basis
+            if abs(step) <= min(self._dmax, self._basis.safe_dmax):
+                return _unstack(_eval_U_from_basis(self._basis, step), self.N, self.T)
+        U = self._solver.factorize(r).solve(_stack(X, self.N, self.T))
+        return _unstack(U, self.N, self.T)
 
     def effect_operator(self, rho: dict) -> sp.csc_matrix:
         """``A = I − ρW``, which the group effects pass through."""
@@ -103,7 +149,7 @@ class SARFilter:
             )
         eye, W_sym, WtW = self._gram_parts
         gram = (eye - r * W_sym + r * r * WtW).tocsc()
-        return gram, 2.0 * self._solver.at(r).logdet()
+        return gram, 2.0 * self._solver.factorize(r).logdet()
 
     def effect_pattern(self) -> sp.csc_matrix:
         return _gram_pattern(self.W_csc)
@@ -136,6 +182,7 @@ class FlowUnrestrictedFilter:
         from ..negbin_reduced._flow import real_spectrum_bounds
 
         self.eig_min, self.eig_max = real_spectrum_bounds(W)
+        self._lu = CachedSparseSolver([Wd, Wo, Ww], self.Nf)
 
     def admissible(self, rho: dict) -> bool:
         from ..negbin_reduced._flow import flow_system_is_invertible
@@ -149,30 +196,24 @@ class FlowUnrestrictedFilter:
     def bounds(self, name: str) -> tuple[float, float]:
         return self._bounds
 
-    def solve(self, rho: dict, X: np.ndarray) -> np.ndarray:
-        from ..negbin_reduced._flow import (
-            _assemble_A_unrestricted,
-            _solve_A_unrestricted,
-        )
+    def center(self, rho: dict, X: np.ndarray) -> None:
+        pass
 
-        A = _assemble_A_unrestricted(
-            rho["rho_d"], rho["rho_o"], rho["rho_w"], self.Wd, self.Wo, self.Ww, self.Nf
-        )
-        return _solve_A_unrestricted(A, X, T=self.T)
+    def solve(self, rho: dict, X: np.ndarray) -> np.ndarray:
+        U = self._lu.solve([-rho[k] for k in self.names], _stack(X, self.Nf, self.T))
+        return _unstack(U, self.Nf, self.T)
 
     def effect_operator(self, rho: dict) -> sp.csc_matrix:
         """``A = I − ρ_d W_d − ρ_o W_o − ρ_w W_w``, which the pair effects pass through."""
-        from ..negbin_reduced._flow import _assemble_A_unrestricted
-
-        return _assemble_A_unrestricted(
-            rho["rho_d"], rho["rho_o"], rho["rho_w"], self.Wd, self.Wo, self.Ww, self.Nf
-        ).tocsc()
+        lag = sum(rho[k] * W for k, W in zip(self.names, (self.Wd, self.Wo, self.Ww)))
+        return (sp.eye(self.Nf) - lag).tocsc()
 
     def effect_gram(self, rho: dict):
-        """``(AᵀA, None)``: no factorization of ``A`` is kept to read
-        ``log|AᵀA|`` from, so the projector factors ``AᵀA`` itself."""
+        """``(AᵀA, log|AᵀA|)`` at ρ, the log-determinant ``2 log|A|`` from the
+        factorization :meth:`solve` holds."""
         A = self.effect_operator(rho)
-        return (A.T @ A).tocsc(), None
+        self._lu.factorize([-rho[k] for k in self.names])
+        return (A.T @ A).tocsc(), 2.0 * self._lu.logdet()
 
     def effect_pattern(self) -> sp.csc_matrix:
         return _gram_pattern(self.Wd, self.Wo, self.Ww)

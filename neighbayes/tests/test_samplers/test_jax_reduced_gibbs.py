@@ -26,17 +26,18 @@ import jax
 jax.config.update("jax_enable_x64", True)
 import jax.numpy as jnp
 
+from neighbayes.samplers._utils._profile_start import GibbsStart
 from neighbayes.samplers.negbin_reduced import (
     ReducedGibbsPriors,
-    ReducedGibbsState,
 )
 from neighbayes.samplers.negbin_reduced._jax import (
+    _bind_sparse_solvers,
     _build_krylov_basis_jax,
     _build_sparse_ctx,
     _eval_U_from_basis_jax,
-    _make_sparse_solvers,
     _rho_log_density_marginal_jax,
     _slice_sample_rho_jax,
+    _sparse_solve_parts,
     run_chains_jax_reduced,
 )
 
@@ -62,7 +63,7 @@ def _make_problem(n: int = 25, k: int = 3, seed: int = 42):
 def _krylov_basis(W, X_jax, rho_c, n, k, degree):
     """Build a Krylov basis via the sparse sparsax path (W never densified)."""
     ctx = _build_sparse_ctx(sp.csr_matrix(W), n)
-    solve, matvec_W = _make_sparse_solvers(ctx)
+    solve, matvec_W = _bind_sparse_solvers(*_sparse_solve_parts(ctx))
     return _build_krylov_basis_jax(
         lambda rhs: solve(rho_c, rhs), X_jax, matvec_W, n, k, degree
     )
@@ -278,11 +279,7 @@ class TestRunChainsJaxReduced:
         """Output shapes should match draws × parameters."""
         y, X, W = _make_problem(n=25, k=3)
         priors = ReducedGibbsPriors()
-        inits = [
-            ReducedGibbsState(
-                beta=np.zeros(3), rho=0.1, alpha=1.0, omega=0.25 * np.ones(25)
-            )
-        ]
+        inits = [GibbsStart(beta=np.zeros(3), rho=0.1, alpha=1.0)]
 
         results = run_chains_jax_reduced(
             y=y,
@@ -306,11 +303,7 @@ class TestRunChainsJaxReduced:
         """All output values should be finite."""
         y, X, W = _make_problem(n=25, k=3)
         priors = ReducedGibbsPriors()
-        inits = [
-            ReducedGibbsState(
-                beta=np.zeros(3), rho=0.1, alpha=1.0, omega=0.25 * np.ones(25)
-            )
-        ]
+        inits = [GibbsStart(beta=np.zeros(3), rho=0.1, alpha=1.0)]
 
         results = run_chains_jax_reduced(
             y=y,
@@ -333,11 +326,7 @@ class TestRunChainsJaxReduced:
         """α should always be positive."""
         y, X, W = _make_problem(n=25, k=3)
         priors = ReducedGibbsPriors()
-        inits = [
-            ReducedGibbsState(
-                beta=np.zeros(3), rho=0.1, alpha=1.0, omega=0.25 * np.ones(25)
-            )
-        ]
+        inits = [GibbsStart(beta=np.zeros(3), rho=0.1, alpha=1.0)]
 
         results = run_chains_jax_reduced(
             y=y,
@@ -357,11 +346,7 @@ class TestRunChainsJaxReduced:
         """Thinning should reduce the number of stored draws."""
         y, X, W = _make_problem(n=25, k=3)
         priors = ReducedGibbsPriors()
-        inits = [
-            ReducedGibbsState(
-                beta=np.zeros(3), rho=0.1, alpha=1.0, omega=0.25 * np.ones(25)
-            )
-        ]
+        inits = [GibbsStart(beta=np.zeros(3), rho=0.1, alpha=1.0)]
 
         results = run_chains_jax_reduced(
             y=y,

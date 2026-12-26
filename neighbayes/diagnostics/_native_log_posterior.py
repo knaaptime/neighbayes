@@ -145,7 +145,7 @@ def _random_effects_log_posterior(
     if spatial:
         lo = float(model.priors.get(f"{jacobian_param}_lower", -1.0))
         hi = float(model.priors.get(f"{jacobian_param}_upper", 1.0))
-        logdet_fn = model._logdet_numpy_fn
+        logdet_fn = model._jacobian_logdet.value
 
     if jacobian_param == "rho":
         Wy = np.asarray(model._Wy, dtype=np.float64)
@@ -309,7 +309,7 @@ def native_log_posterior(
         spatial_name = jacobian_param
         lo = float(priors[f"{jacobian_param}_lower"])
         hi = float(priors[f"{jacobian_param}_upper"])
-        logdet_fn = model._logdet_numpy_fn
+        logdet_fn = model._jacobian_logdet.value
         Wy = np.asarray(model._Wy, dtype=np.float64)
         if jacobian_param == "lam":
             # eps = (y - λWy) - (Z - λWZ)β, matching _build_pymc_model_lam.

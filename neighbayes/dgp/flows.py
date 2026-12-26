@@ -79,12 +79,10 @@ class _FlowFilter:
         self.separable = abs(self.r_w + self.r_d * self.r_o) <= 1e-12 * max(
             1.0, abs(self.r_w)
         )
-        from ..samplers._utils._spatial_normal import FACTORIZATION_ERRORS
-
         try:
             self._solve_o = spatial_filter_factor(self.W, self.r_o)
             self._solve_d = spatial_filter_factor(self.W, self.r_d)
-        except FACTORIZATION_ERRORS as exc:
+        except np.linalg.LinAlgError as exc:
             raise ValueError(_singular_flow_message(letter, prefix)) from exc
 
     def _right_W(self, Y: np.ndarray) -> np.ndarray:
@@ -138,18 +136,6 @@ def _singular_flow_message(letter: str, prefix: str) -> str:
         f"{letter} = I_N - {prefix}_d*Wd - {prefix}_o*Wo - {prefix}_w*Ww is singular. "
         f"Check that {prefix}_d + {prefix}_o + {prefix}_w < 1 for row-stochastic W."
     )
-
-
-def _spsolve_flow(
-    A: _FlowFilter, rhs, letter: str = "A", prefix: str = "rho"
-) -> np.ndarray:
-    """``A^{-1} rhs`` for a flow filter."""
-    return A.solve(rhs)
-
-
-def _factorized_flow(A: _FlowFilter, letter: str = "A", prefix: str = "rho"):
-    """A reusable ``solve(rhs)`` for a flow filter (panel generators)."""
-    return A.solve
 
 
 def _warn_flow_stability(
@@ -456,7 +442,7 @@ def simulate_sar_flow(
         eps = _hetero_flow_eps(rng, sigma, X_d_arr, X_o_arr, n)
     else:
         eps = rng.normal(scale=sigma, size=N)
-    eta_vec = _spsolve_flow(A, Xbeta + eps)
+    eta_vec = A.solve(Xbeta + eps)
 
     if distribution == "lognormal":
         y_vec = np.exp(eta_vec)
@@ -670,7 +656,7 @@ def simulate_sar_negbin_flow(
     A = _flow_system(G, rho_d, rho_o, rho_w)
 
     # --- Solve A eta = Xbeta  (reduced form: no sigma, no noise) ---
-    eta_vec = _spsolve_flow(A, Xbeta)
+    eta_vec = A.solve(Xbeta)
     levels = {}
     if origin_effect_sd is not None:
         levels["origin_effect"] = origin_effect_sd * rng.standard_normal(n)
@@ -863,7 +849,6 @@ def _simulate_sar_flow_panel_fe(
 
     # Assemble and factorize A once (same A for every period)
     A = _flow_system(G, rho_d, rho_o, rho_w)
-    solve_A = _factorized_flow(A)
 
     # Draw O-D-pair random effects once
     alpha = rng.normal(0.0, sigma_alpha, N) if sigma_alpha > 0 else np.zeros(N)
@@ -896,7 +881,7 @@ def _simulate_sar_flow_panel_fe(
         eps = rng.normal(scale=sigma, size=N)
         rhs = Xbeta + alpha + tau[t] + eps
 
-        eta_t = solve_A(rhs)
+        eta_t = A.solve(rhs)
         if distribution == "lognormal":
             y_t = np.exp(eta_t)
         else:
@@ -1074,7 +1059,6 @@ def _simulate_sar_negbin_flow_panel_re(
 
     # Assemble and factorize A once (same A for every period)
     A = _flow_system(G, rho_d, rho_o, rho_w)
-    solve_A = _factorized_flow(A)
 
     y_list, X_list, lambda_list = [], [], []
     col_names = None
@@ -1126,7 +1110,7 @@ def _simulate_sar_negbin_flow_panel_re(
         Xbeta = design.combined @ beta_full  # (N,)
 
         # Solve A eta = Xbeta + c  (reduced form: no sigma, no noise)
-        eta_t = solve_A(Xbeta + pair_effect) + time_effect[t]
+        eta_t = A.solve(Xbeta + pair_effect) + time_effect[t]
         lambda_t = np.exp(eta_t + off[t * n * n : (t + 1) * n * n])
         p_nb = alpha / (alpha + lambda_t)
         y_t = rng.negative_binomial(alpha, p_nb).astype(np.int64)
@@ -1659,7 +1643,7 @@ def simulate_sem_flow(
     else:
         eps = rng.normal(scale=sigma, size=N)
 
-    u = _spsolve_flow(B, eps, letter="B", prefix="lam")
+    u = B.solve(eps)
 
     eta_vec = Xbeta + u
 
@@ -1774,7 +1758,6 @@ def _simulate_sem_flow_panel_fe(
     k_o_val = len(beta_o_arr)
 
     B = _flow_system(G, lam_d, lam_o, lam_w, letter="B", prefix="lam")
-    solve_B = _factorized_flow(B, letter="B", prefix="lam")
 
     alpha = rng.normal(0.0, sigma_alpha, N) if sigma_alpha > 0 else np.zeros(N)
     tau = _time_effects(rng, T, time_effect_sd)
@@ -1800,7 +1783,7 @@ def _simulate_sem_flow_panel_fe(
 
         Xbeta = design.combined @ beta_full
         eps = rng.normal(scale=sigma, size=N)
-        u = solve_B(eps)
+        u = B.solve(eps)
         eta_t = Xbeta + alpha + tau[t] + u
         y_t = np.exp(eta_t) if distribution == "lognormal" else eta_t
         eta_list.append(eta_t)

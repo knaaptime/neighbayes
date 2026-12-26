@@ -1,8 +1,8 @@
 """The spatial structure of a model's data: ``W`` applied within each period.
 
 A cross-section is the ``T = 1`` panel, so one class serves both: the spatial
-lag, the batched lag of residual draws, the ``(N*T)×(N*T)`` operator
-``I_T ⊗ W`` and the ``W`` operand handed to the log-determinant factory.
+lag, the batched lag of residual draws, and the ``(N*T)×(N*T)`` operator
+``I_T ⊗ W``.
 Everything else that is behavior-identical across designs lives in
 :class:`neighbayes.models._base._shared.SharedSpatialMethods`.
 """
@@ -16,8 +16,7 @@ class SpatialStructure:
     """``W ⊗ I_T`` on stacked data ordered by period, then unit.
 
     Accepts either an ``N×N`` ``W`` (applied per period in one batched matmul)
-    or a full ``(N*T)×(N*T)`` block matrix.  The logdet factory receives the
-    sparse ``W``.
+    or a full ``(N*T)×(N*T)`` block matrix.
     """
 
     def __init__(self, W_sparse, N: int, T: int = 1):
@@ -94,9 +93,6 @@ class SpatialStructure:
                 "for the provided N and T_eff."
             )
         return np.asarray(W @ R.T, dtype=np.float64).T
-
-    def logdet_W_operand(self):
-        return self._W_sparse
 
     def W_sparse_NT(self):
         """Cached sparse ``(N*T)×(N*T)`` Kronecker block ``I_T ⊗ W``.

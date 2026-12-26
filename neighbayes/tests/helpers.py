@@ -739,6 +739,44 @@ def make_idata(samples_by_var: dict[str, np.ndarray]) -> xr.DataTree:
     return az.from_dict({"posterior": posterior})
 
 
+#: Positive scale parameters, heavy-tailed on small data: compared in logs.
+_SCALES = ("alpha", "unit_effect_sd", "pair_effect_sd")
+
+
+def assert_same_posterior(a, b, names, *, z=4.0, sd_tol=0.3, min_ess=200, sd_ess=400):
+    """Two samplers' posteriors agree within Monte Carlo error.
+
+    Means must lie within ``z`` combined Monte Carlo standard errors
+    (``sd / sqrt(ESS)``), and standard deviations within ``sd_tol`` where both
+    have ``sd_ess`` effective draws.
+
+    Every component must first have ``min_ess`` effective draws in both.  Below
+    that the ESS is itself too noisy to set the comparison's error, and the test
+    fails for want of data or draws, not because the samplers differ.
+    """
+    for var in names:
+        x, r = (p[var].values.reshape(*p[var].shape[:2], -1) for p in (a, b))
+        if var.removesuffix("_zero") in _SCALES:
+            x, r = np.log(x), np.log(r)
+        for j in range(x.shape[-1]):
+            xj, rj = x[..., j], r[..., j]
+            ex, er = float(az.ess(xj)), float(az.ess(rj))
+            assert min(ex, er) >= min_ess, (
+                f"{var}[{j}] has {ex:.0f} and {er:.0f} effective draws, too few to "
+                f"compare: give it stronger data or longer chains"
+            )
+            gap = abs(xj.mean() - rj.mean())
+            se = np.sqrt(xj.var() / ex + rj.var() / er)
+            assert gap < z * se, (
+                f"{var}[{j}]: {xj.mean():.4f} and {rj.mean():.4f} are {gap / se:.1f} "
+                f"Monte Carlo standard errors apart"
+            )
+            if min(ex, er) >= sd_ess:
+                assert abs(xj.std() / rj.std() - 1.0) < sd_tol, (
+                    f"{var}[{j}]: standard deviations {xj.std():.4f}, {rj.std():.4f}"
+                )
+
+
 def effects_kwargs(
     code: int, index: str = "unit_effects", treatment: str = "fixed"
 ) -> dict:
@@ -769,70 +807,6 @@ def flow_form(cls, **design):
 # ---------------------------------------------------------------------------
 # Log-determinant oracles: exact references the package itself no longer needs
 # ---------------------------------------------------------------------------
-
-
-def eigen_cheb_coeffs(
-    W,
-    order: int = 20,
-    rmin: float = -1.0,
-    rmax: float = 1.0,
-    eigs: np.ndarray | None = None,
-) -> dict:
-    """Chebyshev coefficients in ρ of log|I - ρW| from W's eigenvalues (a test oracle).
-
-    Near-minimax polynomial approximation over ``[rmin, rmax]``.
-
-    Parameters
-    ----------
-    W : array-like
-        Spatial weights matrix (dense or sparse).
-    order : int, default 20
-        Polynomial degree.  15–30 is usually sufficient.
-    rmin : float, default -1.0
-        Lower bound of the rho interval.
-    rmax : float, default 1.0
-        Upper bound of the rho interval.
-    eigs : np.ndarray, optional
-        Pre-computed eigenvalues of W (skips the O(n³) decomposition).
-
-    Returns
-    -------
-    dict
-        ``{"coeffs", "rmin", "rmax", "order", "method"}`` with ``method``
-        ``"eigenvalue"``.
-    """
-    if order <= 0:
-        raise ValueError("order must be positive.")
-    if rmax <= rmin:
-        raise ValueError("rmax must be greater than rmin.")
-
-    if eigs is not None:
-        eigs_arr = np.asarray(eigs, dtype=np.complex128)
-    else:
-        W_dense = W.toarray() if sp.issparse(W) else np.asarray(W, dtype=np.float64)
-        eigs_arr = np.linalg.eigvals(W_dense)
-
-    # Chebyshev nodes on [-1, 1], mapped to [rmin, rmax]
-    k = np.arange(1, order + 1)
-    nodes_cos = np.cos((2 * k - 1) * np.pi / (2 * order))
-    rho_nodes = 0.5 * (rmax - rmin) * nodes_cos + 0.5 * (rmax + rmin)
-
-    logdet_at_nodes = np.sum(
-        np.log(np.abs(1.0 - rho_nodes[:, None] * eigs_arr[None, :])), axis=1
-    ).real
-
-    # Chebyshev coefficients via DCT-I
-    coeffs = chebyshev_coeffs_dct1(logdet_at_nodes)
-
-    result = {
-        "coeffs": coeffs,
-        "rmin": rmin,
-        "rmax": rmax,
-        "order": order,
-        "method": "eigenvalue",
-    }
-
-    return result
 
 
 def flow_logdet_grad_exact(W, rho_d: float, rho_o: float, rho_w: float) -> np.ndarray:
@@ -913,7 +887,7 @@ def separable_flow_pg_reference(y, X, W_csc, n, priors, init, draws, tune, rng, 
         Xt = _solve_A_separable(state.rho_d, state.rho_o, X, W_csc, n, T=T)
         state.beta = _sample_beta(
             beta_current=state.beta, Xtilde=Xt, omega=state.omega, y=y,
-            alpha=state.alpha, priors=core, rng=rng, rho=0.0, intercept_col=-1,
+            alpha=state.alpha, priors=core, rng=rng,
         )  # fmt: skip
         eta = Xt @ state.beta
         state.alpha = _sample_alpha(
@@ -965,16 +939,17 @@ class FlowSeparableFilter:
     def effect_gram(self, rho: dict):
         """``(AᵀA, log|AᵀA|)``, ``log|A| = n(log|L_o| + log|L_d|)`` from two
         ``n × n`` factorizations."""
-        from neighbayes.samplers.negbin_reduced._flow_structured import (
-            _FilterSolver,
-        )
+        from neighbayes.samplers._utils._sparse_solve import make_sar_solver
 
         if self._unit_solvers is None:
-            self._unit_solvers = (_FilterSolver(self.W_csc), _FilterSolver(self.W_csc))
+            self._unit_solvers = (
+                make_sar_solver(self.W_csc),
+                make_sar_solver(self.W_csc),
+            )
         so, sd = self._unit_solvers
         A = self.effect_operator(rho)
         logdet = (
-            so.at(float(rho["rho_o"])).logdet() + sd.at(float(rho["rho_d"])).logdet()
+            so.factorize(rho["rho_o"]).logdet() + sd.factorize(rho["rho_d"]).logdet()
         )
         return (A.T @ A).tocsc(), 2.0 * self.n * logdet
 

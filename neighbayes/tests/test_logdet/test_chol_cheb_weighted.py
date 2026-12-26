@@ -14,7 +14,6 @@ import scipy.sparse as sp
 
 from neighbayes._logdet._chol_cheb import (
     _d_symmetrize,
-    chol_cheb_logdet_eval_vec,
     chol_cheb_logdet_precompute,
 )
 
@@ -54,7 +53,7 @@ def test_chol_cheb_matches_dense_slogdet(weighted):
     n = 300
     W = _row_standardize(_ring_lattice_adjacency(n, weighted=weighted))
     pre = chol_cheb_logdet_precompute(W, rho_min=-0.9, rho_max=0.9)
-    approx = chol_cheb_logdet_eval_vec(pre, RHO_GRID)
+    approx = pre.values(RHO_GRID)
 
     W_dense = W.toarray()
     eye = np.eye(n)

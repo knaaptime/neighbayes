@@ -58,20 +58,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from .._utils._jax_utils import (
-    check_jax_available as _check_jax_available_impl,
-)
-
-
-def _check_jax_available() -> None:
-    """Raise ImportError if JAX or equinox is not installed."""
-    _check_jax_available_impl(require_equinox=True)
-
-
 # ---------------------------------------------------------------------------
 # JAX Gaussian Gibbs state (equinox Module)
 # ---------------------------------------------------------------------------
-
 from ..._jax_dispatch import ensure_x64
 from .._utils._beta_prior import priors_precision
 from .._utils._jax_base import make_jax_state_class
@@ -88,11 +77,8 @@ JAXGaussianGibbsState = make_jax_state_class(
         # The Jacobian interpolant and the ρ support travel in the state rather
         # than in the step's closure so a warmup-adaptive refit can substitute
         # them between the two scan phases without recompiling — the same
-        # mechanism the slice width already uses.  ``logdet_params`` is an
-        # opaque, method-specific pytree of fixed-shape arrays (see
-        # :meth:`neighbayes._logdet._refit.LogdetRefitter.jax_params`); it is
-        # ``None`` when the run uses a fixed interpolant, in which case the
-        # step falls back to its closed-over evaluator.
+        # mechanism the slice width already uses.  ``logdet_params`` is a tuple
+        # of fixed-shape arrays (:meth:`neighbayes._logdet.Logdet.jax_params`).
         "logdet_params",
         "rho_lo",
         "rho_hi",
@@ -428,48 +414,6 @@ def _make_gaussian_step_core(
     return gibbs_step
 
 
-def _make_gaussian_gibbs_step(
-    y_jax, X_jax, Wy_jax, WX_jax, n, k, logdet_jax, XtX_jax,
-    yty, yTWy, WyTWy, XTy, XTWy, WXTy, WXTWy, XtWX, WXtWX,
-    priors, model_type: str, logdet_param_fn=None, nu: float | None = None,
-    n_eff: int | None = None, jacobian_shift: float = 0.0,
-):  # fmt: skip
-    """A Gaussian Gibbs step with this model's data bound in.
-
-    ``gibbs_step(state, key) -> (new_state, accept)``: the core step
-    (:func:`_make_gaussian_step_core`) with its ``data`` fixed, for
-    single-chain use and tests.  Without ``logdet_param_fn`` it evaluates the
-    closure ``logdet_jax`` and ignores ``state.logdet_params``.
-    """
-    import jax.numpy as jnp
-
-    ensure_x64()
-    data = {
-        "y_jax": y_jax, "X_jax": X_jax, "XtX_jax": XtX_jax,
-        "Wy_jax": Wy_jax, "WX_jax": WX_jax,
-        "yty": yty, "yTWy": yTWy, "WyTWy": WyTWy, "XTy": XTy, "XTWy": XTWy,
-        "WXTy": WXTy, "WXTWy": WXTWy, "XtWX": XtWX, "WXtWX": WXtWX,
-        "beta_prec": jnp.asarray(priors_precision(priors, k)[1], dtype=jnp.float64),
-        "beta_prec_mu": jnp.asarray(priors_precision(priors, k)[2], dtype=jnp.float64),
-        "sigma2_alpha": jnp.float64(priors.sigma2_alpha),
-        "sigma2_beta": jnp.float64(priors.sigma2_beta),
-    }  # fmt: skip
-    if logdet_param_fn is None:
-
-        def logdet_param_fn(rho, _params):
-            return logdet_jax(rho)
-
-    core = _make_gaussian_step_core(
-        n, k, model_type=model_type, logdet_param_fn=logdet_param_fn, nu=nu,
-        n_eff=n_eff, jacobian_shift=jacobian_shift,
-    )  # fmt: skip
-
-    def gibbs_step(state, key):
-        return core(state, key, data)
-
-    return gibbs_step
-
-
 #: Sweeps per compiled vmapped chunk (fixed, so a refit of any length reuses it).
 _GAUSSIAN_CHUNK = 128
 
@@ -528,328 +472,9 @@ def _gaussian_programs(static_key, build_core):
 # ---------------------------------------------------------------------------
 
 
-def _run_chain_jax_gibbs_scanned(
-    gibbs_step,
-    init_state,
-    key,
-    n_iters,
-):
-    """Run a single chain using ``jax.lax.scan``.
-
-    All outputs are JAX arrays — no Python side effects.  This
-    function is compatible with ``jax.vmap`` for vectorized
-    multi-chain execution.
-
-    Parameters
-    ----------
-    gibbs_step : callable
-        JIT-compiled step function with signature
-        ``(state, key) -> (new_state, accept)``.
-    init_state : JAXGaussianGibbsState
-        Initial state.
-    key : jax.random.PRNGKey
-        JAX random key.
-    n_iters : int
-        Number of iterations to run.
-
-    Returns
-    -------
-    final_state : JAXGaussianGibbsState
-        State after ``n_iters`` steps.
-    final_key : jax.random.PRNGKey
-        PRNG key after ``n_iters`` splits, so chunked runs can resume
-        the chain deterministically.
-    rhos : jax.numpy.ndarray of shape (n_iters,)
-        Trace of ρ/λ values.
-    betas : jax.numpy.ndarray of shape (n_iters, k)
-        Trace of β values.
-    sigma2s : jax.numpy.ndarray of shape (n_iters,)
-        Trace of σ² values.
-    accept_rate : jax.numpy.float64
-        Fraction of slice steps accepted (always ``1.0``).
-    """
-    import jax
-    import jax.numpy as jnp
-
-    def scan_body(carry, _):
-        state, key, accept_sum = carry
-        key, step_key = jax.random.split(key)
-        state, accept = gibbs_step(state, step_key)
-        return (
-            (state, key, accept_sum + accept),
-            (state.rho, state.beta, state.sigma2, accept),
-        )
-
-    (final_state, final_key, total_accept), (rhos, betas, sigma2s, accepts) = (
-        jax.lax.scan(
-            scan_body,
-            (init_state, key, jnp.float64(0.0)),
-            None,
-            length=n_iters,
-        )
-    )
-
-    accept_rate = total_accept / jnp.float64(n_iters)
-    return final_state, final_key, rhos, betas, sigma2s, accept_rate
-
-
 # ---------------------------------------------------------------------------
 # Chain runner
 # ---------------------------------------------------------------------------
-
-
-def run_chain_jax_gaussian(
-    y: np.ndarray,
-    X: np.ndarray,
-    W_sparse,
-    Wy: np.ndarray | None,
-    logdet_jax,
-    logdet_vec_fn,
-    priors,
-    init,
-    draws: int,
-    tune: int,
-    thin: int = 1,
-    rng=None,
-    model_type: str = "sar",
-    slice_width: float | None = None,
-    progressbar: bool = True,
-    chain_id: int = 0,
-    progress_manager: object | None = None,
-    logdet_param_fn=None,
-    logdet_params=None,
-    nu: float | None = None,
-    n_eff: int | None = None,
-    jacobian_shift: float = 0.0,
-):
-    """Run one chain of the full-JIT JAX Gaussian Gibbs sampler.
-
-    Creates a JIT-compiled Gibbs step function and runs it in a Python
-    loop, handling warmup, thinning, step-size/width adaptation, and
-    storage.
-
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix.
-    W_sparse : csr_matrix
-        Spatial weights matrix.
-    Wy : ndarray of shape (n,) or None
-        W @ y (precomputed, for SAR/SDM).  None for SEM/SDEM.
-    logdet_jax : callable
-        JAX-native function ``(rho) -> jax.numpy.ndarray`` computing
-        log|I - rho*W|.
-    logdet_vec_fn : callable
-        Vectorized numpy logdet callable for post-chain LL computation.
-    priors : GaussianGibbsPriors
-        Prior hyperparameters.
-    init : GaussianGibbsState
-        Initial state (from OLS warm start).
-    draws : int
-        Number of post-warmup draws.
-    tune : int
-        Number of warmup draws.
-    thin : int, default 1
-        Keep every thin-th draw.
-    rng : numpy.random.Generator, optional
-        Random state.
-    model_type : str, default "sar"
-        One of "sar", "sem", "sdm", "sdem".
-    slice_width : float or None, default None
-        Initial step-out width for slice sampling.  If None, defaults
-        to ``(rho_upper - rho_lower) * 0.1`` (10% of the support).
-    progressbar : bool, default True
-        Show progress bar for this chain.
-    chain_id : int, default 0
-        Chain index (0-based) for progress bar display.
-    progress_manager : object or None
-        ``GibbsProgressBarManager`` instance. If provided,
-        ``update()`` is called after each iteration.
-
-    Returns
-    -------
-    dict[str, np.ndarray]
-        Posterior samples with keys ``rho`` (or ``lam``), ``beta``,
-        ``sigma``, and ``log_lik``.  Each array has shape
-        ``(n_keep, ...)`` where n_keep = draws // thin.
-        Also includes ``mh_accept_rate`` (float).
-    """
-    import equinox as eqx
-    import jax
-    import jax.numpy as jnp
-
-    ensure_x64()
-
-    from ._loglik import (
-        sar_pointwise_loglik_vectorized,
-        sem_pointwise_loglik_vectorized,
-    )
-
-    if rng is None:
-        rng = np.random.default_rng()
-
-    n, k = X.shape
-    total_iters = tune + draws
-    n_keep = draws // thin if thin > 0 else draws
-    is_sar = model_type in ("sar", "sdm")
-
-    # Default slice width: 10% of the support range
-    rho_range = priors.rho_upper - priors.rho_lower
-    if slice_width is None:
-        slice_width = rho_range * 0.1
-
-    # Convert data to JAX arrays
-    y_jax = jnp.asarray(y, dtype=jnp.float64)
-    X_jax = jnp.asarray(X, dtype=jnp.float64)
-    XtX_jax = jnp.asarray(X.T @ X, dtype=jnp.float64)
-
-    if Wy is None:
-        Wy_np = np.asarray(W_sparse @ np.asarray(y, dtype=np.float64))
-    else:
-        Wy_np = np.asarray(Wy, dtype=np.float64)
-    _consts = _precompute_gibbs_constants(
-        y=y, X=X, Wy=Wy_np, W_sparse=W_sparse, is_sar=is_sar
-    )
-
-    # Initialize JAX state
-
-    state = JAXGaussianGibbsState(
-        beta=jnp.asarray(init.beta, dtype=jnp.float64),
-        sigma2=jnp.float64(init.sigma2),
-        rho=jnp.float64(init.rho),
-        logdet_params=logdet_params,
-        rho_lo=jnp.float64(priors.rho_lower),
-        rho_hi=jnp.float64(priors.rho_upper),
-        slice_w=jnp.float64(slice_width),
-        # Initialize persistent interval to support bounds (no prior info)
-        slice_L=jnp.float64(priors.rho_lower),
-        slice_R=jnp.float64(priors.rho_upper),
-        v=jnp.ones(n, dtype=jnp.float64),
-    )
-
-    # Pre-allocate storage
-    rho_samples = np.empty(n_keep, dtype=np.float64)
-    beta_samples = np.empty((n_keep, k), dtype=jnp.float64)
-    sigma_samples = np.empty(n_keep, dtype=np.float64)
-
-    # ── Slice-width adaptation ──
-    adapted_slice_width = slice_width
-
-    # Build the JIT-compiled step function
-    gibbs_step = _make_gaussian_gibbs_step(
-        y_jax=y_jax,
-        X_jax=X_jax,
-        Wy_jax=_consts["Wy_jax"],
-        WX_jax=_consts["WX_jax"],
-        n=n,
-        k=k,
-        logdet_jax=logdet_jax,
-        XtX_jax=XtX_jax,
-        yty=_consts["yty"],
-        yTWy=_consts["yTWy"],
-        WyTWy=_consts["WyTWy"],
-        XTy=_consts["XTy"],
-        XTWy=_consts["XTWy"],
-        WXTy=_consts["WXTy"],
-        WXTWy=_consts["WXTWy"],
-        XtWX=_consts["XtWX"],
-        WXtWX=_consts["WXtWX"],
-        priors=priors,
-        model_type=model_type,
-        logdet_param_fn=logdet_param_fn,
-        nu=nu,
-        n_eff=n_eff,
-        jacobian_shift=jacobian_shift,
-    )
-
-    key = jax.random.PRNGKey(rng.integers(2**31))
-
-    # ── Phase 1: Warmup via jax.lax.scan ──
-    if tune > 0:
-        key, warmup_key = jax.random.split(key)
-        state, _, _, _, _, _ = _run_chain_jax_gibbs_scanned(
-            gibbs_step,
-            state,
-            warmup_key,
-            tune,
-        )
-
-        # Adapt the slice width in Python (no recompilation needed).
-        # Slice sampling always "accepts", so we simply shrink the width
-        # mildly after warmup for efficiency.
-        adapted_slice_width = slice_width * 0.95  # mild shrink
-        state = eqx.tree_at(
-            lambda s: s.slice_w, state, jnp.float64(adapted_slice_width)
-        )
-
-        # Update progress bar for warmup phase
-        if progress_manager is not None:
-            for i in range(tune):
-                progress_manager.update(chain_id, i, tuning=True)
-            progress_manager.refresh()
-
-    # ── Phase 2: Post-warmup draws via jax.lax.scan ──
-    key, draw_key = jax.random.split(key)
-    state, _, rhos, betas, sigma2s, draw_accept_rate = _run_chain_jax_gibbs_scanned(
-        gibbs_step,
-        state,
-        draw_key,
-        draws,
-    )
-
-    # Apply thinning and convert to NumPy
-    thin_slice = slice(None, None, thin) if thin > 1 else slice(None)
-    rho_samples = np.asarray(rhos[thin_slice])
-    beta_samples = np.asarray(betas[thin_slice])
-    sigma_samples = np.sqrt(np.asarray(sigma2s[thin_slice]))
-
-    # Update progress bar for draw phase
-    if progress_manager is not None:
-        for i in range(tune, total_iters):
-            progress_manager.update(chain_id, i, tuning=False)
-        progress_manager.refresh()
-
-    # ── Post-chain: vectorized pointwise log-likelihood ──
-    # Compute after the chain completes using stored posterior draws,
-    # avoiding per-draw logdet calls inside the JIT step.
-    if is_sar:
-        log_lik = sar_pointwise_loglik_vectorized(
-            rho_draws=rho_samples,
-            beta_draws=beta_samples,
-            sigma_draws=sigma_samples,
-            y=y,
-            X=X,
-            Wy=Wy,
-            logdet_vec_fn=_with_shift(logdet_vec_fn, jacobian_shift),
-            n=n,
-            nu=nu,
-        )
-    else:
-        log_lik = sem_pointwise_loglik_vectorized(
-            lam_draws=rho_samples,
-            beta_draws=beta_samples,
-            sigma_draws=sigma_samples,
-            y=y,
-            X=X,
-            W_sparse=W_sparse,
-            logdet_vec_fn=_with_shift(logdet_vec_fn, jacobian_shift),
-            n=n,
-            nu=nu,
-        )
-
-    # Name the spatial parameter appropriately
-    param_name = "rho" if is_sar else "lam"
-    result = {
-        param_name: rho_samples,
-        "beta": beta_samples,
-        "sigma": sigma_samples,
-        "log_lik": log_lik,
-        "mh_accept_rate": float(draw_accept_rate),
-    }
-
-    return result
 
 
 # ---------------------------------------------------------------------------
@@ -862,7 +487,8 @@ def run_chains_jax_gibbs_vectorized(
     X: np.ndarray,
     W_sparse,
     Wy: np.ndarray | None,
-    logdet_jax,
+    logdet_param_fn,
+    logdet_params,
     logdet_vec_fn,
     priors,
     inits: list,
@@ -873,23 +499,16 @@ def run_chains_jax_gibbs_vectorized(
     model_type: str = "sar",
     slice_width: float | None = None,
     progressbar: bool = True,
-    logdet_param_fn=None,
-    logdet_params=None,
     refit_hook=None,
     log_likelihood: bool = True,
     nu: float | None = None,
     n_eff: int | None = None,
     jacobian_shift: float = 0.0,
-    logdet_kind_params=None,
 ) -> list[dict]:
     """Run multiple JAX Gibbs chains via ``jax.vmap``.
 
     The step and its vmapped chunk program are compiled once per model
-    structure and reused by later fits (:func:`_gaussian_programs`).  For that,
-    the log-determinant must arrive as parameters: ``logdet_param_fn`` with
-    ``logdet_params`` (the warmup-refit path) or ``logdet_kind_params =
-    (kind, params, T)`` from :func:`neighbayes._logdet._jax.logdet_jax_params`.
-    With only the closure ``logdet_jax`` the program is compiled per fit.
+    structure and reused by later fits (:func:`_gaussian_programs`).
 
     All chains run in parallel on a single device via vectorized
     map.  This avoids Python multiprocessing entirely and is the
@@ -905,8 +524,12 @@ def run_chains_jax_gibbs_vectorized(
         Spatial weights matrix.
     Wy : ndarray of shape (n,) or None
         W @ y (precomputed, for SAR/SDM).  None for SEM/SDEM.
-    logdet_jax : callable
-        JAX-native logdet function.
+    logdet_param_fn : callable
+        ``(rho, params) -> log|I - rho W|`` from
+        :func:`neighbayes._logdet.jax_evaluator`, one object per form, so that
+        the compiled programs are found again.
+    logdet_params : tuple
+        Its arrays, from :meth:`neighbayes._logdet.Logdet.jax_params`.
     logdet_vec_fn : callable
         Vectorized numpy logdet callable for post-chain LL computation.
     priors : GaussianGibbsPriors
@@ -955,21 +578,6 @@ def run_chains_jax_gibbs_vectorized(
         slice_width = rho_range * 0.1
 
     data = _gaussian_data(y, X, Wy, W_sparse, priors, is_sar)
-    if logdet_param_fn is None:
-        if logdet_kind_params is not None:
-            from ..._logdet._jax import logdet_param_evaluator
-
-            kind, params, T_ld = logdet_kind_params
-            logdet_param_fn = logdet_param_evaluator(kind, int(T_ld))
-            logdet_params = params
-        else:
-            closure = logdet_jax
-
-            def logdet_param_fn(rho, _params):
-                return closure(rho)
-
-            logdet_params = None
-
     static_key = (n, k, model_type, logdet_param_fn, nu, n_eff, float(jacobian_shift))
     _, chunk = _gaussian_programs(
         static_key,

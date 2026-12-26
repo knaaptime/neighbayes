@@ -8,8 +8,6 @@ be sampled with ``nuts_sampler="blackjax"`` without falling back to PyMC.
 
 from __future__ import annotations
 
-import warnings
-
 import numpy as np
 import pytest
 import scipy.sparse as sp
@@ -305,35 +303,6 @@ def test_sampler_resolution_with_jax_present():
     )
 
 
-def test_jax_auto_prefers_sparsax_when_available(monkeypatch):
-    from neighbayes._jax_dispatch import _select_jax_sparse_backend
-
-    monkeypatch.setenv("NEIGHBAYES_JAX_SPARSE_BACKEND", "auto")
-    monkeypatch.setenv("NEIGHBAYES_JAX_SPARSE_STRICT", "0")
-    monkeypatch.setattr("neighbayes._jax_dispatch._sparsax_available", lambda: True)
-
-    _select_jax_sparse_backend.cache_clear()
-    assert _select_jax_sparse_backend() == "sparsax"
-    _select_jax_sparse_backend.cache_clear()
-
-
-def test_jax_auto_falls_to_callback_scipy_when_no_optional_backends(monkeypatch):
-    from neighbayes._jax_dispatch import _select_jax_sparse_backend
-
-    monkeypatch.setenv("NEIGHBAYES_JAX_SPARSE_BACKEND", "auto")
-    monkeypatch.setenv("NEIGHBAYES_JAX_SPARSE_STRICT", "0")
-    monkeypatch.setattr("neighbayes._jax_dispatch._sparsax_available", lambda: False)
-
-    _select_jax_sparse_backend.cache_clear()
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        backend = _select_jax_sparse_backend()
-    assert backend == "callback"
-    msgs = [str(w.message) for w in caught]
-    assert any("callback+scipy" in m for m in msgs)
-    assert any("sparsax" in m for m in msgs)
-
-
 # ---------------------------------------------------------------------------
 # Lineax SAR-solver path
 # ---------------------------------------------------------------------------
@@ -348,11 +317,9 @@ def _reset_jax_dispatch_caches() -> None:
     """
     from neighbayes._jax_dispatch import (
         _select_jax_sar_solver,
-        _select_jax_sparse_backend,
         register_jax_dispatch,
     )
 
-    _select_jax_sparse_backend.cache_clear()
     _select_jax_sar_solver.cache_clear()
     register_jax_dispatch.cache_clear()
 
@@ -530,7 +497,6 @@ def test_jax_sar_solver_auto_preserves_existing_backend(monkeypatch, sar_env_res
     from neighbayes._jax_dispatch import _select_jax_sar_solver
 
     monkeypatch.delenv("NEIGHBAYES_JAX_SAR_SOLVER", raising=False)
-    monkeypatch.setenv("NEIGHBAYES_JAX_SPARSE_BACKEND", "auto")
     monkeypatch.setenv("NEIGHBAYES_JAX_SPARSE_STRICT", "0")
 
     _reset_jax_dispatch_caches()

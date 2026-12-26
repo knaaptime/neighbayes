@@ -18,6 +18,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from ..._lazy_deps import xr
+from ..._logdet import Logdet
 
 _log = logging.getLogger(__name__)
 
@@ -50,10 +51,9 @@ class REGibbsEstimation:
         W @ y (precomputed, for SAR).
     priors : REGibbsPriors
         Prior hyperparameters.
-    logdet_fn : callable
-        log|I - rho*W| callable (numpy scalar).
-    logdet_vec_fn : callable
-        Vectorized logdet callable for arrays of rho values.
+    logdet : Logdet or None
+        The panel Jacobian's ``T·log|I - ρW|``; ``None`` for a stochastic one,
+        which the sampler fits.
     feature_names : list of str
         Names for the columns of X (for DataTree coords).
     model_type : str
@@ -64,8 +64,6 @@ class REGibbsEstimation:
         Number of time periods.
     unit_idx : ndarray of shape (n,)
         Maps observation index to unit index.
-    W_eigs : ndarray or None
-        Real eigenvalues of W (for JAX logdet).
     logdet_method : str or None
         Logdet method for JAX path (auto-selected when None).
     logdet_adapt : bool, default True
@@ -81,14 +79,12 @@ class REGibbsEstimation:
         W_sparse: sp.csr_matrix,
         Wy: np.ndarray | None,
         priors: REGibbsPriors,
-        logdet_fn: callable,
-        logdet_vec_fn: callable,
+        logdet: Logdet | None,
         feature_names: list[str],
         model_type: str,
         N: int,
         T: int,
         unit_idx: np.ndarray,
-        W_eigs: np.ndarray | None = None,
         logdet_method: str | None = None,
         logdet_adapt: bool = True,
     ):
@@ -97,14 +93,12 @@ class REGibbsEstimation:
         self.W_sparse = W_sparse
         self.Wy = Wy
         self.priors = priors
-        self.logdet_fn = logdet_fn
-        self.logdet_vec_fn = logdet_vec_fn
+        self.logdet = logdet
         self.feature_names = feature_names
         self.model_type = model_type
         self.N = N
         self.T = T
         self.unit_idx = unit_idx
-        self.W_eigs = W_eigs
         self.logdet_method = logdet_method
         self.logdet_adapt = bool(logdet_adapt)
         self.warmup_probes = None
@@ -207,8 +201,7 @@ class REGibbsEstimation:
         # draw (see GibbsEstimation.fit).
         wp = self.warmup_probes = self._warmup_probes()
         if wp is not None:
-            start = wp.initial(tune)
-            cache.logdet_fn, cache.logdet_vec_fn = start.scalar_fn, start.vec_fn
+            cache.logdet = wp.initial(tune)
         if wp is not None and wp.adapts(tune):
             tune_a = tune // 2
             warm = run_chains(
@@ -230,7 +223,7 @@ class REGibbsEstimation:
                 chains=chains,
             )
             if adapted is not None:
-                cache.logdet_fn, cache.logdet_vec_fn = adapted.scalar_fn, adapted.vec_fn
+                cache.logdet = adapted
 
         chain_results = run_chains(
             chain_fn=_chain_fn(inits, draws, tune_remaining),
@@ -287,8 +280,7 @@ class REGibbsEstimation:
         return REGibbsCache(
             XtX=XtX,
             XtX_cho=XtX_cho,
-            logdet_fn=self.logdet_fn,
-            logdet_vec_fn=self.logdet_vec_fn,
+            logdet=self.logdet,
             rho_lower=self.priors.rho_lower,
             rho_upper=self.priors.rho_upper,
             model_type=self.model_type,
@@ -386,10 +378,9 @@ class GaussianSARREGibbs(REGibbsEstimation):
         W @ y (precomputed).
     priors : REGibbsPriors
         Prior hyperparameters.
-    logdet_fn : callable
-        log|I - rho*W| callable (numpy scalar).
-    logdet_vec_fn : callable
-        Vectorized logdet callable.
+    logdet : Logdet or None
+        The panel Jacobian's ``T·log|I - ρW|``; ``None`` for a stochastic one,
+        which the sampler fits.
     feature_names : list of str
         Names for the columns of X.
     N : int
@@ -398,8 +389,6 @@ class GaussianSARREGibbs(REGibbsEstimation):
         Number of time periods.
     unit_idx : ndarray of shape (n,)
         Maps observation index to unit index.
-    W_eigs : ndarray or None
-        Real eigenvalues of W (for JAX logdet).
     logdet_method : str or None
         Logdet method (auto-selected when None).
     """
@@ -411,13 +400,11 @@ class GaussianSARREGibbs(REGibbsEstimation):
         W_sparse: sp.csr_matrix,
         Wy: np.ndarray,
         priors: REGibbsPriors,
-        logdet_fn: callable,
-        logdet_vec_fn: callable,
+        logdet: Logdet | None,
         feature_names: list[str],
         N: int,
         T: int,
         unit_idx: np.ndarray,
-        W_eigs: np.ndarray | None = None,
         logdet_method: str | None = None,
         logdet_adapt: bool = True,
     ):
@@ -427,14 +414,12 @@ class GaussianSARREGibbs(REGibbsEstimation):
             W_sparse=W_sparse,
             Wy=Wy,
             priors=priors,
-            logdet_fn=logdet_fn,
-            logdet_vec_fn=logdet_vec_fn,
+            logdet=logdet,
             feature_names=feature_names,
             model_type="sar",
             N=N,
             T=T,
             unit_idx=unit_idx,
-            W_eigs=W_eigs,
             logdet_method=logdet_method,
             logdet_adapt=logdet_adapt,
         )
@@ -460,10 +445,9 @@ class GaussianSEMREGibbs(REGibbsEstimation):
         Row-standardized spatial weights matrix.
     priors : REGibbsPriors
         Prior hyperparameters.
-    logdet_fn : callable
-        log|I - lam*W| callable (numpy scalar).
-    logdet_vec_fn : callable
-        Vectorized logdet callable.
+    logdet : Logdet or None
+        The panel Jacobian's ``T·log|I - ρW|``; ``None`` for a stochastic one,
+        which the sampler fits.
     feature_names : list of str
         Names for the columns of X.
     N : int
@@ -472,8 +456,6 @@ class GaussianSEMREGibbs(REGibbsEstimation):
         Number of time periods.
     unit_idx : ndarray of shape (n,)
         Maps observation index to unit index.
-    W_eigs : ndarray or None
-        Real eigenvalues of W (for JAX logdet).
     logdet_method : str or None
         Logdet method (auto-selected when None).
     """
@@ -484,13 +466,11 @@ class GaussianSEMREGibbs(REGibbsEstimation):
         X: np.ndarray,
         W_sparse: sp.csr_matrix,
         priors: REGibbsPriors,
-        logdet_fn: callable,
-        logdet_vec_fn: callable,
+        logdet: Logdet | None,
         feature_names: list[str],
         N: int,
         T: int,
         unit_idx: np.ndarray,
-        W_eigs: np.ndarray | None = None,
         logdet_method: str | None = None,
         logdet_adapt: bool = True,
     ):
@@ -500,14 +480,12 @@ class GaussianSEMREGibbs(REGibbsEstimation):
             W_sparse=W_sparse,
             Wy=None,  # SEM doesn't use Wy
             priors=priors,
-            logdet_fn=logdet_fn,
-            logdet_vec_fn=logdet_vec_fn,
+            logdet=logdet,
             feature_names=feature_names,
             model_type="sem",
             N=N,
             T=T,
             unit_idx=unit_idx,
-            W_eigs=W_eigs,
             logdet_method=logdet_method,
             logdet_adapt=logdet_adapt,
         )

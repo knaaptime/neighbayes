@@ -12,9 +12,8 @@ equally across observations:
 
 This ensures Σᵢ ℓᵢ equals the total log-likelihood used for sampling.
 
-NumPy-path logdet uses the model's existing ``logdet_fn`` callable.
-JAX-path logdet uses a JAX-native callable (any method: eigenvalue,
-Chebyshev, or trace polynomial) for JIT-compatible evaluation.
+Both backends evaluate the log-determinant at the kept draws with
+:meth:`neighbayes._logdet.Logdet.values`.
 """
 
 from __future__ import annotations
@@ -27,233 +26,14 @@ import scipy.sparse as sp
 # ---------------------------------------------------------------------------
 
 
-def sar_pointwise_loglik_numpy(
-    y: np.ndarray,
-    X: np.ndarray,
-    Wy: np.ndarray,
-    beta: np.ndarray,
-    sigma: float,
-    rho: float,
-    logdet_fn: callable,
-    n: int,
-) -> np.ndarray:
-    """Complete pointwise log-likelihood for SAR/SDM including Jacobian.
-
-    NumPy version for the Python-loop Gibbs path.
-
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix.
-    Wy : ndarray of shape (n,)
-        W @ y (precomputed).
-    beta : ndarray of shape (k,)
-        Regression coefficients.
-    sigma : float
-        Residual standard deviation.
-    rho : float
-        Spatial autoregressive parameter.
-    logdet_fn : callable
-        log|I - rho*W| callable.
-    n : int
-        Number of observations.
-
-    Returns
-    -------
-    ll : ndarray of shape (n,)
-        Per-observation log-likelihood (including Jacobian/n).
-    """
-    mu = rho * Wy + X @ beta
-    resid = y - mu
-    ll = -0.5 * (resid / sigma) ** 2 - np.log(sigma) - 0.5 * np.log(2.0 * np.pi)
-    jacobian = logdet_fn(rho)
-    ll += jacobian / n
-    return ll
-
-
-def sar_pointwise_loglik_jax(
-    y,
-    X,
-    Wy,
-    beta,
-    sigma,
-    rho,
-    logdet_jax,
-    n,
-):
-    """Complete pointwise log-likelihood for SAR/SDM including Jacobian.
-
-    JAX version for the JAX-JIT Gibbs path. Uses a JAX-native logdet
-    function (any method: eigenvalue, Chebyshev, or trace polynomial)
-    for JIT-compatible log|I - ρW| evaluation.
-
-    Parameters
-    ----------
-    y : jax.Array of shape (n,)
-        Response vector.
-    X : jax.Array of shape (n, k)
-        Design matrix.
-    Wy : jax.Array of shape (n,)
-        W @ y (precomputed).
-    beta : jax.Array of shape (k,)
-        Regression coefficients.
-    sigma : jax.Array (scalar)
-        Residual standard deviation.
-    rho : jax.Array (scalar)
-        Spatial autoregressive parameter.
-    logdet_jax : callable
-        JAX-native log|I - rho*W| callable.
-    n : int
-        Number of observations.
-
-    Returns
-    -------
-    ll : jax.Array of shape (n,)
-        Per-observation log-likelihood (including Jacobian/n).
-    """
-    import jax.numpy as jnp
-
-    mu = rho * Wy + X @ beta
-    resid = y - mu
-    ll = -0.5 * (resid / sigma) ** 2 - jnp.log(sigma) - 0.5 * jnp.log(2.0 * jnp.pi)
-    jacobian = logdet_jax(rho)
-    ll += jacobian / n
-    return ll
-
-
 # ---------------------------------------------------------------------------
 # SEM / SDEM pointwise log-likelihood (spatial error)
 # ---------------------------------------------------------------------------
 
 
-def sem_pointwise_loglik_numpy(
-    y: np.ndarray,
-    X: np.ndarray,
-    W_sparse: sp.csr_matrix,
-    beta: np.ndarray,
-    sigma: float,
-    lam: float,
-    logdet_fn: callable,
-    n: int,
-) -> np.ndarray:
-    """Complete pointwise log-likelihood for SEM/SDEM including Jacobian.
-
-    NumPy version for the Python-loop Gibbs path.
-
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix.
-    W_sparse : csr_matrix of shape (n, n)
-        Sparse spatial weights matrix.
-    beta : ndarray of shape (k,)
-        Regression coefficients.
-    sigma : float
-        Residual standard deviation.
-    lam : float
-        Spatial error parameter.
-    logdet_fn : callable
-        log|I - lam*W| callable.
-    n : int
-        Number of observations.
-
-    Returns
-    -------
-    ll : ndarray of shape (n,)
-        Per-observation log-likelihood (including Jacobian/n).
-    """
-    resid = y - X @ beta
-    eps = resid - lam * (W_sparse @ resid)
-    ll = -0.5 * (eps / sigma) ** 2 - np.log(sigma) - 0.5 * np.log(2.0 * np.pi)
-    jacobian = logdet_fn(lam)
-    ll += jacobian / n
-    return ll
-
-
-def sem_pointwise_loglik_jax(
-    y,
-    X,
-    W_dense,
-    beta,
-    sigma,
-    lam,
-    logdet_jax,
-    n,
-):
-    """Complete pointwise log-likelihood for SEM/SDEM including Jacobian.
-
-    JAX version for the JAX-JIT Gibbs path. Uses a JAX-native logdet
-    function (any method) for JIT-compatible log|I - λW| evaluation.
-
-    Parameters
-    ----------
-    y : jax.Array of shape (n,)
-        Response vector.
-    X : jax.Array of shape (n, k)
-        Design matrix.
-    W_dense : jax.Array of shape (n, n)
-        Dense spatial weights matrix (JAX needs dense for matmul).
-    beta : jax.Array of shape (k,)
-        Regression coefficients.
-    sigma : jax.Array (scalar)
-        Residual standard deviation.
-    lam : jax.Array (scalar)
-        Spatial error parameter.
-    logdet_jax : callable
-        JAX-native log|I - lam*W| callable.
-    n : int
-        Number of observations.
-
-    Returns
-    -------
-    ll : jax.Array of shape (n,)
-        Per-observation log-likelihood (including Jacobian/n).
-    """
-    import jax.numpy as jnp
-
-    resid = y - X @ beta
-    eps = resid - lam * (W_dense @ resid)
-    ll = -0.5 * (eps / sigma) ** 2 - jnp.log(sigma) - 0.5 * jnp.log(2.0 * jnp.pi)
-    jacobian = logdet_jax(lam)
-    ll += jacobian / n
-    return ll
-
-
 # ---------------------------------------------------------------------------
 # OLS / SLX pointwise log-likelihood (no Jacobian)
 # ---------------------------------------------------------------------------
-
-
-def ols_pointwise_loglik_numpy(
-    y: np.ndarray,
-    X: np.ndarray,
-    beta: np.ndarray,
-    sigma: float,
-) -> np.ndarray:
-    """Pointwise log-likelihood for OLS/SLX (no Jacobian).
-
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix.
-    beta : ndarray of shape (k,)
-        Regression coefficients.
-    sigma : float
-        Residual standard deviation.
-
-    Returns
-    -------
-    ll : ndarray of shape (n,)
-        Per-observation log-likelihood.
-    """
-    resid = y - X @ beta
-    return -0.5 * (resid / sigma) ** 2 - np.log(sigma) - 0.5 * np.log(2.0 * np.pi)
 
 
 # ---------------------------------------------------------------------------
@@ -309,8 +89,7 @@ def sar_pointwise_loglik_vectorized(
     Wy : ndarray of shape (n,)
         W @ y (precomputed).
     logdet_vec_fn : callable
-        Vectorized logdet function from ``make_logdet_numpy_vec_fn()``.
-        Accepts array of ρ values, returns array of logdet values.
+        ``log|I - ρW|`` at an array of ρ (:meth:`neighbayes._logdet.Logdet.values`).
     n : int
         Number of observations.
     nu : float or None, default None

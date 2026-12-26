@@ -235,6 +235,35 @@ class TestKroneckerFlowSolveOp:
 
 
 class TestKroneckerFlowSolveOpVJP:
+    @pytest.mark.parametrize("dense_max", ["0", "512"])
+    def test_vjp_on_directed_weights(self, monkeypatch, dense_max):
+        """The gradient, by dense LAPACK or sparse LU, against the explicit system."""
+        from neighbayes._ops import KroneckerFlowSolveMatrixOp, KroneckerFlowSolveOp
+
+        monkeypatch.setenv("NEIGHBAYES_KRON_DENSE_MAX", dense_max)
+        n, rd, ro = 5, 0.3, -0.4
+        rng = np.random.default_rng(7)
+        W = rng.random((n, n)) * (rng.random((n, n)) < 0.6) / n
+        Ld, Lo = np.eye(n) - rd * W, np.eye(n) - ro * W
+        A = np.kron(Lo, Ld)
+        for cls, shape in (
+            (KroneckerFlowSolveOp, (n * n,)),
+            (KroneckerFlowSolveMatrixOp, (n * n, 3)),
+        ):
+            op = cls(sp.csr_matrix(W), n)
+            b, g = rng.normal(size=shape), rng.normal(size=shape)
+            eta, grads = [[None]], [[None], [None], [None]]
+            op.perform(None, [rd, ro, b], eta)
+            op._vjp_op.perform(None, [rd, ro, eta[0][0], g], grads)
+            eta, v = eta[0][0], np.linalg.solve(A.T, g)
+            np.testing.assert_allclose(eta, np.linalg.solve(A, b))
+            np.testing.assert_allclose(grads[2][0], v)
+            for got, dA in (
+                (grads[0], np.kron(Lo, W)),
+                (grads[1], np.kron(W, Ld)),
+            ):
+                np.testing.assert_allclose(got[0], np.sum(v * (dA @ eta)))
+
     def test_vjp_rho_d_rho_o(self):
         """verify_grad checks all inputs via finite differences."""
         from neighbayes._ops import KroneckerFlowSolveOp
@@ -419,317 +448,24 @@ class TestSparseSARSolveOp:
         np.testing.assert_allclose(grad_b_num, grad_b_fd, rtol=1e-4, atol=1e-4)
 
 
-class TestOptionalSparseBackends:
-    def test_selects_klu_when_requested_and_installed(self, monkeypatch):
-        pytest.importorskip("sksparse.klu")
-        from neighbayes._ops import _select_sparse_backend
-
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", "klu")
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_STRICT", "1")
-        _select_sparse_backend.cache_clear()
-        assert _select_sparse_backend() == "klu"
-
-    def test_sparse_vector_solver_routes_to_klu_backend(self, monkeypatch):
-        pytest.importorskip("sksparse.klu")
-        from neighbayes import _ops as ops_mod
-
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", "klu")
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_STRICT", "1")
-        monkeypatch.setenv("NEIGHBAYES_KRON_DENSE_MAX", "0")
-        ops_mod._select_sparse_backend.cache_clear()
-
-        called = {"klu": 0}
-
-        def _fake_sparse_factor(A_csc, backend):
-            called["klu"] += 1
-            assert backend == "klu"
-            A_dense = A_csc.toarray()
-
-            class _F:
-                def solve(self, rhs):
-                    return np.linalg.solve(A_dense, np.asarray(rhs))
-
-            return _F()
-
-        # Immediate solves use the cached working factor directly (no copy).
-        monkeypatch.setattr(ops_mod._backend, "_refactor", _fake_sparse_factor)
-
-        A = sp.csr_matrix(np.array([[2.0, 1.0], [1.0, 2.0]], dtype=np.float64))
-        rhs = np.array([1.0, 2.0], dtype=np.float64)
-        got = ops_mod._solve_sparse_vector(A, rhs)
-        ref = np.linalg.solve(A.toarray(), rhs)
-
-        assert called["klu"] >= 1
-        np.testing.assert_allclose(got, ref, atol=1e-12)
-
-    def test_sparse_flow_solver_routes_to_klu_backend(self, monkeypatch):
-        pytest.importorskip("sksparse.klu")
-        from neighbayes import _ops as ops_mod
-        from neighbayes._ops import SparseFlowSolveOp
-
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", "klu")
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_STRICT", "1")
-        monkeypatch.setenv("NEIGHBAYES_KRON_DENSE_MAX", "0")
-        ops_mod._select_sparse_backend.cache_clear()
-
-        called = {"klu": 0}
-
-        def _fake_sparse_factor(A_csc, backend):
-            called["klu"] += 1
-            assert backend == "klu"
-            A_dense = A_csc.toarray()
-
-            class _F:
-                def solve(self, rhs):
-                    return np.linalg.solve(A_dense, np.asarray(rhs))
-
-            return _F()
-
-        monkeypatch.setattr(ops_mod._backend, "_sparse_factor", _fake_sparse_factor)
-
-        n = 3
-        W = _ring_W(n)
-        Wd, Wo, Ww = _flow_weight_mats(W)
-        op = SparseFlowSolveOp(Wd, Wo, Ww)
-        rd_t = pt.dscalar()
-        ro_t = pt.dscalar()
-        rw_t = pt.dscalar()
-        b_t = pt.dvector()
-        f = pytensor.function([rd_t, ro_t, rw_t, b_t], op(rd_t, ro_t, rw_t, b_t))
-
-        b = np.arange(1, n * n + 1, dtype=np.float64)
-        got = f(0.2, -0.1, 0.05, b)
-        ref = _unrestricted_ref(0.2, -0.1, 0.05, W, b)
-
-        assert called["klu"] >= 1
-        np.testing.assert_allclose(got, ref, atol=1e-10)
-
-    def test_sparse_flow_matrix_solver_routes_to_klu_backend(self, monkeypatch):
-        pytest.importorskip("sksparse.klu")
-        from neighbayes import _ops as ops_mod
-        from neighbayes._ops import SparseFlowSolveMatrixOp
-
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", "klu")
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_STRICT", "1")
-        ops_mod._select_sparse_backend.cache_clear()
-
-        called = {"klu": 0}
-
-        def _fake_sparse_factor(A_csc, backend):
-            called["klu"] += 1
-            assert backend == "klu"
-            A_dense = A_csc.toarray()
-
-            class _F:
-                def solve(self, rhs):
-                    return np.linalg.solve(A_dense, np.asarray(rhs))
-
-            return _F()
-
-        monkeypatch.setattr(ops_mod._backend, "_sparse_factor", _fake_sparse_factor)
-
-        n, T = 3, 2
-        W = _ring_W(n)
-        Wd, Wo, Ww = _flow_weight_mats(W)
-        op = SparseFlowSolveMatrixOp(Wd, Wo, Ww)
-        rd_t = pt.dscalar()
-        ro_t = pt.dscalar()
-        rw_t = pt.dscalar()
-        B_t = pt.dmatrix()
-        f = pytensor.function([rd_t, ro_t, rw_t, B_t], op(rd_t, ro_t, rw_t, B_t))
-
-        B = np.arange(1, n * n * T + 1, dtype=np.float64).reshape(n * n, T)
-        got = f(0.15, 0.1, -0.05, B)
-        ref = _unrestricted_ref_matrix(0.15, 0.1, -0.05, W, B)
-
-        # sksparse KLU factorizes once and batch-solves the T columns.
-        assert called["klu"] >= 1
-        np.testing.assert_allclose(got, ref, atol=1e-10)
-
-    def test_sparse_sar_forward_reuses_klu_factorization(self, monkeypatch):
-        pytest.importorskip("sksparse.klu")
-        from neighbayes import _ops as ops_mod
-        from neighbayes._ops import SparseSARSolveOp
-
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", "klu")
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_STRICT", "1")
-        monkeypatch.setenv("NEIGHBAYES_KRON_DENSE_MAX", "0")
-        ops_mod._select_sparse_backend.cache_clear()
-
-        called = {"klu": 0}
-
-        def _fake_sparse_factor(A_csc, backend):
-            called["klu"] += 1
-            A_dense = A_csc.toarray()
-
-            class _F:
-                def solve(self, rhs):
-                    return np.linalg.solve(A_dense, np.asarray(rhs))
-
-            return _F()
-
-        monkeypatch.setattr(ops_mod._backend, "_sparse_factor", _fake_sparse_factor)
-
-        n = 8
-        W = _ring_W(n)
-        op = SparseSARSolveOp(W)
-        b = np.linspace(1.0, 2.0, n, dtype=np.float64)
-
-        got1 = op._solve_forward(0.25, b)
-        got2 = op._solve_forward(0.25, b)
-
-        assert called["klu"] == 1
-        np.testing.assert_allclose(got1, got2, atol=1e-12)
-
-    def test_sparse_sar_adjoint_reuses_klu_factorization(self, monkeypatch):
-        pytest.importorskip("sksparse.klu")
-        from neighbayes import _ops as ops_mod
-        from neighbayes._ops import _SparseSARVJPOp
-
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", "klu")
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_STRICT", "1")
-        monkeypatch.setenv("NEIGHBAYES_KRON_DENSE_MAX", "0")
-        ops_mod._select_sparse_backend.cache_clear()
-
-        called = {"klu": 0}
-
-        def _fake_sparse_factor(A_csc, backend):
-            called["klu"] += 1
-            A_dense = A_csc.toarray()
-
-            class _F:
-                def solve(self, rhs):
-                    return np.linalg.solve(A_dense, np.asarray(rhs))
-
-            return _F()
-
-        monkeypatch.setattr(ops_mod._backend, "_sparse_factor", _fake_sparse_factor)
-
-        n = 8
-        W = _ring_W(n)
-        op = _SparseSARVJPOp(W)
-        g = np.linspace(1.0, 2.0, n, dtype=np.float64)
-
-        got1 = op._solve_adjoint(0.25, g)
-        got2 = op._solve_adjoint(0.25, g)
-
-        assert called["klu"] == 1
-        np.testing.assert_allclose(got1, got2, atol=1e-12)
-
-
-class TestFlowSparseLUCache:
-    def test_sparse_flow_scipy_lu_reused_for_same_rhos(self, monkeypatch):
-        from neighbayes import _ops as ops_mod
-        from neighbayes._ops import SparseFlowSolveOp
-
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", "scipy")
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_STRICT", "1")
-        ops_mod._select_sparse_backend.cache_clear()
-
-        calls = {"splu": 0}
-        orig_splu = ops_mod.sp.linalg.splu
-
-        def _counting_splu(*args, **kwargs):
-            calls["splu"] += 1
-            return orig_splu(*args, **kwargs)
-
-        monkeypatch.setattr(ops_mod.sp.linalg, "splu", _counting_splu)
-
-        n = 3
-        W = _ring_W(n)
-        Wd, Wo, Ww = _flow_weight_mats(W)
-        op = SparseFlowSolveOp(Wd, Wo, Ww)
-        rd_t = pt.dscalar()
-        ro_t = pt.dscalar()
-        rw_t = pt.dscalar()
-        b_t = pt.dvector()
-        f = pytensor.function([rd_t, ro_t, rw_t, b_t], op(rd_t, ro_t, rw_t, b_t))
-
-        b = np.linspace(-1.0, 1.0, n * n)
-        _ = f(0.2, -0.1, 0.05, b)
-        _ = f(0.2, -0.1, 0.05, b)
-
-        assert calls["splu"] == 1
-
-    @staticmethod
-    def _counting_klu_env(monkeypatch):
-        """Force the KLU sparse path and return a factor-call counter."""
-        pytest.importorskip("sksparse.klu")
-        from neighbayes import _ops as ops_mod
-
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", "klu")
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_STRICT", "1")
-        monkeypatch.setenv("NEIGHBAYES_KRON_DENSE_MAX", "0")
-        ops_mod._select_sparse_backend.cache_clear()
-
-        called = {"klu": 0}
-
-        def _fake_sparse_factor(A_csc, backend):
-            called["klu"] += 1
-            assert backend == "klu"
-            A_dense = A_csc.toarray()
-
-            class _F:
-                def solve(self, rhs):
-                    return np.linalg.solve(A_dense, np.asarray(rhs))
-
-            return _F()
-
-        monkeypatch.setattr(ops_mod._backend, "_sparse_factor", _fake_sparse_factor)
-        return called
-
-    def test_sparse_flow_forward_reuses_klu_factorization(self, monkeypatch):
-        from neighbayes._ops import SparseFlowSolveOp
-
-        called = self._counting_klu_env(monkeypatch)
-        n = 3
-        W = _ring_W(n)
-        Wd, Wo, Ww = _flow_weight_mats(W)
-        op = SparseFlowSolveOp(Wd, Wo, Ww)
-        b = np.linspace(1.0, 2.0, n * n, dtype=np.float64)
-
-        got1 = op._solve_forward(0.2, -0.1, 0.05, b)
-        got2 = op._solve_forward(0.2, -0.1, 0.05, b)
-
-        assert called["klu"] == 1
-        np.testing.assert_allclose(got1, got2, atol=1e-12)
-
-    def test_sparse_flow_adjoint_reuses_klu_factorization(self, monkeypatch):
-        from neighbayes._ops import SparseFlowSolveOp
-
-        called = self._counting_klu_env(monkeypatch)
-        n = 3
-        W = _ring_W(n)
-        Wd, Wo, Ww = _flow_weight_mats(W)
-        op = SparseFlowSolveOp(Wd, Wo, Ww)
-        g = np.linspace(1.0, 2.0, n * n, dtype=np.float64)
-
-        got1 = op._vjp_op._solve_adjoint(0.2, -0.1, 0.05, g)
-        got2 = op._vjp_op._solve_adjoint(0.2, -0.1, 0.05, g)
-
-        assert called["klu"] == 1
-        np.testing.assert_allclose(got1, got2, atol=1e-12)
-
-    def test_sparse_flow_matrix_reuses_klu_factorization(self, monkeypatch):
-        from neighbayes._ops import SparseFlowSolveMatrixOp
-
-        called = self._counting_klu_env(monkeypatch)
-        n, T = 3, 2
-        W = _ring_W(n)
-        Wd, Wo, Ww = _flow_weight_mats(W)
-        op = SparseFlowSolveMatrixOp(Wd, Wo, Ww)
-        B = np.arange(1, n * n * T + 1, dtype=np.float64).reshape(n * n, T)
-
-        got1 = op._solve_forward_matrix(0.15, 0.1, -0.05, B)
-        got2 = op._solve_forward_matrix(0.15, 0.1, -0.05, B)
-        v1 = op._vjp_op._solve_adjoint_matrix(0.15, 0.1, -0.05, B)
-        v2 = op._vjp_op._solve_adjoint_matrix(0.15, 0.1, -0.05, B)
-
-        # One factorization each for the forward and the adjoint system,
-        # reused across the repeat call at the same rhos.
-        assert called["klu"] == 2
-        np.testing.assert_allclose(got1, got2, atol=1e-12)
-        np.testing.assert_allclose(v1, v2, atol=1e-12)
+@pytest.mark.parametrize("dense_max", ["0", "512"])
+def test_sar_op_solves_on_either_side_of_the_dense_threshold(monkeypatch, dense_max):
+    from neighbayes._ops import SparseSARSolveOp
+
+    monkeypatch.setenv("NEIGHBAYES_KRON_DENSE_MAX", dense_max)
+    n = 8
+    W = sp.csr_matrix(sp.diags(np.linspace(0.5, 1.0, n)) @ _ring_W(n))
+    op = SparseSARSolveOp(W)
+    b = np.linspace(1.0, 2.0, n)
+    for rho in (0.25, 0.25, -0.4):
+        A = np.eye(n) - rho * W.toarray()
+        eta, grads = [[None]], [[None], [None]]
+        op.perform(None, [rho, b], eta)
+        op._vjp_op.perform(None, [rho, eta[0][0], b], grads)
+        v = np.linalg.solve(A.T, b)
+        np.testing.assert_allclose(eta[0][0], np.linalg.solve(A, b))
+        np.testing.assert_allclose(grads[1][0], v)
+        np.testing.assert_allclose(grads[0][0], v @ (W @ eta[0][0]))
 
 
 class TestSparseSARSolveOpNumbaDispatch:
@@ -784,67 +520,3 @@ class TestSparseSARSolveOpNumbaDispatch:
 
         msgs = [str(w.message) for w in caught]
         assert not any("Numba will use object mode to run" in m for m in msgs)
-
-
-class TestSparseFactorCache:
-    """The scikit-sparse fallback reuses one symbolic analysis per pattern."""
-
-    @staticmethod
-    def _system(n=300, seed=0):
-        W = sp.random(n, n, density=0.02, random_state=seed, format="csc")
-        W = sp.diags(1.0 / np.maximum(np.asarray(W.sum(1)).ravel(), 1e-12)) @ W
-        eye = sp.eye(n, format="csc")
-        return lambda rho: (eye - rho * W).tocsc()
-
-    @pytest.mark.parametrize("backend", ["klu", "umfpack"])
-    def test_refactor_reuses_analysis_and_copies_are_private(
-        self, monkeypatch, backend
-    ):
-        pytest.importorskip(f"sksparse.{backend}")
-        from neighbayes._ops import _backend
-
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", backend)
-        A = self._system()
-        b = np.random.default_rng(1).standard_normal(A(0.3).shape[0])
-
-        held = _backend._sparse_factor(A(0.3), backend)
-        work = _backend._refactor(A(0.3), backend)
-        # Same pattern: the working factor is reused, refactored in place.
-        assert _backend._refactor(A(0.6), backend) is work
-        np.testing.assert_allclose(A(0.6) @ work.solve(b), b, atol=1e-12)
-        # The copy handed out earlier still solves at its own values.
-        np.testing.assert_allclose(A(0.3) @ held.solve(b), b, atol=1e-12)
-
-    def test_auto_route_returns_a_working_factor(self, monkeypatch):
-        pytest.importorskip("sksparse.klu")
-        pytest.importorskip("sksparse.umfpack")
-        from neighbayes._ops import _backend
-
-        monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", "auto")
-        A = self._system(seed=2)
-        b = np.ones(A(0.4).shape[0])
-        x, logdet = _backend._factor_solve_logdet(A(0.4), b)
-        np.testing.assert_allclose(A(0.4) @ x, b, atol=1e-12)
-        np.testing.assert_allclose(
-            logdet, np.linalg.slogdet(A(0.4).toarray())[1], rtol=1e-10
-        )
-
-
-@pytest.mark.parametrize("backend", ["klu", "umfpack"])
-def test_sparse_solves_accept_read_only_rhs(backend):
-    """JAX ``pure_callback`` hands host code read-only views of its arrays.
-
-    scikit-sparse solves take typed memoryviews, which reject read-only
-    buffers; the UMFPACK path raised ``buffer source array is read-only``
-    from every JAX host callback until the right-hand side was made writable.
-    """
-    pytest.importorskip(f"sksparse.{backend}")
-    from neighbayes._ops._backend import _make_cached_sparse_solver
-
-    rng = np.random.default_rng(0)
-    A = sp.random(30, 30, density=0.15, random_state=1, format="csc") + 4 * sp.eye(30)
-    for rhs in (rng.normal(size=30), rng.normal(size=(30, 3))):
-        ro = rhs.copy()
-        ro.flags.writeable = False
-        solver = _make_cached_sparse_solver(A.tocsc(), backend)
-        np.testing.assert_allclose(A @ solver.solve(ro), rhs, atol=1e-10)

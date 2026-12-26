@@ -75,6 +75,7 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.sparse as sp
 
+from ..._sparse_lu import CachedSparseSolver
 from ._glm import (
     _pg_mean_weight,
     _weighted_mx_cross,
@@ -180,20 +181,20 @@ def _scores(model) -> _Scores:
         rho_bar = float(rho.mean())
         rho = np.r_[rho, rho_bar]
         WX = np.asarray(model._WX, dtype=np.float64)
-        eye = sp.identity(W.shape[0], format="csc")
+        lu = CachedSparseSolver([W], W.shape[0])
         eta = np.empty((n_draws, X.shape[0]))
         SX = np.empty((n_draws,) + X.shape)
         SWX = np.empty((n_draws, X.shape[0], WX.shape[1]))
         for d in range(n_draws):
-            lu = sp.linalg.splu((eye - rho[d] * W).tocsc())
-            SX[d] = lu.solve(X)
+            SX[d] = lu.solve([-rho[d]], X)
             eta[d] = SX[d] @ beta[d]
             if WX.shape[1]:
-                SWX[d] = lu.solve(WX)
-        lu_bar = sp.linalg.splu((eye - rho_bar * W).tocsc())
-        eta_bar = lu_bar.solve(X @ beta_bar)
-        S_bar_X = lu_bar.solve(X)
-        S_bar_WX = lu_bar.solve(WX) if WX.shape[1] else np.empty((X.shape[0], 0))
+                SWX[d] = lu.solve([-rho[d]], WX)
+        eta_bar = lu.solve([-rho_bar], X @ beta_bar)
+        S_bar_X = lu.solve([-rho_bar], X)
+        S_bar_WX = (
+            lu.solve([-rho_bar], WX) if WX.shape[1] else np.empty((X.shape[0], 0))
+        )
     else:
         eta = beta @ X.T
         eta_bar = X @ beta_bar

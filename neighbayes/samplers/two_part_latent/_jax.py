@@ -15,25 +15,9 @@ from __future__ import annotations
 import numpy as np
 import scipy.sparse as sp
 
+from ..._logdet import jax_evaluator
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
 from .._utils._latent_loglik import POISSON, TRUNCATED, UNOBSERVED
-
-
-def _logdet_parts(logdet):
-    """``(evaluator, params, cache key)`` from ``logdet_jax_params``' ``(kind, params)``."""
-    import jax.numpy as jnp
-
-    from ..._logdet._jax import logdet_param_evaluator
-
-    kind, params = logdet
-    if kind == "closure":
-        fn = params
-
-        def evaluate(r, _params):
-            return fn(r)
-
-        return evaluate, jnp.float64(0.0), ("closure", id(fn))
-    return logdet_param_evaluator(kind), params, (kind,)
 
 
 def run_chains_jax_latent_two_part(
@@ -67,8 +51,8 @@ def run_chains_jax_latent_two_part(
 ):
     """Run the latent ``model`` (``"hurdle"`` or ``"zinb"``) chains; one dict per chain.
 
-    ``logdet`` and ``logdet_zero`` are the parts' ``logdet_jax_params``, of
-    one period.  ``probes`` and ``probes_zero``, the parts'
+    ``logdet`` and ``logdet_zero`` are the parts' log-determinants, of one
+    period.  ``probes`` and ``probes_zero``, the parts'
     :class:`~neighbayes._logdet._probe_check.WarmupProbes` (one object when
     the parts share W), size their probe pools halfway through warmup; both
     or neither.  ``zero_logdet`` is the count part's, as
@@ -101,10 +85,7 @@ def run_chains_jax_latent_two_part(
     W_zero = sp.csr_matrix(W_zero, dtype=np.float64)
     if T > 1:
         W_zero = sp.kron(sp.identity(T, format="csr"), W_zero, format="csr")
-    eval_period, params_z, key_z = _logdet_parts(logdet_zero)
-
-    def eval_z(r, params):
-        return T * eval_period(r, params)
+    eval_z = jax_evaluator(logdet_zero.kind, T)
 
     sign = np.where(pos, 1.0, 0.0 if zinb else -1.0)
     data_z = logit_jax._latent_data(
@@ -112,7 +93,7 @@ def run_chains_jax_latent_two_part(
         Z,
         W_zero,
         priors_zero,
-        params_z,
+        logdet_zero.jax_params(),
         sign=sign,
         unit_effects=unit_effects_zero,
         level_shift=level_shift_zero,
@@ -122,7 +103,7 @@ def run_chains_jax_latent_two_part(
         data_z["logq"] = jnp.zeros(nT)
     static_z = (nT, p, "sar", n_colors_z, store_latent, zinb, n_groups_z)
     sweep_z = cached_sweep(
-        ("zero_part", *static_z, T, *key_z),
+        ("zero_part", *static_z, T, logdet_zero.kind),
         lambda: logit_jax._make_sweep(
             *static_z[:4], eval_z, store_latent, mixed=zinb, n_groups=n_groups_z
         ),
@@ -131,7 +112,7 @@ def run_chains_jax_latent_two_part(
     # The count part: the latent NB, observing the positive counts (hurdle)
     # or, set each sweep, the active units' (ZINB).
     W = sp.csr_matrix(W, dtype=np.float64)
-    eval_c, params_c, key_c = _logdet_parts(logdet)
+    eval_c = jax_evaluator(logdet.kind)
     lu_solve, sparse_arrays = _sparse_solve_parts(_build_sparse_ctx(W, n))
     sparse_arrays = {key: sparse_arrays[key] for key in ("Ai", "Aj", "eye", "w")}
     kind = np.where(pos, TRUNCATED, UNOBSERVED) if not zinb else None
@@ -140,7 +121,7 @@ def run_chains_jax_latent_two_part(
         X,
         W,
         priors,
-        params_c,
+        logdet.jax_params(),
         sparse_arrays,
         T,
         unit_effects,
@@ -155,7 +136,7 @@ def run_chains_jax_latent_two_part(
     axes, _ = joint_axes(X, alpha_fixed)
     static_c = (n, k, "sar", n_colors_c, alpha_fixed, row_std, lu_solve, store_latent)
     sweep_c = cached_sweep(
-        ("negbin_latent", *static_c, T, n_groups, axes, *key_c),
+        ("negbin_latent", *static_c, T, n_groups, axes, logdet.kind),
         lambda: nb_jax._make_sweep(
             *static_c[:6], eval_c, lu_solve, store_latent, T, n_groups, axes
         ),
@@ -200,12 +181,12 @@ def run_chains_jax_latent_two_part(
             "two_part_latent",
             model,
             *static_z,
-            *key_z,
+            logdet_zero.kind,
             *static_c,
             T,
             n_groups,
             axes,
-            *key_c,
+            logdet.kind,
         ),
         build,
     )

@@ -33,8 +33,8 @@ coefficient block ``θ = (β, τ)``.
 
 ``filter`` is one of :mod:`._filters`; :class:`~._filters.NoFilter` gives the
 aspatial model.  ``U = A⁻¹X`` is materialized, so this kernel suits place-based
-panels and flow panels of moderate ``n``; the separable NB flow model at scale
-has its own structured kernel.
+models and flow panels of moderate ``n``; the separable NB flow model at scale
+has its own structured kernel.  A cross-section is a panel of one period.
 """
 
 from __future__ import annotations
@@ -46,6 +46,7 @@ import numpy as np
 
 from .._utils._count_loglik import nb_eta_loglik
 from .._utils._group_effects import GroupEffects
+from .._utils._profile_start import GibbsStart
 
 
 @dataclass
@@ -138,8 +139,9 @@ def run_chain(
     store_log_lik: bool = False,
     store_group_draws: bool = True,
     offset: Optional[np.ndarray] = None,
+    start: Optional[GibbsStart] = None,
 ) -> dict[str, np.ndarray]:
-    """One chain of the NB count panel sampler.
+    """One chain of the NB count sampler, for a panel or (``T = 1``) a cross-section.
 
     ``offset`` (stacked like ``y``) is added to the log mean outside the filter.
 
@@ -156,6 +158,10 @@ def run_chain(
     store_group_draws : bool, default True
         Keep every draw of the group effects; otherwise their posterior mean
         and sd only.
+    start : GibbsStart, optional
+        Where a :class:`~._filters.SARFilter` chain without effects starts.  By
+        default the filter draws its parameters near zero and ``θ`` and the group
+        effects start at least squares on the log counts.
 
     Returns
     -------
@@ -191,13 +197,17 @@ def run_chain(
         alpha_fixed=priors.alpha_fixed,
     )
 
-    rho = filt.init(rng)
     off = np.zeros(y.size) if offset is None else np.asarray(offset, dtype=np.float64)
-    theta, c = init_from_counts(y, X, fe, np.ones(y.size, bool), rng, offset=off)
+    if start is None:
+        rho, alpha = filt.init(rng), 1.0
+        theta, c = init_from_counts(y, X, fe, np.ones(y.size, bool), rng, offset=off)
+    else:
+        rho, alpha, theta, c = {"rho": start.rho}, start.alpha, start.beta, None
+    if priors.alpha_fixed is not None:
+        alpha = float(priors.alpha_fixed)
     eq = MaterializedEquation(
         X, filt, mu0, prec0, fe, theta=theta, c=c, params=rho, rng=rng
     )
-    alpha = 1.0 if priors.alpha_fixed is None else float(priors.alpha_fixed)
 
     n_keep = draws // thin if thin > 0 else draws
     out: dict[str, np.ndarray] = {

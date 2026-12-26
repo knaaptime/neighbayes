@@ -20,13 +20,7 @@ disturbance.
 """
 
 from .._registry import register
-from ._core import (
-    ReducedGibbsCache,
-    ReducedGibbsPriors,
-    ReducedGibbsState,
-    ReducedKrylovBasis,
-    run_chain,
-)
+from ._core import ReducedGibbsPriors
 from ._flow import (
     FlowReducedGibbsCache,
     FlowReducedGibbsPriors,
@@ -36,10 +30,7 @@ from ._flow import (
 from ._jax import run_chains_jax_reduced
 
 __all__ = [
-    "ReducedGibbsCache",
     "ReducedGibbsPriors",
-    "ReducedGibbsState",
-    "run_chain",
     "FlowReducedGibbsCache",
     "FlowReducedGibbsPriors",
     "FlowReducedGibbsState",
@@ -53,8 +44,7 @@ __all__ = [
 #
 # SARNegBin also supports NUTS (``sampler="nuts"`` builds a reduced-form PyMC
 # model); the base dispatcher routes that path.  ``auto`` prefers the ``jax``
-# path (fastest for cross-section); the CHOLMOD NumPy path is available via
-# backend="numpy".
+# path (fastest for cross-section); backend="numpy" runs the count panel's sweep.
 
 
 def _run_count_reduced_gibbs(
@@ -72,7 +62,6 @@ def _run_count_reduced_gibbs(
     slice_width=0.4,
     krylov_degree=12,
     krylov_dmax=0.4,
-    n_rho_omega_cycles=1,
     krylov_reuse=True,
     timeout=None,
     log_likelihood=False,
@@ -91,7 +80,6 @@ def _run_count_reduced_gibbs(
         slice_width=slice_width,
         krylov_degree=krylov_degree,
         krylov_dmax=krylov_dmax,
-        n_rho_omega_cycles=n_rho_omega_cycles,
         krylov_reuse=krylov_reuse,
         timeout=timeout,
         log_likelihood=log_likelihood,
@@ -108,7 +96,6 @@ register(
         "slice_width",
         "krylov_degree",
         "krylov_dmax",
-        "n_rho_omega_cycles",
         "krylov_reuse",
         "timeout",
     },

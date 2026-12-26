@@ -70,11 +70,12 @@ distributions for covariance matrices. *Bayesian Analysis*, 8(2), 439–452.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable
 
 import numpy as np
 import scipy.sparse as sp
 
+from ..._logdet import Logdet
+from ..._sparse_lu import CachedSparseSolver
 from .._utils._beta_prior import beta_prior_precision
 from .._utils._group_effects import noncentered_effect_sd
 from .._utils._slice import SliceWidthState, slice_sample_1d_adaptive
@@ -103,13 +104,8 @@ class LevelSpec:
         Its full covariance, which overrides ``beta_sigma`` when given.
     rho_lower, rho_upper : float
         Uniform prior support of ``ρ_ℓ`` (or ``λ_ℓ``).
-    logdet : callable or None
-        ``ρ ↦ log|I − ρW_ℓ|``.
-    logdet_method : str or None
-        The method behind ``logdet``, so the JAX backend builds the same one.
-    logdet_jax : tuple or None
-        ``(kind, params)`` from :func:`neighbayes._logdet._jax.logdet_jax_params`; built on
-        demand by the JAX backend when absent.
+    logdet : Logdet or None
+        ``log|I − ρW_ℓ|`` on ``[rho_lower, rho_upper]``.
     """
 
     X: np.ndarray
@@ -120,9 +116,7 @@ class LevelSpec:
     beta_sigma: np.ndarray
     rho_lower: float = -1.0
     rho_upper: float = 1.0
-    logdet: Callable[[float], float] | None = None
-    logdet_method: str | None = None
-    logdet_jax: tuple | None = None
+    logdet: Logdet | None = None
     beta_cov: np.ndarray | None = None
 
     @property
@@ -410,30 +404,6 @@ class MultilevelStructure:
 
 
 # ---------------------------------------------------------------------------
-# Per-level solves with A_ℓ(ρ) = I − ρW_ℓ
-# ---------------------------------------------------------------------------
-
-
-class _FilterSolver:
-    """Solves with ``I − ρW`` for one level, refactored only when ρ changes."""
-
-    def __init__(self, W: sp.csr_matrix):
-        self._W = sp.csc_matrix(W)
-        self._I = sp.eye(W.shape[0], format="csc")
-        self._rho: float | None = None
-        self._lu = None
-
-    def solve(self, rho: float, rhs: np.ndarray) -> np.ndarray:
-        from scipy.sparse.linalg import splu
-
-        rho = float(rho)
-        if rho != self._rho:
-            self._lu = splu((self._I - rho * self._W).tocsc())
-            self._rho = rho
-        return self._lu.solve(np.asarray(rhs, dtype=np.float64))
-
-
-# ---------------------------------------------------------------------------
 # State
 # ---------------------------------------------------------------------------
 
@@ -536,7 +506,7 @@ def _sample_rho_units(
         c2 = -0.5 * (Wy @ Wy) / s2 + 0.5 * (b @ Pb)
 
         def log_density(r):
-            return lv0.logdet(r) + c0 + r * (c1 + r * c2)
+            return lv0.logdet.value(r) + c0 + r * (c1 + r * c2)
 
         state.rho[0], _, _, _ = slice_sample_1d_adaptive(
             log_density,
@@ -560,7 +530,7 @@ def _sample_rho_units(
                 quad = 0.5 * (q @ factor.solve(q)) - 0.5 * factor.logdet()
             except NotPositiveDefiniteError:
                 return -np.inf  # λ at the edge of its support
-            return lv0.logdet(lam) - 0.5 * (u @ u) / s2 + quad
+            return lv0.logdet.value(lam) - 0.5 * (u @ u) / s2 + quad
 
         state.rho[0], _, _, _ = slice_sample_1d_adaptive(
             log_density,
@@ -570,33 +540,6 @@ def _sample_rho_units(
             rng=rng,
             width_state=width,
         )
-
-
-def log_marginal(
-    st: MultilevelStructure,
-    rho: np.ndarray,
-    sig2: np.ndarray,
-    factor: CholmodFactor | None = None,
-) -> float:
-    """``log p(y | ρ's, σ's)`` with ``z`` integrated out, up to a constant.
-
-    ``Σ log|A_ℓ| − Σ J_ℓ log σ_ℓ − ½ log|P| − ½‖t_0‖²/σ_0² + ½ qᵀP⁻¹q``, the
-    sum over levels with a process for the log-determinants and over all
-    levels for the scales; ``t_0`` is ``A_0 y`` (or ``y`` with no process).
-    """
-    factor = factor if factor is not None else st.new_factor()
-    factor.factorize(st.precision(rho, sig2))
-    q = _unit_q(st, float(rho[0]), float(sig2[0]))
-    lv0 = st.levels[0]
-    t0 = st.y - rho[0] * st.Wy if lv0.spatial else st.y
-    val = (
-        -0.5 * factor.logdet() + 0.5 * (q @ factor.solve(q)) - 0.5 * (t0 @ t0) / sig2[0]
-    )
-    for ell, lv in enumerate(st.levels):
-        val -= 0.5 * st.J[ell] * np.log(sig2[ell])
-        if lv.spatial:
-            val += lv.logdet(float(rho[ell]))
-    return float(val)
 
 
 def _draw_z(
@@ -644,7 +587,7 @@ def _collapsed_level(
 
         def log_density_rho(r):
             rho[ell] = r
-            return lv.logdet(r) + marginal()
+            return lv.logdet.value(r) + marginal()
 
         state.rho[ell], _, _, _ = slice_sample_1d_adaptive(
             log_density_rho,
@@ -697,7 +640,7 @@ def _centered_level(
     pp, ps, ss = float(p @ p), float(p @ s), float(s @ s)
 
     def log_density(r):
-        return lv.logdet(r) - 0.5 * (pp + r * (2.0 * ps + r * ss)) / s2
+        return lv.logdet.value(r) - 0.5 * (pp + r * (2.0 * ps + r * ss)) / s2
 
     state.rho[ell], _, _, _ = slice_sample_1d_adaptive(
         log_density,
@@ -714,7 +657,7 @@ def _noncentered_level(
     state: MultilevelState,
     ell: int,
     priors: MultilevelGibbsPriors,
-    solver: _FilterSolver | None,
+    solver: CachedSparseSolver | None,
     width: SliceWidthState | None,
     rng: np.random.Generator,
 ) -> None:
@@ -735,9 +678,9 @@ def _noncentered_level(
     def parts(r):
         """``(a, b)`` with ``θ_ℓ = a + σ_ℓ b`` at ``ρ_ℓ = r``."""
         if lv.process == "lag":
-            return solver.solve(r, mean), solver.solve(r, eps)
+            return solver.solve([-r], mean), solver.solve([-r], eps)
         if lv.process == "error":
-            return mean, solver.solve(r, eps)
+            return mean, solver.solve([-r], eps)
         return mean, eps
 
     def loglik(theta):
@@ -748,7 +691,7 @@ def _noncentered_level(
         def log_density(r):
             try:
                 a, b = parts(r)
-            except RuntimeError:
+            except np.linalg.LinAlgError:
                 return -np.inf
             val = loglik(a + sd * b)
             return val if np.isfinite(val) else -np.inf
@@ -788,7 +731,7 @@ def unit_log_joint(
     total = float(-0.5 * (e @ e) / sig2_0 - 0.5 * len(e) * np.log(2.0 * np.pi * sig2_0))
     lv0 = st.levels[0]
     if lv0.spatial:
-        total += float(lv0.logdet(rho0))
+        total += lv0.logdet.value(rho0)
     return total
 
 
@@ -868,7 +811,7 @@ def run_multilevel_chain(
         for lv in levels
     ]
     solvers = [
-        _FilterSolver(lv.W) if (ell >= 1 and lv.spatial) else None
+        CachedSparseSolver([lv.W], lv.W.shape[0]) if (ell >= 1 and lv.spatial) else None
         for ell, lv in enumerate(levels)
     ]
 

@@ -158,10 +158,6 @@ def log_rate(y, offset=None) -> float:
     return level - top - float(np.log(np.mean(np.exp(o - top))))
 
 
-def pop_mundlak(kwargs: dict) -> bool:
-    return bool(kwargs.pop("mundlak", False))
-
-
 class CountPanelFEMixin:
     """Fixed-effect bookkeeping, priors and Gibbs driver for count panels.
 

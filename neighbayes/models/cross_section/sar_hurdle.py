@@ -28,9 +28,9 @@ from __future__ import annotations
 from typing import Optional
 
 import numpy as np
-import scipy.sparse as sp
 
 from ..._lazy_deps import xr
+from ..._sparse_lu import CachedSparseSolver
 from ...samplers import hurdle as _hurdle  # noqa: F401  (registers the runners)
 from .._base._nb import nb_alpha_rv
 from .._mixins._designs import CountDesigns
@@ -305,11 +305,10 @@ class SARHurdleNegBin(
         n = self._X.shape[0]
         lam = float(self._flat_draw("rho_zero")[g])
         rho = float(self._flat_draw("rho")[g])
-        eye = sp.eye(n, format="csc", dtype=np.float64)
-        eta_b = sp.linalg.splu((eye - lam * self._W_zero_sparse).tocsc()).solve(
-            self._Z @ self._flat_draw("beta_zero")[g]
+        eta_b = CachedSparseSolver([self._W_zero_sparse], n).solve(
+            [-lam], self._Z @ self._flat_draw("beta_zero")[g]
         )
-        eta_c = sp.linalg.splu((eye - rho * self._W_sparse).tocsc()).solve(
-            self._X @ self._flat_draw("beta")[g]
+        eta_c = CachedSparseSolver([self._W_sparse], n).solve(
+            [-rho], self._X @ self._flat_draw("beta")[g]
         )
         return eta_b, self._with_offset(eta_c)

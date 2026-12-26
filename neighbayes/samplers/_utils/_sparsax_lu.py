@@ -10,7 +10,6 @@ depends on the pattern alone, so a fixed seed reproduces the same draws.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 from typing import NamedTuple
 
@@ -68,7 +67,7 @@ def set_sparsax_lu_cache_size(size: int) -> None:
     Also bounds sparsax's factor tokens where supported.  A token pins its
     factor (and keeps it from being recycled), and a solver holds at most its
     latest one, so a few per cached factor suffice; a solver whose token is
-    released refactors (``CachedSparseSolver._with_token``).
+    released refactors.
     """
     import sparsax
 
@@ -77,12 +76,6 @@ def set_sparsax_lu_cache_size(size: int) -> None:
         sparsax.set_umf_cache_size(size)
     if hasattr(sparsax, "set_token_cache_size"):
         sparsax.set_token_cache_size(max(16, size // 2))
-
-
-def _pinned_backend() -> str | None:
-    """``"klu"`` or ``"umfpack"`` when ``NEIGHBAYES_SPARSE_BACKEND`` names one."""
-    requested = os.environ.get("NEIGHBAYES_SPARSE_BACKEND", "").strip().lower()
-    return requested if requested in _BACKENDS else None
 
 
 def sparsax_lu(Ai, Aj, n: int, *, backend: str | None = None) -> SparsaxLU:
@@ -113,9 +106,9 @@ def sparsax_lu(Ai, Aj, n: int, *, backend: str | None = None) -> SparsaxLU:
     a dense flow pattern, KLU 2× faster on a sparse KNN graph) and costs at
     most a few percent near it.
     """
-    from ..._lu_route import SOLVE_THRESHOLD, route
+    from ..._lu_route import SOLVE_THRESHOLD, pinned_backend, route
 
-    choice = backend if backend is not None else _pinned_backend()
+    choice = backend if backend is not None else pinned_backend()
     if choice is not None and choice not in _BACKENDS:
         raise ValueError(f"backend must be 'klu' or 'umfpack', got {choice!r}")
     if not _has_umfpack():

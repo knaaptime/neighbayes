@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
-from neighbayes._logdet import make_logdet_numpy_fn, make_logdet_numpy_vec_fn
+from neighbayes._logdet import fit_key
 from neighbayes._logdet._cheb_stochastic import (
     ChebStochasticPrecompute,
     _clamp_off_pole,
@@ -254,33 +254,11 @@ class TestAccuracy:
 
 
 # ---------------------------------------------------------------------------
-# Factory integration
+# Selection and evaluation
 # ---------------------------------------------------------------------------
 
 
-class TestFactoryIntegration:
-    def test_numpy_scalar_factory(self, small_W, small_eigs):
-        """Factory should produce a working scalar evaluator."""
-        fn = make_logdet_numpy_fn(
-            small_W, eigs=None, method="stoch_cheb", rho_min=-0.95, rho_max=0.95
-        )
-        rho = 0.5
-        exact = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-        est = fn(rho)
-        assert abs(est - exact) / abs(exact) < 0.05
-
-    def test_numpy_vectorized_factory(self, small_W, small_eigs):
-        """Factory should produce a working vectorized evaluator."""
-        fn = make_logdet_numpy_vec_fn(
-            small_W, eigs=None, method="stoch_cheb", rho_min=-0.95, rho_max=0.95
-        )
-        rho_arr = np.array([0.3, 0.5, 0.7, 0.9])
-        result = fn(rho_arr)
-        assert result.shape == (4,)
-        for i, rho in enumerate(rho_arr):
-            exact = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-            assert abs(result[i] - exact) / abs(exact) < 0.05
-
+class TestSelectionAndEvaluation:
     def test_auto_select(self):
         """Past the Cholesky cutoff, auto-select should pick stoch_cheb."""
         from neighbayes._logdet import resolve_logdet_method
@@ -288,18 +266,12 @@ class TestFactoryIntegration:
         assert resolve_logdet_method(None, n=200000) == "stoch_cheb"
 
     def test_evaluation_does_not_read_W(self, small_W):
-        """A call is a Clenshaw sum over the precomputed coefficients.
-
-        Its cost is the series' order whatever the size of ``W``: wiping ``W``
-        after the factory returns leaves every value unchanged.
-        """
-        fn = make_logdet_numpy_fn(
-            small_W, eigs=None, method="stoch_cheb", rho_min=-0.95, rho_max=0.95
-        )
+        """A call sums the fitted series, whose length does not depend on ``W``."""
+        logdet = fit_key(small_W, "stoch_cheb", -0.95, 0.95)
         rhos = np.linspace(-0.9, 0.9, 7)
-        before = [fn(r) for r in rhos]
+        before = logdet.values(rhos)
         small_W.data[:] = np.nan
-        np.testing.assert_array_equal([fn(r) for r in rhos], before)
+        np.testing.assert_array_equal(logdet.values(rhos), before)
 
 
 # ---------------------------------------------------------------------------

@@ -2,27 +2,9 @@
 
 from __future__ import annotations
 
-import numpy as np
 import pytest
 
 from neighbayes import _logdet as logdet
-
-
-def _toy_w(n: int = 5) -> np.ndarray:
-    W = np.zeros((n, n), dtype=float)
-    for i in range(n):
-        if i > 0:
-            W[i, i - 1] = 1.0
-        if i < n - 1:
-            W[i, i + 1] = 1.0
-    rs = W.sum(axis=1, keepdims=True)
-    return W / np.where(rs == 0, 1, rs)
-
-
-def test_make_logdet_fn_unknown_method_raises():
-    W = _toy_w(4)
-    with pytest.raises(ValueError, match="Unknown logdet method"):
-        logdet.make_logdet_fn(W, method="not-a-method")
 
 
 def test_resolve_logdet_bounds_uses_prior_by_default():

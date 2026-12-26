@@ -419,7 +419,7 @@ def test_panel_logdet_counts_each_period_once():
     """The sampler multiplies one period's log|A| by T (not the effects' T - 1)."""
     _, m = _panel(T=4)
     ld = np.linalg.slogdet(np.eye(25) - 0.4 * m._W_sparse.toarray())[1]
-    assert m._latent_logdet_fn(0.4) == pytest.approx(ld, rel=1e-6)
+    assert m._logdet.value(0.4) == pytest.approx(ld, rel=1e-6)
 
 
 @pytest.mark.slow
@@ -709,11 +709,11 @@ def test_jax_sweep_is_invariant(process):
     import jax.numpy as jnp
 
     from neighbayes._jax_dispatch import ensure_x64
+    from neighbayes._logdet import fit_key, jax_evaluator
     from neighbayes._logdet._chebyshev import (
         chebyshev_coeffs_dct1,
         chebyshev_gauss_nodes,
     )
-    from neighbayes._logdet._jax import logdet_jax_params, logdet_param_evaluator
     from neighbayes.samplers.negbin_latent import _jax as nb_jax
     from neighbayes.samplers.negbin_reduced._jax import (
         _build_sparse_ctx,
@@ -727,11 +727,11 @@ def test_jax_sweep_is_invariant(process):
     W = sp.csr_matrix(Wd)
     lu_solve, arrays = _sparse_solve_parts(_build_sparse_ctx(W, n))
     arrays = {key: arrays[key] for key in ("Ai", "Aj", "eye", "w")}
-    kind, params = logdet_jax_params(W, "eigenvalue", 0.0, 0.6)
-    consts = nb_jax._latent_data(np.ones(n), X, W, priors, params, arrays)
+    logdet = fit_key(W, "eigenvalue", 0.0, 0.6)
+    consts = nb_jax._latent_data(np.ones(n), X, W, priors, logdet.jax_params(), arrays)
     sweep = nb_jax._make_sweep(
         n, 2, process, int(consts["classes"].shape[0]), False, True,
-        logdet_param_evaluator(kind), lu_solve, False,
+        jax_evaluator(logdet.kind), lu_solve, False,
     )  # fmt: skip
     nodes, _ = chebyshev_gauss_nodes(nb_jax._ZERO_LOGDET_ORDER, 0.0, 0.6)
     in_consts = {key: None for key in consts}

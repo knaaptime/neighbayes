@@ -5,18 +5,17 @@ from __future__ import annotations
 import numpy as np
 import pytest
 import scipy.sparse as sp
+from sksparse.klu import KLUFactor
+from sksparse.umfpack import UMFFactor
 
-from neighbayes._logdet import make_logdet_numpy_fn, make_logdet_numpy_vec_fn
+from neighbayes._logdet import fit_key
 from neighbayes._logdet._aaa import (
-    AAAPrecompute,
     _aaa_algorithm,
     _aaa_algorithm_lazy,
     _adaptive_n_coarse,
-    _lu_logdet,
-    aaa_logdet_eval,
-    aaa_logdet_eval_vec,
     aaa_logdet_precompute,
 )
+from neighbayes._sparse_lu import CachedSparseSolver, LULogdet
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -70,312 +69,46 @@ def small_eigs(small_symmetric_W):
 
 
 class TestLULogdet:
-    def test_matches_eigenvalue(self, small_symmetric_W, small_eigs):
-        """LU logdet should match eigenvalue computation."""
-        rho = 0.5
-        A = sp.eye(small_symmetric_W.shape[0], format="csc") - rho * small_symmetric_W
-        lu_ld = _lu_logdet(A)
-        eig_ld = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-        assert abs(lu_ld - eig_ld) < 1e-8
+    @pytest.mark.parametrize("backend", ["klu", "umfpack", "auto"])
+    @pytest.mark.parametrize("rhos", [(0.1, 0.7, 0.2), (0.0, 0.3), (0.5, 0.0, 0.9)])
+    def test_matches_dense(self, monkeypatch, backend, rhos):
+        """Exact at every ρ, in any order, from one symbolic analysis.
 
-    def test_nonsymmetric(self, small_nonsymmetric_W):
-        """LU logdet should work for non-symmetric W."""
-        rho = 0.3
-        n = small_nonsymmetric_W.shape[0]
-        A = sp.eye(n, format="csc") - rho * small_nonsymmetric_W
-        lu_ld = _lu_logdet(A)
-        # Compare with numpy dense
-        dense_ld = np.linalg.slogdet(A.toarray())[1]
-        assert abs(lu_ld - dense_ld) < 1e-6
-
-
-class TestLUBackendRouting:
-    """KLU/UMFPACK selection, extraction, and the failure ladder."""
-
-    def _grid(self, W, rhos):
-        eye = sp.eye(W.shape[0], format="csc")
-        Wc = sp.csc_matrix(W)
-        return [(eye - r * Wc).tocsc() for r in rhos]
-
-    def test_umf_extractor_matches_diagonal_formula(self, small_nonsymmetric_W):
-        """UMFPACK's determinant routine must agree with the L/U diagonals.
-
-        The two are different code paths to the same number — the library's
-        mantissa/exponent split versus a log-sum over the factor diagonals —
-        so agreement here is what licenses using the cheaper one.
+        At ρ = 0 sparse arithmetic would drop ``W``'s entries, and KLU refactorized
+        on a pattern its analysis did not cover returns wrong values silently.
         """
-        umfpack = pytest.importorskip("sksparse.umfpack")
-        from neighbayes._logdet._aaa import (
-            _lu_logdet_from_factor,
-            _umf_logdet_from_factor,
-        )
-
-        for A in self._grid(small_nonsymmetric_W, (0.15, 0.5, 0.85)):
-            factor = umfpack.umf_factor(A)
-            dense = np.linalg.slogdet(A.toarray())[1]
-            assert abs(_umf_logdet_from_factor(factor) - dense) < 1e-8
-            assert (
-                abs(_umf_logdet_from_factor(factor) - _lu_logdet_from_factor(factor))
-                < 1e-8
-            )
-
-    @pytest.mark.parametrize("backend", ["klu", "umfpack", "scipy"])
-    def test_pinned_backend_is_used_and_exact(self, small_nonsymmetric_W, backend):
-        """Each pinned backend reports itself and returns the exact logdet."""
-        if backend != "scipy":
-            pytest.importorskip(f"sksparse.{backend}")
-        from neighbayes._logdet._aaa import _make_reusable_lu_logdet
-
-        evaluate = _make_reusable_lu_logdet(backend=backend)
-        for A in self._grid(small_nonsymmetric_W, (0.1, 0.4, 0.7, 0.2)):
-            assert abs(evaluate(A) - np.linalg.slogdet(A.toarray())[1]) < 1e-8
-        assert evaluate.backend == backend
-
-    def test_pinned_backend_uses_only_that_backend(self, small_nonsymmetric_W):
-        """Pinning a backend must not factorize with the other one."""
-        pytest.importorskip("sksparse.umfpack")
-        import neighbayes._logdet._aaa as aaa_mod
-        from neighbayes._logdet._aaa import _make_reusable_lu_logdet
-
-        seen = []
-        real = aaa_mod._load_lu_backend
-
-        def spy(name):
-            seen.append(name)
-            return real(name)
-
-        aaa_mod._load_lu_backend = spy
-        try:
-            evaluate = _make_reusable_lu_logdet(backend="umfpack")
-            for A in self._grid(small_nonsymmetric_W, (0.2, 0.5)):
-                evaluate(A)
-        finally:
-            aaa_mod._load_lu_backend = real
-        assert set(seen) == {"umfpack"}
-
-    def test_auto_factorizes_with_the_routed_backend_only(self, small_nonsymmetric_W):
-        """Auto routes by the pattern, then factorizes with that backend alone.
-
-        No call factorizes with the other backend, so the grid's values come
-        from one library and do not depend on which one a timing favored.
-        """
-        pytest.importorskip("sksparse.klu")
-        pytest.importorskip("sksparse.umfpack")
-        import neighbayes._logdet._aaa as aaa_mod
-        from neighbayes._logdet._aaa import _ReusableLULogdet
-        from neighbayes._lu_route import LOGDET_THRESHOLD, route_matrix
-
-        counts: dict[str, int] = {}
-        real = aaa_mod._load_lu_backend
-
-        def counting(name):
-            counts[name] = counts.get(name, 0) + 1
-            return real(name)
-
-        aaa_mod._load_lu_backend = counting
-        try:
-            evaluate = _ReusableLULogdet(backend=None)
-            assert evaluate.backend == "auto"
-            grid = self._grid(small_nonsymmetric_W, (0.1, 0.3, 0.5, 0.7))
-            values = [evaluate(A) for A in grid]
-        finally:
-            aaa_mod._load_lu_backend = real
-
-        for A, value in zip(grid, values, strict=True):
-            assert abs(value - np.linalg.slogdet(A.toarray())[1]) < 1e-8
-        winner = route_matrix(grid[0], LOGDET_THRESHOLD)
-        assert evaluate.backend == winner
-        assert counts == {winner: len(grid)}
-
-    def test_auto_routes_dense_patterns_to_umfpack(self):
-        """A dense flow pattern goes to UMFPACK and a sparse graph to KLU."""
-        pytest.importorskip("sksparse.klu")
-        pytest.importorskip("sksparse.umfpack")
-        from neighbayes._logdet._aaa import _ReusableLULogdet
-
-        W = _knn_W(36, k=6)
-        eye = sp.identity(36)
-        flow = (
-            sp.identity(36 * 36)
-            - 0.2 * (sp.kron(W, eye) + sp.kron(eye, W) + sp.kron(W, W))
-        ).tocsc()
-        dense = _ReusableLULogdet(backend=None)
-        dense(flow)
-        assert dense.backend == "umfpack"
-        sparse = _ReusableLULogdet(backend=None)
-        sparse(self._grid(_knn_W(300, k=4), (0.3,))[0])
-        assert sparse.backend == "klu"
-
-    def test_broken_klu_falls_to_umfpack_not_superlu(self, small_nonsymmetric_W):
-        """A KLU failure must demote to the other SuiteSparse backend, loudly.
-
-        The trap this guards is a catch-all that treats any KLU hiccup as
-        "no SuiteSparse available" and drops straight to SuperLU, the slowest
-        of the three.
-        """
-        pytest.importorskip("sksparse.umfpack")
-        import neighbayes._logdet._aaa as aaa_mod
-        from neighbayes._logdet._aaa import _make_reusable_lu_logdet
-
-        real = aaa_mod._load_lu_backend
-
-        from sksparse.klu import KLUError
-
-        def broken_klu(name):
-            if name == "klu":
-                raise KLUError("klu wedged for test")
-            return real(name)
-
-        aaa_mod._load_lu_backend = broken_klu
-        try:
-            evaluate = _make_reusable_lu_logdet(backend="klu")
-            with pytest.warns(RuntimeWarning, match="klu"):
-                first = evaluate(self._grid(small_nonsymmetric_W, (0.3,))[0])
-        finally:
-            aaa_mod._load_lu_backend = real
-
-        A = self._grid(small_nonsymmetric_W, (0.3,))[0]
-        assert abs(first - np.linalg.slogdet(A.toarray())[1]) < 1e-8
-
-    def test_env_var_pins_backend(self, small_nonsymmetric_W, monkeypatch):
-        """NEIGHBAYES_LOGDET_LU_BACKEND selects without an explicit argument."""
-        pytest.importorskip("sksparse.umfpack")
-        from neighbayes._logdet._aaa import _make_reusable_lu_logdet
-
-        monkeypatch.setenv("NEIGHBAYES_LOGDET_LU_BACKEND", "umfpack")
-        evaluate = _make_reusable_lu_logdet()
-        A = self._grid(small_nonsymmetric_W, (0.4,))[0]
-        assert abs(evaluate(A) - np.linalg.slogdet(A.toarray())[1]) < 1e-8
-        assert evaluate.backend == "umfpack"
-
-    def test_unknown_env_var_warns_and_falls_back_to_auto(self, monkeypatch):
-        """A typo in the env var must not silently pin the wrong thing."""
-        from neighbayes._logdet._aaa import _lu_backend_preference
-
-        monkeypatch.setenv("NEIGHBAYES_LOGDET_LU_BACKEND", "umfpak")
-        with pytest.warns(RuntimeWarning, match="NEIGHBAYES_LOGDET_LU_BACKEND"):
-            assert _lu_backend_preference() == "auto"
-
-    def test_routing_agrees_across_backends_on_a_directed_graph(self):
-        """All three backends must return the same curve, not merely a number."""
-        pytest.importorskip("sksparse.klu")
-        pytest.importorskip("sksparse.umfpack")
-        from neighbayes._logdet._aaa import _make_reusable_lu_logdet
-
+        monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", backend)
         W = _knn_W(300, k=6)
-        rhos = np.linspace(0.05, 0.85, 9)
-        grids = {
-            b: [_make_reusable_lu_logdet(backend=b)] for b in ("klu", "umfpack", None)
-        }
-        curves = {}
-        for name, (evaluate,) in grids.items():
-            curves[name] = np.array([evaluate(A) for A in self._grid(W, rhos)])
-        assert np.max(np.abs(curves["klu"] - curves["umfpack"])) < 1e-8
-        assert np.max(np.abs(curves["klu"] - curves[None])) < 1e-8
+        logdet = LULogdet(W)
+        for rho in rhos:
+            exact = np.linalg.slogdet(np.eye(300) - rho * W.toarray())[1]
+            assert abs(logdet(rho) - exact) < 1e-9
 
+    @pytest.mark.parametrize("backend", ["klu", "umfpack"])
+    def test_singular_is_minus_infinity(self, monkeypatch, backend):
+        monkeypatch.setenv("NEIGHBAYES_SPARSE_BACKEND", backend)
+        logdet = LULogdet(sp.csr_matrix([[0.0, 1.0], [1.0, 0.0]]))
+        assert logdet(1.0) == -np.inf
+        np.testing.assert_allclose(logdet(0.5), np.log(0.75))
 
-class TestReusableLULogdet:
-    def test_reuse_matches_single_shot(self, small_nonsymmetric_W):
-        """Symbolic-reuse evaluator must match single-shot LU across ρ values.
-
-        Exercises the second-and-later calls (numeric refactor reusing the
-        symbolic analysis), which is where the KLU path diverges from a
-        fresh factorization.
-        """
-        from neighbayes._logdet._aaa import _make_reusable_lu_logdet
-
-        n = small_nonsymmetric_W.shape[0]
-        eye = sp.eye(n, format="csc")
-        W = sp.csc_matrix(small_nonsymmetric_W)
-        evaluate = _make_reusable_lu_logdet()
-        for rho in (0.1, 0.4, 0.7, 0.2):
-            reused = evaluate(eye - rho * W)
-            single = _lu_logdet(eye - rho * W)
-            assert abs(reused - single) < 1e-9
-
-    def test_falls_back_without_klu(self, small_nonsymmetric_W, monkeypatch):
-        """Evaluator must still be correct when KLU import fails."""
-        import builtins
-
-        from neighbayes._logdet._aaa import _make_reusable_lu_logdet
-
-        real_import = builtins.__import__
-
-        def _no_klu(name, *args, **kwargs):
-            if name == "sksparse.klu" or name.endswith(".klu"):
-                raise ImportError("klu disabled for test")
-            return real_import(name, *args, **kwargs)
-
-        monkeypatch.setattr(builtins, "__import__", _no_klu)
-
-        n = small_nonsymmetric_W.shape[0]
-        eye = sp.eye(n, format="csc")
-        W = sp.csc_matrix(small_nonsymmetric_W)
-        evaluate = _make_reusable_lu_logdet()
-        for rho in (0.2, 0.5):
-            reused = evaluate(eye - rho * W)
-            dense = np.linalg.slogdet((eye - rho * W).toarray())[1]
-            assert abs(reused - dense) < 1e-6
-
-
-class TestPatternChange:
-    """Symbolic reuse must not cross a change of sparsity pattern.
-
-    At ρ = 0 exactly, ``eye - 0.0 * W`` drops W's entries and leaves the
-    diagonal alone.  KLU refactorized on a pattern its analysis did not cover
-    returned wrong values without raising (off by 10⁴ on a rook lattice), and
-    UMFPACK's pattern error retired it to a KLU factor built on the identity.
-    """
-
-    @staticmethod
-    def _grid(W, rhos):
-        eye = sp.eye(W.shape[0], format="csc")
-        Wc = sp.csc_matrix(W)
-        return [(eye - r * Wc).tocsc() for r in rhos]
-
-    @pytest.mark.parametrize("rhos", [(0.0, 0.3, 0.9), (0.5, 0.0, 0.3, 0.9)])
-    @pytest.mark.parametrize("backend", ["klu", "umfpack", None])
-    def test_values_survive_a_call_at_zero(self, backend, rhos):
-        """Every value is exact, whether ρ = 0 comes first or mid-grid."""
-        import warnings
-
-        if backend is not None:
-            pytest.importorskip(f"sksparse.{backend}")
-        from neighbayes._logdet._aaa import _ReusableLULogdet
-
-        evaluate = _ReusableLULogdet(backend=backend)
-        grid = self._grid(_knn_W(300, k=6), rhos)
-        assert grid[rhos.index(0.0)].nnz == 300  # the identity's pattern
-        with warnings.catch_warnings():
-            # A pattern change is not a backend failure: nothing falls back.
-            warnings.simplefilter("error", RuntimeWarning)
-            values = [evaluate(A) for A in grid]
-        for A, value in zip(grid, values, strict=True):
-            assert abs(value - np.linalg.slogdet(A.toarray())[1]) < 1e-8
-
-    def test_each_pattern_is_routed(self):
-        """A first call at ρ = 0 does not route the real pattern on the identity."""
-        pytest.importorskip("sksparse.klu")
-        pytest.importorskip("sksparse.umfpack")
-        from neighbayes._logdet._aaa import _ReusableLULogdet
-
+    def test_dense_patterns_go_to_umfpack(self):
+        """A dense flow pattern goes to UMFPACK and a sparse graph to KLU."""
         W = _knn_W(36, k=6)
         eye = sp.identity(36)
-        flow = (sp.kron(W, eye) + sp.kron(eye, W) + sp.kron(W, W)).tocsc()
-        evaluate = _ReusableLULogdet(backend=None)
-        for A in self._grid(flow, (0.0, 0.2)):
-            value = evaluate(A)
-        assert evaluate.backend == "umfpack"
-        assert abs(value - np.linalg.slogdet(A.toarray())[1]) < 1e-8
+        flow = sp.kron(W, eye) + sp.kron(eye, W) + sp.kron(W, W)
+        for M, factor in ((flow, UMFFactor), (_knn_W(300, k=4), KLUFactor)):
+            logdet = LULogdet(M)
+            logdet(0.2)
+            assert isinstance(logdet._lu._factor, factor)
 
     def test_spline_grid_starting_at_zero(self):
         """``lu_spline`` puts its first node on ``rho_min``; 0 must not break it."""
         W = _knn_W(300, k=6)
-        fn = make_logdet_numpy_fn(W, None, "lu_spline", 0.0, 0.95)
+        logdet = fit_key(W, "lu_spline", 0.0, 0.95)
         eigs = np.linalg.eigvals(W.toarray())
         for rho in (0.2, 0.5, 0.9):
             exact = np.sum(np.log(np.abs(1.0 - rho * eigs)))
-            assert abs(fn(rho) - exact) < 1e-3
+            assert abs(logdet.value(rho) - exact) < 1e-3
 
     def test_context_survives_a_check_at_zero(self):
         """``logdet_at(0.0)`` before a fit must not poison the context's grid."""
@@ -387,7 +120,7 @@ class TestPatternChange:
         pre = checked.fit_on(-0.9, 0.95)
         fresh = AAAContext(W).fit_on(-0.9, 0.95)
         for rho in (-0.5, 0.5, 0.9):
-            assert abs(aaa_logdet_eval(pre, rho) - aaa_logdet_eval(fresh, rho)) < 1e-9
+            assert abs(pre.value(rho) - fresh.value(rho)) < 1e-9
 
 
 # ---------------------------------------------------------------------------
@@ -445,32 +178,6 @@ class TestAAAAlgorithm:
 
 
 # ---------------------------------------------------------------------------
-# Precompute
-# ---------------------------------------------------------------------------
-
-
-class TestPrecompute:
-    def test_returns_precompute(self, small_symmetric_W):
-        pre = aaa_logdet_precompute(small_symmetric_W, rho_min=0.1, rho_max=0.8)
-        assert isinstance(pre, AAAPrecompute)
-        assert pre.n == small_symmetric_W.shape[0]
-        assert len(pre.support_points) >= 2
-        assert len(pre.support_points) == len(pre.support_values)
-        assert len(pre.support_points) == len(pre.weights)
-
-    def test_nonsymmetric_W(self, small_nonsymmetric_W):
-        """Should work with non-symmetric W."""
-        pre = aaa_logdet_precompute(small_nonsymmetric_W, rho_min=0.1, rho_max=0.8)
-        assert isinstance(pre, AAAPrecompute)
-        assert pre.n == small_nonsymmetric_W.shape[0]
-
-    def test_custom_interval(self, small_symmetric_W):
-        pre = aaa_logdet_precompute(small_symmetric_W, rho_min=0.2, rho_max=0.7)
-        assert pre.rho_min == 0.2
-        assert pre.rho_max == 0.7
-
-
-# ---------------------------------------------------------------------------
 # Accuracy
 # ---------------------------------------------------------------------------
 
@@ -481,7 +188,7 @@ class TestAccuracy:
         pre = aaa_logdet_precompute(small_symmetric_W, rho_min=0.1, rho_max=0.8)
         for rho in [0.15, 0.3, 0.45, 0.6, 0.75]:
             exact = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-            approx = aaa_logdet_eval(pre, rho)
+            approx = pre.value(rho)
             assert abs(approx - exact) < 1e-6, f"rho={rho}: {approx} vs {exact}"
 
     def test_accuracy_nonsymmetric(self, small_nonsymmetric_W):
@@ -491,84 +198,8 @@ class TestAccuracy:
         for rho in [0.15, 0.3, 0.45, 0.6, 0.75]:
             A = sp.eye(n, format="csc") - rho * small_nonsymmetric_W
             exact = np.linalg.slogdet(A.toarray())[1]
-            approx = aaa_logdet_eval(pre, rho)
+            approx = pre.value(rho)
             assert abs(approx - exact) < 1e-6, f"rho={rho}: {approx} vs {exact}"
-
-    def test_exact_at_support_points(self, small_symmetric_W, small_eigs):
-        """At support points, the approximant should be exact."""
-        pre = aaa_logdet_precompute(small_symmetric_W, rho_min=0.1, rho_max=0.8)
-        for sp_rho, sp_val in zip(pre.support_points, pre.support_values):
-            val = aaa_logdet_eval(pre, float(sp_rho))
-            assert abs(val - sp_val) < 1e-10
-
-
-# ---------------------------------------------------------------------------
-# Vectorized evaluation
-# ---------------------------------------------------------------------------
-
-
-class TestVectorized:
-    def test_vec_matches_scalar(self, small_symmetric_W):
-        pre = aaa_logdet_precompute(small_symmetric_W, rho_min=0.1, rho_max=0.8)
-        rhos = np.linspace(0.15, 0.75, 50)
-        vec_vals = aaa_logdet_eval_vec(pre, rhos)
-        scalar_vals = np.array([aaa_logdet_eval(pre, r) for r in rhos])
-        assert np.allclose(vec_vals, scalar_vals, atol=1e-10)
-
-    def test_vec_shape(self, small_symmetric_W):
-        pre = aaa_logdet_precompute(small_symmetric_W, rho_min=0.1, rho_max=0.8)
-        rhos = np.linspace(0.1, 0.8, 30)
-        vals = aaa_logdet_eval_vec(pre, rhos)
-        assert vals.shape == (30,)
-
-
-# ---------------------------------------------------------------------------
-# Factory integration
-# ---------------------------------------------------------------------------
-
-
-class TestFactory:
-    def test_scalar_factory(self, small_symmetric_W, small_eigs):
-        fn = make_logdet_numpy_fn(
-            small_symmetric_W, small_eigs, method="lu_aaa", rho_min=0.1, rho_max=0.8
-        )
-        for rho in [0.2, 0.3, 0.5, 0.7]:
-            exact = np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-            approx = fn(rho)
-            assert abs(approx - exact) < 1e-6, f"rho={rho}: {approx} vs {exact}"
-
-    def test_vec_factory(self, small_symmetric_W, small_eigs):
-        fn = make_logdet_numpy_vec_fn(
-            small_symmetric_W, small_eigs, method="lu_aaa", rho_min=0.1, rho_max=0.8
-        )
-        rhos = np.linspace(0.15, 0.75, 40)
-        vals = fn(rhos)
-        exact = np.array([np.sum(np.log(np.abs(1.0 - r * small_eigs))) for r in rhos])
-        assert np.allclose(vals, exact, atol=1e-6)
-
-    def test_factory_nonsymmetric(self, small_nonsymmetric_W):
-        """Factory should work with non-symmetric W via AAA."""
-        eigs = np.linalg.eigvals(small_nonsymmetric_W.toarray())
-        fn = make_logdet_numpy_fn(
-            small_nonsymmetric_W, eigs, method="lu_aaa", rho_min=0.1, rho_max=0.8
-        )
-        for rho in [0.2, 0.5]:
-            exact = np.sum(np.log(np.abs(1.0 - rho * eigs)))
-            approx = fn(rho)
-            assert abs(approx - exact) < 1e-6, f"rho={rho}: {approx} vs {exact}"
-
-    def test_factory_T(self, small_symmetric_W, small_eigs):
-        fn = make_logdet_numpy_fn(
-            small_symmetric_W,
-            small_eigs,
-            method="lu_aaa",
-            rho_min=0.1,
-            rho_max=0.8,
-            T=3,
-        )
-        rho = 0.5
-        exact = 3.0 * np.sum(np.log(np.abs(1.0 - rho * small_eigs)))
-        assert abs(fn(rho) - exact) < 1e-6
 
 
 # ---------------------------------------------------------------------------
@@ -629,48 +260,22 @@ class TestAdaptiveNCoarse:
             _aaa_algorithm_lazy(z, counting_eval, tol=1e-12, n_coarse=n_coarse)
             assert calls["n"] == n_coarse
 
-    def test_precompute_respects_explicit_n_coarse(self, monkeypatch):
-        """An explicit n_coarse overrides the adaptive default (count LUs)."""
-        import neighbayes._logdet._aaa as aaa_mod
-
-        W = _knn_W(200, k=6)
-        real = aaa_mod._make_reusable_lu_logdet
-
-        counter = {"n": 0}
-
-        def counting_factory():
-            evaluate = real()
-
-            def wrapped(A):
-                counter["n"] += 1
-                return evaluate(A)
-
-            return wrapped
-
-        monkeypatch.setattr(aaa_mod, "_make_reusable_lu_logdet", counting_factory)
-        aaa_logdet_precompute(W, rho_min=0.1, rho_max=0.8, n_coarse=12)
-        assert counter["n"] == 12
-
-    def test_default_precompute_uses_adaptive(self, monkeypatch):
-        """With n_coarse unset, the default interval factorizes 14 times."""
-        import neighbayes._logdet._aaa as aaa_mod
-
-        W = _knn_W(200, k=6)
-        real = aaa_mod._make_reusable_lu_logdet
-        counter = {"n": 0}
-
-        def counting_factory():
-            evaluate = real()
-
-            def wrapped(A):
-                counter["n"] += 1
-                return evaluate(A)
-
-            return wrapped
-
-        monkeypatch.setattr(aaa_mod, "_make_reusable_lu_logdet", counting_factory)
-        aaa_logdet_precompute(W, rho_min=0.1, rho_max=0.8)  # adaptive → 14
-        assert counter["n"] == 14
+    @pytest.mark.parametrize("n_coarse, expected", [(12, 12), (None, 14)])
+    def test_precompute_factorizes_n_coarse_times(
+        self, monkeypatch, n_coarse, expected
+    ):
+        """``n_coarse`` factorizations, 14 by default on this interval."""
+        calls = []
+        real = CachedSparseSolver.factorize
+        monkeypatch.setattr(
+            CachedSparseSolver,
+            "factorize",
+            lambda self, theta: calls.append(theta) or real(self, theta),
+        )
+        aaa_logdet_precompute(
+            _knn_W(200, k=6), rho_min=0.1, rho_max=0.8, n_coarse=n_coarse
+        )
+        assert len(calls) == expected
 
 
 class TestWideIntervalAccuracy:
@@ -688,7 +293,7 @@ class TestWideIntervalAccuracy:
         pre = aaa_logdet_precompute(W, rho_min=-0.95, rho_max=0.95, n_coarse=20)
         for rho in (-0.9, -0.5, 0.0, 0.5, 0.9):
             exact = np.linalg.slogdet((eye - rho * Wc).toarray())[1]
-            approx = aaa_logdet_eval(pre, rho)
+            approx = pre.value(rho)
             assert abs(approx - exact) < 1e-5, f"rho={rho}: {approx} vs {exact}"
 
 

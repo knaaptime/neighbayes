@@ -18,6 +18,7 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
+from neighbayes.samplers._utils._sparse_solve import make_sar_solver
 from neighbayes.samplers.negbin_reduced._core import (
     _build_krylov_basis,
     _eval_U_from_basis,
@@ -49,7 +50,7 @@ def test_offset_must_be_measured_from_basis_center(rho_c, drift):
     rng = np.random.default_rng(0)
     X = rng.standard_normal((n, 3))
 
-    basis = _build_krylov_basis(rho_c, X, W, n, degree=12)
+    basis = _build_krylov_basis(rho_c, X, W, make_sar_solver(W), degree=12)
     assert basis.rho_basis == rho_c
 
     rho_current = rho_c + drift  # where the chain drifted to
@@ -91,21 +92,13 @@ def test_flow_jax_slice_builds_its_basis_at_the_current_rho():
 class TestSafeRadius:
     """The Neumann radius shrinks with ρ_c; a fixed dmax is not safe."""
 
-    def test_radius_tightens_as_rho_grows(self):
-        from neighbayes.samplers.negbin_reduced._core import krylov_safe_radius
-
-        radii = [krylov_safe_radius(r) for r in (0.0, 0.3, 0.6, 0.9)]
-        assert radii == sorted(radii, reverse=True), radii
-        assert radii[0] == pytest.approx(0.4)  # configured dmax kept where safe
-        assert radii[-1] < 0.1  # heavily tightened near the stability edge
-
     def test_basis_radius_tracks_rho(self):
         """The basis reports a radius that tightens as ρ_c nears stability."""
         n = 300
         W = _ring_W(n)
         X = np.random.default_rng(2).standard_normal((n, 3))
         radii = [
-            _build_krylov_basis(r, X, W, n, degree=12).safe_dmax
+            _build_krylov_basis(r, X, W, make_sar_solver(W), degree=12).safe_dmax
             for r in (0.1, 0.5, 0.9)
         ]
         assert radii == sorted(radii, reverse=True), radii
@@ -120,7 +113,7 @@ class TestSafeRadius:
         n = 300
         W = _ring_W(n)
         X = np.random.default_rng(1).standard_normal((n, 3))
-        basis = _build_krylov_basis(rho_c, X, W, n, degree=12)
+        basis = _build_krylov_basis(rho_c, X, W, make_sar_solver(W), degree=12)
 
         # ``safe_dmax`` is the raw convergence radius; consumers evaluate out
         # to ``min(krylov_dmax, safe_dmax)``, so test at that effective edge.

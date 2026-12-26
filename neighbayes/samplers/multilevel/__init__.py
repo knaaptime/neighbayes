@@ -10,7 +10,6 @@ from ._core import (
     LevelSpec,
     MultilevelGibbsPriors,
     MultilevelStructure,
-    log_marginal,
     run_multilevel_chain,
 )
 
@@ -20,6 +19,5 @@ __all__ = [
     "LevelSpec",
     "MultilevelGibbsPriors",
     "MultilevelStructure",
-    "log_marginal",
     "run_multilevel_chain",
 ]

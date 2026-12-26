@@ -2,10 +2,10 @@ r"""Shared methods of the flow models (:class:`~neighbayes.models.flow.FlowModel
 
 * ``fit`` — NUTS sampling dispatch
 * ``_posterior_var_names`` — filter free_RVs / deterministics
-* ``spatial_diagnostics_decision`` / ``_get_decision_spec`` — decision tree
+* ``spatial_diagnostics_decision`` — decision tree
 * ``_attach_complete_log_likelihood`` — Jacobian-corrected log-likelihood
 * ``_attach_flow_log_abs_det`` — diagnostic log-determinant in sample_stats
-* ``_assemble_A`` / ``_A_solver`` / ``_solve_A`` — sparse flow filter solves
+* ``_A_solver`` / ``_solve_A`` — sparse flow filter solves
 * ``_compute_jacobian_log_det`` — default ``None`` (subclasses override)
 * ``_fitted_mean_from_posterior`` — default ``NotImplementedError``
 
@@ -290,10 +290,6 @@ class FlowSharedMethods:
             title=f"{model_type} decision tree (alpha={alpha})",
         )
 
-    def _get_decision_spec(self, model_type: str):
-        """Return the flow decision-tree spec for this model type."""
-        return self._flow_spec_fn(model_type)
-
     # ------------------------------------------------------------------
     # Pointwise log-likelihood (with Jacobian correction for SAR variants)
     # ------------------------------------------------------------------
@@ -427,17 +423,14 @@ class FlowSharedMethods:
         import xarray as xr
 
         T = int(getattr(self, "_T", 1))
-        if (
-            self._flow_filter == "separable"
-            and self._separable_logdet_numpy_fn is not None
-        ):
+        ld = self._separable_logdet
+        if self._flow_filter == "separable" and ld is not None:
             # log|L_o ⊗ L_d| = n log|L_o| + n log|L_d|: n × n work, exact up to
             # the single-W logdet method.  The resolvent route below would
             # factor the N × N system, which runs out of memory at metro scale.
             post = idata.posterior
-            rd = np.asarray(post["rho_d"].values)
-            ro = np.asarray(post["rho_o"].values)
-            vals = self._separable_logdet_numpy_fn(rd, ro).reshape(rd.shape[:2])
+            rd, ro = post["rho_d"].values, post["rho_o"].values
+            vals = (ld.values(rd.ravel()) + ld.values(ro.ravel())).reshape(rd.shape)
             da = xr.DataArray(T * vals, dims=("chain", "draw"), name="log_abs_det")
             if "sample_stats" in idata.children:
                 idata.sample_stats["log_abs_det"] = da
@@ -460,37 +453,23 @@ class FlowSharedMethods:
     # Internal helpers — sparse flow filter A = I - ρ_d W_d - ρ_o W_o - ρ_w W_w
     # ------------------------------------------------------------------
 
-    def _assemble_A(
-        self,
-        rho_d: float,
-        rho_o: float,
-        rho_w: float,
-    ) -> sp.csr_matrix:
-        """Assemble ``A = I - ρ_d W_d - ρ_o W_o - ρ_w W_w`` (sparse n²×n²)."""
-        I_N = sp.eye(self._N, format="csr", dtype=np.float64)
-        return I_N - rho_d * self._Wd - rho_o * self._Wo - rho_w * self._Ww
-
     @property
     def _A_solver(self):
         """Lazily-built :class:`CachedSparseSolver` over ``[Wd, Wo, Ww]``.
 
-        ``A = I - ρ_d W_d - ρ_o W_o - ρ_w W_w`` has a fixed sparsity pattern
-        — only the three ρ values rescale per draw.  sparsax (when installed)
-        caches the fill-reducing symbolic analysis keyed on the merged COO
-        pattern, so repeated solves across posterior draws / posterior
-        predictive / LeSage effects pay the symbolic cost once.  Built once
-        per model instance and reused across methods.
+        ``A = I - ρ_d W_d - ρ_o W_o - ρ_w W_w`` keeps its sparsity pattern
+        across draws, so the solver analyzes it once per model.
         """
         cached = getattr(self, "_cached_A_solver", None)
         if cached is None:
-            from ...samplers._utils._sparsax_utils import CachedSparseSolver
+            from ..._sparse_lu import CachedSparseSolver
 
             cached = CachedSparseSolver([self._Wd, self._Wo, self._Ww], self._N)
             self._cached_A_solver = cached
         return cached
 
     def _solve_A(self, rho_d, rho_o, rho_w, rhs):
-        """Solve ``A(ρ_d, ρ_o, ρ_w) x = rhs`` using the cached symbolic analysis."""
+        """Solve ``A(ρ_d, ρ_o, ρ_w) x = rhs``."""
         return self._A_solver.solve([-rho_d, -rho_o, -rho_w], rhs)
 
     def _fitted_mean_from_posterior(self) -> np.ndarray:

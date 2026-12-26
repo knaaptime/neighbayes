@@ -66,6 +66,10 @@ jobs:
       - name: install package
         run: "pip install -e . --no-deps"
 
+      # Lazy loading hides a wrong name in an .pyi stub until something asks for it.
+      - name: import every lazily loaded name
+        run: "EAGER_IMPORT=1 python -c 'import neighbayes'"
+
       - name: Download test files
         run: |
           python -c "

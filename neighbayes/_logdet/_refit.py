@@ -287,8 +287,7 @@ class LogdetRefitter:
         :data:`REFITTABLE_METHODS` are supported; for anything else
         :attr:`supported` is ``False`` and the caller should not refit.
     T : int, default 1
-        Panel replication factor applied to the returned evaluators, matching
-        :func:`~._factories.make_logdet_numpy_fn`.
+        The fits' :attr:`~._representations.Logdet.T`.
     tol : float, default 1e-12
         Absolute error target for the refit.  Applies to ``chol_cheb``,
         where it selects the Chebyshev order.  It is **not** used by ``aaa``:
@@ -321,7 +320,7 @@ class LogdetRefitter:
         self._context = None
         # The most recent AAA fit and its node count, which the warmup node
         # check starts from, and the left singularity once it has been located.
-        self.last_pre = None
+        self.last_fit = None
         self.last_nodes = 0
         self._sigma_left = None
 
@@ -353,7 +352,7 @@ class LogdetRefitter:
 
     def _build_context(self):
         if self._context is None:
-            if self.method in ("chol_cheb", "lu_cheb"):
+            if self.method == "chol_cheb":
                 from ._chol_cheb import CholChebContext
 
                 self._context = CholChebContext(self.W_sparse)
@@ -373,47 +372,20 @@ class LogdetRefitter:
                 raise ValueError(f"Method {self.method!r} does not support refitting.")
         return self._context
 
-    # ------------------------------------------------------------------
-    # JAX: parameters carried as traced arrays of fixed shape
-    # ------------------------------------------------------------------
-    #
-    # A JAX Gibbs chain compiles its step once and reuses it.  If the
-    # interpolant is baked into that step as a constant — which is what
-    # ``make_logdet_jax_fn`` does — swapping it at the refit point changes the
-    # jit cache key and forces a full retrace, measured at ~1.1 s on a Gaussian
-    # SAR chain.  That is more than an order of magnitude above the refit's own
-    # factorization cost, so on this backend the naive refit is a net loss.
-    #
-    # The fix is to carry the interpolant as *traced arrays of fixed shape*:
-    # zero-pad to a capacity large enough for any order the refit may select,
-    # and the compiled step is reused unchanged because only values differ.
-    # Padding is exact for both representations — see
-    # :func:`~._jax.jax_logdet_chebyshev_traced` for Chebyshev, and for AAA the
-    # padded support points sit far outside the ρ interval with zero weight, so
-    # they contribute nothing to either barycentric sum.
-
-    #: Where padded AAA support points are parked: far outside any ρ interval,
-    #: so ``rho - z_j`` is never zero and the zero weight makes the term vanish.
-    _AAA_PAD_Z = 1.0e6
-
     def capacity(self, prior_min: float, prior_max: float) -> int:
-        """Array capacity for the parameters, and the ceiling on the refit order.
+        """The length a compiled JAX step gives the fit's arrays, and the largest order a refit takes.
 
-        This is deliberately the order the *un-refitted* fit would use on the
-        prior interval, not the order :data:`DEFAULT_REFIT_TOL` would ask for
-        there.  It has to be a ceiling rather than a generous upper bound
-        because the padded arrays are what the compiled evaluator loops over:
-        the loop length must be a compile-time constant to stay
-        reverse-differentiable, so it runs at ``capacity`` on every call
-        whatever the fitted order is.  Sizing capacity off the refit tolerance
-        would leave the sampler evaluating a 200-term recurrence for a 13-term
-        interpolant — cost the refit is supposed to remove.
+        A JAX chain compiles its step once.  Carrying the fit as arrays of one
+        length (:meth:`~._representations.Logdet.jax_params`) lets a refit change
+        only values, where a new length would compile the step again, at about
+        1.1 s for a Gaussian SAR, more than ten times the refit's factorizations.
 
-        Clamping the refit to this ceiling costs nothing that matters.  The
-        refit window is always a sub-interval of the prior support, so at equal
-        order it is strictly more accurate than the fit it replaces; the clamp
-        only bites when the window is barely narrower, exactly where there was
-        little to gain.
+        It is the order the *un-refitted* fit has on the prior interval, not the
+        order :data:`DEFAULT_REFIT_TOL` would ask for there: the compiled
+        recurrence runs the full length on every call, so a longer one would cost
+        the refit its saving.  The ceiling gives up nothing that matters.  A refit
+        window lies inside the prior interval, so at equal order it is more
+        accurate than the fit it replaces.
         """
         if self.method in ("chol_cheb", "lu_cheb"):
             from ._chebyshev import cheb_order_for_tolerance
@@ -434,8 +406,8 @@ class LogdetRefitter:
     ):
         """Fit on ``[rho_min, rho_max]``; the one place a context is invoked.
 
-        Returns ``(precompute, order, err_est)``.  ``cap``, when given, is a
-        hard ceiling on the order — see :meth:`capacity`.  ``tol`` overrides the
+        Returns the fitted :class:`~._representations.Logdet`.  ``cap``, when
+        given, is a hard ceiling on the order — see :meth:`capacity`.  ``tol`` overrides the
         instance target, which is how the scouting fit gets its looser one.
         ``n_coarse`` sets the number of factorizations of an AAA fit; by default
         it is the interval's static count.
@@ -449,8 +421,7 @@ class LogdetRefitter:
             )
             if cap is not None:
                 order = min(order, int(cap))
-            pre = ctx.coeffs_on(rho_min, rho_max, order=order)
-            return pre, pre.order, pre.err_est
+            return ctx.coeffs_on(rho_min, rho_max, order=order).repeated(self.T)
         from ._aaa import _adaptive_n_coarse
 
         nodes = (
@@ -458,9 +429,9 @@ class LogdetRefitter:
             if n_coarse is not None
             else _adaptive_n_coarse(rho_min, rho_max)
         )
-        pre = ctx.fit_on(rho_min=rho_min, rho_max=rho_max, n_coarse=nodes)
-        self.last_pre, self.last_nodes = pre, nodes
-        return pre, len(pre.support_points), float("nan")
+        fit = ctx.fit_on(rho_min=rho_min, rho_max=rho_max, n_coarse=nodes)
+        self.last_fit, self.last_nodes = fit.repeated(self.T), nodes
+        return self.last_fit
 
     def scout_order(self, prior_min: float, prior_max: float) -> int:
         """Nodes the scouting interpolant will use on the prior interval."""
@@ -474,44 +445,16 @@ class LogdetRefitter:
             cheb_order_for_tolerance(prior_min, prior_max, self.n, tol=self.scout_tol)
         )
 
-    def _numpy_fns(self, pre):
-        """NumPy ``(scalar, vectorized)`` evaluators for an already-fitted precompute."""
-        T = self.T
-        if self.method in ("chol_cheb", "lu_cheb"):
-            # ``clenshaw_*`` already apply the panel factor, so no wrapper is
-            # needed here — the same route ``make_logdet_numpy_fn`` takes.
-            from ._clenshaw import clenshaw_scalar, clenshaw_vec
-
-            c, lo_c, hi_c = pre.coeffs, pre.rho_min, pre.rho_max
-            return (
-                lambda r: clenshaw_scalar(c, float(r), lo_c, hi_c, T),
-                lambda a: clenshaw_vec(
-                    c, np.asarray(a, dtype=np.float64), lo_c, hi_c, T
-                ),
-            )
-
-        from ._aaa import aaa_logdet_eval, aaa_logdet_eval_vec
-
-        def _scalar(r: float) -> float:
-            val = aaa_logdet_eval(pre, float(r))
-            return val if T == 1 else T * val
-
-        def _vec(rho_arr) -> np.ndarray:
-            vals = aaa_logdet_eval_vec(pre, np.asarray(rho_arr, dtype=np.float64))
-            return vals if T == 1 else T * vals
-
-        return _scalar, _vec
-
-    def _window(self, pre, order, err_est, prior_min, prior_max, meta) -> RefitWindow:
+    def _window(self, fit, prior_min, prior_max, n_warmup_draws, pad_sd) -> RefitWindow:
         return RefitWindow(
-            rho_min=float(pre.rho_min),
-            rho_max=float(pre.rho_max),
-            order=int(order),
-            n_warmup_draws=int(meta[0]),
-            pad_sd=float(meta[1]),
+            rho_min=fit.rho_min,
+            rho_max=fit.rho_max,
+            order=fit.order,
+            n_warmup_draws=int(n_warmup_draws),
+            pad_sd=float(pad_sd),
             prior_min=float(prior_min),
             prior_max=float(prior_max),
-            err_est=float(err_est),
+            err_est=fit.err_est,
         )
 
     # ------------------------------------------------------------------
@@ -520,8 +463,7 @@ class LogdetRefitter:
 
     def aaa_fit(self, rho_min: float, rho_max: float, n_coarse: int):
         """Fit AAA on ``[rho_min, rho_max]`` from ``n_coarse`` factorizations."""
-        pre, _, _ = self._fit(rho_min, rho_max, n_coarse=n_coarse)
-        return pre
+        return self._fit(rho_min, rho_max, n_coarse=n_coarse)
 
     def left_singularity(self) -> complex:
         """The singularity ``1/λ`` of the Jacobian nearest ``ρ = -1``.
@@ -539,9 +481,7 @@ class LogdetRefitter:
             ctx = self._build_context()
             sym = self.method == "chol_aaa"
             # A fixed start, so the check's outcome never depends on ARPACK's own.
-            v0 = np.random.default_rng(0).standard_normal(
-                (ctx.W_sym if sym else ctx.W_sp).shape[0]
-            )
+            v0 = np.random.default_rng(0).standard_normal(self.n)
             try:
                 if sym:
                     lam = eigsh(
@@ -554,7 +494,7 @@ class LogdetRefitter:
                     )
                 else:
                     lam = eigs(
-                        sp.csc_matrix(ctx.W_sp),
+                        sp.csc_matrix(self.W_sparse),
                         k=6,
                         sigma=-1.001,
                         which="LM",
@@ -570,7 +510,7 @@ class LogdetRefitter:
                 self._sigma_left = complex(-1.0)
         return self._sigma_left
 
-    def aaa_adequate(self, pre, region) -> tuple[bool, tuple[float, float]]:
+    def aaa_adequate(self, fit, region) -> tuple[bool, tuple[float, float]]:
         """Whether an AAA fit resolves the Jacobian over ``region``, and its reach.
 
         The fit passes when it keeps at least :data:`AAA_MIN_SUPPORT` support
@@ -586,8 +526,8 @@ class LogdetRefitter:
         from ._aaa import aaa_reach
 
         lo, hi = float(region[0]), float(region[1])
-        right, left = aaa_reach(pre, -1.0)
-        if len(pre.support_points) < AAA_MIN_SUPPORT:
+        right, left = aaa_reach(fit, -1.0)
+        if len(fit.support_points) < AAA_MIN_SUPPORT:
             return False, (right, left)
 
         def _side(distance: float, reach: float) -> bool:
@@ -599,130 +539,31 @@ class LogdetRefitter:
         ok_left = _side(lo + 1.0, left)
         if ok_right and not ok_left:
             s_left = self.left_singularity()
-            _, left = aaa_reach(pre, s_left)
+            _, left = aaa_reach(fit, s_left)
             ok_left = _side(abs(lo - s_left), left)
         return bool(ok_right and ok_left), (right, left)
 
     def aaa_refine(
-        self, pre, n_coarse: int, region, rho_min: float, rho_max: float, max_nodes: int
+        self, fit, n_coarse: int, region, rho_min: float, rho_max: float, max_nodes: int
     ):
         """Add nodes to an AAA fit until :meth:`aaa_adequate` passes or ``max_nodes`` binds.
 
-        Returns ``(precompute, n_coarse, AAACheck)``.  Each rebuild factorizes at
+        Returns ``(fit, n_coarse, AAACheck)``.  Each rebuild factorizes at
         every node of the larger grid, since the Chebyshev grids do not nest.
         """
-        ok, reach = self.aaa_adequate(pre, region)
+        ok, reach = self.aaa_adequate(fit, region)
         while not ok and n_coarse + AAA_NODE_STEP <= max_nodes:
             n_coarse += AAA_NODE_STEP
-            pre = self.aaa_fit(rho_min, rho_max, n_coarse)
-            ok, reach = self.aaa_adequate(pre, region)
+            fit = self.aaa_fit(rho_min, rho_max, n_coarse)
+            ok, reach = self.aaa_adequate(fit, region)
         check = AAACheck(
             nodes=int(n_coarse),
-            support_points=len(pre.support_points),
+            support_points=len(fit.support_points),
             region=(float(region[0]), float(region[1])),
             reach=(float(reach[0]), float(reach[1])),
             passed=bool(ok),
         )
-        return pre, n_coarse, check
-
-    def params_from(self, pre, capacity: int):
-        """A fitted interpolant as fixed-shape JAX arrays, zero-padded to ``capacity``.
-
-        The pytree has the same structure and shapes for every fit of a run, so
-        substituting one into a compiled step triggers no retrace.
-        """
-        from .._jax_dispatch import ensure_x64
-
-        ensure_x64()
-        import jax.numpy as jnp
-
-        cap = int(capacity)
-        if self.method in ("chol_cheb", "lu_cheb"):
-            order = int(pre.order)
-            if order > cap:
-                raise ValueError(
-                    f"Refit needs {order} terms but the parameter capacity is {cap}."
-                )
-            coeffs = np.zeros(cap, dtype=np.float64)
-            coeffs[:order] = pre.coeffs
-            return (
-                jnp.asarray(coeffs),
-                jnp.float64(pre.rho_min),
-                jnp.float64(pre.rho_max),
-            )
-        order = len(pre.support_points)
-        if order > cap:
-            raise ValueError(
-                f"The AAA fit keeps {order} support points but the parameter capacity is {cap}."
-            )
-        z = np.full(cap, self._AAA_PAD_Z, dtype=np.float64)
-        f = np.zeros(cap, dtype=np.float64)
-        w = np.zeros(cap, dtype=np.float64)
-        z[:order] = pre.support_points
-        f[:order] = pre.support_values
-        w[:order] = pre.weights
-        return (jnp.asarray(z), jnp.asarray(f), jnp.asarray(w))
-
-    def jax_params(
-        self,
-        rho_min: float,
-        rho_max: float,
-        capacity: int,
-        *,
-        prior_min: float | None = None,
-        prior_max: float | None = None,
-        n_warmup_draws: int = 0,
-        pad_sd: float = float("nan"),
-        with_numpy_fns: bool = False,
-        tol: float | None = None,
-        n_coarse: int | None = None,
-    ):
-        """Interpolant parameters as fixed-shape JAX arrays, plus the window.
-
-        The returned pytree has the same structure and shapes for every
-        interval, so substituting it into a compiled step triggers no retrace.
-        The :class:`RefitWindow` comes back alongside so the caller does not
-        have to fit twice to describe what it just built.
-
-        ``tol`` overrides the instance target, which is how the scouting fit of
-        :data:`DEFAULT_SCOUT_TOL` is built through this same path.
-
-        Set ``with_numpy_fns`` to also get the scalar and vectorized NumPy
-        evaluators for the *same* fit — the JAX Gibbs path needs them for the
-        post-chain pointwise log-likelihood, and refitting to obtain them would
-        double the factorization count.  The return is then
-        ``(params, window, scalar_fn, vec_fn)`` instead of ``(params, window)``.
-        """
-        # x64 must be on *before* the arrays are made: this is often the first
-        # JAX call in a run, and float32 params would later be replaced by
-        # float64 ones at the refit, changing the traced dtype and forcing the
-        # retrace this whole parameterization exists to avoid.
-        from .._jax_dispatch import ensure_x64
-
-        ensure_x64()
-
-        cap = int(capacity)
-        pre, order, err_est = self._fit(
-            rho_min, rho_max, cap=cap, tol=tol, n_coarse=n_coarse
-        )
-        if order > cap:
-            raise ValueError(
-                f"Refit needs {order} terms but the parameter capacity is {cap}."
-            )
-
-        params = self.params_from(pre, cap)
-
-        prior = (
-            rho_min if prior_min is None else prior_min,
-            rho_max if prior_max is None else prior_max,
-        )
-        window = self._window(
-            pre, order, err_est, prior[0], prior[1], (n_warmup_draws, pad_sd)
-        )
-        if with_numpy_fns:
-            scalar_fn, vec_fn = self._numpy_fns(pre)
-            return params, window, scalar_fn, vec_fn
-        return params, window
+        return fit, n_coarse, check
 
     def worth_refitting(
         self,
@@ -766,33 +607,3 @@ class LogdetRefitter:
             )
             return None
         return lo, hi
-
-    def refit(
-        self,
-        rho_min: float,
-        rho_max: float,
-        prior_min: float,
-        prior_max: float,
-        *,
-        capacity: int | None = None,
-        n_warmup_draws: int = 0,
-        pad_sd: float = float("nan"),
-    ):
-        """Fit on ``[rho_min, rho_max]`` and return evaluators plus the window.
-
-        ``n_warmup_draws`` and ``pad_sd`` are recorded on the returned
-        :class:`RefitWindow` for reporting; they do not affect the fit.
-
-        Returns
-        -------
-        (logdet_fn, logdet_vec_fn, RefitWindow)
-            Callables with the same signatures as
-            :func:`~._factories.make_logdet_numpy_fn` and
-            :func:`~._factories.make_logdet_numpy_vec_fn`.
-        """
-        pre, order, err_est = self._fit(rho_min, rho_max, cap=capacity)
-        _scalar, _vec = self._numpy_fns(pre)
-        window = self._window(
-            pre, order, err_est, prior_min, prior_max, (n_warmup_draws, pad_sd)
-        )
-        return _scalar, _vec, window

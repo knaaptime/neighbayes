@@ -421,6 +421,27 @@ Graph Utilities
    od_weights
 
 
+Log-Determinants
+----------------
+
+``fit_logdet`` fits :math:`\log|I - \rho W|` once and returns one of the four
+classes, which evaluates it as a float, over an array of draws, as a gradient,
+in PyTensor and in JAX.
+
+.. currentmodule:: neighbayes.logdet
+
+.. autosummary::
+   :toctree: generated/
+
+   fit_logdet
+   Logdet
+   EigenvalueLogdet
+   ChebyshevLogdet
+   RationalLogdet
+   SplineLogdet
+   jax_evaluator
+
+
 
 
 Runtime Configuration

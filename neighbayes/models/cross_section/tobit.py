@@ -13,12 +13,11 @@ from __future__ import annotations
 
 import numpy as np
 import pytensor.tensor as pt
-import scipy.sparse as sp
-import scipy.sparse.linalg as spla
 from pytensor import sparse as pts
 
 from ..._backends.sampler_helpers import use_jax_likelihood
 from ..._lazy_deps import pm, xr
+from ..._sparse_lu import CachedSparseSolver
 from .._base._shared import (
     _tobit_pointwise_loglik,
     _write_log_likelihood_to_idata,
@@ -33,10 +32,7 @@ def _batched_sar_mean(W_sp, rho_f, rhs, n):
     r"""Batched latent mean ``mu[i] = (I - rho_f[i] W)^{-1} rhs[i]``.
 
     Host-side reconstruction (one solve per posterior draw) used by the Tobit
-    log-likelihood rebuilders.  Prefers sparsax's cached LU — the fixed
-    ``(I - rho W)`` sparsity pattern is analyzed once and reused across draws
-    (only the values rescale with ``rho``) — and falls back to a per-draw scipy
-    sparse solve when sparsax is unavailable.
+    log-likelihood rebuilders.
 
     Parameters
     ----------
@@ -53,55 +49,8 @@ def _batched_sar_mean(W_sp, rho_f, rhs, n):
     -------
     mu : ndarray, shape (s, n)
     """
-    import scipy.sparse as _sp
-
-    s = rhs.shape[0]
-    mu = np.empty((s, n), dtype=np.float64)
-
-    from ..._jax_dispatch import _sparsax_available
-
-    if _sparsax_available():
-        import jax.numpy as jnp
-
-        from ..._jax_dispatch import ensure_x64
-        from ...samplers._utils._sparsax_lu import sparsax_lu
-
-        ensure_x64()
-        # Fixed COO pattern for (I - ρW): merge the I and W patterns so a single
-        # (Ai, Aj) with separate const/W value vectors drives every draw.
-        I_coo = _sp.eye(n, format="coo")
-        W_coo = W_sp.tocoo()
-        rows = np.concatenate([I_coo.row, W_coo.row])
-        cols = np.concatenate([I_coo.col, W_coo.col])
-        const_coo = _sp.coo_matrix(
-            (np.concatenate([np.ones(I_coo.nnz), np.zeros(W_coo.nnz)]), (rows, cols)),
-            shape=(n, n),
-        )
-        const_coo.sum_duplicates()
-        w_coo = _sp.coo_matrix(
-            (np.concatenate([np.zeros(I_coo.nnz), W_coo.data]), (rows, cols)),
-            shape=(n, n),
-        )
-        w_coo.sum_duplicates()
-        Ai = jnp.asarray(const_coo.row, dtype=jnp.int32)
-        Aj = jnp.asarray(const_coo.col, dtype=jnp.int32)
-        const_vals = jnp.asarray(const_coo.data, dtype=jnp.float64)
-        w_vals = jnp.asarray(w_coo.data, dtype=jnp.float64)
-        lu_solve = sparsax_lu(Ai, Aj, n).solve
-        for i in range(s):
-            Ax = const_vals - float(rho_f[i]) * w_vals
-            mu[i] = np.asarray(
-                lu_solve(Ai, Aj, Ax, jnp.asarray(rhs[i])), dtype=np.float64
-            )
-        return mu
-
-    from ..._ops._backend import _solve_sparse_vector
-
-    I_sp = _sp.eye(n, format="csc")
-    for i in range(s):
-        A_csc = (I_sp - rho_f[i] * W_sp).tocsc()
-        mu[i] = _solve_sparse_vector(A_csc, rhs[i])
-    return mu
+    solver = CachedSparseSolver([W_sp], n)
+    return solver.solve_batch(-rho_f[:, None], rhs[:, :, None])[:, :, 0]
 
 
 class _SpatialTobitBase(SpatialModel):
@@ -432,7 +381,7 @@ class SARTobit(_SpatialTobitBase):
         rho_lower = self.priors.get("rho_lower", -1.0)
         rho_upper = self.priors.get("rho_upper", 1.0)
         beta_mu, beta_cov = self._tobit_beta_cov()
-        logdet_fn = self._logdet_pytensor_fn
+        logdet_fn = self._symbolic_jacobian
         W_pt = self._W_pt_sparse
         with pm.Model(coords=self._model_coords()) as model:
             rho = pm.Uniform("rho", lower=rho_lower, upper=rho_upper)
@@ -471,8 +420,7 @@ class SARTobit(_SpatialTobitBase):
             y_lat = self._posterior_latent_y_mean()
             return rho * self._sparse_panel_lag(y_lat) + self._X @ beta
         n = self._y.shape[0]
-        A = sp.eye(n, format="csc") - rho * sp.csc_matrix(self._W_sparse)
-        mean = spla.spsolve(A, self._X @ beta)
+        mean = CachedSparseSolver([self._W_sparse], n).solve([-rho], self._X @ beta)
         return np.maximum(self.censoring, mean)
 
     def _postprocess_idata(self, idata: xr.DataTree) -> xr.DataTree:
@@ -508,7 +456,7 @@ class SARTobit(_SpatialTobitBase):
         ll = _tobit_pointwise_loglik(
             self._y, mu, sigma_f, self._censored_mask, self.censoring, nu_f
         )
-        jac = self._logdet_numpy_vec_fn(rho_f)
+        jac = self._jacobian_logdet.values(rho_f)
         ll = (ll + jac[:, None] / n).reshape(c, d, n)
         _write_log_likelihood_to_idata(idata, ll)
         return idata
@@ -531,9 +479,8 @@ class SARTobit(_SpatialTobitBase):
         ll = _tobit_pointwise_loglik(
             self._y, mu, sigma_f, self._censored_mask, self.censoring, nu_f
         )
-        # ``_logdet_numpy_vec_fn`` is built with ``T=self._T`` and already
-        # returns T·log|I_N - ρW_N|; scaling by T again squared the Jacobian.
-        jac = self._logdet_numpy_vec_fn(rho_f)
+        # Already T·log|I_N - ρW_N|.
+        jac = self._jacobian_logdet.values(rho_f)
         ll = (ll + jac[:, None] / n).reshape(c, d, n)
         _write_log_likelihood_to_idata(idata, ll)
         return idata
@@ -636,7 +583,7 @@ class SEMTobit(_SpatialTobitBase):
         lam_lower = self.priors.get("lam_lower", -1.0)
         lam_upper = self.priors.get("lam_upper", 1.0)
         beta_mu, beta_cov = self._tobit_beta_cov()
-        logdet_fn = self._logdet_pytensor_fn
+        logdet_fn = self._symbolic_jacobian
         W_pt = self._W_pt_sparse
         n_obs = int(self._y.shape[0])
         inv_n = 1.0 / n_obs
@@ -793,7 +740,7 @@ class SEMTobit(_SpatialTobitBase):
         ll = _tobit_pointwise_loglik(
             self._y, mu, sigma_f, self._censored_mask, self.censoring, nu_f
         )
-        jac = self._logdet_numpy_vec_fn(lam_f)
+        jac = self._jacobian_logdet.values(lam_f)
         ll = (ll + jac[:, None] / n).reshape(c, d, n)
         _write_log_likelihood_to_idata(idata, ll)
         return idata
@@ -894,7 +841,7 @@ class SDMTobit(_SpatialTobitBase):
         beta_mu, beta_cov = self._resolved_beta_cov(
             Z, list(self._model_coords()["coefficient"])
         )
-        logdet_fn = self._logdet_pytensor_fn
+        logdet_fn = self._symbolic_jacobian
         W_pt = self._W_pt_sparse
         with pm.Model(coords=self._model_coords()) as model:
             rho = pm.Uniform("rho", lower=rho_lower, upper=rho_upper)
@@ -929,8 +876,7 @@ class SDMTobit(_SpatialTobitBase):
         beta = self._posterior_mean("beta")
         Z = np.hstack([self._X, self._WX])
         n = self._y.shape[0]
-        A = sp.eye(n, format="csc") - rho * sp.csc_matrix(self._W_sparse)
-        mean = spla.spsolve(A, Z @ beta)
+        mean = CachedSparseSolver([self._W_sparse], n).solve([-rho], Z @ beta)
         return np.maximum(self.censoring, mean)
 
     def _postprocess_idata(self, idata: xr.DataTree) -> xr.DataTree:
@@ -962,7 +908,7 @@ class SDMTobit(_SpatialTobitBase):
         ll = _tobit_pointwise_loglik(
             self._y, mu, sigma_f, self._censored_mask, self.censoring, nu_f
         )
-        jac = self._logdet_numpy_vec_fn(rho_f)
+        jac = self._jacobian_logdet.values(rho_f)
         ll = (ll + jac[:, None] / n).reshape(c, d, n)
         _write_log_likelihood_to_idata(idata, ll)
         return idata

@@ -117,17 +117,10 @@ def _target_logdet(target):
 
 
 def _default_logdet_value_and_grad(kron, probes):
-    """Resolvent value+grad closure sharing frozen probes across a chain.
-
-    Uses relaxed GMRES tolerance (``1e-6``) since the Hutchinson trace estimator
-    already carries stochastic error ~1/√(N·P); tightening GMRES below the
-    stochastic noise floor wastes iterations without improving accuracy.
-    """
+    """Resolvent value+grad closure sharing frozen probes across a chain."""
 
     def _fn(rho_d, rho_o, rho_w):
-        return flow_logdet_value_and_grad(
-            kron, rho_d, rho_o, rho_w, probes=probes, tol=1e-6
-        )
+        return flow_logdet_value_and_grad(kron, rho_d, rho_o, rho_w, probes=probes)
 
     return _fn
 
@@ -1098,45 +1091,20 @@ def attach_flow_log_abs_det(
                 )
             return out
     else:
-        from ..._jax_dispatch import _sparsax_available
-
         rng = np.random.default_rng(seed)
         probes = rng.choice([-1.0, 1.0], size=(kron.N, int(n_probes))).astype(
             np.float64
         )
 
-        if _sparsax_available():
-            # JAX-native path: JIT-compiled, reuses sparsax's cached analysis
-            from ..._logdet._flow_resolvent import _make_flow_kron_jax
-
-            jax_fn = _make_flow_kron_jax(kron, probes, n_quad=n_quad)
-
-            def _value_at(points):
-                import jax.numpy as jnp
-
-                results = []
-                for p in points:
-                    v, _ = jax_fn(
-                        jnp.float64(p[0]), jnp.float64(p[1]), jnp.float64(p[2])
+        def _value_at(points):
+            return np.array(
+                [
+                    flow_logdet_value(
+                        kron, *map(float, p), probes=probes, n_quad=n_quad
                     )
-                    results.append(float(v))
-                return np.array(results)
-        else:
-
-            def _value_at(points):
-                return np.array(
-                    [
-                        flow_logdet_value(
-                            kron,
-                            float(p[0]),
-                            float(p[1]),
-                            float(p[2]),
-                            probes=probes,
-                            n_quad=n_quad,
-                        )
-                        for p in points
-                    ]
-                )
+                    for p in points
+                ]
+            )
 
     if m_all <= int(n_surrogate):
         # Few enough draws to evaluate directly.

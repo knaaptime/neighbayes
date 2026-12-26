@@ -10,8 +10,8 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
-import scipy.sparse as sp
 
+from ..._sparse_lu import CachedSparseSolver
 from .._base._shared import _parse_W
 
 
@@ -86,8 +86,7 @@ class ZeroPartMixin:
     def _solve_periods(self, W, coef: float, b: np.ndarray) -> np.ndarray:
         """``(I_T ⊗ (I − coef·W))⁻¹ b`` for a time-first stacked ``b``."""
         N, T = self._N, self._T
-        A = (sp.eye(N, format="csc") - coef * W).tocsc()
-        out = sp.linalg.splu(A).solve(np.ascontiguousarray(b.reshape(T, N).T))
+        out = CachedSparseSolver([W], N).solve([-coef], b.reshape(T, N).T)
         return out.T.reshape(-1)
 
     def _filters(self):

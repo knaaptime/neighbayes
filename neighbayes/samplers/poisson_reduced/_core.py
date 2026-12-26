@@ -51,7 +51,6 @@ from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
-import scipy.sparse.linalg as spla
 from scipy.linalg import solve_triangular
 
 from ...models.priors import FlowReducedGibbsPriors
@@ -59,11 +58,9 @@ from .._utils._beta_prior import priors_precision
 from .._utils._slice import slice_sample_1d_adaptive, update_slice_width
 from ..negbin_reduced._flow import (
     FlowReducedGibbsCache,
-    _assemble_A_unrestricted,
     _build_kron_krylov_basis,
     _eval_U_from_basis,
     _solve_A_separable,
-    _solve_A_unrestricted,
     build_unrestricted_krylov_basis,
     flow_system_is_invertible,
 )
@@ -132,10 +129,7 @@ def _solve_U(rho_d, rho_o, rho_w, X, cache, basis=None, rho_val=None):
             return _eval_U_from_basis(basis, drho)
     if cache.separable:
         return _solve_A_separable(rho_d, rho_o, X, cache.W_csc, cache.n, T=cache.T)
-    A = _assemble_A_unrestricted(
-        rho_d, rho_o, rho_w, cache.Wd, cache.Wo, cache.Ww, cache.Nf
-    )
-    return _solve_A_unrestricted(A, X, T=cache.T)
+    return cache.solve(rho_d, rho_o, rho_w, X)
 
 
 def _sample_beta(
@@ -223,7 +217,7 @@ def _rho_log_density_marginal(
 
     try:
         U = _solve_U(rho_d, rho_o, rho_w, X, cache, basis=basis, rho_val=rho_val)
-    except (RuntimeError, ValueError, spla.ArpackNoConvergence):
+    except (RuntimeError, ValueError):
         return -np.inf
 
     Ua = U[design.rows]
@@ -404,9 +398,7 @@ def _run_chain(
                             state.rho_o,
                             rho_w_eff,
                             X,
-                            cache.Wd,
-                            cache.Wo,
-                            cache.Ww,
+                            cache,
                             _dir,
                             cache.krylov_degree,
                         )

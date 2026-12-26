@@ -696,18 +696,17 @@ class TestSARFlowSeparableRecovery:
 
 
 # ---------------------------------------------------------------------------
-# kron_solve_vec / kron_solve_matrix utilities
+# kron_solve_matrix
 # ---------------------------------------------------------------------------
 
 
 class TestKronSolveUtilities:
-    """Verify kron_solve_vec and kron_solve_matrix match scipy reference."""
+    """kron_solve_matrix matches the scipy solve of the full system."""
 
     @pytest.fixture(autouse=True)
     def _setup(self):
-        from neighbayes._ops import kron_solve_matrix, kron_solve_vec
+        from neighbayes._sparse_lu import kron_solve_matrix
 
-        self.kron_solve_vec = kron_solve_vec
         self.kron_solve_matrix = kron_solve_matrix
 
         rng = np.random.default_rng(42)
@@ -725,24 +724,12 @@ class TestKronSolveUtilities:
         Wo = sp.kron(self.W, sp.eye(self.n), format="csr")
         Ww = sp.kron(self.W, self.W, format="csr")
         self.A = sp.eye(N, format="csr") - rd * Wd - ro * Wo + rd * ro * Ww
-        self.b = rng.random(N)
         self.B = rng.random((N, 4))
-
-    def test_kron_solve_vec_matches_scipy(self):
-        eta_ref = sp.linalg.spsolve(self.A, self.b)
-        eta_kron = self.kron_solve_vec(self.Lo, self.Ld, self.b, self.n)
-        np.testing.assert_allclose(eta_kron, eta_ref, atol=1e-10)
 
     def test_kron_solve_matrix_matches_scipy(self):
         H_ref = sp.linalg.spsolve(self.A, self.B)
         H_kron = self.kron_solve_matrix(self.Lo, self.Ld, self.B, self.n)
         np.testing.assert_allclose(H_kron, H_ref, atol=1e-10)
-
-    def test_kron_solve_matrix_single_column_matches_vec(self):
-        b = self.b
-        h_vec = self.kron_solve_vec(self.Lo, self.Ld, b, self.n)
-        h_mat = self.kron_solve_matrix(self.Lo, self.Ld, b[:, np.newaxis], self.n)
-        np.testing.assert_allclose(h_mat[:, 0], h_vec, atol=1e-12)
 
 
 # ---------------------------------------------------------------------------

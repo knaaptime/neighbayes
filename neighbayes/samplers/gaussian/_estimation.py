@@ -25,6 +25,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from ..._lazy_deps import xr
+from ..._logdet import Logdet, jax_evaluator
 from ..._logdet._probe_check import WarmupProbes
 from ..._logdet._warmup import WarmupJacobian
 
@@ -59,10 +60,9 @@ class GibbsEstimation:
         W @ y (precomputed, for SAR/SDM).
     priors : GaussianGibbsPriors
         Prior hyperparameters.
-    logdet_fn : callable
-        log|I - rho*W| callable (numpy scalar).
-    logdet_vec_fn : callable
-        Vectorized logdet callable for arrays of rho values.
+    logdet : Logdet or None
+        The Jacobian's ``log|I - ρW|``, counted over a panel's periods;
+        ``None`` when the sampler fits its own in warmup.
     feature_names : list of str
         Names for the columns of X (for DataTree coords).
     model_type : str
@@ -79,11 +79,9 @@ class GibbsEstimation:
         W_sparse: sp.csr_matrix,
         Wy: np.ndarray | None,
         priors: GaussianGibbsPriors,
-        logdet_fn: callable,
-        logdet_vec_fn: callable,
+        logdet: Logdet | None,
         feature_names: list[str],
         model_type: str,
-        W_eigs: np.ndarray | None = None,
         logdet_method: str | None = None,
         T: int = 1,
         logdet_adapt: bool = False,
@@ -97,11 +95,9 @@ class GibbsEstimation:
         self.W_sparse = W_sparse
         self.Wy = Wy
         self.priors = priors
-        self.logdet_fn = logdet_fn
-        self.logdet_vec_fn = logdet_vec_fn
+        self.logdet = logdet
         self.feature_names = feature_names
         self.model_type = model_type
-        self.W_eigs = W_eigs
         self.logdet_method = logdet_method
         self.T = int(T)
         self.logdet_adapt = bool(logdet_adapt)
@@ -265,18 +261,17 @@ class GibbsEstimation:
         # slice-width adaptation.  The remaining warmup runs under the refit
         # interpolant, which doubles as a check that the window holds.
         wj = self._warmup_jacobian()
-        if cache.logdet_fn is None and wj is None:
+        if cache.logdet is None and wj is None:
             raise RuntimeError(
-                "No log-determinant evaluator: the model skipped building one for a "
-                "warmup adaptation that is not going to happen. This is a wiring bug: "
-                "sampler_builds_evaluators and GibbsEstimation._warmup_jacobian disagree."
+                "No log-determinant: the model skipped fitting one for a warmup "
+                "adaptation that is not going to happen. This is a wiring bug: "
+                "sampler_fits_logdet and GibbsEstimation._warmup_jacobian disagree."
             )
         if wj is not None:
             # Warmup starts on a deliberately cheap interpolant (see
             # WarmupJacobian.initial).  Its draws are discarded, so it only has to
             # steer the chains to the right neighborhood.
-            start = wj.initial(tune)
-            cache.logdet_fn, cache.logdet_vec_fn = start.scalar_fn, start.vec_fn
+            cache.logdet = wj.initial(tune)
         if wj is not None and wj.adapts(tune):
             tune_a = tune // 2
             warm = run_chains(
@@ -302,7 +297,7 @@ class GibbsEstimation:
                 chains=chains,
             )
             if adapted is not None:
-                cache.logdet_fn, cache.logdet_vec_fn = adapted.scalar_fn, adapted.vec_fn
+                cache.logdet = adapted
                 if wj.window is not None:
                     # The interpolant is only valid on its interval (a Chebyshev
                     # series diverges outside it), so the support follows the refit.
@@ -378,44 +373,20 @@ class GibbsEstimation:
         from ._jax import run_chains_jax_gibbs_vectorized
 
         self.warmup_jacobian = None
-        # Build JAX-native logdet function
-        # The refit path carries the interpolant as traced state, and the step
-        # then ignores any closed-over evaluator — so building one would be a
-        # full precompute (a Cholesky factorization per node) thrown away.
         # The refit and the AAA node check pool ρ across chains halfway through
         # warmup, inside the vectorized runner.
         wj = self._warmup_jacobian()
-        param_fn = params0 = refit_hook = kind_params = None
+        refit_hook = capacity = None
         if wj is not None:
-            param_fn = wj.param_fn()
-            start = wj.initial(tune, jax=True)
-            params0 = start.params
-            # The post-chain pointwise log-likelihood needs a NumPy evaluator of
-            # the same fit, and the model built none.
-            self.logdet_vec_fn = start.vec_fn
+            self.logdet, capacity = wj.initial(tune), wj.capacity
             if wj.adapts(tune):
                 refit_hook = self._jax_adaptation_hook(wj)
-            logdet_jax = None
-        elif self.logdet_vec_fn is None:
+        elif self.logdet is None:
             raise RuntimeError(
-                "No log-determinant evaluator: the model skipped building one for a "
-                "warmup adaptation that is not going to happen. This is a wiring bug: "
-                "sampler_builds_evaluators and GibbsEstimation._warmup_jacobian disagree."
+                "No log-determinant: the model skipped fitting one for a warmup "
+                "adaptation that is not going to happen. This is a wiring bug: "
+                "sampler_fits_logdet and GibbsEstimation._warmup_jacobian disagree."
             )
-        else:
-            # As parameters, so the compiled program is reused by later fits.
-            kind_params = self._build_logdet_jax_params()
-            logdet_jax = self._build_logdet_jax() if kind_params is None else None
-        # A refit that replaces the interpolant must also replace the evaluator
-        # the post-chain pointwise log-likelihood uses, and that evaluator is
-        # passed to the runner before the refit happens — so pass a late-binding
-        # indirection rather than the function itself.
-        self._active_logdet_vec_fn = self.logdet_vec_fn
-        logdet_vec_fn = (
-            self.logdet_vec_fn
-            if refit_hook is None
-            else (lambda a: self._active_logdet_vec_fn(a))
-        )
 
         spatial_param = self._spatial_param_name()
         method_str = " (vectorized)"
@@ -453,8 +424,11 @@ class GibbsEstimation:
             X=self.X,
             W_sparse=self.W_sparse,
             Wy=self.Wy,
-            logdet_jax=logdet_jax,
-            logdet_vec_fn=logdet_vec_fn,
+            logdet_param_fn=jax_evaluator(self.logdet.kind, self.logdet.T),
+            logdet_params=self.logdet.jax_params(capacity),
+            # Late-bound: a refit replaces ``self.logdet`` partway through the
+            # run, and the retained draws' log-likelihood must follow it.
+            logdet_vec_fn=lambda rho: self.logdet.values(rho),
             priors=self.priors,
             inits=inits,
             draws=draws,
@@ -464,14 +438,11 @@ class GibbsEstimation:
             model_type=self.model_type,
             slice_width=slice_width,
             progressbar=progressbar,
-            logdet_param_fn=param_fn,
-            logdet_params=params0,
             refit_hook=refit_hook,
             log_likelihood=self.log_likelihood,
             nu=self.nu,
             n_eff=self.n_eff,
             jacobian_shift=self.jacobian_shift,
-            logdet_kind_params=kind_params,
         )
 
         # Assemble DataTree
@@ -542,15 +513,15 @@ class GibbsEstimation:
         Returns ``(params, rho_min, rho_max)`` for the adapted fit, or ``None`` to keep
         the installed one.  The parameters keep the shape of the warmup fit's, so the
         compiled step is reused.  The retained draws are produced under the adapted
-        fit, so their pointwise log-likelihood switches to its NumPy evaluator.
+        fit, so their pointwise log-likelihood switches to it too.
         """
 
         def _hook(rho_by_chain, *, draws, chains):
-            adapted = wj.adapt(rho_by_chain, draws=draws, chains=chains, jax=True)
+            adapted = wj.adapt(rho_by_chain, draws=draws, chains=chains)
             if adapted is None:
                 return None
-            self._active_logdet_vec_fn = adapted.vec_fn
-            return adapted.params, adapted.rho_min, adapted.rho_max
+            self.logdet = adapted
+            return adapted.jax_params(wj.capacity), adapted.rho_min, adapted.rho_max
 
         return _hook
 
@@ -560,69 +531,6 @@ class GibbsEstimation:
             self.warmup_jacobian.record(
                 idata, np.concatenate([c[spatial_param] for c in chain_results])
             )
-
-    def _build_logdet_jax(self) -> callable:
-        """Build a JAX-native logdet callable for the JAX Gibbs path.
-
-        Uses ``make_logdet_jax_fn`` from ``neighbayes.logdet`` with the
-        model's eigenvalues (if available) or sparse W matrix.
-
-        The panel Jacobian is ``jacobian_T·log|I_N − ρW|`` (``T`` by default,
-        ``T − 1`` under Lee & Yu's unit-effect correction), applied by passing
-        the per-period ``N×N`` weights with ``T=self.jacobian_T``; any
-        time-effect ``−m·log(1 − ρ)`` term is added by the sampler.  For panels the sampler
-        receives the ``NT×NT`` block-diagonal lag matrix (``I_T ⊗ W``) as
-        ``self.W_sparse`` — whose determinant *already* carries the ``T``
-        replication — so the per-period block ``W[:N, :N]`` is extracted first to
-        avoid a ``T²`` double-count (``W_eigs`` is already length ``N``; a
-        cross-section has ``T=1`` and the slice is a no-op).
-
-        Returns
-        -------
-        callable
-            JAX-native logdet function ``(rho) -> jax.numpy.ndarray``.
-        """
-        from ..._logdet import make_logdet_jax_fn
-
-        # Use eigenvalues if available (fastest for JAX path)
-        if self.W_eigs is not None:
-            W_input = self.W_eigs
-        else:
-            W = self.W_sparse
-            n_units = W.shape[0] // self.T  # per-period unit count
-            W_input = W[:n_units, :n_units] if self.T > 1 else W
-
-        return make_logdet_jax_fn(
-            W=W_input,
-            method=self.logdet_method,
-            rho_min=self.priors.rho_lower,
-            rho_max=self.priors.rho_upper,
-            T=self.jacobian_T,
-        )
-
-    def _build_logdet_jax_params(self):
-        """``(kind, params, T)`` of the JAX log-determinant, or ``None``.
-
-        The same function :meth:`_build_logdet_jax` builds, as parameters the
-        compiled sweep takes as data (:func:`neighbayes._logdet._jax.
-        logdet_jax_params`).  ``None`` for a method with no array form.
-        """
-        from ..._logdet._jax import logdet_jax_params
-
-        W = self.W_sparse
-        n_units = W.shape[0] // self.T  # per-period unit count
-        W_input = W[:n_units, :n_units] if self.T > 1 else W
-        method = "eigenvalue" if self.W_eigs is not None else self.logdet_method
-        kind, params = logdet_jax_params(
-            W_input,
-            method,
-            self.priors.rho_lower,
-            self.priors.rho_upper,
-            eigs=self.W_eigs,
-        )
-        if kind == "closure":
-            return None
-        return kind, params, self.jacobian_T
 
     def _build_cache(self) -> GaussianGibbsCache:
         """Build the GibbsCache from model data."""
@@ -662,8 +570,7 @@ class GibbsEstimation:
         return GaussianGibbsCache(
             XtX=XtX,
             XtX_cho=XtX_cho,
-            logdet_fn=self.logdet_fn,
-            logdet_vec_fn=self.logdet_vec_fn,
+            logdet=self.logdet,
             rho_lower=self.priors.rho_lower,
             rho_upper=self.priors.rho_upper,
             model_type=self.model_type,
@@ -777,16 +684,13 @@ class GaussianSARGibbs(GibbsEstimation):
         W @ y (precomputed).
     priors : GaussianGibbsPriors
         Prior hyperparameters.
-    logdet_fn : callable
-        log|I - rho*W| callable (numpy scalar).
-    logdet_vec_fn : callable
-        Vectorized logdet callable.
+    logdet : Logdet or None
+        The Jacobian's ``log|I - ρW|``, counted over a panel's periods;
+        ``None`` when the sampler fits its own in warmup.
     feature_names : list of str
         Names for the columns of X.
     model_type : str
         "sar" or "sdm".
-    W_eigs : ndarray or None
-        Real eigenvalues of W (for JAX logdet).
     logdet_method : str or None
         Logdet method for JAX path (auto-selected when None).
     """
@@ -798,11 +702,9 @@ class GaussianSARGibbs(GibbsEstimation):
         W_sparse: sp.csr_matrix,
         Wy: np.ndarray,
         priors: GaussianGibbsPriors,
-        logdet_fn: callable,
-        logdet_vec_fn: callable,
+        logdet: Logdet | None,
         feature_names: list[str],
         model_type: str = "sar",
-        W_eigs: np.ndarray | None = None,
         logdet_method: str | None = None,
         T: int = 1,
         logdet_adapt: bool = False,
@@ -817,11 +719,9 @@ class GaussianSARGibbs(GibbsEstimation):
             W_sparse=W_sparse,
             Wy=Wy,
             priors=priors,
-            logdet_fn=logdet_fn,
-            logdet_vec_fn=logdet_vec_fn,
+            logdet=logdet,
             feature_names=feature_names,
             model_type=model_type,
-            W_eigs=W_eigs,
             logdet_method=logdet_method,
             T=T,
             logdet_adapt=logdet_adapt,
@@ -851,16 +751,13 @@ class GaussianSEMGibbs(GibbsEstimation):
         Row-standardized spatial weights matrix.
     priors : GaussianGibbsPriors
         Prior hyperparameters.
-    logdet_fn : callable
-        log|I - lam*W| callable (numpy scalar).
-    logdet_vec_fn : callable
-        Vectorized logdet callable.
+    logdet : Logdet or None
+        The Jacobian's ``log|I - ρW|``, counted over a panel's periods;
+        ``None`` when the sampler fits its own in warmup.
     feature_names : list of str
         Names for the columns of X.
     model_type : str
         "sem" or "sdem".
-    W_eigs : ndarray or None
-        Real eigenvalues of W (for JAX logdet).
     logdet_method : str or None
         Logdet method for JAX path (auto-selected when None).
     T : int, default 1
@@ -873,11 +770,9 @@ class GaussianSEMGibbs(GibbsEstimation):
         X: np.ndarray,
         W_sparse: sp.csr_matrix,
         priors: GaussianGibbsPriors,
-        logdet_fn: callable,
-        logdet_vec_fn: callable,
+        logdet: Logdet | None,
         feature_names: list[str],
         model_type: str = "sem",
-        W_eigs: np.ndarray | None = None,
         logdet_method: str | None = None,
         T: int = 1,
         logdet_adapt: bool = False,
@@ -892,11 +787,9 @@ class GaussianSEMGibbs(GibbsEstimation):
             W_sparse=W_sparse,
             Wy=None,  # SEM doesn't use Wy
             priors=priors,
-            logdet_fn=logdet_fn,
-            logdet_vec_fn=logdet_vec_fn,
+            logdet=logdet,
             feature_names=feature_names,
             model_type=model_type,
-            W_eigs=W_eigs,
             logdet_method=logdet_method,
             T=T,
             logdet_adapt=logdet_adapt,

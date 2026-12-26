@@ -82,76 +82,6 @@ def _sparsax_available() -> bool:
     return True
 
 
-@lru_cache(maxsize=1)
-def _warn_jax_auto_fallback_once(missing: str, target: str) -> None:
-    """Emit a one-time advisory warning for JAX sparse backend auto-fallbacks."""
-    install_hint = ""
-    if missing == "sparsax":
-        install_hint = " Install 'sparsax' to enable the JAX-native SuiteSparse (CHOLMOD/KLU) path."
-    warnings.warn(
-        "NEIGHBAYES_JAX_SPARSE_BACKEND=auto selected fallback backend "
-        f"'{target}' because optional dependency '{missing}' is not installed. "
-        f"Estimation is likely faster when the optional sparse backend is installed.{install_hint}",
-        RuntimeWarning,
-        stacklevel=3,
-    )
-
-
-@lru_cache(maxsize=1)
-def _select_jax_sparse_backend() -> str:
-    """Resolve JAX sparse backend from env vars with robust fallback.
-
-    Environment
-    -----------
-    NEIGHBAYES_JAX_SPARSE_BACKEND : {"auto", "callback", "sparsax"}
-        Default ``auto``. ``auto`` prefers ``sparsax`` (JAX-native SuiteSparse:
-        CHOLMOD for SPD, KLU for asymmetric) when available, else ``callback``.
-    NEIGHBAYES_JAX_SPARSE_STRICT : {"0", "1", "false", "true"}
-        If truthy, missing requested optional backends raise ImportError.
-    """
-    requested = os.environ.get("NEIGHBAYES_JAX_SPARSE_BACKEND", "auto").strip().lower()
-    strict = os.environ.get("NEIGHBAYES_JAX_SPARSE_STRICT", "0").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-        "on",
-    }
-
-    if requested in {"", "auto"}:
-        if _sparsax_available():
-            return "sparsax"
-        # JAX path fallback chain:
-        #   1) sparsax (JAX-native SuiteSparse: CHOLMOD/KLU)
-        #   2) callback + scipy SuperLU
-        # The callback solver selection is handled in ops._select_sparse_backend.
-        _warn_jax_auto_fallback_once("sparsax", "callback+scipy")
-        return "callback"
-
-    if requested in {"callback", "scipy", "pure_callback"}:
-        return "callback"
-
-    if requested == "sparsax":
-        if _sparsax_available():
-            return "sparsax"
-        msg = (
-            "NEIGHBAYES_JAX_SPARSE_BACKEND=sparsax requested, but optional "
-            "dependency 'sparsax' is not installed. Falling back to callback backend."
-        )
-        if strict:
-            raise ImportError(msg)
-        warnings.warn(msg, RuntimeWarning)
-        return "callback"
-
-    msg = (
-        f"Unknown NEIGHBAYES_JAX_SPARSE_BACKEND='{requested}'. "
-        "Valid values are: auto, callback, sparsax. Falling back to auto."
-    )
-    if strict:
-        raise ValueError(msg)
-    warnings.warn(msg, RuntimeWarning)
-    return "sparsax" if _sparsax_available() else "callback"
-
-
 def _strict_env() -> bool:
     return os.environ.get("NEIGHBAYES_JAX_SPARSE_STRICT", "0").strip().lower() in {
         "1",
@@ -308,12 +238,10 @@ def register_jax_dispatch() -> bool:
     from ._ops import (
         KroneckerFlowSolveMatrixOp,
         KroneckerFlowSolveOp,
-        SparseFlowSolveMatrixOp,
         SparseFlowSolveOp,
         SparseSARSolveOp,
         _KroneckerFlowVJPMatrixOp,
         _KroneckerFlowVJPOp,
-        _SparseFlowVJPMatrixOp,
         _SparseFlowVJPOp,
         _SparseSARVJPOp,
     )
@@ -579,7 +507,7 @@ def register_jax_dispatch() -> bool:
         return kron_vjp_mat
 
     # ------------------------------------------------------------------
-    # Sparse Ops — wrap scipy splu via jax.pure_callback
+    # Sparse Ops — host solves via jax.pure_callback
     # ------------------------------------------------------------------
     #
     # JAX has no CPU sparse direct solver. We use a host callback that runs
@@ -595,32 +523,38 @@ def register_jax_dispatch() -> bool:
     #    in ``jax.custom_vjp`` — the bwd rule calls the existing analytic
     #    adjoint via another ``pure_callback``.
 
-    def _make_solve_with_custom_vjp(forward_op, vjp_op, *, matrix: bool):
-        """Build a ``custom_vjp``-decorated solver that reuses the Op callbacks."""
+    def _make_flow_vjp(vjp_op):
+        """``vjp_op.perform`` as a JAX host callback."""
 
-        def _host_solve(rd, ro, rw, rhs):
-            outputs = [[None]]
-            forward_op.perform(
-                None,
-                [np.asarray(rd), np.asarray(ro), np.asarray(rw), np.asarray(rhs)],
-                outputs,
-            )
-            return outputs[0][0]
-
-        def _host_vjp(rd, ro, rw, sol, g):
+        def _host_vjp(*args):
             outputs = [[None], [None], [None], [None]]
-            vjp_op.perform(
-                None,
-                [
-                    np.asarray(rd),
-                    np.asarray(ro),
-                    np.asarray(rw),
-                    np.asarray(sol),
-                    np.asarray(g),
-                ],
-                outputs,
+            vjp_op.perform(None, [np.asarray(a) for a in args], outputs)
+            return tuple(out[0] for out in outputs)
+
+        def vjp(rho_d, rho_o, rho_w, sol, g):
+            scalar = jax.ShapeDtypeStruct((), jnp.float64)
+            shapes = (scalar,) * 3 + (jax.ShapeDtypeStruct(sol.shape, jnp.float64),)
+            return jax.pure_callback(
+                _host_vjp,
+                shapes,
+                rho_d,
+                rho_o,
+                rho_w,
+                sol,
+                g,
+                vmap_method="sequential",
             )
-            return (outputs[0][0], outputs[1][0], outputs[2][0], outputs[3][0])
+
+        return vjp
+
+    def _make_solve_with_custom_vjp(forward_op):
+        """``forward_op.perform`` as a JAX host callback that ``jax.grad`` can take."""
+        host_vjp = _make_flow_vjp(forward_op._vjp_op)
+
+        def _host_solve(*args):
+            outputs = [[None]]
+            forward_op.perform(None, [np.asarray(a) for a in args], outputs)
+            return outputs[0][0]
 
         @jax.custom_vjp
         def solve(rho_d, rho_o, rho_w, rhs):
@@ -638,129 +572,21 @@ def register_jax_dispatch() -> bool:
             sol = solve(rho_d, rho_o, rho_w, rhs)
             return sol, (rho_d, rho_o, rho_w, sol)
 
-        def solve_bwd(residuals, g):
-            rho_d, rho_o, rho_w, sol = residuals
-            scalar = jax.ShapeDtypeStruct((), jnp.float64)
-            shapes = (
-                scalar,
-                scalar,
-                scalar,
-                jax.ShapeDtypeStruct(sol.shape, jnp.float64),
-            )
-            grad_rd, grad_ro, grad_rw, grad_rhs = jax.pure_callback(
-                _host_vjp,
-                shapes,
-                rho_d,
-                rho_o,
-                rho_w,
-                sol,
-                g,
-                vmap_method="sequential",
-            )
-            return grad_rd, grad_ro, grad_rw, grad_rhs
+        solve.defvjp(solve_fwd, lambda residuals, g: host_vjp(*residuals, g))
+        return solve
 
-        solve.defvjp(solve_fwd, solve_bwd)
-        return solve, _host_vjp
-
+    # These two also serve the matrix versions, which subclass them.
     @jax_funcify.register(SparseFlowSolveOp)
     def _funcify_sparse_solve(op, **kwargs):
-        solve, _ = _make_solve_with_custom_vjp(op, op._vjp_op, matrix=False)
-
-        def sparse_solve(rho_d, rho_o, rho_w, b):
-            return solve(rho_d, rho_o, rho_w, b)
-
-        return sparse_solve
+        return _make_solve_with_custom_vjp(op)
 
     @jax_funcify.register(_SparseFlowVJPOp)
     def _funcify_sparse_vjp(op, **kwargs):
-        # Used by PyTensor's symbolic L_op path. Pure callback is fine
-        # here because PyTensor never differentiates through this node
-        # (it IS the gradient).
-        def _host_vjp(rd, ro, rw, eta, g):
-            outputs = [[None], [None], [None], [None]]
-            op.perform(
-                None,
-                [
-                    np.asarray(rd),
-                    np.asarray(ro),
-                    np.asarray(rw),
-                    np.asarray(eta),
-                    np.asarray(g),
-                ],
-                outputs,
-            )
-            return (outputs[0][0], outputs[1][0], outputs[2][0], outputs[3][0])
-
-        def sparse_vjp(rho_d, rho_o, rho_w, eta, g):
-            scalar = jax.ShapeDtypeStruct((), jnp.float64)
-            shapes = (
-                scalar,
-                scalar,
-                scalar,
-                jax.ShapeDtypeStruct(eta.shape, jnp.float64),
-            )
-            return jax.pure_callback(
-                _host_vjp,
-                shapes,
-                rho_d,
-                rho_o,
-                rho_w,
-                eta,
-                g,
-                vmap_method="sequential",
-            )
-
-        return sparse_vjp
-
-    @jax_funcify.register(SparseFlowSolveMatrixOp)
-    def _funcify_sparse_solve_matrix(op, **kwargs):
-        solve, _ = _make_solve_with_custom_vjp(op, op._vjp_op, matrix=True)
-
-        def sparse_solve_mat(rho_d, rho_o, rho_w, B):
-            return solve(rho_d, rho_o, rho_w, B)
-
-        return sparse_solve_mat
-
-    @jax_funcify.register(_SparseFlowVJPMatrixOp)
-    def _funcify_sparse_vjp_matrix(op, **kwargs):
-        def _host_vjp(rd, ro, rw, H, G):
-            outputs = [[None], [None], [None], [None]]
-            op.perform(
-                None,
-                [
-                    np.asarray(rd),
-                    np.asarray(ro),
-                    np.asarray(rw),
-                    np.asarray(H),
-                    np.asarray(G),
-                ],
-                outputs,
-            )
-            return (outputs[0][0], outputs[1][0], outputs[2][0], outputs[3][0])
-
-        def sparse_vjp_mat(rho_d, rho_o, rho_w, H, G):
-            scalar = jax.ShapeDtypeStruct((), jnp.float64)
-            shapes = (
-                scalar,
-                scalar,
-                scalar,
-                jax.ShapeDtypeStruct(H.shape, jnp.float64),
-            )
-            return jax.pure_callback(
-                _host_vjp,
-                shapes,
-                rho_d,
-                rho_o,
-                rho_w,
-                H,
-                G,
-                vmap_method="sequential",
-            )
-
-        return sparse_vjp_mat
+        # PyTensor's symbolic gradient path; it never differentiates this node.
+        return _make_flow_vjp(op)
 
     # ------------------------------------------------------------------
-    # Cross-sectional SAR sparse Op — wrap scipy splu via jax.pure_callback
+    # Cross-sectional SAR sparse Op — host solves via jax.pure_callback
     # ------------------------------------------------------------------
 
     def _make_sar_solve_with_custom_vjp(forward_op, vjp_op):

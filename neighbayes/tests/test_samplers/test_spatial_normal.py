@@ -9,25 +9,8 @@ import scipy.sparse as sp
 from neighbayes.samplers._utils._spatial_normal import CholmodFactor
 
 
-@pytest.fixture(params=["sparsax", "scikit-sparse"])
-def cholmod_backend(request, monkeypatch):
-    """Run a test on each CholmodFactor backend.
-
-    CholmodFactor uses sparsax's CHOLMOD when it imports and scikit-sparse
-    otherwise; hiding sparsax exercises the fallback.
-    """
-    import neighbayes._jax_dispatch as jd
-
-    if request.param == "sparsax":
-        if not jd._sparsax_available():
-            pytest.skip("sparsax not installed")
-    else:
-        monkeypatch.setattr(jd, "_sparsax_available", lambda: False)
-    return request.param
-
-
-def test_cholmod_backends_agree(cholmod_backend):
-    """Solve, logdet and refactor match dense algebra on either backend.
+def test_refactoring_matches_dense_algebra():
+    """Solve, logdet and refactor match dense algebra.
 
     The refactor uses a sub-pattern (an explicit zero dropped by sparse
     arithmetic), which must scatter into the analyzed pattern.
@@ -113,7 +96,7 @@ class TestCholmodFactor:
             factor.solve(mean_term), f2.solve(mean_term), atol=1e-12
         )
 
-    def test_permutation_covariance(self, rng, cholmod_backend):
+    def test_permutation_covariance(self, rng):
         """Sampling honors CHOLMOD's fill-reducing permutation.
 
         Regression test for the permutation.  CHOLMOD factors a permuted

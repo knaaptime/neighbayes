@@ -328,6 +328,7 @@ class MaterializedEquation:
                 )
         else:
             proj = self._projector(rows, omega)
+            self.filt.center(self.params, self.X)
 
             def density(cand):
                 return collapsed_log_density(

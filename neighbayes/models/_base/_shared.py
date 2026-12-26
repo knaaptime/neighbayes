@@ -26,12 +26,7 @@ from ..._backends.sampler_helpers import (
     use_jax_likelihood,
 )
 from ..._lazy_deps import pm, xr
-from ..._logdet import (
-    make_logdet_fn,
-    make_logdet_grad_numpy_vec_fn,
-    make_logdet_numpy_fn,
-    make_logdet_numpy_vec_fn,
-)
+from ..._logdet import Logdet, fit_key
 
 
 def _gelman_link_unit(y: np.ndarray, link: str) -> tuple[float, float]:
@@ -947,7 +942,7 @@ class SharedSpatialMethods(metaclass=ABCMeta):
             eps = resid - spatial_draws[:, None] * W_resid
 
         ll_data = _pointwise_gaussian_loglik(eps, sigma_draws, nu_draws)
-        jacobian = self._logdet_numpy_vec_fn(spatial_draws)
+        jacobian = self._jacobian_logdet.values(spatial_draws)
         ll_total = ll_data + jacobian[:, None] / n
 
         n_chains = idata.posterior.sizes["chain"]
@@ -1073,107 +1068,6 @@ class SharedSpatialMethods(metaclass=ABCMeta):
             )
             cov = np.diag(sd**2)
         return mu, cov
-
-    @cached_property
-    def _W_eigs(self) -> np.ndarray | None:
-        """Eigenvalues of the N×N spatial weights matrix (complex), lazy.
-
-        For large ``n`` this is O(n³), so it is only computed when needed
-        (e.g. by the eigenvalue logdet method); Chebyshev / trace / sparse-grid
-        methods never trigger it.  Cross-section models return ``None`` when no
-        ``W`` was supplied (panel models always have a ``W``).
-
-        Raises
-        ------
-        ValueError
-            If ``n`` exceeds ``NEIGHBAYES_LOGDET_EIGEN_MAX_N`` (default 500).
-            The eigenvalue logdet method densifies ``W`` and runs an O(n³)
-            eigendecomposition, which is prohibitively expensive for large
-            graphs.  Use ``logdet_decomp="chol"`` (undirected ``W``) or
-            ``"lu"`` (directed ``W``) instead.
-        """
-        if self._W_sparse is None:
-            return None
-        from ..._logdet._config import _eigen_hard_max_n
-
-        n = self._W_sparse.shape[0]
-        if n > _eigen_hard_max_n():
-            raise ValueError(
-                f"Eigenvalue logdet/effect computation requires densifying W "
-                f"(n={n} > NEIGHBAYES_LOGDET_EIGEN_HARD_MAX_N={_eigen_hard_max_n()}). "
-                f"This is O(n³) and O(n²) memory. Use "
-                f'logdet_decomp="chol" (undirected W) or "lu" (directed W) '
-                f"instead, or raise NEIGHBAYES_LOGDET_EIGEN_HARD_MAX_N."
-            )
-        return np.linalg.eigvals(self._W_sparse.toarray().astype(np.float64))
-
-    @cached_property
-    def _W_spectral_bounds(self) -> tuple[float, float]:
-        r"""``(λ_max, λ_min)`` bounds on ``W``'s spectrum, without densifying.
-
-        The Gibbs samplers need these only to bracket ``A_ρ = I - ρW``: the
-        SPD guard ``min(1-ρλ_max, 1-ρλ_min) > 0``, the Chebyshev interval for
-        the iterative fallback, and the Krylov convergence radius. All three
-        are correct with *bounds* — none needs the actual spectrum.
-
-        Taking them from :attr:`_W_eigs` costs a dense O(n³) eigendecomposition
-        that dominated the whole fit (89% of a 12.8 s run at n=4900) and hard
-        failed past ``NEIGHBAYES_LOGDET_EIGEN_HARD_MAX_N``. Avoiding it is the
-        point of the sparse factorizations.
-
-        For row-standardized ``W`` the bounds are not merely cheap but
-        *exact*: ``W1 = 1`` makes 1 an eigenvalue, and row-stochasticity puts
-        every eigenvalue in the closed unit disc, so ``λ_max = 1``. Otherwise
-        fall back to the Gershgorin/``∞``-norm bound ``|λ| ≤ max_i Σ_j |W_ij|``,
-        which is O(nnz).
-        """
-        if self._W_sparse is None:
-            return 1.0, -1.0
-        if getattr(self, "_is_row_std", False):
-            return 1.0, -1.0
-        radius = float(abs(self._W_sparse).sum(axis=1).max())
-        radius = max(radius, 1e-12)
-        return radius, -radius
-
-    @cached_property
-    def _T_ww(self) -> float:
-        """Sparse trace ``tr(WᵀW + WW)`` used by LM diagnostics (lazy)."""
-        from ...graph import sparse_trace_WtW_plus_WW
-
-        return sparse_trace_WtW_plus_WW(self._W_sparse)
-
-    @property
-    def _logdet_W_operand(self):
-        """Non-eigenvalue ``W`` operand handed to the logdet factory.
-
-        Delegates to the model's :attr:`_structure` (dense ``W`` for
-        cross-section, sparse ``W`` for panel).
-        """
-        return self._structure.logdet_W_operand()
-
-    @cached_property
-    def _logdet_eigs(self) -> np.ndarray | None:
-        """Eigenvalues when the resolved method needs them, else ``None``.
-
-        The single place that decides whether the O(n³) eigendecomposition is
-        required.  Every logdet evaluator reads this instead of re-deriving it
-        from the method name, so the decision cannot drift between them.
-        """
-        self._require_W()
-        if self._logdet_bounds.method != "eigenvalue":
-            return None
-        return self._W_eigs
-
-    @cached_property
-    def _W_for_logdet(self):
-        """Argument passed to ``make_logdet_fn`` — eigenvalues or the
-        structure-specific ``W`` operand (:attr:`_logdet_W_operand`).
-
-        Computed lazily so that init never forces an eigendecomposition for
-        chebyshev / sparse-grid methods.
-        """
-        eigs = self._logdet_eigs
-        return self._logdet_W_operand if eigs is None else eigs
 
     def impacts(
         self, return_posterior_samples: bool = False
@@ -1343,7 +1237,7 @@ class SharedSpatialMethods(metaclass=ABCMeta):
             )
 
     # ------------------------------------------------------------------
-    # Lazy logdet evaluators (cross-section is the T=1 case)
+    # The log-determinant (cross-section is the T=1 case)
     # ------------------------------------------------------------------
 
     # Likelihood dimensions: every observation counts and the Jacobian applies
@@ -1366,89 +1260,43 @@ class SharedSpatialMethods(metaclass=ABCMeta):
         return int(np.asarray(self._y).shape[0])
 
     @cached_property
-    def _logdet_numpy_fn(self):
-        """Pure-numpy ``(rho) -> float`` logdet evaluator (lazy)."""
+    def _logdet(self) -> Logdet:
+        """``log|I − ρW|`` of one period, by the resolved method on the prior's interval."""
         self._require_W()
-        # The time-effects term -m·log(1 - ρ) is not included: the Gibbs
-        # samplers that consume these add it themselves (``_jacobian_shift``).
-        return make_logdet_numpy_fn(
-            self._W_sparse,
-            self._logdet_eigs,
-            method=self._logdet_bounds.method,
-            rho_min=self._logdet_bounds.rho_min,
-            rho_max=self._logdet_bounds.rho_max,
-            T=self._jacobian_T,
-        )
+        b = self._logdet_bounds
+        return fit_key(self._W_sparse, b.method, b.rho_min, b.rho_max)
 
     @cached_property
-    def _logdet_numpy_vec_fn(self):
-        """Vectorized pure-numpy logdet evaluator (lazy)."""
-        self._require_W()
-        return make_logdet_numpy_vec_fn(
-            self._W_sparse,
-            self._logdet_eigs,
-            method=self._logdet_bounds.method,
-            rho_min=self._logdet_bounds.rho_min,
-            rho_max=self._logdet_bounds.rho_max,
-            T=self._jacobian_T,
-        )
+    def _jacobian_logdet(self) -> Logdet:
+        """:attr:`_logdet` counted :attr:`_jacobian_T` times, as the likelihood does.
+
+        The time-effects term ``-m·log(1 - ρ)`` is not included: the Gibbs
+        samplers add it themselves (:attr:`_jacobian_shift`).
+        """
+        return self._logdet.repeated(self._jacobian_T)
+
+    def _symbolic_jacobian(self, rho):
+        """The whole Jacobian term as a PyTensor expression, for ``pm.Potential``."""
+        import pytensor.tensor as pt
+
+        term = self._jacobian_logdet.symbolic(rho)
+        m = self._jacobian_shift
+        return term - m * pt.log1p(-rho) if m else term
 
     #: The probe check of the latest Gibbs fit on the stochastic
     #: log-determinant, whose pool the impacts' gradient reuses; else ``None``.
     _fitted_probes = None
 
-    @property
-    def _logdet_grad_numpy_vec_fn(self):
-        """Vectorized ``(rho_arr) -> g(ρ)`` gradient of the **N×N** logdet.
+    def _logdet_gradient(self, rho_draws) -> np.ndarray:
+        """``g(ρ) = d/dρ log|I − ρW|`` of one period at each draw.
 
-        Built with ``T=1`` even for panels — the direct-effect trace is a
-        per-period property of the N×N spatial multiplier, independent of
-        the number of periods.  After a Gibbs fit that sized a stochastic
-        probe pool it is that pool's gradient; otherwise the resolved method's
-        surrogate (:attr:`_logdet_grad_surrogate_vec_fn`).
+        One period even for panels: the direct-effect trace is a property of the
+        N×N spatial multiplier.  After a Gibbs fit that sized a stochastic probe
+        pool it is that pool's gradient.
         """
-        if self._fitted_probes is not None:
-            return self._fitted_probes.grad_vec_fn()
-        return self._logdet_grad_surrogate_vec_fn
-
-    @cached_property
-    def _logdet_grad_surrogate_vec_fn(self):
-        """The resolved method's ``g(ρ)``, per period (lazy).
-
-        Uses the resolved logdet method and rho bounds, so it rides the fast
-        surrogate (chol-cheb / AAA / …) and only touches the eigenvalue path
-        when that is genuinely the resolved method (tiny n).
-        """
-        self._require_W()
-        return make_logdet_grad_numpy_vec_fn(
-            self._W_sparse,
-            self._logdet_eigs,
-            method=self._logdet_bounds.method,
-            rho_min=self._logdet_bounds.rho_min,
-            rho_max=self._logdet_bounds.rho_max,
-            T=1,
-        )
-
-    @cached_property
-    def _logdet_pytensor_fn(self):
-        """PyTensor logdet evaluator used inside ``_build_pymc_model`` (lazy).
-
-        The full Jacobian NUTS adds, including any time-effects term.
-        """
-        self._require_W()
-        fn = make_logdet_fn(
-            self._W_for_logdet,
-            method=self._logdet_bounds.method,
-            rho_min=self._logdet_bounds.rho_min,
-            rho_max=self._logdet_bounds.rho_max,
-            T=self._jacobian_T,
-        )
-        m = self._jacobian_shift
-        if not m:
-            return fn
-        import pytensor.tensor as pt
-
-        return lambda rho: fn(rho) - m * pt.log1p(-rho)
+        fitted = self._fitted_probes
+        logdet = self._logdet if fitted is None else fitted.logdet
+        return logdet.gradient(rho_draws)
 
     # ------------------------------------------------------------------
     # Eigendecomposition-backed impact helpers
@@ -1472,23 +1320,13 @@ class SharedSpatialMethods(metaclass=ABCMeta):
         Raises
         ------
         ValueError
-            If ``n`` exceeds ``NEIGHBAYES_LOGDET_EIGEN_MAX_N`` (default 500).
-            See :attr:`_W_eigs` for details and alternatives.
+            If ``n`` exceeds ``NEIGHBAYES_LOGDET_EIGEN_HARD_MAX_N``.
         """
         if self._W_sparse is None:
             return None
-        from ..._logdet._config import _eigen_hard_max_n
+        from ..._logdet._fit import dense_for_eigen
 
-        n = self._W_sparse.shape[0]
-        if n > _eigen_hard_max_n():
-            raise ValueError(
-                f"Eigenvalue logdet/effect computation requires densifying W "
-                f"(n={n} > NEIGHBAYES_LOGDET_EIGEN_HARD_MAX_N={_eigen_hard_max_n()}). "
-                f"This is O(n³) and O(n²) memory. Use "
-                f'logdet_decomp="chol" (undirected W) or "lu" (directed W) '
-                f"instead, or raise NEIGHBAYES_LOGDET_EIGEN_HARD_MAX_N."
-            )
-        W_dense = np.asarray(self._W_sparse.toarray(), dtype=np.float64)
+        W_dense = dense_for_eigen(self._W_sparse)
         eigs, V = np.linalg.eig(W_dense)
         Vinv = np.linalg.inv(V)
         idx = np.argsort(eigs.real)[::-1]
@@ -1520,7 +1358,7 @@ class SharedSpatialMethods(metaclass=ABCMeta):
         """
         rho_draws = np.asarray(rho_draws, dtype=np.float64)
         n = int(self._W_sparse.shape[0])
-        g = np.asarray(self._logdet_grad_numpy_vec_fn(rho_draws), dtype=np.float64)
+        g = self._logdet_gradient(rho_draws)
         return 1.0 - (rho_draws / n) * g
 
     def _batch_mean_diag_MW(self, rho_draws: np.ndarray) -> np.ndarray:
@@ -1530,7 +1368,7 @@ class SharedSpatialMethods(metaclass=ABCMeta):
         """
         rho_draws = np.asarray(rho_draws, dtype=np.float64)
         n = int(self._W_sparse.shape[0])
-        g = np.asarray(self._logdet_grad_numpy_vec_fn(rho_draws), dtype=np.float64)
+        g = self._logdet_gradient(rho_draws)
         return -g / n
 
     @cached_property

@@ -34,6 +34,7 @@ import scipy.sparse as sp
 from libpysal.graph import Graph
 
 from ..._lazy_deps import pm, xr
+from ..._sparse_lu import CachedSparseSolver
 from ...samplers._registry import register
 from ...samplers.multilevel import (
     LevelSpec,
@@ -502,61 +503,24 @@ class Multilevel(SpatialModel):
             )
         return cache[ell]
 
-    def _level_logdet_numpy(self, ell: int):
-        """Level ℓ's ``log|I − rW_ℓ|`` (cached)."""
+    def _level_logdet(self, ell: int):
+        """Level ℓ's ``log|I − rW_ℓ|``."""
         if ell == 0:
-            return self._logdet_numpy_fn
-        cache = self.__dict__.setdefault("_level_logdet_cache", {})
-        if ell not in cache:
-            from ..._logdet._factories import make_logdet_numpy_fn
+            return self._logdet
+        from ..._logdet import fit_key
 
-            b = self._level_bounds(ell)
-            cache[ell] = make_logdet_numpy_fn(
-                self._levels[ell].W,
-                None,
-                method=b.method,
-                rho_min=b.rho_min,
-                rho_max=b.rho_max,
-            )
-        return cache[ell]
+        b = self._level_bounds(ell)
+        return fit_key(self._levels[ell].W, b.method, b.rho_min, b.rho_max)
 
-    def _level_logdet_grad(self, ell: int):
-        """Level ℓ's ``g(r) = d/dr log|I − rW_ℓ|``, vectorized.
+    def _level_logdet_gradient(self, ell: int, draws) -> np.ndarray:
+        """Level ℓ's ``g(r) = d/dr log|I − rW_ℓ|`` at each draw.
 
-        The latest Gibbs fit's probe pool for the level when it sized one, as
-        :attr:`_logdet_grad_numpy_vec_fn`; otherwise the level's surrogate.
+        From the latest Gibbs fit's probe pool for the level when it sized one,
+        as :meth:`_logdet_gradient`.
         """
         probes = (self._fitted_level_probes or {}).get(ell)
-        if probes is not None:
-            return probes.grad_vec_fn()
-        if ell == 0:
-            return self._logdet_grad_surrogate_vec_fn
-        cache = self.__dict__.setdefault("_level_grad_cache", {})
-        if ell not in cache:
-            from ..._logdet._factories import make_logdet_grad_numpy_vec_fn
-
-            b = self._level_bounds(ell)
-            cache[ell] = make_logdet_grad_numpy_vec_fn(
-                self._levels[ell].W,
-                None,
-                method=b.method,
-                rho_min=b.rho_min,
-                rho_max=b.rho_max,
-            )
-        return cache[ell]
-
-    def _level_logdet_jax(self, ell: int):
-        """``(kind, params)`` of level ℓ's log-determinant for the JAX sweep (cached)."""
-        cache = self.__dict__.setdefault("_logdet_jax_cache", {})
-        if ell not in cache:
-            from ..._logdet._jax import logdet_jax_params
-
-            b = self._level_bounds(ell)
-            eigs = self._logdet_eigs if ell == 0 else None
-            cache[ell] = logdet_jax_params(
-                self._levels[ell].W, b.method, b.rho_min, b.rho_max, eigs=eigs
-            )
-        return cache[ell]
+        logdet = self._level_logdet(ell) if probes is None else probes.logdet
+        return logdet.gradient(draws)
 
     def _level_probes(self) -> dict:
         """Each spatial level's probe check when its log-determinant is stochastic."""
@@ -644,11 +608,11 @@ class Multilevel(SpatialModel):
         specs = []
         for ell, r in enumerate(self._levels):
             mu, cov = self._beta_cov(ell)
-            lo, hi, logdet, method = -1.0, 1.0, None, None
+            lo, hi, logdet = -1.0, 1.0, None
             if r.process != "none":
                 b = self._level_bounds(ell)
-                lo, hi, method = b.rho_min, b.rho_max, b.method
-                logdet = starts.get(ell) or self._level_logdet_numpy(ell)
+                lo, hi = b.rho_min, b.rho_max
+                logdet = starts.get(ell) or self._level_logdet(ell)
             specs.append(
                 LevelSpec(
                     X=r.X,
@@ -661,7 +625,6 @@ class Multilevel(SpatialModel):
                     rho_lower=lo,
                     rho_upper=hi,
                     logdet=logdet,
-                    logdet_method=method,
                 )
             )
         return specs
@@ -714,16 +677,7 @@ class Multilevel(SpatialModel):
         probes = self._level_probes()
         self._fitted_level_probes, self._fitted_probes = probes, probes.get(0)
         jax = backend == "jax"
-        starts = {ell: p.initial(tune, jax=jax) for ell, p in probes.items()}
-        specs = self._level_specs({ell: ev.scalar_fn for ell, ev in starts.items()})
-        if jax:
-            for ell, spec in enumerate(specs):
-                if spec.spatial:
-                    spec.logdet_jax = (
-                        ("cheb", starts[ell].params)
-                        if ell in starts
-                        else self._level_logdet_jax(ell)
-                    )
+        specs = self._level_specs({ell: p.initial(tune) for ell, p in probes.items()})
         st = MultilevelStructure(self._y, specs)
         priors = MultilevelGibbsPriors(**self._variance_priors())
         # A scouting phase draws from the extra seed, so runs without one keep
@@ -800,7 +754,7 @@ class Multilevel(SpatialModel):
                     chains=chains,
                 )
                 if adapted is not None:
-                    st.levels[ell].logdet = adapted.scalar_fn
+                    st.levels[ell].logdet = adapted
 
         results = run_chains(
             chain_fn=_chain_fn(inits, draws, tune_remaining),
@@ -919,7 +873,7 @@ class Multilevel(SpatialModel):
             if r0.process == "none":
                 pm.Normal("obs", mu=mean0, sigma=sigma0, observed=self._y)
                 return model
-            b0, logdet0 = self._level_bounds(0), self._logdet_pytensor_fn
+            b0, logdet0 = self._level_bounds(0), self._symbolic_jacobian
             coef0 = pm.Uniform(
                 f"{_PARAM[r0.process]}_0", lower=b0.rho_min, upper=b0.rho_max
             )
@@ -978,10 +932,7 @@ class Multilevel(SpatialModel):
         r = self._levels[ell]
         if r.process != "lag":
             return rhs
-        from scipy.sparse.linalg import splu
-
-        A = (sp.eye(r.W.shape[0], format="csc") - coef * r.W).tocsc()
-        return splu(A).solve(np.asarray(rhs, dtype=np.float64))
+        return CachedSparseSolver([r.W], r.W.shape[0]).solve([-coef], rhs)
 
     def _fitted_mean_from_posterior(self) -> np.ndarray:
         """``E[y]`` at the posterior means of the parameters and the effects."""
@@ -1006,18 +957,17 @@ class Multilevel(SpatialModel):
         coef = self._coef_draws(0)[idx]
         n = len(self._y)
         out = np.empty((len(idx), n))
+        if r0.process in ("lag", "error"):
+            solver = CachedSparseSolver([r0.W], n)
         for g in range(len(idx)):
             mean = theta1[g][r0.parent]
             if beta0 is not None:
                 mean = mean + r0.X @ beta0[g]
             eps = sig[g] * rng.standard_normal(n)
             if r0.process == "lag":
-                out[g] = self._filter_solve(0, coef[g], mean + eps)
+                out[g] = solver.solve([-coef[g]], mean + eps)
             elif r0.process == "error":
-                from scipy.sparse.linalg import splu
-
-                A = (sp.eye(n, format="csc") - coef[g] * r0.W).tocsc()
-                out[g] = mean + splu(A).solve(eps)
+                out[g] = mean + solver.solve([-coef[g]], eps)
             else:
                 out[g] = mean + eps
         return out
@@ -1059,7 +1009,7 @@ class Multilevel(SpatialModel):
         if r.process != "lag":
             one = np.ones(G)
             return one, np.full(G, w_diag), one, np.full(G, w_rows.mean())
-        g = np.asarray(self._level_logdet_grad(ell)(coef), dtype=np.float64)
+        g = self._level_logdet_gradient(ell, coef)
         md = 1.0 - (coef / J) * g
         md_w = -g / J
         rs, rs_w = _mean_rowsums(r.W, coef, lambda c, b: self._filter_solve(ell, c, b))
@@ -1111,30 +1061,21 @@ class Multilevel(SpatialModel):
         w_rows = np.asarray(W_l.sum(axis=1)).ravel() if has_d else None
         coefs = [self._coef_draws(m)[idx] for m in range(ell + 1)]
 
-        from scipy.sparse.linalg import splu
+        solvers = [
+            CachedSparseSolver([rm.W], rm.W.shape[0]) if rm.process == "lag" else None
+            for rm in self._levels[: ell + 1]
+        ]
 
-        def factors(g):
-            """One LU per lag level for draw ``g`` (``None`` elsewhere)."""
-            lus = []
-            for m in range(ell + 1):
-                rm = self._levels[m]
-                if rm.process == "lag":
-                    A = sp.eye(rm.W.shape[0], format="csc") - coefs[m][g] * rm.W
-                    lus.append(splu(A.tocsc()))
-                else:
-                    lus.append(None)
-            return lus
-
-        def through(lus, V):
-            V = np.asarray(V, dtype=np.float64)
+        def through(g, V):
+            """``S_0 Δ_0 S_1 ⋯ Δ_{ℓ−1} S_ℓ V`` at draw ``g``."""
             for m in range(ell, -1, -1):
-                if lus[m] is not None:
-                    V = lus[m].solve(V)
+                if solvers[m] is not None:
+                    V = solvers[m].solve([-coefs[m][g]], V)
                 if m > 0:
                     V = V[self._levels[m - 1].parent]
             return V
 
-        def own_trace(lus, cols_fn):
+        def own_trace(g, cols_fn):
             """``(1/n) Σ_i (M E)[i, anc(i)]`` over E = I (exact) or probes."""
             if exact:
                 acc = 0.0
@@ -1142,23 +1083,22 @@ class Multilevel(SpatialModel):
                     hi = min(J, lo + 64)
                     E = np.zeros((J, hi - lo))
                     E[np.arange(lo, hi), np.arange(hi - lo)] = 1.0
-                    V = through(lus, cols_fn(E))
+                    V = through(g, cols_fn(E))
                     sel = (anc >= lo) & (anc < hi)
                     acc += V[np.flatnonzero(sel), anc[sel] - lo].sum()
                 return acc / n
-            V = through(lus, cols_fn(Zp))
+            V = through(g, cols_fn(Zp))
             return float(np.sum(Zp[anc] * V)) / (n * Zp.shape[1])
 
         Zp = None if exact else rng.choice([-1.0, 1.0], size=(J, n_probes))
         G = len(idx)
         tr_b, tr_d, tot_b, tot_d = (np.zeros(G) for _ in range(4))
         for g in range(G):
-            lus = factors(g)
-            tr_b[g] = own_trace(lus, lambda E: E)
-            tot_b[g] = through(lus, np.ones(J)).mean()
+            tr_b[g] = own_trace(g, lambda E: E)
+            tot_b[g] = through(g, np.ones(J)).mean()
             if has_d:
-                tr_d[g] = own_trace(lus, lambda E: W_l @ E)
-                tot_d[g] = through(lus, w_rows).mean()
+                tr_d[g] = own_trace(g, lambda E: W_l @ E)
+                tot_d[g] = through(g, w_rows).mean()
         direct = tr_b[:, None] * B + tr_d[:, None] * Dl
         total = tot_b[:, None] * B + tot_d[:, None] * Dl
         return names, direct, total - direct, total

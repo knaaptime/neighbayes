@@ -20,8 +20,6 @@ from ..negbin_reduced._flow_structured_fe_jax import (
     welford_update,
 )
 
-_EQ_KEYS = ("beta", "tau", "C", "rho_d", "rho_o", "eta", "slice_widths")
-
 
 def make_zinb_flow_sweep(
     y,

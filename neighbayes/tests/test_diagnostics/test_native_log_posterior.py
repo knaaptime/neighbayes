@@ -245,7 +245,7 @@ def test_random_effects_density_matches_a_dense_gaussian(cls, panel_data):
             expected += np.log(0.5) + np.log(2.0 * np.exp(u) / (1.0 + np.exp(u)) ** 2)
         if model._jacobian_param == "rho":
             # A SEM's covariance already carries the determinant.
-            expected += float(model._logdet_numpy_fn(value))
+            expected += float(model._jacobian_logdet.value(value))
 
         assert fn(theta) == pytest.approx(expected, abs=1e-7)
 
@@ -294,7 +294,7 @@ def _exact_random_effects_logml(model, m=14, width=8.0):
     for value, lwv in zip(values, log_wv):
         outcome = _dense_outcome(model, value)
         # A SEM's covariance already carries the determinant.
-        logdet = float(model._logdet_numpy_fn(value)) if param == "rho" else 0.0
+        logdet = float(model._jacobian_logdet.value(value)) if param == "rho" else 0.0
         for s, lws in zip(sigmas, log_ws):
             s2 = s * s
             log_s = prior_s2.logpdf(s2) + np.log(2.0 * s)

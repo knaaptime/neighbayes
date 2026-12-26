@@ -8,7 +8,8 @@ from scipy.stats import multivariate_normal
 
 from neighbayes import dgp
 from neighbayes.models import Level, Multilevel
-from neighbayes.samplers.multilevel import MultilevelStructure, log_marginal
+from neighbayes.samplers.multilevel import MultilevelStructure
+from neighbayes.samplers.multilevel._core import _unit_q
 
 # The simulator draws no Durbin terms; a model may still add them.
 _DATA_PROCESS = {
@@ -74,6 +75,28 @@ def test_dgp_nests_and_spans_parents():
 # ---------------------------------------------------------------------------
 
 
+def _sparse_log_marginal(st, rho, sig2):
+    """``log p(y | ρ's, σ's)`` from the sampler's sparse pieces, up to a constant.
+
+    ``Σ log|A_ℓ| − Σ J_ℓ log σ_ℓ − ½ log|P| − ½‖t_0‖²/σ_0² + ½ qᵀP⁻¹q``, the
+    sum over levels with a process for the log-determinants and over all
+    levels for the scales; ``t_0`` is ``A_0 y`` (or ``y`` with no process).
+    """
+    factor = st.new_factor()
+    factor.factorize(st.precision(rho, sig2))
+    q = _unit_q(st, float(rho[0]), float(sig2[0]))
+    lv0 = st.levels[0]
+    t0 = st.y - rho[0] * st.Wy if lv0.spatial else st.y
+    val = (
+        -0.5 * factor.logdet() + 0.5 * (q @ factor.solve(q)) - 0.5 * (t0 @ t0) / sig2[0]
+    )
+    for ell, lv in enumerate(st.levels):
+        val -= 0.5 * st.J[ell] * np.log(sig2[ell])
+        if lv.spatial:
+            val += lv.logdet.value(rho[ell])
+    return float(val)
+
+
 def _dense_log_marginal(m, rho, sig2):
     """``log p(y | ρ, σ)`` from the reduced form, β integrated under its prior."""
     mean = cov = None
@@ -117,7 +140,9 @@ def test_collapsed_marginal_matches_dense_reduced_form(processes):
     for _ in range(4):
         rho = rng.uniform(-0.6, 0.8, size=3)
         sig2 = rng.uniform(0.2, 1.5, size=3)
-        vals.append((log_marginal(st, rho, sig2), _dense_log_marginal(m, rho, sig2)))
+        vals.append(
+            (_sparse_log_marginal(st, rho, sig2), _dense_log_marginal(m, rho, sig2))
+        )
     sparse_diff = np.diff([v[0] for v in vals])
     dense_diff = np.diff([v[1] for v in vals])
     np.testing.assert_allclose(sparse_diff, dense_diff, rtol=1e-8, atol=1e-8)
@@ -337,9 +362,7 @@ def test_jax_fit_builds_float64_params_when_x64_starts_off():
         assert jax.config.jax_enable_x64
     finally:
         jax.config.update("jax_enable_x64", was or True)
-    kind, params = m._logdet_jax_cache[1]
-    assert kind == "eig"
-    assert all(np.asarray(a).dtype == np.float64 for a in params)
+    assert all(a.dtype == np.float64 for a in m._level_logdet(1).jax_params())
 
 
 def test_store_theta_and_log_likelihood():

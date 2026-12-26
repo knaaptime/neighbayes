@@ -24,24 +24,16 @@ for n ≤ ``NEIGHBAYES_LOGDET_EIGEN_MAX_N`` (default 500); ``aaa`` on ``chol``
 fill-in would dominate; ``stochastic`` otherwise.
 
 Internally each pair resolves to one key (:func:`logdet_key`), on which the
-factories and samplers dispatch.
+fitting function and the samplers dispatch.
 """
 
 from __future__ import annotations
 
 import os
 import warnings
-from collections import OrderedDict
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Mapping
-
-# ---------------------------------------------------------------------------
-# Cache constants
-# ---------------------------------------------------------------------------
-
-_LOGDET_FN_CACHE_MAXSIZE = 64
-_LOGDET_FN_CACHE: OrderedDict[tuple, Any] = OrderedDict()
 
 # ---------------------------------------------------------------------------
 # Enum and type alias

@@ -1,21 +1,9 @@
 """ZINB Gibbs sampler package."""
 
+from ...models.priors import ZINBGibbsPriors
 from .._registry import register
-from ._core import (
-    ZINBGibbsCache,
-    ZINBGibbsPriors,
-    ZINBGibbsState,
-    _sample_z,
-    run_zinb_chain,
-)
 
-__all__ = [
-    "ZINBGibbsCache",
-    "ZINBGibbsPriors",
-    "ZINBGibbsState",
-    "_sample_z",
-    "run_zinb_chain",
-]
+__all__ = ["ZINBGibbsPriors"]
 
 
 # ---------------------------------------------------------------------------
@@ -24,7 +12,7 @@ __all__ = [
 #
 # Gibbs-only (no NUTS build).  Both backends fit the *same* reduced-form ZINB
 # (reduced-form SAR-logit selection + reduced-form SAR-NB count): "numpy"
-# (CHOLMOD) and "jax" (thread-parallel, sparsax-KLU + augax), the default.
+# (scikit-sparse) and "jax" (thread-parallel, sparsax-KLU + augax), the default.
 
 
 def _run_zinb_gibbs(

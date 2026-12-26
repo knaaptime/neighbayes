@@ -104,6 +104,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.special import digamma, gammaln, polygamma
 
+from ..._sparse_lu import solve_sparse
 from ...models.priors import ReducedGibbsPriors
 from .._utils._beta_prior import priors_precision
 from .._utils._latent_loglik import POISSON, TRUNCATED, UNOBSERVED, log_positive
@@ -311,8 +312,7 @@ def _filter_solve(
     x = np.array(x0, dtype=np.float64)
     if _bicgstab(W.indptr, W.indices, W.data, par, b, x, _SOLVE_RTOL, _SOLVE_MAXITER):
         return x
-    A = (sp.identity(b.size, format="csc") - par * W).tocsc()
-    return sp.linalg.spsolve(A, b)
+    return solve_sparse(sp.identity(b.size) - par * W, b)
 
 
 def _lag(W: sp.csr_matrix, v: np.ndarray) -> np.ndarray:
@@ -556,7 +556,7 @@ def zero_set_logdet(
     the joint move's target must carry the same ``log|A|`` as the rest of the
     sweep, which an independent estimate of ``log|A_ZZ|`` would perturb.
     """
-    from ..._logdet import make_logdet_numpy_fn
+    from ..._logdet import EigenvalueLogdet, fit_key
     from ..._logdet._config import _is_symmetric_W, resolve_logdet_method
 
     W = sp.csr_matrix(W, dtype=np.float64)
@@ -565,14 +565,12 @@ def zero_set_logdet(
         return lambda r: 0.0
     W_zz = sp.block_diag(blocks, format="csr")
     method = resolve_logdet_method(method, n=W_zz.shape[0], W=W_zz)
-    eigs = None
     if method == "eigenvalue":
-        eigs = np.concatenate([np.linalg.eigvals(b.toarray()) for b in blocks])
-    elif method == "stoch_cheb":
+        eigs = [np.linalg.eigvals(b.toarray()) for b in blocks]
+        return EigenvalueLogdet(np.concatenate(eigs)).value
+    if method == "stoch_cheb":
         method = "chol_aaa" if _is_symmetric_W(W_zz) else "lu_aaa"
-    return make_logdet_numpy_fn(
-        W_zz, eigs, method=method, rho_min=rho_min, rho_max=rho_max
-    )
+    return fit_key(W_zz, method, rho_min, rho_max).value
 
 
 def joint_axes(X: np.ndarray, alpha_fixed: bool) -> tuple[tuple[int, ...], np.ndarray]:

@@ -64,9 +64,13 @@ def test_shape_nan_and_a_huge_disturbance():
 def test_the_numpy_latent_logit_needs_no_augax(monkeypatch):
     import libpysal
 
+    from neighbayes._backends.sampler_helpers import _has_module
     from neighbayes.dgp.nonlinear import simulate_sar_logit
     from neighbayes.models import SARLogit
 
+    # The probe caches its answer for the process: ask before blocking augax, or
+    # every later JAX test here is told it is missing.
+    _has_module("augax")
     monkeypatch.setitem(sys.modules, "augax", None)  # importing augax now raises
     gdf = simulate_sar_logit(n_side=8, seed=3, create_gdf=True)
     G = libpysal.graph.Graph.build_contiguity(gdf).transform("r")

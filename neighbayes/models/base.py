@@ -249,7 +249,7 @@ class SpatialModel(SharedSpatialMethods, ABC):
         self._structure = SpatialStructure(self._W_sparse, self._N, self._T)
         # Resolve the logdet method and rho/lambda bounds exactly once, passing
         # W so auto-selection can honor graph directedness.  Eigenvalues stay
-        # lazy (see the ``_logdet_eigs`` cached property) so init never pays
+        # lazy (see the ``_logdet`` cached property) so init never pays
         # the O(n³) eigendecomposition for methods that do not need it.  For
         # row-standardized W the spectral stability interval is approximately
         # (-1, 1), so no eigenvalues are needed to resolve the bounds either.
@@ -997,9 +997,9 @@ class SpatialModel(SharedSpatialMethods, ABC):
         )
 
         # --- Build Gibbs sampler kwargs ---
-        from .._logdet._warmup import sampler_builds_evaluators
+        from .._logdet._warmup import sampler_fits_logdet
 
-        sampler_builds_logdet = sampler_builds_evaluators(
+        sampler_fits = sampler_fits_logdet(
             self._logdet_bounds.method,
             self._W_sparse is not None,
             self.logdet_adapt,
@@ -1011,15 +1011,13 @@ class SpatialModel(SharedSpatialMethods, ABC):
             X=Z,
             W_sparse=self._W_sparse_NT,
             priors=priors,
-            # With the refit or the AAA node check on, the sampler builds its own
+            # With the refit or the AAA node check on, the sampler fits its own
             # interpolant for warmup and replaces it partway through if needed.
-            # Forcing these lazy properties here would build an interpolant on
-            # the prior interval that nothing ever evaluates.
-            logdet_fn=None if sampler_builds_logdet else self._logdet_numpy_fn,
-            logdet_vec_fn=None if sampler_builds_logdet else self._logdet_numpy_vec_fn,
+            # Forcing this lazy property here would fit one on the prior
+            # interval that nothing ever evaluates.
+            logdet=None if sampler_fits else self._jacobian_logdet,
             feature_names=feature_names,
             model_type=self._model_type,
-            W_eigs=self._logdet_eigs,
             logdet_method=self._logdet_bounds.method,
             logdet_adapt=self.logdet_adapt,
             T=self._T,

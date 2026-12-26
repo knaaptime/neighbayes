@@ -66,7 +66,7 @@ def test_direct_effect_trace_matches_eigen_reference(model_cls, y_kind, _design)
     rho = rng.uniform(0.05, 0.9, size=1500)
 
     md_res = model._batch_mean_diag(rho)
-    md_eig = _chunked_eig_means(rho, model._W_eigs)
+    md_eig = _chunked_eig_means(rho, np.linalg.eigvals(W))
     np.testing.assert_allclose(md_res, md_eig, atol=1e-4, rtol=1e-4)
 
 
@@ -79,7 +79,7 @@ def test_zinb_selection_direct_effect_same_W(_design):
 
     lam = rng.uniform(0.05, 0.9, size=1500)
     md_res = model._sel_batch_mean_diag(lam)
-    md_eig = _chunked_eig_means(lam, model._W_eigs)
+    md_eig = _chunked_eig_means(lam, np.linalg.eigvals(W))
     np.testing.assert_allclose(md_res, md_eig, atol=1e-4, rtol=1e-4)
 
 

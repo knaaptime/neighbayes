@@ -68,33 +68,17 @@ class TwoPartMixin:
     #: The zero part's probe check from the latest Gibbs fit, on its own W.
     _fitted_probes_zero = None
 
-    @property
-    def _sel_logdet_grad_numpy_vec_fn(self):
-        """Vectorized ``(λ_arr) -> g(λ)`` logdet-gradient evaluator for W_zero.
-
-        The zero part's fitted probe pool when it had one, as for
-        :attr:`_logdet_grad_numpy_vec_fn`.
-        """
+    def _sel_logdet_gradient(self, lam_draws) -> np.ndarray:
+        """:meth:`_logdet_gradient` on the zero part's own W and prior interval."""
         if self._fitted_probes_zero is not None:
-            return self._fitted_probes_zero.grad_vec_fn()
-        return self._sel_logdet_grad_surrogate_vec_fn
+            return self._fitted_probes_zero.logdet.gradient(lam_draws)
+        from ..._logdet import fit_key
 
-    @cached_property
-    def _sel_logdet_grad_surrogate_vec_fn(self):
-        """The resolved method's ``g(λ)`` for W_zero (lazy)."""
-        from ..._logdet import make_logdet_grad_numpy_vec_fn
-
-        return make_logdet_grad_numpy_vec_fn(
-            self._W_zero_sparse,
-            eigs=None,
-            method=None,
-            rho_min=float(
-                self.priors.get("rho_lower_zero", self._logdet_bounds.rho_min)
-            ),
-            rho_max=float(
-                self.priors.get("rho_upper_zero", self._logdet_bounds.rho_max)
-            ),
-        )
+        b = self._logdet_bounds
+        lower = self.priors.get("rho_lower_zero", b.rho_min)
+        upper = self.priors.get("rho_upper_zero", b.rho_max)
+        logdet = fit_key(self._W_zero_sparse, None, lower, upper)
+        return logdet.gradient(lam_draws)
 
     def _sel_batch_mean_diag(self, lam_draws: np.ndarray) -> np.ndarray:
         """``(1/n) tr((I − λ W_zero)⁻¹)`` per draw, via the resolvent identity."""
@@ -102,7 +86,7 @@ class TwoPartMixin:
             return self._batch_mean_diag(lam_draws)
         lam_draws = np.asarray(lam_draws, dtype=np.float64)
         n = int(self._W_zero_sparse.shape[0])
-        g = np.asarray(self._sel_logdet_grad_numpy_vec_fn(lam_draws), dtype=np.float64)
+        g = self._sel_logdet_gradient(lam_draws)
         return 1.0 - (lam_draws / n) * g
 
     @cached_property

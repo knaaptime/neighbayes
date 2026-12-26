@@ -18,15 +18,15 @@ import arviz as az
 import numpy as np
 import pytest
 import scipy.sparse as sp
+from scipy.stats import norm
 
-from neighbayes._logdet import make_logdet_numpy_fn, make_logdet_numpy_vec_fn
+from neighbayes._logdet import fit_key
 from neighbayes.samplers.gaussian._core import (
     GaussianGibbsCache,
     GaussianGibbsPriors,
     GaussianGibbsState,
     _draw_beta_from_cho,
     _initialize_gaussian_gibbs,
-    _sample_beta_conjugate,
     _sample_sigma2,
     _sar_log_density_given_sigma2,
     _sar_sweep_terms,
@@ -36,12 +36,10 @@ from neighbayes.samplers.gaussian._core import (
     run_gaussian_chain,
 )
 from neighbayes.samplers.gaussian._loglik import (
-    ols_pointwise_loglik_numpy,
-    sar_pointwise_loglik_numpy,
     sar_pointwise_loglik_vectorized,
-    sem_pointwise_loglik_numpy,
     sem_pointwise_loglik_vectorized,
 )
+from neighbayes.samplers.panel._re_core import REGibbsPriors, _sample_beta_conjugate
 from neighbayes.tests.helpers import W_to_graph, make_rook_W
 
 # Skip JAX tests when JAX is not installed
@@ -97,12 +95,6 @@ def _build_cache(W_dense, X, model_type="sar", y=None, Wy=None, method="eigenval
     if rho_min > rho_max:
         rho_min, rho_max = rho_max, rho_min
 
-    logdet_fn = make_logdet_numpy_fn(
-        W_sparse, eigs=eigs, method=method, rho_min=rho_min, rho_max=rho_max
-    )
-    logdet_vec_fn = make_logdet_numpy_vec_fn(
-        W_sparse, eigs=eigs, method=method, rho_min=rho_min, rho_max=rho_max
-    )
     XtX = X.T @ X
     from scipy.linalg import cho_factor
 
@@ -142,8 +134,7 @@ def _build_cache(W_dense, X, model_type="sar", y=None, Wy=None, method="eigenval
     return GaussianGibbsCache(
         XtX=XtX,
         XtX_cho=XtX_cho,
-        logdet_fn=logdet_fn,
-        logdet_vec_fn=logdet_vec_fn,
+        logdet=fit_key(W_sparse, method, rho_min, rho_max),
         rho_lower=rho_min,
         rho_upper=rho_max,
         model_type=model_type,
@@ -287,7 +278,7 @@ class TestBetaBlock:
         beta_true = np.array([1.0, 2.0, -0.5])
         r = X @ beta_true + 0.5 * rng.standard_normal(n)
         sigma2 = 0.25
-        priors = GaussianGibbsPriors(beta_mu=0.0, beta_sigma=100.0)
+        priors = REGibbsPriors(beta_mu=0.0, beta_sigma=100.0)
         XtX = X.T @ X
 
         # Analytical posterior
@@ -370,69 +361,12 @@ class TestSigma2Block:
 class TestPointwiseLogLik:
     """Tests for pointwise log-likelihood functions."""
 
-    def test_sar_loglik_sums_to_total(self):
-        """Per-obs LL sums to total LL (Gaussian + Jacobian)."""
-        y, X, W_dense, n = _make_sar_data()
-        Wy = W_dense @ y
-        W_sparse = sp.csr_matrix(W_dense)
-        eigs = np.linalg.eigvals(W_dense).real
-        logdet_fn = make_logdet_numpy_fn(W_sparse, eigs=eigs, method="eigenvalue")
-        beta = np.array([1.0, 2.0])
-        sigma = 1.0
-        rho = 0.3
-
-        ll = sar_pointwise_loglik_numpy(y, X, Wy, beta, sigma, rho, logdet_fn, n)
-        total_ll = ll.sum()
-
-        # Manual computation
-        mu = rho * Wy + X @ beta
-        resid = y - mu
-        gauss_total = (
-            -0.5 * np.dot(resid, resid) / sigma**2
-            - n * np.log(sigma)
-            - n / 2 * np.log(2 * np.pi)
-        )
-        jacobian = logdet_fn(rho)
-        expected_total = gauss_total + jacobian
-
-        np.testing.assert_allclose(total_ll, expected_total, rtol=1e-10)
-
-    def test_sem_loglik_sums_to_total(self):
-        """Per-obs LL sums to total LL (Gaussian + Jacobian)."""
-        y, X, W_dense, n = _make_sem_data()
-        W_sparse = sp.csr_matrix(W_dense)
-        eigs = np.linalg.eigvals(W_dense).real
-        logdet_fn = make_logdet_numpy_fn(W_sparse, eigs=eigs, method="eigenvalue")
-        beta = np.array([1.0, 2.0])
-        sigma = 1.0
-        lam = 0.3
-
-        ll = sem_pointwise_loglik_numpy(y, X, W_sparse, beta, sigma, lam, logdet_fn, n)
-        total_ll = ll.sum()
-
-        # Manual computation
-        resid = y - X @ beta
-        eps = resid - lam * (W_sparse @ resid)
-        gauss_total = (
-            -0.5 * np.dot(eps, eps) / sigma**2
-            - n * np.log(sigma)
-            - n / 2 * np.log(2 * np.pi)
-        )
-        jacobian = logdet_fn(lam)
-        expected_total = gauss_total + jacobian
-
-        np.testing.assert_allclose(total_ll, expected_total, rtol=1e-10)
-
     def test_sar_vectorized_matches_per_draw(self):
-        """Vectorized LL should match per-draw computation."""
+        """Each draw is the normal density plus an equal share of the Jacobian."""
         y, X, W_dense, n = _make_sar_data()
         Wy = W_dense @ y
         W_sparse = sp.csr_matrix(W_dense)
-        eigs = np.linalg.eigvals(W_dense).real
-        logdet_fn = make_logdet_numpy_fn(W_sparse, eigs=eigs, method="eigenvalue")
-        logdet_vec_fn = make_logdet_numpy_vec_fn(
-            W_sparse, eigs=eigs, method="eigenvalue"
-        )
+        logdet = fit_key(W_sparse, "eigenvalue")
 
         n_keep = 10
         rng = np.random.default_rng(42)
@@ -442,27 +376,24 @@ class TestPointwiseLogLik:
 
         # Vectorized
         ll_vec = sar_pointwise_loglik_vectorized(
-            rho_draws, beta_draws, sigma_draws, y, X, Wy, logdet_vec_fn, n
+            rho_draws, beta_draws, sigma_draws, y, X, Wy, logdet.values, n
         )
 
         # Per-draw
         ll_per = np.empty((n_keep, n))
         for g in range(n_keep):
-            ll_per[g] = sar_pointwise_loglik_numpy(
-                y, X, Wy, beta_draws[g], sigma_draws[g], rho_draws[g], logdet_fn, n
+            mu = rho_draws[g] * Wy + X @ beta_draws[g]
+            ll_per[g] = (
+                norm.logpdf(y, mu, sigma_draws[g]) + logdet.value(rho_draws[g]) / n
             )
 
         np.testing.assert_allclose(ll_vec, ll_per, rtol=1e-10)
 
     def test_sem_vectorized_matches_per_draw(self):
-        """Vectorized LL should match per-draw computation."""
+        """Each draw is the normal density plus an equal share of the Jacobian."""
         y, X, W_dense, n = _make_sem_data()
         W_sparse = sp.csr_matrix(W_dense)
-        eigs = np.linalg.eigvals(W_dense).real
-        logdet_fn = make_logdet_numpy_fn(W_sparse, eigs=eigs, method="eigenvalue")
-        logdet_vec_fn = make_logdet_numpy_vec_fn(
-            W_sparse, eigs=eigs, method="eigenvalue"
-        )
+        logdet = fit_key(W_sparse, "eigenvalue")
 
         n_keep = 10
         rng = np.random.default_rng(42)
@@ -472,39 +403,19 @@ class TestPointwiseLogLik:
 
         # Vectorized
         ll_vec = sem_pointwise_loglik_vectorized(
-            lam_draws, beta_draws, sigma_draws, y, X, W_sparse, logdet_vec_fn, n
+            lam_draws, beta_draws, sigma_draws, y, X, W_sparse, logdet.values, n
         )
 
         # Per-draw
         ll_per = np.empty((n_keep, n))
         for g in range(n_keep):
-            ll_per[g] = sem_pointwise_loglik_numpy(
-                y,
-                X,
-                W_sparse,
-                beta_draws[g],
-                sigma_draws[g],
-                lam_draws[g],
-                logdet_fn,
-                n,
+            resid = y - X @ beta_draws[g]
+            eps = resid - lam_draws[g] * (W_sparse @ resid)
+            ll_per[g] = (
+                norm.logpdf(eps, 0.0, sigma_draws[g]) + logdet.value(lam_draws[g]) / n
             )
 
         np.testing.assert_allclose(ll_vec, ll_per, rtol=1e-10)
-
-    def test_ols_loglik_no_jacobian(self):
-        """OLS LL should not include Jacobian term."""
-        rng = np.random.default_rng(42)
-        n = 20
-        X = np.column_stack([np.ones(n), rng.standard_normal(n)])
-        beta = np.array([1.0, 2.0])
-        sigma = 1.0
-        y = X @ beta + sigma * rng.standard_normal(n)
-
-        ll = ols_pointwise_loglik_numpy(y, X, beta, sigma)
-        # Sum should equal standard Gaussian LL (no Jacobian)
-        resid = y - X @ beta
-        expected = -0.5 * (resid / sigma) ** 2 - np.log(sigma) - 0.5 * np.log(2 * np.pi)
-        np.testing.assert_allclose(ll, expected, rtol=1e-10)
 
 
 # ===================================================================
@@ -1135,7 +1046,7 @@ class TestEdgeCases:
         cache.nu = 4.0
         state = GaussianGibbsState(beta=np.array([1.0, 2.0]), sigma2=0.7, rho=0.3)
         eps = y - 0.3 * cache.Wy - X @ state.beta
-        want = stats.t.logpdf(eps, df=4.0, scale=np.sqrt(0.7)) + cache.logdet_fn(
+        want = stats.t.logpdf(eps, df=4.0, scale=np.sqrt(0.7)) + cache.logdet.value(
             0.3
         ) / len(y)
         np.testing.assert_allclose(_pointwise_loglik(state, y, X, cache), want)
@@ -1447,11 +1358,7 @@ class TestChainParallelism:
         pytest.importorskip("jax")
         import scipy.sparse as sp
 
-        from neighbayes._logdet import (
-            make_logdet_jax_fn,
-            make_logdet_numpy_fn,
-            make_logdet_numpy_vec_fn,
-        )
+        from neighbayes._logdet import jax_evaluator
         from neighbayes.samplers.gaussian._core import (
             GaussianGibbsCache,
             _initialize_gaussian_gibbs,
@@ -1467,28 +1374,13 @@ class TestChainParallelism:
 
         priors = GaussianGibbsPriors()
         W_sparse = sp.csr_matrix(W_dense)
-        eigs = np.linalg.eigvals(W_dense).real
-        logdet_fn = make_logdet_numpy_fn(
-            W_sparse,
-            eigs=eigs,
-            method="eigenvalue",
-            rho_min=priors.rho_lower,
-            rho_max=priors.rho_upper,
-        )
-        logdet_vec_fn = make_logdet_numpy_vec_fn(
-            W_sparse,
-            eigs=eigs,
-            method="eigenvalue",
-            rho_min=priors.rho_lower,
-            rho_max=priors.rho_upper,
-        )
+        logdet = fit_key(W_sparse, "eigenvalue", priors.rho_lower, priors.rho_upper)
         from scipy.linalg import cho_factor
 
         cache = GaussianGibbsCache(
             XtX=X.T @ X,
             XtX_cho=cho_factor(X.T @ X),
-            logdet_fn=logdet_fn,
-            logdet_vec_fn=logdet_vec_fn,
+            logdet=logdet,
             rho_lower=priors.rho_lower,
             rho_upper=priors.rho_upper,
             model_type="sar",
@@ -1503,20 +1395,14 @@ class TestChainParallelism:
             rng = np.random.default_rng(42 + i)
             inits.append(_initialize_gaussian_gibbs(y, X, cache.XtX_cho, priors, rng))
 
-        logdet_jax = make_logdet_jax_fn(
-            W=W_dense,
-            method="eigenvalue",
-            rho_min=priors.rho_lower,
-            rho_max=priors.rho_upper,
-        )
-
         results = run_chains_jax_gibbs_vectorized(
             y=y,
             X=X,
             W_sparse=W_sparse,
             Wy=Wy,
-            logdet_jax=logdet_jax,
-            logdet_vec_fn=cache.logdet_vec_fn,
+            logdet_param_fn=jax_evaluator(logdet.kind),
+            logdet_params=logdet.jax_params(),
+            logdet_vec_fn=logdet.values,
             priors=priors,
             inits=inits,
             draws=50,

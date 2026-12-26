@@ -2,9 +2,6 @@ from .core import (
     BayesianLMTestResult as BayesianLMTestResult,
 )
 from .core import (
-    _compute_residuals as _compute_residuals,
-)
-from .core import (
     _finalize_lm as _finalize_lm,
 )
 from .core import (
@@ -17,31 +14,10 @@ from .core import (
     _lm_vector as _lm_vector,
 )
 from .core import (
-    _maybe_subtract_unit_effects as _maybe_subtract_unit_effects,
-)
-from .core import (
-    _mx_cross as _mx_cross,
-)
-from .core import (
-    _mx_quadratic as _mx_quadratic,
-)
-from .core import (
-    _neyman_adjust_scalar as _neyman_adjust_scalar,
-)
-from .core import (
-    _panel_spatial_lag as _panel_spatial_lag,
-)
-from .core import (
-    _posterior_mean_sigma2 as _posterior_mean_sigma2,
-)
-from .core import (
     _resolve_X_for_beta as _resolve_X_for_beta,
 )
 from .core import (
     _safe_inv as _safe_inv,
-)
-from .core import (
-    _safe_solve as _safe_solve,
 )
 from .cross_sectional import (
     bayesian_lm_error_from_sar_test as bayesian_lm_error_from_sar_test,

@@ -20,6 +20,7 @@ from neighbayes.models import SAR, SARLogit, SARNegBin, SARProbit, SEMProbit
 from neighbayes.models.priors import BinaryGibbsPriors
 from neighbayes.samplers.binary_latent._core import LatentBinaryChain
 from neighbayes.samplers.negbin_latent._core import UnitEffects
+from neighbayes.tests.helpers import assert_same_posterior
 
 QUICK = dict(draws=40, tune=40, chains=1, progressbar=False, random_seed=0, n_jobs=1)
 
@@ -292,27 +293,6 @@ def test_jax_panel_fits_as_numpy(cls, form):
         assert np.all(np.isfinite(posts["jax"][v].values)), v
 
 
-def _agree_mc(a, b, var, z=4.0, sd_tol=0.3, min_ess=400):
-    """Two posteriors agree within Monte Carlo error (``test_hurdle``'s rule).
-
-    Means within ``z`` combined MC standard errors; sds within ``sd_tol``
-    where both have ``min_ess`` effective draws; the effects' sd on the log
-    scale.
-    """
-    import arviz as az
-
-    tf = np.log if var == "unit_effect_sd" else (lambda v: v)
-    x = tf(a[var].values.reshape(a[var].shape[0], a[var].shape[1], -1))
-    r = tf(b[var].values.reshape(b[var].shape[0], b[var].shape[1], -1))
-    for j in range(x.shape[-1]):
-        xa, ra = x[..., j], r[..., j]
-        ex, er = float(az.ess(xa)), float(az.ess(ra))
-        se = np.sqrt(xa.var() / ex + ra.var() / er)
-        assert abs(xa.mean() - ra.mean()) < z * se, (var, j, xa.mean(), ra.mean(), se)
-        if min(ex, er) >= min_ess:
-            assert abs(xa.std() / ra.std() - 1.0) < sd_tol, (var, j)
-
-
 @pytest.mark.validation
 @pytest.mark.requires_jax
 @pytest.mark.parametrize("cls", [SARProbit, SARLogit])
@@ -322,7 +302,8 @@ def test_panel_backends_agree(cls, form):
     period effects, the effects' sd and λ, within Monte Carlo error."""
     df, W = _panel(n_side=6, T=4, link="logit" if cls is SARLogit else "probit")
     kw = dict(data=df, W=W, unit_col="unit", time_col="t", time_effects=True)
-    fit = dict(draws=4000, tune=1000, chains=4, progressbar=False, random_seed=3)
+    # On 144 binary outcomes some parameters reach one effective draw in thirty.
+    fit = dict(draws=12000, tune=1000, chains=4, progressbar=False, random_seed=3)
     posts = {
         b: cls("y ~ x", **kw, **_EFFECT_FORMS[form]).fit(backend=b, **fit).posterior
         for b in ("numpy", "jax")
@@ -330,8 +311,7 @@ def test_panel_backends_agree(cls, form):
     names = ["rho", "beta", "time_effect", "unit_effect_sd"]
     if form == "spatial":
         names.append("unit_effect_lam")
-    for v in names:
-        _agree_mc(posts["numpy"], posts["jax"], v)
+    assert_same_posterior(posts["numpy"], posts["jax"], names)
 
 
 @pytest.mark.slow
