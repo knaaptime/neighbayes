@@ -31,7 +31,7 @@ dependencies:
   - sp-repo-review
   - pip
   - pip:
-    - jax # force from pip to allow windows 
+    - jax # force from pip to allow windows
     - augax
     - blackjax
     - numpyro
