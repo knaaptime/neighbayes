@@ -90,7 +90,7 @@ def test_three_operator_filter_matches_dense():
         sp.csr_matrix(np.kron(small, small)),
     ]
     rho = np.array([0.3, 0.2, -0.1])
-    A = np.eye(9) - sum(r * w.toarray() for r, w in zip(rho, Ws))
+    A = np.eye(9) - sum(r * w.toarray() for r, w in zip(rho, Ws, strict=True))
     rng = np.random.default_rng(1)
     y, fitted = rng.normal(size=9), rng.normal(size=9)
     Ainv = np.linalg.inv(A)
@@ -136,7 +136,7 @@ def test_student_t_matches_adaptive_quadrature():
     for i in range(N):
         peak = log_joint(y[i], i)
         mass, _ = integrate.quad(
-            lambda v: np.exp(log_joint(v, i) - peak),
+            lambda v, i=i, peak=peak: np.exp(log_joint(v, i) - peak),
             -np.inf,
             np.inf,
             epsabs=1e-13,

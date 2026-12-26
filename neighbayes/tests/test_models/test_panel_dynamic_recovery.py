@@ -71,7 +71,7 @@ def _assert_scalar(idata, name, true, tol, label):
 
 def _assert_beta(idata, label):
     beta_hat = idata.posterior["beta"].mean(("chain", "draw")).values
-    for j, (bhat, btrue) in enumerate(zip(beta_hat, BETA_TRUE)):
+    for j, (bhat, btrue) in enumerate(zip(beta_hat, BETA_TRUE, strict=True)):
         assert abs(bhat - btrue) < ABS_TOL_BETA, (
             f"{label} beta[{j}]: expected ≈{btrue}, got {bhat:.3f}"
         )

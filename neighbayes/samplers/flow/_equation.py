@@ -225,7 +225,7 @@ class StructuredEquation:
         out = np.empty((self.T, n, n))
         for t in range(self.T):
             e = np.zeros((n, n))
-            for bj, i in zip(b[self.fc], st.f_idx[t]):
+            for bj, i in zip(b[self.fc], st.f_idx[t], strict=True):
                 e += bj * Ufull[i]
             if self.k_c:
                 ui, vi = st.u_idx[t], st.v_idx[t]

@@ -266,7 +266,7 @@ def _gaussian_flow(
     y = np.exp(eta) if distribution == "lognormal" else eta
     out = setting.output(
         designs,
-        **{f"{prefix}_{side}": value for side, value in zip("dow", r)},
+        **{f"{prefix}_{side}": value for side, value in zip("dow", r, strict=True)},
         sigma=sigma,
         pair_effect_sd=pair_effect_sd,
         distribution=distribution,

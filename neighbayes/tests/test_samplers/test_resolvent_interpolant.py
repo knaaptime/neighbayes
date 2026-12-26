@@ -111,7 +111,7 @@ def test_selected_inversion_matches_the_columns(monkeypatch):
     monkeypatch.setattr(_sparse_solve, "_symmetrizing_diagonal", lambda W_csc: None)
     by_columns = _multiplier_diagonal(W, solver)(rho)
     np.testing.assert_allclose(selected, by_columns, rtol=1e-11)
-    for r, d in zip(rho, selected):
+    for r, d in zip(rho, selected, strict=True):
         np.testing.assert_allclose(d, np.diag(_dense(GRAPHS["rook"], r)), rtol=1e-11)
 
 
@@ -154,6 +154,6 @@ def test_solve_batch_checks_its_shapes():
 def test_complex_sums_match_the_dense_inverse(graph):
     W = GRAPHS[graph]
     mu = 0.95 * np.exp(1j * np.linspace(0.1, 3.0, 11))  # more than one batch
-    for got, m in zip(complex_resolvent_sums(W, mu), mu):
+    for got, m in zip(complex_resolvent_sums(W, mu), mu, strict=True):
         S = _dense(W, m)
         np.testing.assert_allclose(got, [S.sum(1), S.sum(0), np.diag(S)], atol=1e-10)

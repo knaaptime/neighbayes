@@ -40,3 +40,8 @@ repos:
     rev: v1.33.1
     hooks:
       - id: zizmor
+
+  - repo: https://github.com/scientific-python/cookie
+    rev: 2026.08.14
+    hooks:
+      - id: sp-repo-review

@@ -396,7 +396,7 @@ class SpatialNegBinMixin(SpatialDiscreteMixin):
             rhs = np.stack(
                 [
                     period_columns((systematic[g] + e if sar else e)[:, None], N, T)
-                    for e, g in zip(eps, idx)
+                    for e, g in zip(eps, idx, strict=True)
                 ]
             )
             sol = solver.solve_batch(-par[idx, None], rhs)

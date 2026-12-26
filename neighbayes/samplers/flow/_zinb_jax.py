@@ -279,7 +279,7 @@ def run_chains_jax_zinb_flow(
         consts=data,
     )
     equation.warn_unconverged_cg(st["cnt"]["cg_resid"] for st in final)
-    for st, trace in zip(final, traces):
+    for st, trace in zip(final, traces, strict=True):
         trace["rho_w_zero"] = -trace["rho_d_zero"] * trace["rho_o_zero"]
         trace["rho_w"] = -trace["rho_d"] * trace["rho_o"]
         if "moments" in st:

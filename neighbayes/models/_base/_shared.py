@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import inspect
 import warnings
-from abc import ABCMeta
 from functools import cached_property, partial
 from typing import Any, Optional, Union
 
@@ -458,7 +457,7 @@ def _tobit_pointwise_loglik(
     return ll
 
 
-class SharedSpatialMethods(metaclass=ABCMeta):
+class SharedSpatialMethods:
     """Methods shared by every model: :class:`SpatialModel` (cross-section or
     panel) and the flow bases.
 

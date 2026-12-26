@@ -116,11 +116,11 @@ def _check_beta_recovery(
     beta_o_hat = beta_hat[2 + k : 2 + 2 * k]
     gamma_dist_hat = float(beta_hat[-1])
 
-    for i, (true_val, hat_val) in enumerate(zip(beta_d_true, beta_d_hat)):
+    for i, (true_val, hat_val) in enumerate(zip(beta_d_true, beta_d_hat, strict=True)):
         assert abs(hat_val - true_val) < tol, (
             f"beta_d[{i}] recovery failed: true={true_val:.3f}, hat={hat_val:.3f}"
         )
-    for i, (true_val, hat_val) in enumerate(zip(beta_o_true, beta_o_hat)):
+    for i, (true_val, hat_val) in enumerate(zip(beta_o_true, beta_o_hat, strict=True)):
         assert abs(hat_val - true_val) < tol, (
             f"beta_o[{i}] recovery failed: true={true_val:.3f}, hat={hat_val:.3f}"
         )
@@ -515,7 +515,7 @@ def test_recorded_log_abs_det_is_the_filters(separable, T):
     a, b = lam[:, None], lam[None, :]
     exact = [
         T * np.log(np.abs(1.0 - o * a - d * b - w * a * b)).sum()
-        for d, o, w in zip(rd.ravel(), ro.ravel(), rw.ravel())
+        for d, o, w in zip(rd.ravel(), ro.ravel(), rw.ravel(), strict=True)
     ]
     np.testing.assert_allclose(
         idata.sample_stats["log_abs_det"], np.reshape(exact, (2, 3)), atol=1e-4

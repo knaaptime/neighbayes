@@ -655,7 +655,7 @@ def _bridge_logml(
     converged_reps = []
     den_ess_reps = []
 
-    for rep in range(repetitions):
+    for _ in range(repetitions):
         # Draw proposal samples
         prop_samples = rng.multivariate_normal(mu, cov, size=N2)
 
@@ -1171,7 +1171,7 @@ def bayes_factor_compare_models(
             )
         diagnostics = {
             label: log_marginal_likelihood(obj, epsrel=epsrel, return_diagnostics=True)
-            for label, obj in zip(model_labels, model_objects)
+            for label, obj in zip(model_labels, model_objects, strict=True)
         }
         logmls = [diagnostics[label]["logml"] for label in model_labels]
         df = _bayes_factor_frame(logmls, model_labels, log=log, prior_note=prior_note)
@@ -1248,7 +1248,7 @@ def bayes_factor_compare_models(
 
     # Warn about sample size for bridge sampling (Gronau et al., 2017)
     if method == "bridge":
-        for label, idata in zip(model_labels, idata_list):
+        for label, idata in zip(model_labels, idata_list, strict=True):
             total = idata.posterior.sizes["chain"] * idata.posterior.sizes["draw"]
             if total < 40_000:
                 warnings.warn(
@@ -1269,7 +1269,7 @@ def bayes_factor_compare_models(
     logmls = []
     diagnostics = {}
     for i, (label, idata, log_post) in enumerate(
-        zip(model_labels, idata_list, log_posterior_list)
+        zip(model_labels, idata_list, log_posterior_list, strict=True)
     ):
         # Build kwargs for the method
         call_kwargs = dict(kwargs)
@@ -1620,7 +1620,7 @@ class ModelComparison:
         import arviz as az
 
         idata_dict = {}
-        for lbl, m in zip(self._labels, self._models):
+        for lbl, m in zip(self._labels, self._models, strict=True):
             idata = getattr(m, "inference_data", m)
             if idata is None:
                 raise ValueError(

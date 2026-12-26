@@ -71,7 +71,7 @@ def simulator(route):
                     raise TypeError(
                         f"{fn.__name__}(): {key}= is replaced by {instead}."
                     )
-            kwargs.update(zip(positional, args))
+            kwargs.update(zip(positional, args, strict=False))
             design = {k: kwargs.pop(k) for k in list(kwargs) if k in route.accepts}
             extra = {k for k in kwargs if k in _DESIGN} - set(sig.parameters)
             if extra:

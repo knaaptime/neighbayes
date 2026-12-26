@@ -44,7 +44,7 @@ ABS_TOL_WX = 0.20  # for lagged-X coefficients
 def _assert_beta(idata, true_beta, label, tol_wx=ABS_TOL_WX):
     beta_hat = idata.posterior["beta"].mean(("chain", "draw")).values
     n_x = len(BETA_TRUE)
-    for j, (bhat, btrue) in enumerate(zip(beta_hat, true_beta)):
+    for j, (bhat, btrue) in enumerate(zip(beta_hat, true_beta, strict=True)):
         tol = tol_wx if j >= n_x else ABS_TOL_BETA
         assert abs(bhat - btrue) < tol, (
             f"{label} beta[{j}]: expected ≈{btrue}, got {bhat:.3f}"

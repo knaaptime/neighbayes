@@ -291,14 +291,14 @@ def _exact_random_effects_logml(model, m=14, width=8.0):
     design_cov = Z @ V @ Z.T
 
     terms = []
-    for value, lwv in zip(values, log_wv):
+    for value, lwv in zip(values, log_wv, strict=True):
         outcome = _dense_outcome(model, value)
         # A SEM's covariance already carries the determinant.
         logdet = float(model._jacobian_logdet.value(value)) if param == "rho" else 0.0
-        for s, lws in zip(sigmas, log_ws):
+        for s, lws in zip(sigmas, log_ws, strict=True):
             s2 = s * s
             log_s = prior_s2.logpdf(s2) + np.log(2.0 * s)
-            for sd, lwd in zip(sds, log_wd):
+            for sd, lwd in zip(sds, log_wd, strict=True):
                 cov = _dense_covariance(model, value, s2, sd) + design_cov
                 ll = stats.multivariate_normal(Z @ mu, cov).logpdf(outcome)
                 terms.append(

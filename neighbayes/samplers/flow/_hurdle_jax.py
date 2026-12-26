@@ -414,7 +414,7 @@ def run_chains_jax_hurdle_flow(
     equation.warn_unconverged_cg(
         st[half]["cg_resid"] for st in final for half, _ in _HALVES
     )
-    for st, trace in zip(final, traces):
+    for st, trace in zip(final, traces, strict=True):
         for half, suffix in _HALVES:
             trace[f"rho_w{suffix}"] = -trace[f"rho_d{suffix}"] * trace[f"rho_o{suffix}"]
             if f"{half}_moments" in st:

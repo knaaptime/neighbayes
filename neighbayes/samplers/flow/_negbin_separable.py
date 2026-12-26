@@ -382,7 +382,7 @@ class SeparableNegBinChain:
         full = {}
         for key in self.distinct_keys:
             Bf = np.zeros((self.n, self.n))
-            for tj, i in zip(theta[fc], key):
+            for tj, i in zip(theta[fc], key, strict=True):
                 Bf += tj * s.F[i]
             full[key] = Ld.solve(Lo.solve(Bf).T).T
         eta = np.stack(
@@ -402,7 +402,7 @@ class SeparableNegBinChain:
     def _level_sum(self, lev) -> np.ndarray:
         """The levels' part of ``η``, ``(T, n, n)`` (0 without levels)."""
         out = np.zeros((self.T, self.n, self.n))
-        for st, v in zip(self.levels.sets, lev):
+        for st, v in zip(self.levels.sets, lev, strict=True):
             out = out + _grow(v, st.axes)
         return out
 
@@ -418,7 +418,7 @@ class SeparableNegBinChain:
             part = _live_mean(rest, st.axes, self.live)
             parts.append(part)
             rest = rest - _grow(part, st.axes)
-        for i, st in enumerate(sets):
+        for i in range(len(sets)):
             if self.levels.baseline(i):
                 lead = parts[i].shape[: parts[i].ndim - self.lev[i].ndim]
                 c = parts[i].reshape(lead + (-1,))[..., 0]
@@ -440,7 +440,9 @@ class SeparableNegBinChain:
     def _level_log_prior(self, lev) -> float:
         """The levels' Normal priors at their current sds (0 for flat sets)."""
         out = 0.0
-        for st, v, prec in zip(self.levels.sets, lev, self._level_precisions()):
+        for st, v, prec in zip(
+            self.levels.sets, lev, self._level_precisions(), strict=True
+        ):
             if prec > 0:
                 out -= 0.5 * prec * float(np.sum((v - st.mu) ** 2))
         return out
@@ -495,14 +497,14 @@ class SeparableNegBinChain:
         k = self.k
         cols = self._columns()
         parts = self._level_parts(cols)
-        for st, part in zip(sets, parts):
+        for st, part in zip(sets, parts, strict=True):
             cols = cols - _grow(part, st.axes)
         cols = cols.reshape(k, -1)
         parts = [part.reshape(k, -1) for part in parts]
         if tuning and (it < _FISHER_FIRST or it % _FISHER_EVERY == 0):
             w = alpha * np.exp(-np.logaddexp(0.0, np.log(alpha) - eta)) * live
             H = (cols * w) @ cols.T
-            for part, prec in zip(parts, self._level_precisions()):
+            for part, prec in zip(parts, self._level_precisions(), strict=True):
                 H += prec * (part @ part.T)
             H += self.P0 * np.exp(-2.0 * s)
             lam, V = np.linalg.eigh(H)
@@ -515,7 +517,8 @@ class SeparableNegBinChain:
         def f_theta(t, d, ud, ld, e, th, lv):
             val = _nb_ll(y, e + t * ud, alpha, live) + self._log_prior(th + t * d, s)
             moved = [
-                (v + t * dv).reshape(o.shape) for v, dv, o in zip(lv, ld, self.lev)
+                (v + t * dv).reshape(o.shape)
+                for v, dv, o in zip(lv, ld, self.lev, strict=True)
             ]
             return val + self._level_log_prior(moved), None
 
@@ -531,9 +534,9 @@ class SeparableNegBinChain:
                 rng,
             )
             theta, eta = theta + t * d, eta + t * ud
-            lev = [v + t * dv for v, dv in zip(lev, ld)]
+            lev = [v + t * dv for v, dv in zip(lev, ld, strict=True)]
         del UD, LD
-        self.lev = [v.reshape(o.shape) for v, o in zip(lev, self.lev)]
+        self.lev = [v.reshape(o.shape) for v, o in zip(lev, self.lev, strict=True)]
         if sets:
             eta = self._level_moves(eta)
 
@@ -543,7 +546,9 @@ class SeparableNegBinChain:
         F0 = (eta - self.off).reshape(self.T, self.n, self.n) - self._level_sum(
             self.lev
         )
-        hold = [v + part for v, part in zip(self.lev, self._level_parts(F0))]
+        hold = [
+            v + part for v, part in zip(self.lev, self._level_parts(F0), strict=True)
+        ]
 
         def g(z):
             a, b, th = z[0], z[1], z[2:]
@@ -553,7 +558,7 @@ class SeparableNegBinChain:
                 F = self._filtered_at(a, b, th)
             except np.linalg.LinAlgError:
                 return -np.inf, None  # ρ at the edge of its support
-            lz = [h - part for h, part in zip(hold, self._level_parts(F))]
+            lz = [h - part for h, part in zip(hold, self._level_parts(F), strict=True)]
             e = (F + self._level_sum(lz)).ravel() + self.off
             val = _nb_ll(y, e, alpha, live) + self._log_prior(th, a + b) - k1 * (a + b)
             val += self._level_log_prior(lz)

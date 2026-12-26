@@ -192,7 +192,7 @@ def _select_jax_sar_solver() -> str:
         )
         if strict:
             raise ImportError(msg)
-        warnings.warn(msg, RuntimeWarning)
+        warnings.warn(msg, RuntimeWarning, stacklevel=2)
         return "callback"
 
     if requested in {"jax_gmres", "gmres", "jaxgmres"}:
@@ -205,7 +205,7 @@ def _select_jax_sar_solver() -> str:
     )
     if strict:
         raise ValueError(msg)
-    warnings.warn(msg, RuntimeWarning)
+    warnings.warn(msg, RuntimeWarning, stacklevel=2)
     return "auto"
 
 
@@ -873,7 +873,9 @@ def register_jax_dispatch() -> bool:
 
             # Add missing diagonal entries (for I, since W_sym has zero
             # diagonal for graphs without self-loops).
-            existing_diag = set(zip(upper_rows.tolist(), upper_cols.tolist()))
+            existing_diag = set(
+                zip(upper_rows.tolist(), upper_cols.tolist(), strict=True)
+            )
             diag_rows = []
             diag_cols = []
             for i in range(n):

@@ -164,9 +164,12 @@ class _FilteredFlow:
             sigma = self._flow_sigma(pv)
             self._fe_dof_sigma(sigma)
             mu = pt.dot(pt.as_tensor_variable(self._X), beta)
-            mu = mu + sum(r * Wy for r, Wy in zip(rho, lags(self._y)))
+            mu = mu + sum(r * Wy for r, Wy in zip(rho, lags(self._y), strict=True))
             if self._filters_X:
-                mu = mu - sum(r * pt.dot(WX, beta) for r, WX in zip(rho, lags(self._X)))
+                mu = mu - sum(
+                    r * pt.dot(WX, beta)
+                    for r, WX in zip(rho, lags(self._X), strict=True)
+                )
             _observe(self, mu, sigma, self._y)
             if separable:
                 logdet = sum(self._separable_logdet.symbolic(r) for r in rho[:2])

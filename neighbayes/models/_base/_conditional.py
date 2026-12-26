@@ -57,7 +57,7 @@ class LinearOperator:
         S, T, N = E.shape
         out = np.zeros_like(E)
         flat = E.reshape(S * T, N).T
-        for m, coef in zip(self.mats, self.coefs.T):
+        for m, coef in zip(self.mats, self.coefs.T, strict=True):
             out += coef[:, None, None] * np.asarray(m.T @ flat).T.reshape(S, T, N)
         return out
 
@@ -72,7 +72,7 @@ class LinearOperator:
         if time_effects:
             columns = sum(
                 np.outer(coef, np.asarray(m.sum(axis=0)).ravel())
-                for m, coef in zip(self.mats, self.coefs.T)
+                for m, coef in zip(self.mats, self.coefs.T, strict=True)
             )
             d -= columns**2 / N
         return d

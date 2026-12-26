@@ -127,7 +127,7 @@ extend-exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I"]
+select = ["B", "E", "W", "F", "I"]
 ignore = [
     "E501",  # line too long — handled by formatter; remaining are long string literals
     "E741",  # ambiguous variable name — math notation (l, I, O) is intentional
@@ -140,6 +140,7 @@ extend-select = ["I"]
 "__init__.py" = ["F401"]
 "__init__.pyi" = ["F401", "F403"]
 "neighbayes/tests/*" = ["F401", "F811", "F841"]
+"*.ipynb" = ["B905"]  # the examples keep a plain zip()
 
 [tool.ruff.format]
 docstring-code-format = false
@@ -151,6 +152,8 @@ ignore-words-list = "anc,coo,dne,sems,slq,te"
 
 [tool.repo-review]
 ignore = [
+    "MY100",  # mypy finds 1,375 errors, most of them attributes a mixin expects of its host
+    "PC140",  # as MY100
     "PY005",  # the tests live inside the package, as in the PySAL packages
     "PC111",  # ruff would undo the aligned comments in the docs' examples
     "PC180",  # prettier and mdformat break MyST's ::: fences

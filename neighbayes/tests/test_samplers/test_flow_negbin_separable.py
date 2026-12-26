@@ -111,7 +111,7 @@ def _eta(X, T, rho_d, rho_o, beta):
 def _level_sum(T, levels, lev):
     """The levels' part of the log-mean, flat over the periods."""
     out = np.zeros((T, N, N))
-    for st, v in zip(levels.sets if levels is not None else (), lev):
+    for st, v in zip(levels.sets if levels is not None else (), lev, strict=True):
         out = out + np.expand_dims(v, _AXES[st.kind])
     return out.ravel()
 
@@ -299,7 +299,7 @@ def test_pair_summary_is_the_moments_of_the_draws(backend):
     _, y = _joint_draw(rng, X, 3, priors, lv)
     full = _run(backend, y, struct, priors, lv)
     summ = _run(backend, y, struct, priors, lv, keep_pairs=False)
-    for f, s in zip(full, summ):
+    for f, s in zip(full, summ, strict=True):
         assert "pair_effect" not in s
         np.testing.assert_allclose(s["beta"], f["beta"])
         np.testing.assert_allclose(s["period_effect"], f["period_effect"])

@@ -295,7 +295,7 @@ def test_two_direction_trees_follow_the_classical_rule(
 ):
     """A lone plain rejection adds its direction; the robust pair breaks ties."""
     leaf = {"stay": null, "a": leaves[0], "b": leaves[1]}[expected]
-    assert _walk(getter(null), dict(zip(tests, pvalues))) == leaf
+    assert _walk(getter(null), dict(zip(tests, pvalues, strict=True))) == leaf
 
 
 @pytest.mark.parametrize(

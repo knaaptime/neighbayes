@@ -212,7 +212,7 @@ def _column_blocks(solver: CachedSparseSolver, coefs, columns: int | None = None
             b = min(columns, a + block)
             x = np.empty((len(factors), n, b - a))
 
-            def fill(job):
+            def fill(job, a=a, b=b, x=x):
                 i, c = job
                 d = min(b, c + _THREAD_COLUMNS)
                 x[i, :, c - a : d - a] = factors[i].inverse_columns(c, d)

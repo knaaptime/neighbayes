@@ -121,11 +121,11 @@ def sample_polyagamma(
     """
     try:
         from polyagamma import random_polyagamma as _pg_draw
-    except ImportError:
+    except ImportError as err:
         raise ImportError(
             "The 'polyagamma' package is required for Pólya–Gamma sampling. "
             "Install it with: pip install polyagamma"
-        )
+        ) from err
 
     if rng is None:
         rng = np.random.default_rng()

@@ -46,7 +46,7 @@ def test_sar_panel_tobit_recovers_rho_and_beta(rng, W_panel_dense, W_panel_graph
     assert abs(rho_hat - RHO_TRUE) < ABS_TOL_SPATIAL
 
     beta_hat = idata.posterior["beta"].mean(("chain", "draw")).values
-    for bhat, btrue in zip(beta_hat, BETA_TRUE):
+    for bhat, btrue in zip(beta_hat, BETA_TRUE, strict=True):
         assert abs(bhat - btrue) < ABS_TOL_BETA
 
 
@@ -70,5 +70,5 @@ def test_sem_panel_tobit_recovers_lam_and_beta(rng, W_panel_dense, W_panel_graph
     assert abs(lam_hat - LAM_TRUE) < ABS_TOL_SPATIAL
 
     beta_hat = idata.posterior["beta"].mean(("chain", "draw")).values
-    for bhat, btrue in zip(beta_hat, BETA_TRUE):
+    for bhat, btrue in zip(beta_hat, BETA_TRUE, strict=True):
         assert abs(bhat - btrue) < ABS_TOL_BETA
