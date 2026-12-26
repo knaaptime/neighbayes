@@ -4,7 +4,7 @@ Apart from the general need for current Bayesian spatial models in Python, the p
 
 ## Gibbs beats NUTS for spatial autoregressive models
 
-Python has a flourishing Bayesian ecosystem, but its organized around NUTS, which struggles relative to Gibbs for spatial models (Wolf et al.) 
+Python has a flourishing Bayesian ecosystem, but its organized around NUTS, which struggles relative to Gibbs for spatial models (Wolf et al.)
 
 ## The Jacobian term needs special care
 
