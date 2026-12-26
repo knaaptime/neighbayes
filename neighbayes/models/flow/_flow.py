@@ -330,11 +330,10 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         it into ``n x n`` terms and take the single-``W`` methods with
         ``logdet_decomp``; the aspatial classes have none.
     nonnegative_dependence : bool, default True
-        If True, use a ``pm.Dirichlet`` prior that restricts :math:`\\rho_d,
-        \\rho_o, \\rho_w \\geq 0` with :math:`\\rho_d + \\rho_o + \\rho_w \\leq 1`.
-        This is NUTS-safe and appropriate for most flow applications.
-        If False, use three independent uniform priors, restricted to where the
-        filter is stable (NUTS through a differentiable quadratic wall).
+        The unrestricted filter's prior is flat over its three parameters
+        between the prior's bounds, where the filter is stable.  If True, they
+        are nonnegative as well: with a row-standardized ``W`` and no tighter
+        bounds, :math:`\\rho_d + \\rho_o + \\rho_w < 1`.
     robust : bool, default False
         Student-t observation errors, on the classes whose NUTS model has them.
     shared_od_covariates : bool, optional
@@ -936,6 +935,38 @@ class FlowModel(FlowSharedMethods, SpatialModel):
             intra_idx=self._intra_idx,
             draws=draws,
         )
+
+    def _unrestricted_bounds(self) -> tuple[float, float]:
+        """The interval of each of the unrestricted filter's three parameters."""
+        lower, upper = self._rho_bounds()
+        return (max(lower, 0.0) if self.nonnegative_dependence else lower), upper
+
+    def _pymc_unrestricted_rho(self) -> tuple:
+        """The unrestricted filter's three parameters, flat where it is stable.
+
+        Where that is the whole simplex, they are a Dirichlet's first three
+        components, which NUTS samples with no wall.  Otherwise they are Uniforms,
+        with a quadratic wall at the edge of the stable region.
+        """
+        from ...samplers.flow._filters import (
+            STABILITY_MARGIN,
+            spectrum_corners,
+            stable_start,
+        )
+
+        names = ("rho_d", "rho_o", "rho_w")
+        lower, upper = self._unrestricted_bounds()
+        corners = spectrum_corners(self._W_sparse)
+        edge = 1.0 - STABILITY_MARGIN
+        if lower == 0.0 and upper >= edge and np.allclose(corners[-1], 1.0):
+            simplex = pm.Dirichlet("rho_simplex", a=np.ones(4))
+            return tuple(pm.Deterministic(k, simplex[i]) for i, k in enumerate(names))
+        inside = float(stable_start(lower, upper, corners, interior=True)[0])
+        rho = tuple(pm.Uniform(k, lower, upper, initval=inside) for k in names)
+        eigenvalues = 1.0 - pt.dot(corners, pt.stack(rho))
+        slack = pt.min(eigenvalues) - STABILITY_MARGIN
+        pm.Potential("stability", pt.switch(slack > 0.0, 0.0, -1e6 * slack**2))
+        return rho
 
     def _trace_logdet(self):
         """Exact ``log|A(ρ)|`` value-and-gradient on the ``n²`` flow system."""

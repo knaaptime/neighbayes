@@ -39,6 +39,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import scipy.linalg
+from scipy.special import log_ndtr, ndtri_exp
 
 from ..._logdet._flow_resolvent import (
     FlowKron,
@@ -46,6 +47,7 @@ from ..._logdet._flow_resolvent import (
     flow_logdet_value_and_grad,
 )
 from .._utils._beta_prior import beta_prior_moments, beta_prior_precision
+from ._filters import STABILITY_MARGIN, spectrum_corners, stable_start
 
 
 def resolve_flow_logdet(W, method: str = "auto"):
@@ -244,17 +246,28 @@ class _RhoTarget:
     """``ρ``'s collapsed log-posterior and gradient, with the ``log|A|`` cache.
 
     The host sets ``collapsed`` (:class:`_Collapsed`), ``logdet_value_and_grad``,
-    ``positive`` and ``rho_bound``.
+    ``bounds`` and ``corners``.
     """
 
     def in_bounds(self, rho) -> bool:
+        """Whether the prior is positive at ``rho``: inside ``bounds``, and stable."""
+        lower, upper = self.bounds
         rho = np.asarray(rho, dtype=np.float64)
-        if self.positive and np.any(rho < 0.0):
-            return False
-        return bool(np.abs(rho).sum() < self.rho_bound and rho.sum() < self.rho_bound)
+        return bool(
+            lower <= rho.min()
+            and rho.max() <= upper
+            and (self.corners @ rho).max() < 1.0 - STABILITY_MARGIN
+        )
 
     def logpost_and_grad(self, rho, sigma2):
-        """``(logp, grad3)`` of ``log p(ρ | σ²)``, ``β`` integrated out (flat ρ prior in-bounds).
+        """``(logp, grad3)`` of ``log p(ρ | σ²)``, ``-inf`` outside the prior's region."""
+        if not self.in_bounds(rho):
+            self._cached_rho = None
+            return -np.inf, np.zeros(3)
+        return self.unbounded_logpost_and_grad(rho, sigma2)
+
+    def unbounded_logpost_and_grad(self, rho, sigma2):
+        """``(logp, grad3)`` of ``log p(ρ | σ²)``, ``β`` integrated out, under a flat ρ prior.
 
         ``log|A_panel| = T·log|I_N − W_F|`` so the log-determinant value/gradient
         are scaled by ``jacobian_T`` (``T``, or ``T − 1`` under Lee & Yu's
@@ -264,9 +277,6 @@ class _RhoTarget:
         for :meth:`logpost_cached` once ``σ²`` has moved).
         """
         rho = np.asarray(rho, dtype=np.float64)
-        if not self.in_bounds(rho):
-            self._cached_rho = None
-            return -np.inf, np.zeros(3)
         ld_val, ld_grad = self.logdet_value_and_grad(rho[0], rho[1], rho[2])
         self._cached_rho = rho.copy()
         self._cached_ld_val = ld_val
@@ -300,12 +310,12 @@ class FlowResolventTarget(_RhoTarget):
         ``(rho_d, rho_o, rho_w) -> (value, grad3)`` for ``log|A|``.  Defaults to the
         resolvent estimator with a fixed frozen-probe set (deterministic field).
         Inject an exact implementation for testing.
-    rho_bound : float
-        Reject ρ with ``|ρ_d|+|ρ_o|+|ρ_w| >= rho_bound`` or ``sum(ρ) >= rho_bound``
-        (a conservative row-stochastic stability wall).
-    positive : bool
-        Additionally reject any ``ρ_k < 0`` (the model-level
-        ``nonnegative_dependence=True`` prior: flat on the positive simplex).
+    bounds : (float, float)
+        The flat prior's interval for each of the three parameters, which holds
+        them where the filter is stable besides.
+    corners : ndarray (4, 3), optional
+        :func:`~neighbayes.samplers.flow._filters.spectrum_corners` of ``W``,
+        which say where that is.
     """
 
     W: object
@@ -313,8 +323,8 @@ class FlowResolventTarget(_RhoTarget):
     X: np.ndarray
     T: int = 1
     logdet_value_and_grad: object = None
-    rho_bound: float = 0.999
-    positive: bool = False
+    bounds: tuple[float, float] = (-1.0, 1.0)
+    corners: np.ndarray | None = None
     n_probes: int = 48
     seed: int | np.random.SeedSequence = 0
     logdet_method: str = "jax"
@@ -338,6 +348,8 @@ class FlowResolventTarget(_RhoTarget):
 
     def __post_init__(self):
         self.kron = FlowKron(self.W)
+        if self.corners is None:
+            self.corners = spectrum_corners(self.W)
         self.n = self.kron.n
         self.Nf = self.kron.N  # per-period flow count = n²
         self.T = int(self.T)
@@ -436,8 +448,8 @@ class SEMFlowResolventTarget(_RhoTarget):
     X: np.ndarray
     T: int = 1
     logdet_value_and_grad: object = None
-    rho_bound: float = 0.999
-    positive: bool = False
+    bounds: tuple[float, float] = (-1.0, 1.0)
+    corners: np.ndarray | None = None
     n_probes: int = 48
     seed: int | np.random.SeedSequence = 0
     logdet_method: str = "jax"
@@ -461,6 +473,8 @@ class SEMFlowResolventTarget(_RhoTarget):
 
     def __post_init__(self):
         self.kron = FlowKron(self.W)
+        if self.corners is None:
+            self.corners = spectrum_corners(self.W)
         self.n = self.kron.n
         self.Nf = self.kron.N
         self.T = int(self.T)
@@ -523,15 +537,16 @@ def _laplace_metric(target, rho, sigma2, h=1e-4):
 
     The Hessian is a central difference of the exact gradient (six
     log-determinant evaluations); ``None`` where it is not negative definite.
-    The ``log|A|`` cache is restored to ``rho``.
+    The differences may step over a bound of the prior, which the density goes
+    smoothly past.  The ``log|A|`` cache is restored to ``rho``.
     """
     saved = (target._cached_ld_val, target._cached_ld_grad, target._cached_rho)
     H = np.empty((3, 3))
     for j in range(3):
         step = np.zeros(3)
         step[j] = h
-        _, gp = target.logpost_and_grad(rho + step, sigma2)
-        _, gm = target.logpost_and_grad(rho - step, sigma2)
+        _, gp = target.unbounded_logpost_and_grad(rho + step, sigma2)
+        _, gm = target.unbounded_logpost_and_grad(rho - step, sigma2)
         H[:, j] = (gp - gm) / (2.0 * h)
     target._cached_ld_val, target._cached_ld_grad, target._cached_rho = saved
     H = -0.5 * (H + H.T)
@@ -540,15 +555,62 @@ def _laplace_metric(target, rho, sigma2, h=1e-4):
     return np.linalg.inv(H)
 
 
+class _BoxNormal:
+    """Normal steps for ρ, cut to the box of its prior's bounds.
+
+    Each coordinate is drawn from its Normal given those before it, cut to the
+    box, and a step's density is the product of the cut conditionals, so the
+    acceptance ratio is exact.  Uncut, a step from beside a bound that binds
+    lands outside it almost surely, and the chain stands still.  The coordinates
+    go in order of how far ``mode``, the uncut target's, lies past their bounds:
+    the one a bound holds is drawn first, and the others follow it.
+    """
+
+    def __init__(self, metric, bounds, mode):
+        self.lower, self.upper = bounds
+        past = np.maximum(self.lower - mode, mode - self.upper)
+        self.order = np.argsort(-past / np.sqrt(np.diag(metric)), kind="stable")
+        self.L = np.linalg.cholesky(metric[np.ix_(self.order, self.order)])
+
+    def _through(self, mean, scale, draw):
+        """The point ``draw(k, at, sd, ...)`` gives coordinate by coordinate, and its log density."""
+        x, z, logq = np.empty(3), np.zeros(3), 0.0
+        for i, k in enumerate(self.order):
+            at, sd = mean[k] + scale * (self.L[i, :i] @ z[:i]), scale * self.L[i, i]
+            a, b = (self.lower - at) / sd, (self.upper - at) / sd
+            # The mass between them, from the tail that keeps its digits.
+            sign = -1.0 if a + b > 0.0 else 1.0
+            if sign < 0.0:
+                a, b = -b, -a
+            log_a, log_b = log_ndtr(a), log_ndtr(b)
+            log_mass = log_b + np.log1p(-np.exp(log_a - log_b))
+            x[k] = draw(k, at, sign * sd, log_a, log_mass)
+            z[i] = (x[k] - at) / sd
+            logq -= 0.5 * z[i] ** 2 + log_mass
+        return x, logq
+
+    def draw(self, mean, scale, rng):
+        """A draw from ``N(mean, scale² metric)``, cut to the box, and its log density."""
+
+        def cut_normal(k, at, sd, log_a, log_mass):
+            log_u = np.log1p(-rng.random())
+            step = sd * ndtri_exp(np.logaddexp(log_a, log_u + log_mass))
+            return min(max(at + step, self.lower), self.upper)
+
+        return self._through(mean, scale, cut_normal)
+
+    def logq(self, x, mean, scale) -> float:
+        return self._through(mean, scale, lambda k, *_: x[k])[1]
+
+
 #: The independence proposal a chain may switch to at the half-tuning metric
 #: refresh: a multivariate t with these degrees of freedom, on trial for
 #: ``_LAPLACE_T_TRIAL`` iterations, kept when its acceptance there reaches
-#: ``_LAPLACE_T_KEEP``.  Measured on rook and kNN flows against the exact
-#: posterior (pkm ``prototypes/flow-zigzag``, 2026-10-25): in the bulk and up to
-#: Σ|ρ| ≈ 0.92 the trial accepts 0.59–0.83 and the kept t costs 18–29% fewer
-#: log-determinant calls per effective draw than MALA; near the stationarity
-#: wall it accepts 0.20–0.26, where kept it stalls, and every chain returns to
-#: MALA.
+#: ``_LAPLACE_T_KEEP``.  On rook flows of 49 and 144 regions with no bound
+#: binding (2026-12-25) it accepts 0.71–0.80 over most of the stable region, for
+#: about 12% more effective draws per log-determinant call than MALA, and
+#: 0.58–0.69 near its edges, for 0.35 to 1.3 times as many.  Within a few
+#: thousandths of an edge it can stall, and the trial returns the chain to MALA.
 _LAPLACE_T_DF = 7.0
 _LAPLACE_T_TRIAL = 100
 _LAPLACE_T_KEEP = 0.5
@@ -596,8 +658,9 @@ def run_flow_resolvent_gibbs(
     inverse negative Hessian of the collapsed target, refreshed at a quarter and
     a half of tuning and frozen after; ``step_size`` is the isotropic step
     before the first refresh.  The step size is adapted during tuning toward
-    ``target_accept`` (≈0.57 is optimal for MALA).  This is the reference
-    driver; for large ``N`` run the GMRES solves on GPU.
+    ``target_accept`` (≈0.57 is optimal for MALA).  Proposals are cut to the
+    prior's box (:class:`_BoxNormal`).  This is the reference driver; for large
+    ``N`` run the GMRES solves on GPU.
 
     At the half-tuning refresh the chain tries an independence proposal, a t at
     the Laplace (one Newton step from the chain's ρ, the metric as scale), for
@@ -605,10 +668,15 @@ def run_flow_resolvent_gibbs(
     its acceptance there reaches ``_LAPLACE_T_KEEP``; otherwise MALA resumes,
     still adapting.  Where the posterior is near-Gaussian the t mixes faster;
     near the stationarity wall it fails the trial.  ``rho_independence`` in the
-    result says which the chain kept.  Warmup too short for the trial keeps MALA.
+    result says which the chain kept.  A Laplace centered outside the prior's
+    region, or a warmup too short for the trial, keeps MALA.
     """
     rng = np.random.default_rng(seed)
-    rho = np.zeros(3) if rho_init is None else np.asarray(rho_init, dtype=np.float64)
+    rho = (
+        stable_start(*target.bounds, target.corners)
+        if rho_init is None
+        else np.asarray(rho_init, dtype=np.float64)
+    )
     beta, sigma2 = target.draw_beta_sigma2(rho, rng, target.sigma2_beta)
     logp, grad = target.logpost_and_grad(rho, sigma2)
 
@@ -617,7 +685,8 @@ def run_flow_resolvent_gibbs(
         out["loglik"] = []
     _half_log_2pi = 0.5 * np.log(2.0 * np.pi)
     log_eps = np.log(step_size)
-    metric, chol, precision = np.eye(3), np.eye(3), np.eye(3)
+    metric = np.eye(3)
+    steps = _BoxNormal(metric, target.bounds, rho)
     refresh = {tune // 4, tune // 2} - {0}
     # The Laplace t's trial ends inside warmup, or there is none.
     trial_end = tune // 2 + _LAPLACE_T_TRIAL
@@ -636,17 +705,11 @@ def run_flow_resolvent_gibbs(
         if laplace_t is None:
             # --- MALA proposal on ρ | σ², preconditioned by the metric ---
             eps = np.exp(log_eps)
-            prop = (
-                rho
-                + eps * metric @ grad
-                + np.sqrt(2 * eps) * chol @ rng.standard_normal(3)
-            )
+            scale = np.sqrt(2 * eps)
+            prop, q_fwd = steps.draw(rho + eps * metric @ grad, scale, rng)
             logp_p, grad_p = target.logpost_and_grad(prop, sigma2)
             if np.isfinite(logp_p):
-                fwd = prop - rho - eps * metric @ grad
-                bwd = rho - prop - eps * metric @ grad_p
-                q_fwd = -(fwd @ precision @ fwd) / (4 * eps)
-                q_bwd = -(bwd @ precision @ bwd) / (4 * eps)
+                q_bwd = steps.logq(rho, prop + eps * metric @ grad_p, scale)
                 log_alpha = (logp_p - logp) + (q_bwd - q_fwd)
                 accept = min(1.0, np.exp(min(0.0, log_alpha)))
                 if np.log(rng.uniform()) < log_alpha:
@@ -663,8 +726,8 @@ def run_flow_resolvent_gibbs(
         else:
             # --- independence proposal on ρ | σ², from the Laplace t ---
             prop = laplace_t.draw(rng)
-            # Outside the stationary region the target is zero: rejected
-            # before any log-determinant call.
+            # Outside the prior's region the target is zero: rejected before
+            # any log-determinant call.
             if target.in_bounds(prop):
                 logp_p, grad_p = target.logpost_and_grad(prop, sigma2)
                 log_alpha = (logp_p - laplace_t.logq(prop)) - (
@@ -692,14 +755,14 @@ def run_flow_resolvent_gibbs(
                 laplace = _laplace_metric(target, rho, sigma2)
                 if laplace is not None:
                     metric = laplace
-                    chol = np.linalg.cholesky(metric)
-                    precision = np.linalg.inv(metric)
+                    # The Laplace: one Newton step from ρ, the metric as scale.
+                    mode = rho + metric @ grad
+                    steps = _BoxNormal(metric, target.bounds, mode)
                     # The metric carries the scale: restart near MALA's optimum.
                     log_eps = np.log(0.5)
                     accepted_window = window = 0
-                    if it == tune // 2 and has_trial:
-                        # The Laplace: one Newton step from ρ, the metric as scale.
-                        laplace_t = _LaplaceT(rho + metric @ grad, chol)
+                    if it == tune // 2 and has_trial and target.in_bounds(mode):
+                        laplace_t = _LaplaceT(mode, np.linalg.cholesky(metric))
         elif laplace_t is not None and it == trial_end:
             kept_t = trial_accept / _LAPLACE_T_TRIAL >= _LAPLACE_T_KEEP
             if not kept_t:
@@ -759,7 +822,7 @@ def _sample_flow_chains(
     n_jobs: int = -1,
     logdet_method: str = "auto",
     n_quad: int = 8,
-    positive: bool = False,
+    bounds: tuple[float, float] = (-1.0, 1.0),
     fe_dims: dict | None = None,
     priors: dict | None = None,
 ):
@@ -767,6 +830,10 @@ def _sample_flow_chains(
 
     ``fe_dims`` (``jacobian_T``, ``n_eff``, ``jacobian_shift``) carries a
     fixed-effects panel's likelihood dimensions to the target.
+
+    ``bounds`` is the flat prior's interval for each spatial parameter, which is
+    held besides to where the filter is stable, the count flows' region
+    (:func:`~neighbayes.samplers.flow._filters.spectrum_corners`).
 
     ``param_prefix`` is ``"rho"`` (SAR flow) or ``"lam"`` (SEM flow); λ and ρ are
     otherwise interchangeable (same resolvent log-det, same sampler).  The returned
@@ -792,6 +859,7 @@ def _sample_flow_chains(
         # Built once and shared by every chain: the exact method's trace moments
         # are the one-time cost.
         logdet_value_and_grad, logdet_method = resolve_flow_logdet(W, logdet_method)
+    corners = spectrum_corners(W)
 
     def _chain_fn(chain_id, seed, progress):
         target = target_cls(
@@ -802,7 +870,8 @@ def _sample_flow_chains(
             **(fe_dims or {}),
             **(priors or {}),
             logdet_value_and_grad=logdet_value_and_grad,
-            positive=positive,
+            bounds=bounds,
+            corners=corners,
             n_probes=n_probes,
             seed=seed,
             logdet_method=logdet_method,
@@ -874,7 +943,7 @@ def sample_flow_resolvent(
     progressbar: bool = True,
     n_jobs: int = -1,
     logdet_method: str = "auto",
-    nonnegative_dependence: bool = False,
+    bounds: tuple[float, float] = (-1.0, 1.0),
     fe_dims: dict | None = None,
     priors: dict | None = None,
 ):
@@ -885,9 +954,9 @@ def sample_flow_resolvent(
     handles the panel (stacked over ``T`` periods; log-det scaled by ``T``).
     ``logdet_method`` selects the log-det backend (see :func:`resolve_flow_logdet`;
     ``"auto"`` is exact for undirected ``W``); ``logdet_value_and_grad`` overrides it
-    with any ``(ρ_d, ρ_o, ρ_w) -> (value, grad)`` callable.  With ``nonnegative_dependence`` the flat ρ prior is
-    truncated to ``ρ_k ≥ 0`` (the model-level positivity constraint).  The per-draw
-    Jacobian ``log|A|`` is attached in ``sample_stats``; with
+    with any ``(ρ_d, ρ_o, ρ_w) -> (value, grad)`` callable.  The prior is flat over
+    ``bounds``, one interval for all three parameters, where the filter is stable.
+    The per-draw Jacobian ``log|A|`` is attached in ``sample_stats``; with
     ``compute_log_likelihood`` (default) a pointwise ``log_likelihood`` group
     (Gaussian density + Jacobian) is added for LOO/WAIC — set it ``False`` to skip
     the ``(chains, draws, N)`` allocation at very large ``N``.
@@ -912,7 +981,7 @@ def sample_flow_resolvent(
         n_jobs=n_jobs,
         logdet_method=logdet_method,
         n_quad=n_quad,
-        positive=nonnegative_dependence,
+        bounds=bounds,
         fe_dims=fe_dims,
         priors=priors,
     )
@@ -937,7 +1006,7 @@ def sample_sem_flow_resolvent(
     progressbar: bool = True,
     n_jobs: int = -1,
     logdet_method: str = "auto",
-    nonnegative_dependence: bool = False,
+    bounds: tuple[float, float] = (-1.0, 1.0),
     fe_dims: dict | None = None,
     priors: dict | None = None,
 ):
@@ -945,7 +1014,7 @@ def sample_sem_flow_resolvent(
 
     Same resolvent log-det and sampler as the SAR flow; the data term uses the
     whitened residual ``A(y−Xβ)`` and a GLS ``β`` draw.  ``T>1`` handles the panel.
-    With ``nonnegative_dependence`` the flat λ prior is truncated to ``λ_k ≥ 0``.
+    The prior is flat over ``bounds`` where the filter is stable.
     Packages ``lam_d, lam_o, lam_w, beta, sigma`` with the per-draw Jacobian ``log|A|``
     in ``sample_stats`` and (default) a pointwise ``log_likelihood`` group for LOO/WAIC.
     """
@@ -969,7 +1038,7 @@ def sample_sem_flow_resolvent(
         n_jobs=n_jobs,
         logdet_method=logdet_method,
         n_quad=n_quad,
-        positive=nonnegative_dependence,
+        bounds=bounds,
         fe_dims=fe_dims,
         priors=priors,
     )

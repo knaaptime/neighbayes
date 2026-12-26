@@ -547,8 +547,10 @@ def _rook_flow_data(side, rho, seed):
     return W, y, X
 
 
-def _rho_chain(W, y, X, ld, chain, **kw):
-    tgt = FlowResolventTarget(W, y, X, logdet_value_and_grad=ld, seed=chain)
+def _rho_chain(W, y, X, ld, chain, bounds=(-1.0, 1.0), **kw):
+    tgt = FlowResolventTarget(
+        W, y, X, logdet_value_and_grad=ld, seed=chain, bounds=bounds
+    )
     kw = {"draws": 50, "tune": 400, **kw}
     return fr.run_flow_resolvent_gibbs(
         tgt, seed=10 + chain, compute_log_likelihood=False, progressbar=False, **kw
@@ -556,18 +558,24 @@ def _rho_chain(W, y, X, ld, chain, **kw):
 
 
 @pytest.mark.parametrize(
-    "rho, keeps",
+    "rho, bounds, keeps",
     [
-        # A near-Gaussian posterior: the trial accepts most proposals.
-        ((0.3, 0.25, -0.1), True),
-        # Σ|ρ| ≈ 0.98 a posteriori, truncated by the wall: the trial fails.
-        ((0.55, 0.42, 0.0), False),
+        # Near-Gaussian posteriors, the second with Σ|ρ| above 1.
+        ((0.3, 0.25, -0.1), (-1.0, 1.0), True),
+        ((0.55, 0.42, 0.0), (-1.0, 1.0), True),
+        # Σρ ≈ 0.99 a posteriori, cut by the edge of the stable region.
+        ((0.55, 0.45, -0.003), (-1.0, 1.0), False),
+        # The Laplace is centered past a bound.
+        ((0.3, 0.25, -0.1), (0.0, 1.0), False),
     ],
 )
-def test_the_trial_keeps_the_laplace_t_only_where_it_fits(rho, keeps):
+def test_the_trial_keeps_the_laplace_t_only_where_it_fits(rho, bounds, keeps):
     W, y, X = _rook_flow_data(7, rho, seed=3)
     ld = FlowKronTraceLogdet(W)
-    kept = [bool(_rho_chain(W, y, X, ld, c)["rho_independence"]) for c in range(2)]
+    kept = [
+        bool(_rho_chain(W, y, X, ld, c, bounds=bounds)["rho_independence"])
+        for c in range(2)
+    ]
     assert kept == [keeps, keeps]
 
 
@@ -607,3 +615,105 @@ def test_a_warmup_too_short_for_the_trial_keeps_mala(monkeypatch):
     W, y, X = _rook_flow_data(5, (0.3, 0.25, -0.1), seed=3)
     out = _rho_chain(W, y, X, FlowKronTraceLogdet(W), 0, tune=2 * fr._LAPLACE_T_TRIAL)
     assert not out["rho_independence"]
+
+
+# -- the prior's bounds -------------------------------------------------------
+
+
+def test_the_prior_is_its_box_where_the_filter_is_stable():
+    """Not ``Σ|ρ| < 1``, which leaves out half the stable region or more."""
+    W, y, X = _rook_flow_data(4, (0.3, 0.25, -0.1), seed=3)
+    tgt = FlowResolventTarget(W, y, X, bounds=(-0.5, 0.65))
+    assert tgt.in_bounds([0.6, 0.5, -0.35])
+    assert not tgt.in_bounds([0.6, 0.5, 0.0])  # unstable
+    assert not tgt.in_bounds([0.7, 0.0, 0.0])  # past the upper bound
+    assert not tgt.in_bounds([0.5, 0.5, -0.55])  # past the lower one
+
+
+@pytest.mark.parametrize("bounds", [(0.4, 0.9), (0.0, -0.2)])
+def test_bounds_with_no_stable_filter_raise(bounds):
+    W, y, X = _rook_flow_data(4, (0.3, 0.25, -0.1), seed=3)
+    with pytest.raises(ValueError, match="stable nowhere"):
+        _rho_chain(W, y, X, FlowKronTraceLogdet(W), 0, bounds=bounds)
+
+
+METRIC = np.array([[1.0, 0.3, -0.5], [0.3, 0.8, -0.4], [-0.5, -0.4, 1.5]])
+
+
+@pytest.mark.parametrize(
+    "mean",
+    [(0.1, 0.2, 0.0), (0.9, 0.2, -1.1), (6.0, -4.0, 0.0)],
+    ids=["inside", "past two bounds", "far past them"],
+)
+def test_the_cut_proposal_has_the_density_it_reports(mean):
+    """It integrates to 1 over the box, and its draws have its moments."""
+    box, scale, mean = (-0.4, 0.6), 0.5, np.array(mean)
+    steps = fr._BoxNormal(METRIC, box, mean)
+    x, w = np.polynomial.legendre.leggauss(24)
+    x, w = 0.1 + 0.5 * x, 0.5 * w
+    points = np.stack(np.meshgrid(x, x, x, indexing="ij"), -1).reshape(-1, 3)
+    weights = np.einsum("i,j,k->ijk", w, w, w).ravel()
+    unscaled = (2.0 * np.pi) ** 1.5 * scale**3 * np.sqrt(np.linalg.det(METRIC))
+    p = weights * np.exp([steps.logq(r, mean, scale) for r in points]) / unscaled
+    np.testing.assert_allclose(p.sum(), 1.0, rtol=1e-6)
+
+    rng = np.random.default_rng(0)
+    draws, logq = zip(*(steps.draw(mean, scale, rng) for _ in range(4000)))
+    draws = np.array(draws)
+    assert box[0] <= draws.min() and draws.max() <= box[1]
+    np.testing.assert_allclose(logq[0], steps.logq(draws[0], mean, scale))
+    exact = p @ points
+    sd = np.sqrt(p @ (points - exact) ** 2)
+    assert np.all(np.abs(draws.mean(axis=0) - exact) < 4.0 * sd / np.sqrt(4000))
+    np.testing.assert_allclose(draws.std(axis=0), sd, rtol=0.06)
+
+
+@pytest.mark.parametrize(
+    "rho, bounds",
+    [
+        # ρ_w held at 0, the default prior's bound; ρ_d and ρ_o at the upper one.
+        ((0.5, 0.4, -0.2), (0.0, 1.0)),
+        ((0.45, 0.4, 0.0), (-1.0, 0.3)),
+    ],
+)
+def test_a_chain_held_at_a_bound_samples_the_exact_posterior(rho, bounds):
+    """Its steps used to land past the bound and be rejected: R-hat reached 7.8."""
+    import arviz as az
+
+    W, y, X = _rook_flow_data(5, rho, seed=3)
+    ld = FlowKronTraceLogdet(W)
+    runs = [
+        _rho_chain(W, y, X, ld, c, bounds=bounds, tune=600, draws=2500)
+        for c in range(2)
+    ]
+    d = np.array([np.column_stack([o["rho_d"], o["rho_o"], o["rho_w"]]) for o in runs])
+    ess = np.array([float(az.ess(d[..., k])) for k in range(3)])
+    assert ess.min() > 500
+    assert bounds[0] <= d.min() and d.max() <= bounds[1]
+
+    # The posterior over (ρ, σ²) by Gauss-Legendre, β integrated out in closed form.
+    tgt = FlowResolventTarget(W, y, X, logdet_value_and_grad=ld, bounds=bounds)
+    draws, sigma2 = d.reshape(-1, 3), np.concatenate([o["sigma"] for o in runs]) ** 2
+    pad = 0.1 * np.ptp(draws, axis=0)
+    lo = np.maximum(draws.min(axis=0) - pad, bounds[0])
+    hi = np.minimum(draws.max(axis=0) + pad, bounds[1])
+    x, w = np.polynomial.legendre.leggauss(12)
+    s2 = np.interp(x, (-1, 1), (0.95 * sigma2.min(), 1.05 * sigma2.max()))
+    logp, points, weights = [], [], []
+    for i in np.ndindex(12, 12, 12):
+        r = lo + (hi - lo) * (x[list(i)] + 1.0) / 2.0
+        if not tgt.in_bounds(r):
+            continue
+        tgt.unbounded_logpost_and_grad(r, 1.0)
+        for j, v in enumerate(s2):
+            rest = 0.5 * (y.size - X.shape[1]) + tgt.sigma2_alpha + 1.0
+            value = tgt.logpost_cached(r, v)[0]
+            logp.append(value - rest * np.log(v) - tgt.sigma2_beta / v)
+            points.append(r)
+            weights.append(w[list(i)].prod() * w[j])
+    p = np.exp(np.array(logp) - max(logp)) * weights
+    p /= p.sum()
+    mean = p @ np.array(points)
+    sd = np.sqrt(p @ (np.array(points) - mean) ** 2)
+    assert np.all(np.abs(draws.mean(axis=0) - mean) < 4.0 * sd / np.sqrt(ess))
+    np.testing.assert_allclose(draws.std(axis=0), sd, rtol=0.12)

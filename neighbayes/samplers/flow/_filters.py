@@ -106,6 +106,7 @@ class FlowUnrestrictedFilter:
         self.positive = bool(positive)
         self.prior_bounds = (max(lower, 0.0) if positive else lower, upper)
         self.corners = spectrum_corners(W)
+        stable_start(*self.prior_bounds, self.corners)  # raises if there is none
         self._lu = CachedSparseSolver([Wd, Wo, Ww], self.Nf)
 
     def bounds(self, rho: dict, name: str) -> tuple[float, float]:
@@ -214,6 +215,25 @@ def spectrum_corners(W) -> np.ndarray:
     """
     ends = real_spectrum_bounds(W)
     return np.array([(b, a, a * b) for a in ends for b in ends])
+
+
+def stable_start(lower, upper, corners, interior: bool = False) -> np.ndarray:
+    """The point nearest 0, and so the most stable, with all three parameters in
+    ``[lower, upper]``; ``interior`` moves it toward the middle as far as is stable."""
+
+    def stable(rho):
+        return (corners @ rho).max() < 1.0 - STABILITY_MARGIN
+
+    start = np.full(3, min(max(0.0, lower), upper))
+    if lower > upper or not stable(start):
+        raise ValueError(
+            "The unrestricted flow filter is stable nowhere with every spatial "
+            f"parameter between {lower:g} and {upper:g}."
+        )
+    step = 0.5 * (lower + upper) - start if interior else np.zeros(3)
+    while not stable(start + step):
+        step = 0.5 * step
+    return start + step
 
 
 def stable_interval(rho, k: int, corners, xp=np):

@@ -516,21 +516,7 @@ class _FlowCount(CountPanelFEMixin):
             rho_o = pm.Uniform("rho_o", *self._rho_bounds())
             pm.Deterministic("rho_w", -rho_d * rho_o)
             return rho_d, rho_o
-        if self.nonnegative_dependence:
-            rho_simplex = pm.Dirichlet("rho_simplex", a=np.ones(4))
-            return tuple(
-                pm.Deterministic(k, rho_simplex[i])
-                for i, k in enumerate(("rho_d", "rho_o", "rho_w"))
-            )
-        from ...samplers.flow._filters import STABILITY_MARGIN, spectrum_corners
-
-        rho = tuple(
-            pm.Uniform(k, *self._rho_bounds()) for k in ("rho_d", "rho_o", "rho_w")
-        )
-        eigenvalues = 1.0 - pt.dot(spectrum_corners(self._W_sparse), pt.stack(rho))
-        slack = pt.min(eigenvalues) - STABILITY_MARGIN
-        pm.Potential("stability", pt.switch(slack > 0.0, 0.0, -1e6 * slack**2))
-        return rho
+        return self._pymc_unrestricted_rho()
 
     def _rho_draws(self, post) -> dict:
         return {

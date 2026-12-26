@@ -126,10 +126,18 @@ class _ResolventFit:
         self._idata = self._store_conditional_log_likelihood(self._idata)
         return self._idata
 
+    def _rho_bounds(self) -> tuple[float, float]:
+        """The prior's bounds on each spatial parameter, ρ or λ."""
+        edge = 0.999 if self._flow_filter == "separable" else 1.0
+        return (
+            float(self.priors.get(f"{self._spatial_prefix}_lower", -edge)),
+            float(self.priors.get(f"{self._spatial_prefix}_upper", edge)),
+        )
+
     def _resolvent_kwargs(self) -> dict:
         return dict(
             T=self._T,
-            nonnegative_dependence=self.nonnegative_dependence,
+            bounds=self._unrestricted_bounds(),
             fe_dims=self._flow_fe_dims,
             priors=self._flow_gaussian_priors(),
         )
@@ -341,15 +349,14 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
     logdet_decomp : {"auto", "chol", "lu"}, default "auto"
         What supplies the separable filter's exact log-determinant values.
     nonnegative_dependence : bool, default True
-        The unrestricted filter's prior: ``ρ_d, ρ_o, ρ_w ≥ 0`` with sum at
-        most 1 (``pm.Dirichlet("rho_simplex", a=ones(4))``); if False,
-        independent ``Uniform(rho_lower, rho_upper)`` priors with a
-        quadratic-wall stability potential.  The separable filter always takes
-        Uniform priors on ``ρ_d`` and ``ρ_o``.
+        The unrestricted filter's prior is flat over ``ρ_d, ρ_o, ρ_w`` in
+        ``[rho_lower, rho_upper]`` where the filter is stable; True also holds
+        all three at or above 0.  The separable filter always takes Uniform
+        priors on ``ρ_d`` and ``ρ_o``.
     priors : dict, optional
         ``beta_mu``, ``beta_sigma``, ``sigma2_alpha``, ``sigma2_beta`` (as
         :class:`OLSFlow`), ``rho_lower``, ``rho_upper`` (default ±1, ±0.999
-        separable) and ``nu``.
+        separable), which bound each spatial parameter, and ``nu``.
     """
     )
 
@@ -379,20 +386,7 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
         y_t = pt.as_tensor_variable(self._y.astype(np.float64))
 
         with pm.Model(coords=self._model_coords()) as model:
-            if self.nonnegative_dependence:
-                rho_simplex = pm.Dirichlet("rho_simplex", a=np.ones(4))
-                rho_d = pm.Deterministic("rho_d", rho_simplex[0])
-                rho_o = pm.Deterministic("rho_o", rho_simplex[1])
-                rho_w = pm.Deterministic("rho_w", rho_simplex[2])
-            else:
-                rho_lower = self.priors.get("rho_lower", -1.0)
-                rho_upper = self.priors.get("rho_upper", 1.0)
-                rho_d = pm.Uniform("rho_d", lower=rho_lower, upper=rho_upper)
-                rho_o = pm.Uniform("rho_o", lower=rho_lower, upper=rho_upper)
-                rho_w = pm.Uniform("rho_w", lower=rho_lower, upper=rho_upper)
-                slack = 1.0 - rho_d - rho_o - rho_w
-                pm.Potential("stability", pt.switch(slack > 0.0, 0.0, -1e6 * slack**2))
-
+            rho_d, rho_o, rho_w = self._pymc_unrestricted_rho()
             beta = beta_prior_rv(
                 "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
             )
@@ -419,8 +413,6 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
     def _build_pymc_model_separable(self) -> pm.Model:
         _require_separable_logdet(self)
         pv = self._flow_gaussian_priors()
-        rho_lower = self.priors.get("rho_lower", -0.999)
-        rho_upper = self.priors.get("rho_upper", 0.999)
         Wd_y_t = pt.as_tensor_variable(self._Wd_y.astype(np.float64))
         Wo_y_t = pt.as_tensor_variable(self._Wo_y.astype(np.float64))
         Ww_y_t = pt.as_tensor_variable(self._Ww_y.astype(np.float64))
@@ -428,8 +420,8 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
         y_t = pt.as_tensor_variable(self._y.astype(np.float64))
 
         with pm.Model(coords=self._model_coords()) as model:
-            rho_d = pm.Uniform("rho_d", lower=rho_lower, upper=rho_upper)
-            rho_o = pm.Uniform("rho_o", lower=rho_lower, upper=rho_upper)
+            rho_d = pm.Uniform("rho_d", *self._rho_bounds())
+            rho_o = pm.Uniform("rho_o", *self._rho_bounds())
             rho_w = pm.Deterministic("rho_w", -rho_d * rho_o)
             beta = beta_prior_rv(
                 "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
@@ -529,8 +521,6 @@ class SEMFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
     def _build_pymc_model_separable(self) -> pm.Model:
         _require_separable_logdet(self)
         pv = self._flow_gaussian_priors()
-        lam_lower = self.priors.get("lam_lower", -0.999)
-        lam_upper = self.priors.get("lam_upper", 0.999)
         Wd_y_t = pt.as_tensor_variable(self._Wd_y.astype(np.float64))
         Wo_y_t = pt.as_tensor_variable(self._Wo_y.astype(np.float64))
         Ww_y_t = pt.as_tensor_variable(self._Ww_y.astype(np.float64))
@@ -541,8 +531,8 @@ class SEMFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
         y_t = pt.as_tensor_variable(self._y.astype(np.float64))
 
         with pm.Model(coords=self._model_coords()) as model:
-            lam_d = pm.Uniform("lam_d", lower=lam_lower, upper=lam_upper)
-            lam_o = pm.Uniform("lam_o", lower=lam_lower, upper=lam_upper)
+            lam_d = pm.Uniform("lam_d", *self._rho_bounds())
+            lam_o = pm.Uniform("lam_o", *self._rho_bounds())
             lam_w = pm.Deterministic("lam_w", -lam_d * lam_o)
             beta = beta_prior_rv(
                 "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
