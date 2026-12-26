@@ -265,8 +265,7 @@ def simulate_sar_negbin(
     the filter propagating the negative binomial's own gamma disturbance, so that
     ``rho = 0`` draws the NB2 of :class:`NegBin`, with :math:`\mathrm{Var}(y_i) =
     \mu_i + \mu_i^2/\alpha`.  With ``T`` (and ``N``) it draws the panel, whose
-    random unit effects (``unit_effects="random"``) enter inside the filter, or
-    with ``latent=False`` the panel's reduced form.
+    random unit effects (``unit_effects="random"``) enter inside the filter.
 
     Parameters
     ----------

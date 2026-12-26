@@ -39,27 +39,23 @@ def tight_prior(monkeypatch):
 
 
 def _count_panel():
-    from neighbayes.models import SARNegBin
+    from neighbayes.models import NegBin
 
-    d = dgp.simulate_sar_negbin(n_side=10, T=4, rho=0.4, seed=3, latent=False)
-    return SARNegBin(y=d["y"], X=d["X"], W=d["W_graph"], N=100, T=4, latent=False)
+    d = dgp.simulate_negbin(n_side=10, T=4, seed=3)
+    return NegBin(y=d["y"], X=d["X"], W=d["W_graph"], N=100, T=4)
 
 
-def _two_part(cls_name, latent, T=None):
+def _two_part(cls_name, T=None):
     from neighbayes import models
 
     cls = getattr(models, cls_name)
     sim = (
-        dgp.simulate_sar_zinb
-        if cls_name == "SARZINB"
-        else dgp.simulate_sar_hurdle_negbin
+        dgp.simulate_sar_zinb if "ZINB" in cls_name else dgp.simulate_sar_hurdle_negbin
     )
     panel = {} if T is None else {"T": T}
-    d = sim(n_side=10 if T else 15, rho=0.3, seed=5, latent=latent, **panel)
+    d = sim(n_side=10 if T else 15, rho=0.3, seed=5, **panel)
     shape = {} if T is None else {"N": 100, "T": T}
-    return cls(
-        y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_graph"], latent=latent, **shape
-    )
+    return cls(y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_graph"], **shape)
 
 
 def _re_panel(cls_name):
@@ -107,17 +103,17 @@ def _multilevel():
 #: (name, model factory, coefficient vectors to check, fit keywords)
 GIBBS = [
     ("count_panel", _count_panel, ("beta",), {}),
-    ("zinb_panel", lambda: _two_part("SARZINB", False, T=4), ("beta", "beta_zero"), {}),
+    ("zinb_panel", lambda: _two_part("ZINB", T=4), ("beta", "beta_zero"), {}),
     (
         "hurdle_panel",
-        lambda: _two_part("SARHurdleNegBin", False, T=4),
+        lambda: _two_part("HurdleNegBin", T=4),
         ("beta", "beta_zero"),
         {},
     ),
-    ("latent_zinb", lambda: _two_part("SARZINB", True), ("beta", "beta_zero"), {}),
+    ("latent_zinb", lambda: _two_part("SARZINB"), ("beta", "beta_zero"), {}),
     (
         "latent_hurdle",
-        lambda: _two_part("SARHurdleNegBin", True),
+        lambda: _two_part("SARHurdleNegBin"),
         ("beta", "beta_zero"),
         {},
     ),
@@ -220,10 +216,10 @@ def _dynamic_panel():
 
 NUTS = [
     ("count_panel", _count_panel, ("beta",)),
-    ("zinb_panel", lambda: _two_part("SARZINB", False, T=4), ("beta", "beta_zero")),
+    ("zinb_panel", lambda: _two_part("ZINB", T=4), ("beta", "beta_zero")),
     (
         "hurdle_panel",
-        lambda: _two_part("SARHurdleNegBin", False, T=4),
+        lambda: _two_part("HurdleNegBin", T=4),
         ("beta", "beta_zero"),
     ),
     ("sar_re_panel", lambda: _re_panel("SAR"), ("beta",)),

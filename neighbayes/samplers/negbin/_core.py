@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ...models.priors import ReducedGibbsPriors
+from ...models.priors import NegBinGibbsPriors
 from .._utils._slice import slice_sample_1d
 
 
@@ -43,7 +43,7 @@ class GibbsState:
 def _sample_alpha(
     state: GibbsState,
     y: np.ndarray,
-    priors: ReducedGibbsPriors,
+    priors: NegBinGibbsPriors,
     *,
     rng: np.random.Generator,
     cell_mask: np.ndarray | None = None,
@@ -66,7 +66,7 @@ def _sample_alpha(
         Current state (uses alpha, eta).
     y : ndarray of shape (n,)
         Integer response vector.
-    priors : ReducedGibbsPriors
+    priors : NegBinGibbsPriors
         Prior hyperparameters (alpha_sigma, alpha_nu).
     rng : numpy.random.Generator
         Random state.

@@ -1,15 +1,7 @@
-"""Regression tests: a reused Krylov basis must keep its own Horner origin.
+"""The flow samplers' Krylov series: its center, its radius, and its JAX form.
 
-The reduced-form samplers evaluate ``U(ρ) = (I − ρW)⁻¹X`` as a Taylor series
-about the ρ the basis was *built* at::
-
-    U(ρ_basis + Δρ) ≈ Σ_j Δρ^j V_j
-
-When a basis is reused across sweeps, the current ρ has drifted away from
-``ρ_basis`` (up to the reuse threshold).  Measuring ``Δρ`` from the current ρ
-instead of from ``ρ_basis`` silently evaluates U at the wrong point — the
-error is first-order in the drift, so it dwarfs the truncation error the
-series was designed around.
+The unrestricted flow samplers evaluate ``U(ρ_k) = A(ρ)⁻¹X`` as a Taylor series
+about the ρ_k its basis was built at, ``U(ρ_c + Δρ) ≈ Σ_j Δρ^j V_j``.
 """
 
 from __future__ import annotations
@@ -17,14 +9,6 @@ from __future__ import annotations
 import numpy as np
 import pytest
 import scipy.sparse as sp
-
-from neighbayes.samplers._utils._sparse_solve import make_sar_solver
-from neighbayes.samplers.negbin_reduced._core import (
-    _build_krylov_basis,
-    _eval_U_from_basis,
-)
-
-REUSE_THRESHOLD = 0.15  # matches krylov_reuse_threshold
 
 
 def _ring_W(n):
@@ -39,35 +23,6 @@ def _ring_W(n):
 def _exact_U(rho, W, X):
     n = X.shape[0]
     return sp.linalg.spsolve((sp.eye(n) - rho * W).tocsc(), X)
-
-
-@pytest.mark.parametrize("rho_c", [0.2, 0.5])
-@pytest.mark.parametrize("drift", [0.05, 0.10, REUSE_THRESHOLD])
-def test_offset_must_be_measured_from_basis_center(rho_c, drift):
-    """Δρ from ρ_basis is accurate; Δρ from the drifted current ρ is not."""
-    n = 300
-    W = _ring_W(n)
-    rng = np.random.default_rng(0)
-    X = rng.standard_normal((n, 3))
-
-    basis = _build_krylov_basis(rho_c, X, W, make_sar_solver(W), degree=12)
-    assert basis.rho_basis == rho_c
-
-    rho_current = rho_c + drift  # where the chain drifted to
-    rho_eval = rho_current + 0.05  # a slice candidate
-    exact = _exact_U(rho_eval, W, X)
-
-    correct = _eval_U_from_basis(basis, rho_eval - basis.rho_basis)
-    wrong = _eval_U_from_basis(basis, rho_eval - rho_current)
-
-    err_correct = np.linalg.norm(correct - exact) / np.linalg.norm(exact)
-    err_wrong = np.linalg.norm(wrong - exact) / np.linalg.norm(exact)
-
-    assert err_correct < 1e-5, f"basis-centered offset inaccurate: {err_correct:.2e}"
-    assert err_wrong > 100 * err_correct, (
-        "measuring the offset from the drifted current ρ should be far worse; "
-        f"got wrong={err_wrong:.2e} vs correct={err_correct:.2e}"
-    )
 
 
 def test_flow_jax_slice_builds_its_basis_at_the_current_rho():
@@ -120,15 +75,27 @@ def test_the_jax_series_matches_a_direct_solve():
 class TestSafeRadius:
     """The Neumann radius shrinks with ρ_c; a fixed dmax is not safe."""
 
+    @staticmethod
+    def _basis(rho_c, X, cache):
+        from neighbayes.samplers.negbin_reduced._flow import (
+            build_unrestricted_krylov_basis,
+        )
+
+        return build_unrestricted_krylov_basis(rho_c, 0.0, 0.0, X, cache, "rho_d", 12)
+
+    @staticmethod
+    def _problem(n=17):
+        from neighbayes.samplers.negbin_reduced._flow import FlowReducedGibbsCache
+
+        W, eye = _ring_W(n), sp.eye(n)
+        Wd, Wo, Ww = (sp.kron(a, b, format="csr") for a, b in ((eye, W), (W, eye), (W, W)))  # fmt: skip
+        X = np.random.default_rng(2).standard_normal((n * n, 3))
+        return X, FlowReducedGibbsCache(Wd, Wo, Ww, W, n)
+
     def test_basis_radius_tracks_rho(self):
         """The basis reports a radius that tightens as ρ_c nears stability."""
-        n = 300
-        W = _ring_W(n)
-        X = np.random.default_rng(2).standard_normal((n, 3))
-        radii = [
-            _build_krylov_basis(r, X, W, make_sar_solver(W), degree=12).safe_dmax
-            for r in (0.1, 0.5, 0.9)
-        ]
+        X, cache = self._problem()
+        radii = [self._basis(r, X, cache).safe_dmax for r in (0.1, 0.5, 0.9)]
         assert radii == sorted(radii, reverse=True), radii
 
     @pytest.mark.parametrize("rho_c", [0.3, 0.6, 0.8, 0.9])
@@ -138,16 +105,15 @@ class TestSafeRadius:
         With the unclamped 0.4 default this diverges outright for ρ_c ≥ 0.6,
         since the radius of convergence is 1 − ρ_c.
         """
-        n = 300
-        W = _ring_W(n)
-        X = np.random.default_rng(1).standard_normal((n, 3))
-        basis = _build_krylov_basis(rho_c, X, W, make_sar_solver(W), degree=12)
+        from neighbayes.samplers.negbin_reduced._core import _eval_U_from_basis
+
+        X, cache = self._problem()
+        basis = self._basis(rho_c, X, cache)
 
         # ``safe_dmax`` is the raw convergence radius; consumers evaluate out
         # to ``min(krylov_dmax, safe_dmax)``, so test at that effective edge.
         effective = min(0.4, basis.safe_dmax)
-        rho = rho_c + effective
-        exact = _exact_U(rho, W, X)
+        exact = _exact_U(rho_c + effective, cache.Wd, X)
         approx = _eval_U_from_basis(basis, effective)
         rel = np.linalg.norm(approx - exact) / np.linalg.norm(exact)
         assert rel < 1e-2, f"rho_c={rho_c}: rel err {rel:.2e} at clamped radius"

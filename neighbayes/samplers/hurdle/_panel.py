@@ -1,33 +1,28 @@
-r"""Reduced-form hurdle NB Gibbs for any filter pair, with effects in both halves.
+r"""Pólya–Gamma Gibbs for the aspatial hurdle NB panel, with effects in both halves.
 
-Model, stacked time-first over ``T ≥ 1`` periods of ``N`` units or
-origin–destination pairs:
+Model, stacked time-first over ``T`` periods of ``N`` units:
 
 .. math::
 
-    \eta^{\mathrm{b}} &= (I_T \otimes A_b(\lambda))^{-1} (Z\gamma + D_g c_b)
-        + D_\tau\tau_b, \qquad
-    P(y > 0) = \mathrm{logit}^{-1}(\eta^{\mathrm{b}}), \\
-    \eta^{\mathrm{c}} &= (I_T \otimes A_c(\rho))^{-1} (X\beta + D_g c_c)
-        + D_\tau\tau_c, \qquad
-    y \mid y > 0 \sim \mathrm{NB2}(e^{\eta^{\mathrm{c}}}, \alpha)
-    \text{ truncated at } 0 .
+    P(y > 0) &= \mathrm{logit}^{-1}(\eta^{\mathrm{b}}), \qquad
+    \eta^{\mathrm{b}} = Z\gamma + D_g c_b + D_\tau\tau_b, \\
+    y \mid y > 0 &\sim \mathrm{NB2}(e^{\eta^{\mathrm{c}}}, \alpha)
+    \text{ truncated at } 0, \qquad
+    \eta^{\mathrm{c}} = X\beta + D_g c_c + D_\tau\tau_c .
 
-Either filter is one of :mod:`neighbayes.samplers.count_panel._filters`
-(``NoFilter`` for an aspatial half), and each half's random effects enter
-inside its own filter; each half is a
-:class:`~neighbayes.samplers._utils._glm_equation.MaterializedEquation`.  The
-halves share no parameters, so the likelihood factorizes and each is sampled
-as its own model:
+The halves share no parameters, so the likelihood factorizes and each is
+sampled as its own model
+(:class:`~neighbayes.samplers._utils._glm_equation.MaterializedEquation`):
 
 1. Binary, every row: ``ω ~ PG(1, η_b)``, working response ``(d − ½)/ω``;
-   each λ with ``(γ, τ_b, c_b)`` integrated out, then those jointly.
+   ``(γ, τ_b, c_b)`` jointly.
 2. Count, positive rows: missed zeros ``m``, ``ω ~ PG(y + α(1+m), η_c − log α)``
-   (:mod:`._truncated`); each ρ with ``(β, τ_c, c_c)`` integrated out, then
-   those jointly.
+   (:mod:`._truncated`); ``(β, τ_c, c_c)`` jointly.
 3. ``(level, log α)`` jointly by a factor slice on the truncated likelihood
    (:class:`._truncated.LevelAlphaMove`), or α alone when there is no level
    carrier; nothing when ``alpha_fixed`` holds it.
+
+The separable flow model has a sweep of its own (:mod:`._flow_structured`).
 """
 
 from __future__ import annotations
@@ -40,11 +35,12 @@ import numpy as np
 from .._utils._beta_prior import beta_prior_precision
 from .._utils._glm_equation import MaterializedEquation, init_from_counts
 from ..count_panel._core import CountPanelFE, _GroupStore
+from ..count_panel._filters import NoFilter
 
 
 @dataclass
 class HurdlePriors:
-    """Priors for the generic hurdle kernel.
+    """Priors for the hurdle panel kernel.
 
     ``gamma_*`` cover the binary coefficients ``(γ, τ_b)``; ``theta_*`` the
     count coefficients ``(β, τ_c)``.
@@ -84,8 +80,6 @@ def run_chain(
     y: np.ndarray,
     X: np.ndarray,
     Z: np.ndarray,
-    filt_cnt,
-    filt_bin,
     fe_cnt: CountPanelFE,
     fe_bin: CountPanelFE,
     priors: HurdlePriors,
@@ -100,21 +94,18 @@ def run_chain(
     store_group_draws: bool = True,
     offset: Optional[np.ndarray] = None,
 ) -> dict[str, np.ndarray]:
-    """One chain of the generic hurdle sampler.
+    """One chain of the hurdle panel sampler.
 
-    ``offset`` is added to the count part's log mean outside its filter; the
-    binary part takes none.
+    ``offset`` is added to the count part's log mean; the binary part takes none.
 
     Returns
     -------
     dict
-        Binary: ``gamma``, ``sel_time_effect``, the binary filter parameters
-        (``lam``, ``lam_d``, …) and ``sel_group_effect`` (or its
-        ``_mean``/``_sd``).  Count: ``beta``, ``time_effect``, the count
-        filter parameters, ``alpha`` and ``group_effect``.  Plus ``log_lik``.
+        Binary: ``beta_zero``, ``sel_time_effect`` and ``sel_group_effect`` (or
+        its ``_mean``/``_sd``).  Count: ``beta``, ``time_effect``, ``alpha`` and
+        ``group_effect``.  Plus ``log_lik``.
     """
     from .._utils._polyagamma import sample_polyagamma
-    from ..zinb._generic import sel_name
     from ._truncated import (
         LevelAlphaMove,
         bernoulli_logit_loglik,
@@ -143,8 +134,6 @@ def run_chain(
         raise ValueError("priors do not match the binary or count design")
 
     # --- initial state ---
-    lam = filt_bin.init(rng)
-    rho = filt_cnt.init(rng)
     theta_b, c_b = _init_binary(pos, Z, fe_bin, rng)
     rows = pos if pos.sum() > k + fe_cnt.n_tau else np.ones(n_rows, bool)
     theta_c, c_c = init_from_counts(y, X, fe_cnt, rows, rng, offset=off)
@@ -152,24 +141,22 @@ def run_chain(
 
     binary = MaterializedEquation(
         Z,
-        filt_bin,
+        NoFilter(),
         gmu,
         beta_prior_precision(gmu, priors.gamma_sigma, priors.gamma_cov, len(gmu))[1],
         fe_bin,
         theta=theta_b,
         c=c_b,
-        params=lam,
         rng=rng,
     )
     count = MaterializedEquation(
         X,
-        filt_cnt,
+        NoFilter(),
         mu0,
         beta_prior_precision(mu0, priors.theta_sigma, priors.theta_cov, len(mu0))[1],
         fe_cnt,
         theta=theta_c,
         c=c_c,
-        params=rho,
         rng=rng,
     )
     mover = (
@@ -187,10 +174,6 @@ def run_chain(
         "alpha": np.empty(n_keep),
         "log_lik": np.empty((n_keep, n_rows)) if store_log_lik else None,
     }
-    for name in filt_bin.names:
-        out[sel_name(name)] = np.empty(n_keep)
-    for name in filt_cnt.names:
-        out[name] = np.empty(n_keep)
     learned = {
         key: fe.groups is not None and fe.groups.sigma_scale is not None
         for key, fe in (("sel_group_sd", fe_bin), ("group_sd", fe_cnt))
@@ -253,18 +236,14 @@ def run_chain(
                 out["beta"][j] = count.theta[:k]
                 out["time_effect"][j] = count.theta[k:]
                 out["alpha"][j] = alpha
-                for name in filt_bin.names:
-                    out[sel_name(name)][j] = binary.params[name]
-                for name in filt_cnt.names:
-                    out[name][j] = count.params[name]
                 if learned["sel_group_sd"]:
                     out["sel_group_sd"][j] = binary.group_sd
                 if learned["group_sd"]:
                     out["group_sd"][j] = count.group_sd
                 if store_b is not None:
-                    store_b.add(j, binary.effects())
+                    store_b.add(j, binary.c)
                 if store_c is not None:
-                    store_c.add(j, count.effects())
+                    store_c.add(j, count.c)
                 if store_log_lik:
                     out["log_lik"][j] = hurdle_loglik_pointwise(
                         y, binary.eta, count.eta + off, alpha

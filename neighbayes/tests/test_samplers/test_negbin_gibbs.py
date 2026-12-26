@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from neighbayes.models.priors import ReducedGibbsPriors
+from neighbayes.models.priors import NegBinGibbsPriors
 from neighbayes.samplers.negbin._core import GibbsState, _sample_alpha
 
 # ---------------------------------------------------------------------------
@@ -39,7 +39,7 @@ class TestSampleAlphaNumericalStability:
         eta = np.full(10, -50.0)
         y = np.ones(10, dtype=float)
         state = _make_state(eta, alpha=2.0)
-        priors = ReducedGibbsPriors(alpha_sigma=10.0)
+        priors = NegBinGibbsPriors(alpha_sigma=10.0)
 
         alpha_new = _sample_alpha(state, y, priors, rng=rng)
         assert np.isfinite(alpha_new), f"alpha_new={alpha_new} is not finite"
@@ -52,7 +52,7 @@ class TestSampleAlphaNumericalStability:
         eta = np.full(10, 50.0)
         y = np.full(10, 100.0)
         state = _make_state(eta, alpha=2.0)
-        priors = ReducedGibbsPriors(alpha_sigma=10.0)
+        priors = NegBinGibbsPriors(alpha_sigma=10.0)
 
         alpha_new = _sample_alpha(state, y, priors, rng=rng)
         assert np.isfinite(alpha_new), f"alpha_new={alpha_new} is not finite"
@@ -64,7 +64,7 @@ class TestSampleAlphaNumericalStability:
         eta = np.array([-50.0, 50.0, -30.0, 30.0, 0.0] * 2)
         y = np.array([0, 100, 1, 50, 5] * 2, dtype=float)
         state = _make_state(eta, alpha=2.0)
-        priors = ReducedGibbsPriors(alpha_sigma=10.0)
+        priors = NegBinGibbsPriors(alpha_sigma=10.0)
 
         alpha_new = _sample_alpha(state, y, priors, rng=rng)
         assert np.isfinite(alpha_new), f"alpha_new={alpha_new} is not finite"
@@ -76,7 +76,7 @@ class TestSampleAlphaNumericalStability:
         eta = np.full(10, -50.0)
         y = np.zeros(10, dtype=float)
         state = _make_state(eta, alpha=2.0)
-        priors = ReducedGibbsPriors(alpha_sigma=10.0)
+        priors = NegBinGibbsPriors(alpha_sigma=10.0)
 
         alpha_new = _sample_alpha(state, y, priors, rng=rng)
         assert np.isfinite(alpha_new), f"alpha_new={alpha_new} is not finite"
@@ -87,7 +87,7 @@ class TestSampleAlphaNumericalStability:
         eta = np.array([-20.0, 0.0, 20.0, -10.0, 5.0] * 2)
         y = np.array([0, 3, 50, 1, 10] * 2, dtype=float)
         state = _make_state(eta, alpha=2.0)
-        priors = ReducedGibbsPriors(alpha_sigma=10.0)
+        priors = NegBinGibbsPriors(alpha_sigma=10.0)
 
         for _ in range(50):
             alpha_new = _sample_alpha(state, y, priors, rng=rng)

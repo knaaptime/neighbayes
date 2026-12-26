@@ -1,16 +1,16 @@
-r"""What the reduced-form count samplers share.
+r"""What the count samplers share.
 
-In the reduced form :math:`\eta = (I - \rho W)^{-1}X\beta` has no disturbance, so
-given Pólya–Gamma weights :math:`\omega_i \sim \mathrm{PG}(y_i + \alpha, \eta_i -
-\log\alpha)` the counts are a weighted regression on
-:math:`(I - \rho W)^{-1}X` with working response
+The SAR flows are reduced forms: :math:`\eta = A(\rho)^{-1}X\beta` has no
+disturbance, so given Pólya–Gamma weights :math:`\omega_i \sim \mathrm{PG}(y_i +
+\alpha, \eta_i - \log\alpha)` the counts are a weighted regression on
+:math:`A(\rho)^{-1}X` with working response
 :math:`(y_i - \alpha)/(2\omega_i) + \log\alpha`.  This module holds the draw of
 :math:`\omega`, the diagnostic for how much the augmentation slows the chain, the
-Krylov basis that evaluates :math:`(I - \rho W)^{-1}X` near a factored
+Krylov basis that evaluates :math:`A(\rho)^{-1}X` near a factored
 :math:`\rho`, and the flow sampler's draw of :math:`\beta`.
 
-The place-based NumPy sweep is :mod:`..count_panel._core`; the flow sweep is
-:mod:`._flow`, and its JAX form :mod:`._flow_jax`.
+The flow sweep is :mod:`._flow`, and its JAX form :mod:`._flow_jax`;
+:mod:`..count_panel._core` adds unit or pair effects and period effects.
 """
 
 from __future__ import annotations
@@ -18,14 +18,11 @@ from __future__ import annotations
 from typing import NamedTuple, Optional
 
 import numpy as np
-import scipy.sparse as sp
 from scipy.linalg import solve_triangular
 
-from ...models.priors import ReducedGibbsPriors
+from ...models.priors import NegBinGibbsPriors
 from .._utils._beta_prior import priors_precision
 from .._utils._polyagamma import sample_polyagamma
-from .._utils._sparse_solve import SarSolver
-from .._utils._spatial_normal import _series_radius
 
 # ---------------------------------------------------------------------------
 # Shift-invert Krylov basis for fast ρ-slice evaluation
@@ -42,8 +39,9 @@ _KRYLOV_DMAX_DEFAULT = 0.4
 class ReducedKrylovBasis(NamedTuple):
     """Precomputed shift-invert Krylov basis for fast ρ-slice evaluation.
 
-    At a center point :math:`\\rho_c`, we factorize
-    :math:`A_c = I - \\rho_c W` once and build the basis
+    At a center point :math:`\\rho_c` of the parameter being sliced, with
+    :math:`W` the operator it multiplies, we factorize :math:`A_c` once and build
+    the basis
 
     .. math::
 
@@ -78,34 +76,6 @@ class ReducedKrylovBasis(NamedTuple):
     # Largest |Δρ| the series is trustworthy over at this center; see
     # _series_radius.  Consumers clamp their configured dmax to this.
     safe_dmax: float = _KRYLOV_DMAX_DEFAULT
-
-
-def _build_krylov_basis(
-    rho_c: float,
-    X: np.ndarray,
-    W_csc: sp.csc_matrix,
-    solver: SarSolver,
-    degree: int = _KRYLOV_DEGREE_DEFAULT,
-) -> ReducedKrylovBasis:
-    """Build a shift-invert Krylov basis at :math:`\\rho_c`.
-
-    One factorization of ``I - rho_c W`` plus ``degree + 1`` solves with ``X``'s
-    columns.
-    """
-    V_stack = np.empty((degree + 1, *X.shape))
-    solver.factorize(rho_c)
-    V_stack[0] = solver.solve(X)
-    for j in range(degree):
-        V_stack[j + 1] = solver.solve(W_csc @ V_stack[j])
-
-    return ReducedKrylovBasis(
-        rho_basis=rho_c,
-        V_stack=V_stack,
-        degree=degree,
-        # Radius from the coefficients themselves (root test), not from W's
-        # spectrum -- so no eigenvalue bounds are needed anywhere.
-        safe_dmax=_series_radius(V_stack),
-    )
 
 
 def _eval_U_from_basis(
@@ -213,7 +183,7 @@ def _sample_beta(
     omega: np.ndarray,
     y: np.ndarray,
     alpha: float,
-    priors: ReducedGibbsPriors,
+    priors: NegBinGibbsPriors,
     *,
     rng: np.random.Generator,
     offset: Optional[np.ndarray] = None,

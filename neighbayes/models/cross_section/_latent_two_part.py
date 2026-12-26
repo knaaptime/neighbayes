@@ -16,8 +16,7 @@ The sampler is :mod:`neighbayes.samplers.two_part_latent`.
 A panel stacks ``T`` periods time-first, each part's filter acting within
 periods.  The count part takes the latent NB panel's effects (random unit
 effects inside its filter, period effects as columns of ``X``); the hurdle's
-zero part takes its own, the zero-inflated model's none, as in their reduced
-forms.
+zero part takes its own, the zero-inflated model's none.
 
 The link-scale impacts are those of a filter on the mean, since
 :math:`\partial E u / \partial z' = S_z\gamma` and :math:`\partial E\eta /
@@ -41,7 +40,7 @@ from ...samplers._utils._idata import gibbs_to_inference_data
 from ...samplers._utils._latent_loglik import log_gamma_noise
 from .._base._nb import nb_alpha_fixed
 from .._mixins._two_part import _SUMMARY_DRAWS, PART_SCALES
-from ..priors import BinaryGibbsPriors, ReducedGibbsPriors
+from ..priors import BinaryGibbsPriors, NegBinGibbsPriors
 from ._latent import _OUTCOME_SIMS, period_columns, stacked_columns
 
 #: Fresh disturbance vectors per posterior draw in the simulated summaries.
@@ -124,13 +123,11 @@ def _summary(chain) -> dict:
 class LatentTwoPartMixin:
     """Gibbs fit, log-likelihood and simulated summaries of the latent two-part models.
 
-    The host sets ``_two_part`` (``"hurdle"`` or ``"zinb"``) and
-    ``_zero_effects`` (whether a panel's zero part takes effects), and
-    implements :meth:`_coefficient_priors`.
+    The host sets ``_two_part`` (``"hurdle"`` or ``"zinb"``) and implements
+    :meth:`_coefficient_priors`.
     """
 
     _two_part: str
-    _zero_effects: bool
 
     def _coefficient_priors(self):
         """``((mean, covariance), (mean, covariance))`` of the count and zero parts."""
@@ -140,7 +137,7 @@ class LatentTwoPartMixin:
         """``(count priors, zero priors)`` for the sampler."""
         (beta_mu, beta_cov), (gamma_mu, gamma_cov) = self._coefficient_priors()
         (lo, hi), (lo_z, hi_z) = self._bounds(), self._bounds(zero=True)
-        count = ReducedGibbsPriors(
+        count = NegBinGibbsPriors(
             beta_mu=beta_mu,
             beta_sigma=np.sqrt(np.diag(beta_cov)),
             beta_cov=beta_cov,
@@ -544,8 +541,6 @@ class LatentTwoPartMixin:
     # ------------------------------------------------------------------
 
     def _two_part_effects(self, equation: str, scale: Optional[str]):
-        if self._design != "latent":
-            return super()._two_part_effects(equation, scale)
         link, outcome = PART_SCALES[equation]
         if scale in (None, link):
             return self._compute_impacts_posterior(equation=equation)
@@ -690,10 +685,8 @@ class LatentTwoPartMixin:
     ) -> np.ndarray:
         """Posterior mean of each ``P(u > 0)``: an active unit (ZINB), a positive count (hurdle).
 
-        The latent model's averages the propagated disturbances by simulation.
+        The propagated disturbances are averaged by simulation.
         """
-        if self._design != "latent":
-            return super().activation_probabilities(draws)
         return self._latent_average(lambda U, H: (U > 0).mean(axis=1), draws)
 
     def _fitted_mean_from_posterior_latent(self) -> np.ndarray:
@@ -741,7 +734,6 @@ class LatentHurdleMixin(LatentTwoPartMixin):
     """The latent ``SARHurdleNegBin``: priors and the positive count's mean."""
 
     _two_part = "hurdle"
-    _zero_effects = True
 
     def _coefficient_priors(self):
         return (
@@ -752,11 +744,9 @@ class LatentHurdleMixin(LatentTwoPartMixin):
     def positive_mean(self, draws: Optional[int] = _SUMMARY_DRAWS) -> np.ndarray:
         """Posterior mean of ``E[y | y > 0]`` for every unit.
 
-        The latent model's is the truncated Poisson's mean averaged over the
-        propagated gamma disturbances, by simulation.
+        The truncated Poisson's mean averaged over the propagated gamma
+        disturbances, by simulation.
         """
-        if self._design != "latent":
-            return super().positive_mean(draws)
         return self._latent_average(
             lambda U, H: _truncated_mean(np.exp(np.clip(H, -30, 30))).mean(axis=1),
             draws,
@@ -767,20 +757,17 @@ class LatentZINBMixin(LatentTwoPartMixin):
     """The latent ``SARZINB``: priors and the zeros' attribution."""
 
     _two_part = "zinb"
-    _zero_effects = False
 
     def _coefficient_priors(self):
-        return self._resolved_beta_cov(link="log"), self._gamma_cov()
+        return self._resolved_beta_cov(link="log"), self._zinb_gamma_cov()
 
     def zero_attribution(self, draws: Optional[int] = _SUMMARY_DRAWS) -> dict:
         """Posterior split of each observed zero into structural and sampling.
 
-        The latent model's is the sampler's: the average, over the sweeps after
-        warmup, of each zero's conditional probability that its unit is
-        inactive (``draws`` does not apply).
+        The sampler's: the average, over the sweeps after warmup, of each zero's
+        conditional probability that its unit is inactive (``draws`` does not
+        apply).
         """
-        if self._design != "latent":
-            return super().zero_attribution(draws)
         self._require_fit()
         mean, sd = self._latent_structural
         return {

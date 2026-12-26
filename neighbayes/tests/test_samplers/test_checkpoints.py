@@ -164,12 +164,10 @@ def test_a_fit_resumes_with_its_probe_check(tmp_path, monkeypatch):
 
     # A bar no 50-probe pool meets, so the midpoint substitutes a grown pool.
     monkeypatch.setattr("neighbayes._logdet._probe_check.run_bar", lambda *a, **k: 2e-5)
-    d = dgp.simulate_sar_negbin(n_side=8, seed=9, latent=True)
+    d = dgp.simulate_sar_negbin(n_side=8, seed=9)
 
     def fit():
-        m = SARNegBin(
-            y=d["y"], X=d["X"], W=d["W_sparse"], latent=True, logdet_method="stochastic"
-        )
+        m = SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], logdet_method="stochastic")
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             idata = m.fit(

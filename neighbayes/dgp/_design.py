@@ -10,7 +10,7 @@ of drawn effects is ``unit_effect_sd`` (``pair_effect_sd`` for flows) and
 Fixed and random unit effects draw the same data, effects from
 :math:`N(0, \\sigma^2)`: the distinction is the model's, not the data's.
 Defaults match the class defaults: ``simulate_sar_logit()`` draws the latent SAR
-that ``SARLogit()`` fits, and ``latent=False`` a count panel's reduced form.
+that ``SARLogit()`` fits.
 """
 
 from __future__ import annotations
@@ -27,7 +27,6 @@ _DESIGN = {
     "time_effects": False,
     "dynamic": False,
     "separable": False,
-    "latent": True,
     "unit_effect_sd": None,
     "pair_effect_sd": None,
     "time_effect_sd": None,
@@ -291,10 +290,7 @@ _COUNT = {
 }
 
 
-@accepts(
-    "T", "N", "unit_effects", "time_effects", "latent", "unit_effect_sd",
-    "time_effect_sd",
-)  # fmt: skip
+@accepts("T", "N", "unit_effects", "time_effects", "unit_effect_sd", "time_effect_sd")
 def count(fn, design, kw):
     """Count families: the cross-section, and panels with random unit effects."""
     name = fn.__name__
@@ -309,15 +305,10 @@ def count(fn, design, kw):
                 f"{name} takes random unit effects only in a panel (pass T)."
             )
         _scale(design, "unit_effect_sd", False, "unit_effects")
-        if not design.get("latent", True):
-            raise NotImplementedError(
-                f"{name}(latent=False) is implemented for panels only (pass T)."
-            )
         return fn, kw
     if name not in _COUNT:
         raise NotImplementedError(f"{name} is not implemented as a panel.")
     target = _private(*_COUNT[name])
-    kw["latent"] = design.get("latent", True)
     kw["unit_effect_sd"] = _scale(
         design, "unit_effect_sd", unit is not None, "unit_effects"
     )

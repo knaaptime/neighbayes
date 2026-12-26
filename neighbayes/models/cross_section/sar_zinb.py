@@ -2,8 +2,7 @@ r"""Zero-inflated SAR negative binomial: the latent model.
 
 Each part is a latent SAR propagating its own disturbance, a unit active when
 its logistic utility is positive and its count then Poisson given the log-mean
-(:mod:`._latent_two_part`).  Given time it is a panel; ``latent=False`` fits a
-panel's reduced form (:mod:`..panel._zinb`).
+(:mod:`._latent_two_part`).  Given time it is a panel.
 
 Use this model when:
 - The response is a non-negative integer count with excess zeros.
@@ -20,17 +19,22 @@ application to defects in manufacturing. *Technometrics* 34(1), 1–14.
 
 from __future__ import annotations
 
+from .._mixins._count_panel import CountPanelFEMixin
 from .._mixins._designs import CountDesigns
 from .._mixins._zero_part import ZeroPartMixin
 from .._mixins._zinb import ZINBMixin
 from ..base import SpatialModel
-from ..panel._zinb import _ZINBPanel
 from ..priors import PanelZINBPriors, SARZINBPriors
 from ._latent_two_part import LatentZINBMixin
 
 
 class SARZINB(
-    CountDesigns, _ZINBPanel, ZeroPartMixin, LatentZINBMixin, ZINBMixin, SpatialModel
+    CountDesigns,
+    LatentZINBMixin,
+    ZINBMixin,
+    ZeroPartMixin,
+    CountPanelFEMixin,
+    SpatialModel,
 ):
     """Bayesian zero-inflated SAR negative binomial, the latent model.
 
@@ -101,8 +105,8 @@ class SARZINB(
         raises.
     time_col, unit_col : str, optional
         Formula-mode panel: the period and unit columns of ``data``.  Given
-        time, the model is a panel (:mod:`neighbayes.models.panel._zinb`),
-        stacked by period, then unit, with structural zeros per period;
+        time, the model is a panel, stacked by period, then unit, with
+        structural zeros per period;
         ``X_zero`` may vary over time.  A panel's priors are
         :class:`~neighbayes.models.priors.PanelZINBPriors`.
     N, T : int, optional
@@ -117,31 +121,25 @@ class SARZINB(
     mundlak : bool, default False
         Add the unit means of the time-varying columns to a panel's count
         design.  Needs unit effects.
-    latent : bool, default True
-        ``False`` fits a panel's reduced form, whose filters propagate the
-        covariates only.  In the latent model each part is a latent SAR propagating its own disturbance, a
-        unit active when its logistic utility is positive and its count then
-        Poisson given the log-mean
-        (:mod:`neighbayes.samplers.two_part_latent`).  As a panel its count
-        part takes the effects above inside its filter, its zero part none.
 
     Notes
     -----
-    ``fit()`` runs a Gibbs sampler; the latent model has no NUTS path.
+    Each part is a latent SAR propagating its own disturbance: a unit is active
+    when its logistic utility is positive, and its count is then Poisson given
+    the log-mean (:mod:`neighbayes.samplers.two_part_latent`).  ``fit()`` runs a
+    Gibbs sampler; there is no NUTS path.
 
     ``activation_probabilities``, ``zero_attribution`` and the fitted means are
     posterior expectations averaged over draws; ``posterior_predictive``
     simulates ``d ~ Bern(π)``, ``y = d · NB``.
     """
 
-    _DESIGNS = {
-        "latent": {},
-        "panel": {"_priors_cls": PanelZINBPriors, "_gibbs_key": ("zinb", "panel")},
-    }
+    _DESIGNS = {"latent": {}}
     _zero_part = True
-    _latent_panel = True
+    _has_panel = True
 
     _spatial_params: tuple[str, ...] = ("rho", "rho_zero")
     _model_type: str = "zinb_sar"
     _gibbs_key: tuple[str, str] | None = ("zinb_latent", "cross_section")
     _priors_cls = SARZINBPriors
+    _panel_priors_cls = PanelZINBPriors

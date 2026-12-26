@@ -238,7 +238,7 @@ def test_default_prior_hyperparams_pinned(name):
 _GIBBS_PRIOR_STRUCTS = {
     "GibbsBasePriors",
     "GaussianGibbsPriors",
-    "ReducedGibbsPriors",
+    "NegBinGibbsPriors",
     "FlowReducedGibbsPriors",
     "BinaryGibbsPriors",
     "REGibbsPriors",

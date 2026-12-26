@@ -423,7 +423,7 @@ class _FlowCount(CountPanelFEMixin):
         return None
 
     @property
-    def _count_spatial(self) -> bool:
+    def _filters_mean(self) -> bool:
         return self._flow_filter is not None
 
     def _compute_impacts_posterior(self, draws: Optional[int] = None) -> dict:

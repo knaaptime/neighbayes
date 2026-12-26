@@ -52,6 +52,8 @@ class HurdleMixin(TwoPartMixin):
     Hosts provide ``_y`` (the counts), ``priors`` and the two designs.
     """
 
+    _zero_effects = True
+
     # ------------------------------------------------------------------
     # Priors (shared by the Gibbs and NUTS paths)
     # ------------------------------------------------------------------

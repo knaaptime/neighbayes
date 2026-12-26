@@ -1,29 +1,27 @@
-r"""Hurdle NB2 panels with unit and period effects in both parts.
+r"""The hurdle NB2 panel without spatial dependence.
 
 .. math::
 
-    \eta_{z,t} &= (I - \rho_z W_z)^{-1} (X_{z,t}\beta_z + c_z)
-        + \tau_{z,t}, \qquad
-    P(y_{it} > 0) = \mathrm{logit}^{-1}(\eta_{z,it}), \\
-    \eta^{\mathrm{c}}_t &= (I - \rho W)^{-1} (X_t\beta + c) + \tau_t, \qquad
-    y_{it} \mid y_{it} > 0 \sim \mathrm{NB2}(e^{\eta^{\mathrm{c}}_{it}}, \alpha)
+    P(y_{it} > 0) &= \mathrm{logit}^{-1}(X_{z,it}\beta_z + c_{z,i} + \tau_{z,t}), \\
+    \eta_t &= X_t\beta + c + \tau_t, \qquad
+    y_{it} \mid y_{it} > 0 \sim \mathrm{NB2}(e^{\eta_{it}}, \alpha)
     \text{ truncated at } 0,
 
 stacked time-first over ``T`` periods of ``N`` units.  ``unit_effects="random"``
-and ``time_effects=True`` set unit and period effects on **both** parts; each part's random unit effects enter
-inside its own filter.  In the zero part a unit effect absorbs
+and ``time_effects=True`` set unit and period effects on **both** parts.  In the
+zero part a unit effect absorbs
 each unit's baseline chance of a positive count, so ``β_z`` is identified from
 within-unit switches between zero and positive periods (units that never
 switch carry no information on ``β_z`` and their effects are bounded by the
 prior); in the count part it absorbs each unit's usual volume.  The parts
 share no parameters (linking them through correlated unit effects is a planned
-extension), so the posterior factorizes.  ``ρ_z``, ``β_z`` are the posterior's
-``rho_zero``, ``beta_zero``.
+extension), so the posterior factorizes.  ``β_z`` is the posterior's
+``beta_zero``.
 
-The panel design of :class:`~neighbayes.models.SARHurdleNegBin` (spatial lag
-in both parts), and :class:`HurdleNegBin`, the aspatial baseline, which is
-implemented for panels only.  Both default to the Pólya–Gamma Gibbs sampler of
-:mod:`neighbayes.samplers.hurdle._generic`; ``sampler="nuts"`` fits the same
+:class:`HurdleNegBin` is the aspatial baseline of
+:class:`~neighbayes.models.SARHurdleNegBin`'s panel, and is implemented for
+panels only.  It defaults to the Pólya–Gamma Gibbs sampler of
+:mod:`neighbayes.samplers.hurdle._panel`; ``sampler="nuts"`` fits the same
 model in PyMC.
 """
 
@@ -33,12 +31,11 @@ from typing import Optional
 
 import numpy as np
 import pytensor.tensor as pt
-import scipy.sparse as sp
 
 from ..._lazy_deps import pm, xr
 from ...samplers import hurdle as _hurdle  # noqa: F401  (registers the runners)
 from .._base._nb import nb_alpha_rv
-from .._base._panel import _EFFECTS_NAMES
+from .._base._shared import beta_prior_rv
 from .._mixins._count_panel import CountPanelFEMixin
 from .._mixins._designs import CountDesigns
 from .._mixins._hurdle import HurdleMixin
@@ -47,43 +44,25 @@ from ..base import SpatialModel
 from ..priors import PanelHurdlePriors
 
 
-class _HurdlePanel(CountPanelFEMixin):
-    """The hurdle panel design (``"panel"``) of SARHurdleNegBin and HurdleNegBin.
+class HurdleNegBin(
+    CountDesigns, HurdleMixin, ZeroPartMixin, CountPanelFEMixin, SpatialModel
+):
+    """Hurdle negative binomial panel without spatial dependence.
 
-    The host builds the zero part (:class:`~.._mixins._zero_part.ZeroPartMixin`)
-    before :meth:`_init_panel`, which puts both parts' designs through the
-    effects.
+    Implemented for panels only: pass ``time_col`` (formula mode) or ``T``
+    (matrix mode).  The arguments are
+    :class:`~neighbayes.models.SARHurdleNegBin`'s; ``W`` (``N × N``) is
+    required, though the aspatial model does not use it.
     """
 
-    # The hosts list this class before HurdleMixin, whose count level (the
-    # positive counts') would otherwise lose to CountPanelFEMixin's.
-    _count_fe_priors = HurdleMixin._count_fe_priors
+    _DESIGNS = {"panel": {}}
+    _zero_part = True
+    _needs_positive = True
+    _has_panel = True
+    _priors_cls = _panel_priors_cls = PanelHurdlePriors
+    _gibbs_key: tuple[str, str] | None = ("hurdle", "panel")
 
-    def _init_panel(self, effects: int, mundlak: bool) -> None:
-        N, T = self._N, self._T
-        if self._W_sparse.shape[0] != N:
-            raise ValueError(
-                f"{type(self).__name__} needs the N × N weights, got "
-                f"{self._W_sparse.shape}."
-            )
-        self._y_int_vec = self._y_int
-        self._init_count_fe(effects, N, T, mundlak)
-        self._binary_effects_design(N, T)
-        self.model = self._count_effects
-        self.effects = _EFFECTS_NAMES[self._count_effects]
-        self._wx_column_indices = self._spatial_lag_column_indices(
-            self._X, self._feature_names
-        )
-        self._wx_feature_names = [
-            self._feature_names[i] for i in self._wx_column_indices
-        ]
-        self._WX = (
-            self._sparse_panel_lag(self._X[:, self._wx_column_indices])
-            if self._wx_column_indices
-            else np.empty((self._X.shape[0], 0))
-        )
-
-    def _model_coords_panel(self, extra: Optional[dict] = None) -> dict:
+    def _model_coords(self, extra: Optional[dict] = None) -> dict:
         coords = super()._model_coords(extra)
         coords.update(self._fe_coords())
         coords["coefficient_zero"] = list(self._sel_feature_names)
@@ -93,7 +72,7 @@ class _HurdlePanel(CountPanelFEMixin):
     # Sampling
     # ------------------------------------------------------------------
 
-    def _fit_gibbs_panel(
+    def _fit_gibbs(
         self,
         draws: int = 2000,
         tune: int = 1000,
@@ -105,14 +84,12 @@ class _HurdlePanel(CountPanelFEMixin):
         store_effects: Optional[bool] = None,
         log_likelihood: bool = False,
     ) -> xr.DataTree:
-        """Sample via the generic hurdle kernel (registry ``("hurdle", "panel")``)."""
+        """Sample via Pólya–Gamma Gibbs (registry entry ``("hurdle", "panel")``)."""
         from ...samplers._utils._beta_prior import append_independent
         from ...samplers._utils._seeds import spawn_chain_seeds
         from ...samplers.gaussian._chain_runner import run_chains
-        from ...samplers.hurdle._generic import HurdlePriors, run_chain
-        from ...samplers.zinb._generic import sel_name
+        from ...samplers.hurdle._panel import HurdlePriors, run_chain
 
-        filt_cnt, filt_bin = self._filters()
         fe_cnt, fe_bin = self._count_fe_spec(), self._sel_fe_spec()
         fp, sp_ = self._count_fe_priors(), self._sel_fe_priors()
         beta_mu, beta_cov = self._hurdle_beta_cov(self._X, self._feature_names)
@@ -144,8 +121,6 @@ class _HurdlePanel(CountPanelFEMixin):
                 y,
                 X,
                 Z,
-                filt_cnt,
-                filt_bin,
                 fe_cnt,
                 fe_bin,
                 priors,
@@ -175,20 +150,17 @@ class _HurdlePanel(CountPanelFEMixin):
             model_type=type(self).__name__,
             timeout=None,
         )
-        scalars = list(filt_cnt.names) + [sel_name(n) for n in filt_bin.names]
         return self._assemble_count_idata(
             results,
-            scalars,
+            [],
             keep_groups,
             log_likelihood,
             extra={"beta_zero": ("coefficient_zero", self._sel_feature_names)},
             sel_effects=True,
         )
 
-    def _build_pymc_model_panel(self) -> pm.Model:
-        """The same reduced-form hurdle and priors as the Gibbs path, in PyMC."""
-        from .._base._shared import beta_prior_rv
-
+    def _build_pymc_model(self) -> pm.Model:
+        """The same model and priors in PyMC."""
         beta_mu, beta_cov = self._hurdle_beta_cov(self._X, self._feature_names)
         gamma_mu, gamma_cov = self._hurdle_gamma_cov(self._Z, self._sel_feature_names)
         a_sigma, a_nu, a_fixed = self._hurdle_alpha()
@@ -201,20 +173,8 @@ class _HurdlePanel(CountPanelFEMixin):
             )
             inner_c, outer_c = self._pymc_fe_terms()
             inner_b, outer_b = self._pymc_fe_terms(True, self._sel_fe_priors())
-            eta_c = pt.dot(X_t, beta) + inner_c
-            eta_b = pt.dot(Z_t, gamma) + inner_b
-            if self._count_spatial:
-                from ..._ops import SparseSARSolveOp
-
-                rho = pm.Uniform("rho", *self._bounds())
-                lam = pm.Uniform("rho_zero", *self._bounds(zero=True))
-                eta_c = SparseSARSolveOp(self._W_sparse_NT)(rho, eta_c)
-                W_zero_NT = sp.csr_matrix(
-                    sp.kron(sp.eye(self._T, format="csr"), self._W_zero_sparse)
-                )
-                eta_b = SparseSARSolveOp(W_zero_NT)(lam, eta_b)
-            eta_c = self._with_offset(eta_c + outer_c)
-            eta_b = eta_b + outer_b
+            eta_c = self._with_offset(pt.dot(X_t, beta) + inner_c + outer_c)
+            eta_b = pt.dot(Z_t, gamma) + inner_b + outer_b
             alpha = nb_alpha_rv(a_fixed, a_nu, a_sigma)
             pm.HurdleNegativeBinomial(
                 "obs",
@@ -229,40 +189,15 @@ class _HurdlePanel(CountPanelFEMixin):
     # Per-draw linear predictors
     # ------------------------------------------------------------------
 
-    def _part_etas_panel(self, g: int) -> tuple[np.ndarray, np.ndarray]:
+    def _part_etas(self, g: int) -> tuple[np.ndarray, np.ndarray]:
         """``(η_b, η_c)`` at draw ``g``.
 
         With the unit effects stored only as a summary
         (``store_effects=False``), their posterior mean stands in.
         """
-        inner_b, outer_b = self._effects_at(g, True)
-        inner_c, outer_c = self._effects_at(g, False)
-        eta_b = self._Z @ self._flat_draw("beta_zero")[g] + inner_b
-        eta_c = self._X @ self._flat_draw("beta")[g] + inner_c
-        if self._count_spatial:
-            eta_b = self._solve_periods(
-                self._W_zero_sparse, float(self._flat_draw("rho_zero")[g]), eta_b
-            )
-            eta_c = self._solve_periods(
-                self._W_sparse, float(self._flat_draw("rho")[g]), eta_c
-            )
-        return eta_b + outer_b, self._with_offset(eta_c + outer_c)
-
-
-class HurdleNegBin(
-    CountDesigns, _HurdlePanel, ZeroPartMixin, HurdleMixin, SpatialModel
-):
-    """Hurdle negative binomial panel without spatial dependence.
-
-    Implemented for panels only: pass ``time_col`` (formula mode) or ``T``
-    (matrix mode).  The arguments are
-    :class:`~neighbayes.models.SARHurdleNegBin`'s; ``W`` (``N × N``) is
-    required, though the aspatial model does not use it.
-    """
-
-    _DESIGNS = {"panel": {}}
-    _zero_part = True
-    _needs_positive = True
-    _count_spatial = False
-    _priors_cls = PanelHurdlePriors
-    _gibbs_key: tuple[str, str] | None = ("hurdle", "panel")
+        eta_b = self._Z @ self._flat_draw("beta_zero")[g]
+        eta_c = self._X @ self._flat_draw("beta")[g]
+        return (
+            eta_b + sum(self._effects_at(g, True)),
+            self._with_offset(eta_c + sum(self._effects_at(g, False))),
+        )

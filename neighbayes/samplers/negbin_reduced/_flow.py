@@ -49,7 +49,7 @@ from ..negbin._core import _nb_loglik_pointwise, _sample_alpha
 from ._core import (
     _KRYLOV_DEGREE_DEFAULT,
     _KRYLOV_DMAX_DEFAULT,
-    ReducedGibbsPriors,
+    NegBinGibbsPriors,
     ReducedKrylovBasis,
     _eval_U_from_basis,
     _sample_beta,
@@ -752,7 +752,7 @@ def run_chain_unrestricted(
             break
 
     # Shared priors object for _sample_beta (same fields)
-    core_priors = ReducedGibbsPriors(
+    core_priors = NegBinGibbsPriors(
         beta_mu=priors.beta_mu,
         beta_sigma=priors.beta_sigma,
         beta_cov=getattr(priors, "beta_cov", None),

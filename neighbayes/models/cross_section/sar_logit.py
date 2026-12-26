@@ -113,7 +113,7 @@ class SARLogit(
     _priors_cls = SARLogitPriors
     _DESIGNS = {"latent": {}}
     _latent_process = "sar"
-    _binary_panel = True
+    _has_panel = True
 
     def _compute_impacts_posterior(
         self,

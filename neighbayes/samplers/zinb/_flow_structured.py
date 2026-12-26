@@ -23,7 +23,7 @@ import numpy as np
 from .._utils._count_loglik import zinb_count_eta_loglik
 from ..negbin._core import GibbsState as _AlphaState
 from ..negbin._core import _sample_alpha
-from ..negbin_reduced._core import ReducedGibbsPriors, _sample_omega
+from ..negbin_reduced._core import NegBinGibbsPriors, _sample_omega
 from ..negbin_reduced._flow_structured_fe import StructuredEquation
 from ._core import _sample_z, _zinb_loglik_pointwise
 
@@ -79,7 +79,7 @@ def run_chain_zinb_flow_structured(
     off3 = off.reshape(shape)
     alpha_fixed = getattr(priors, "alpha_fixed", None)
     alpha = 1.0 if alpha_fixed is None else float(alpha_fixed)
-    alpha_priors = ReducedGibbsPriors(
+    alpha_priors = NegBinGibbsPriors(
         alpha_sigma=priors.alpha_sigma,
         alpha_nu=priors.alpha_nu,
         alpha_fixed=alpha_fixed,

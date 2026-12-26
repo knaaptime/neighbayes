@@ -1,30 +1,21 @@
-r"""NB2 count panels with random unit effects and period effects.
+r"""The NB2 count panel with random unit effects and period effects.
 
 .. math::
 
-    \eta_t = (I_N - \rho W)^{-1} (X_t \beta + c) + \tau_t \mathbf 1,
+    \eta_t = X_t \beta + c + \tau_t \mathbf 1,
     \qquad c \sim N(\mu, \sigma^2 I),
     \qquad y_{it} \sim \mathrm{NB2}(e^{\eta_{it}}, \alpha),
 
-stacked time-first over ``T`` periods of ``N`` units.  The spatial filter acts
-on the log-mean only — ``y`` is not transformed, so there is no
-:math:`\log|I - \rho W|` Jacobian (see
-:class:`~neighbayes.models.SARNegBin`).
-
-The panel design of :class:`~neighbayes.models.SARNegBin` (spatial lag on the
-log-mean, sampled by reduced-form Pólya–Gamma Gibbs with β, the period effects
-and the unit effects integrated out of every ρ update; the unit effects enter
-inside the filter, with the covariates, so they propagate as ``X`` does) and of
-:class:`~neighbayes.models.NegBin` (the aspatial baseline).
-
-Both default to Gibbs, as the Gaussian panels do; ``sampler="nuts"`` runs the
-PyMC model instead.
+stacked time-first over ``T`` periods of ``N`` units: the panel design of
+:class:`~neighbayes.models.NegBin`.  (:class:`~neighbayes.models.SARNegBin`'s
+panel is latent, :mod:`..cross_section._latent_negbin`.)  Its Pólya–Gamma Gibbs
+sampler (:mod:`neighbayes.samplers.count_panel`) draws β, the period effects and
+the unit effects jointly; ``sampler="nuts"`` runs the PyMC model instead.
 
 ``unit_effects="random"`` and ``time_effects=True`` set the effects.  The
 Gaussian panels' within transform does not carry to a log link, so the effects
 are parameters, held as a unit index rather than dummy columns
-(:mod:`~neighbayes.models._mixins._count_panel`).  Under unit effects ρ and β
-are identified only by within-unit variation of ``X`` over time, and the
+(:mod:`~neighbayes.models._mixins._count_panel`).  Under unit effects the
 dispersion α and the period effects carry an incidental-parameter
 bias of order ``1/T`` (Allison & Waterman 2002).
 
@@ -35,46 +26,20 @@ Pólya–Gamma sampler (:mod:`~neighbayes.models._base._nb`).
 
 from __future__ import annotations
 
-from functools import cached_property
 from typing import Optional
 
 import numpy as np
 import pytensor.tensor as pt
 
 from ..._lazy_deps import pm, xr
-from ..._sparse_lu import CachedSparseSolver
 from ...samplers._registry import register
 from .._base._nb import nb_alpha_fixed, nb_alpha_rv
-from .._base._panel import _EFFECTS_NAMES
 from .._base._shared import beta_prior_rv
 from .._mixins._count_panel import CountPanelFEMixin
 
 
 class _CountPanel(CountPanelFEMixin):
-    """The NB count panel design (``"panel"``) of NegBin and SARNegBin."""
-
-    def _init_panel(self, effects: int, mundlak: bool) -> None:
-        if self._W_sparse.shape[0] != self._N:
-            raise ValueError(
-                f"{type(self).__name__} needs the N × N weights, got "
-                f"{self._W_sparse.shape}."
-            )
-        self._y_int_vec = self._y_int
-        self._init_count_fe(effects, self._N, self._T, mundlak)
-        self.model = self._count_effects
-        self.effects = _EFFECTS_NAMES[self._count_effects]
-        # Re-derive the lag bookkeeping on the design that survived the effects.
-        self._wx_column_indices = self._spatial_lag_column_indices(
-            self._X, self._feature_names
-        )
-        self._wx_feature_names = [
-            self._feature_names[i] for i in self._wx_column_indices
-        ]
-        self._WX = (
-            self._sparse_panel_lag(self._X[:, self._wx_column_indices])
-            if self._wx_column_indices
-            else np.empty((self._X.shape[0], 0))
-        )
+    """NegBin's panel design (``"panel"``)."""
 
     def _model_coords_panel(self, extra: Optional[dict] = None) -> dict:
         coords = super()._model_coords(extra)
@@ -84,14 +49,6 @@ class _CountPanel(CountPanelFEMixin):
     # ------------------------------------------------------------------
     # Sampling
     # ------------------------------------------------------------------
-
-    def _filter(self):
-        from ...samplers.count_panel._filters import NoFilter, SARFilter
-
-        if not self._count_spatial:
-            return NoFilter()
-        b = self._logdet_bounds
-        return SARFilter(self._W_sparse, self._T, b.rho_min, b.rho_max)
 
     def _fit_gibbs_panel(
         self,
@@ -105,7 +62,7 @@ class _CountPanel(CountPanelFEMixin):
         store_effects: Optional[bool] = None,
         log_likelihood: bool = False,
     ) -> xr.DataTree:
-        """Sample via reduced-form count Gibbs (registry entry ``("count", "panel")``).
+        """Sample via Pólya–Gamma Gibbs (registry entry ``("count", "panel")``).
 
         Reached through :meth:`SpatialModel.fit` with ``sampler="gibbs"``,
         the default (``sampler="nuts"`` runs :meth:`_build_pymc_model`).  ``store_effects``
@@ -113,9 +70,11 @@ class _CountPanel(CountPanelFEMixin):
         when they fit in about 500 MB — and otherwise their posterior mean and
         sd in ``idata["unit_effect_summary"]``.
         """
+        from ...samplers.count_panel._filters import NoFilter
+
         beta_mu, beta_cov = self._resolved_beta_cov(link="log")
         return self._run_count_panel_gibbs(
-            self._filter(),
+            NoFilter(),
             beta_mu=beta_mu,
             beta_sigma=np.sqrt(np.diag(beta_cov)),
             beta_cov=beta_cov,
@@ -135,20 +94,13 @@ class _CountPanel(CountPanelFEMixin):
         )
 
     def _build_pymc_model_panel(self) -> pm.Model:
-        """Reduced-form PyMC model; no ``log|I − ρW|`` term (``y`` is not transformed)."""
+        """The same model and priors in PyMC."""
         beta_mu, beta_cov = self._resolved_beta_cov(link="log")
         X_t = pt.as_tensor_variable(self._X.astype(np.float64))
         with pm.Model(coords=self._model_coords()) as model:
             beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             inner, outer = self._pymc_fe_terms()
-            eta = pt.dot(X_t, beta) + inner
-            if self._count_spatial:
-                from ..._ops import SparseSARSolveOp
-
-                b = self._logdet_bounds
-                rho = pm.Uniform("rho", lower=b.rho_min, upper=b.rho_max)
-                eta = SparseSARSolveOp(self._W_sparse_NT)(rho, eta)
-            eta = self._with_offset(eta + outer)
+            eta = self._with_offset(pt.dot(X_t, beta) + inner + outer)
             alpha = nb_alpha_rv(
                 nb_alpha_fixed(self.priors),
                 float(self.priors.get("alpha_nu", 3.0)),
@@ -163,26 +115,6 @@ class _CountPanel(CountPanelFEMixin):
     # Posterior summaries
     # ------------------------------------------------------------------
 
-    def _eta_reduced(
-        self, rho: Optional[float], beta: np.ndarray, inner=None
-    ) -> np.ndarray:
-        """``(I_T ⊗ (I − ρW))⁻¹ (Xβ + inner)`` for one draw, time-first stacked."""
-        Xb = self._X @ beta
-        if inner is not None:
-            Xb = Xb + inner
-        if not self._count_spatial:
-            return Xb
-        N, T = self._N, self._T
-        out = self._filter_solver.solve(
-            [-rho], np.ascontiguousarray(Xb.reshape(T, N).T)
-        )
-        return out.T.reshape(-1)
-
-    @cached_property
-    def _filter_solver(self) -> CachedSparseSolver:
-        """One period's ``I − ρW``, with the periods as right-hand sides."""
-        return CachedSparseSolver([self._W_sparse], self._N)
-
     def _posterior_predictive_panel(
         self,
         n_draws: Optional[int] = None,
@@ -193,45 +125,28 @@ class _CountPanel(CountPanelFEMixin):
         post = self._idata.posterior
         beta = post["beta"].values.reshape(-1, len(self._feature_names))
         total = beta.shape[0] if n_draws is None else min(int(n_draws), beta.shape[0])
-        rho = post["rho"].values.reshape(-1) if self._count_spatial else None
         alpha = post["alpha"].values.reshape(-1)
-        inner, outer = self._fe_draws(total)
         rng = np.random.default_rng(random_seed)
-        N, T = self._N, self._T
-        out = np.empty((total, N * T))
-        chunk = 64
-        for start in range(0, total, chunk):
-            idx = np.arange(start, min(start + chunk, total))
-            Xb = beta[idx] @ self._X.T
-            if inner is not None:
-                Xb = Xb + inner[idx]
-            eta = Xb
-            if self._count_spatial:
-                sol = self._filter_solver.solve_batch(
-                    -rho[idx, None],
-                    Xb.reshape(-1, T, N).transpose(0, 2, 1),
-                )
-                eta = sol.transpose(0, 2, 1).reshape(idx.size, -1)
-            if outer is not None:
-                eta = eta + outer[idx]
-            eta = self._with_offset(eta)
-            for i, g in enumerate(idx):
-                out[g] = self._count_draw(rng, eta[i], float(alpha[g]))
-        return out
+        eta = beta[:total] @ self._X.T
+        for effect in self._fe_draws(total):
+            if effect is not None:
+                eta = eta + effect
+        eta = self._with_offset(eta)
+        return np.stack(
+            [self._count_draw(rng, eta[g], float(alpha[g])) for g in range(total)]
+        )
 
     def _fitted_mean_from_posterior_panel(self) -> np.ndarray:
         """Expected counts ``exp(η)`` at the posterior means."""
         self._require_fit()
         post = self._idata.posterior
-        rho = float(self._posterior_mean("rho")) if self._count_spatial else None
-        inner = None
+        eta = self._X @ self._posterior_mean("beta")
         if self._fe_groups:
             if self._effect_name() in post.data_vars:
                 c = self._posterior_mean(self._effect_name())
             else:
                 c = self._idata[self._effect_name("_summary")]["mean"].values
-            inner = np.asarray(c)[self._row_group]
-        eta = self._eta_reduced(rho, self._posterior_mean("beta"), inner)
+            eta = eta + np.asarray(c)[self._row_group]
         if self._fe_periods:
             eta = eta + self._D_tau @ self._posterior_mean("time_effect")
         return np.exp(self._with_offset(eta))
@@ -239,9 +154,7 @@ class _CountPanel(CountPanelFEMixin):
     def _compute_impacts_posterior_panel(
         self,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Impacts on the log-mean scale for each draw."""
-        if self._count_spatial:
-            return self._sar_effects()
+        """Impacts on the log-mean scale for each draw: direct only."""
         return self._sem_effects()
 
 

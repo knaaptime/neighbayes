@@ -2,22 +2,21 @@ r"""Spatial autoregressive negative binomial: the latent SAR.
 
 ``SARNegBin`` propagates the negative binomial's own gamma disturbance through
 the multiplier (:mod:`._latent_negbin`).  Given time it is a panel, which takes
-random unit effects inside the filter; ``latent=False`` fits a panel's reduced
-form (:mod:`..panel._count`).
+random unit effects inside the filter.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
+from .._mixins._count_panel import CountPanelFEMixin
 from .._mixins._designs import CountDesigns
 from ..base import SpatialModel
-from ..panel._count import _CountPanel
 from ..priors import PanelCountPriors, SARNegBinPriors
 from ._latent_negbin import LatentNegBinMixin
 
 
-class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
+class SARNegBin(CountDesigns, LatentNegBinMixin, CountPanelFEMixin, SpatialModel):
     r"""Bayesian SAR negative binomial, the latent SAR.
 
     The multiplier propagates the negative binomial's own
@@ -77,9 +76,7 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         raises.
     time_col, unit_col : str, optional
         Formula-mode panel: the period and unit columns of ``data``.  Given
-        time, the model is a panel (:mod:`neighbayes.models.panel._count`),
-        stacked by period, then unit, whose Gibbs sampler integrates β, the
-        period effects and the unit effects out of every ρ update.
+        time, the model is a panel, stacked by period, then unit.
     N, T : int, optional
         Matrix-mode panel: the numbers of units and periods.
     unit_effects : {None, "random"}, default None
@@ -87,28 +84,22 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
         cross-section takes none: one draw per observation is a disturbance,
         not a unit effect.
     time_effects : bool, default False
-        A panel's fixed time effects, ``time_effect``.
+        A panel's fixed time effects, ``time_effect``, inside the filter with
+        the covariates and each period's gamma disturbance.  With a
+        row-standardized ``W`` the target then carries Lee and Yu's (2010)
+        time-effects term, :math:`-T\log(1 - \rho)`, so that the period effects
+        are flat on each period's log-mean level.
     mundlak : bool, default False
         Add the unit means of the time-varying columns to a panel's design
         (inside the filter), absorbing a correlation between the unit effects
         and ``X``.  Needs unit effects.
-    latent : bool, default True
-        As a panel the latent SAR takes random unit effects and period effects,
-        both inside the filter with the covariates and each period's gamma
-        disturbance; with period effects and a row-standardized ``W`` its target
-        carries Lee and Yu's (2010) time-effects term,
-        :math:`-T\log(1 - \rho)`, so that the period effects are flat on each
-        period's log-mean level.  ``False`` fits a panel's reduced form, whose
-        multiplier propagates the covariates and effects only.
     """
 
-    _DESIGNS = {
-        "latent": {},
-        "panel": {"_priors_cls": PanelCountPriors, "_gibbs_key": ("count", "panel")},
-    }
-    _latent_panel = True
+    _DESIGNS = {"latent": {}}
+    _has_panel = True
 
     _priors_cls = SARNegBinPriors
+    _panel_priors_cls = PanelCountPriors
     _gibbs_key: tuple[str, str] | None = ("count_latent", "cross_section")
 
     def _compute_impacts_posterior_latent(
@@ -116,12 +107,3 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, _CountPanel, SpatialModel):
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Impacts on the log-mean for each draw."""
         return self._sar_effects()
-
-    def impacts(self, return_posterior_samples: bool = False, scale: str = "logmean"):
-        if self._design == "panel" and scale == "count":
-            raise NotImplementedError(
-                "Count-scale impacts are implemented for the latent SAR only."
-            )
-        return super().impacts(return_posterior_samples, scale)
-
-    impacts.__doc__ = LatentNegBinMixin.impacts.__doc__

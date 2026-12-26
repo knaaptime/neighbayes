@@ -5,22 +5,18 @@ The within transform that gives the Gaussian panels their fixed effects
 raw counts and carry the effects as parameters:
 
 * **Unit effects** ``c`` (one per spatial unit; pair effects, one per
-  origin–destination pair, in a flow panel) are random effects and enter
-  inside the spatial filter, with the covariates: ``η_t = A⁻¹(X_tβ + c) + τ_t``.
-  Persistent unobservables propagate as the covariates do (the space–time
-  steady state).  They are **partially pooled**: ``c_g ~ N(μ, σ²)`` with the
-  sd σ learned (half-t(3, ``unit_effect_sd_scale``) prior), so a unit seen in
-  few periods is shrunk toward the common mean in proportion to how little its
-  data say.  Inside the filter the propagated effects ``A⁻¹c`` have the prior
-  ``N(μA⁻¹1, σ²(AᵀA)⁻¹)``, so this is not the model with independent effects
-  added after the filter, which it equals only for unpooled effects.  The
-  samplers integrate the effects out of every ρ update, draw them jointly with
-  β, then draw σ (see :mod:`~neighbayes.samplers._utils._group_effects`); they
-  are stored as a unit (pair) index, never as columns of ``X``.
-* **Period effects** ``τ``, outside the filter, join the coefficient
-  block under a fixed prior (there are too few to learn their sd): ``T − 1`` of
-  them (first period the baseline) beside unit effects, all ``T`` without
-  (the intercept is then absorbed).
+  origin–destination pair, in a flow panel) are random effects.  They join the
+  covariates: ``η_t = X_tβ + c + τ_t`` in an aspatial panel, and inside the
+  filter in a spatial one, where persistent unobservables propagate as the
+  covariates do (the space–time steady state).  They are **partially pooled**:
+  ``c_g ~ N(μ, σ²)`` with the sd σ learned (half-t(3, ``unit_effect_sd_scale``)
+  prior), so a unit seen in few periods is shrunk toward the common mean in
+  proportion to how little its data say.  They are stored as a unit (pair)
+  index, never as columns of ``X``.
+* **Period effects** ``τ`` join the coefficient block under a fixed prior
+  (there are too few to learn their sd): ``T − 1`` of them (first period the
+  baseline) beside unit effects, all ``T`` without (the intercept is then
+  absorbed).
 
 ``effects``: ``0`` none, ``1`` unit (pair) effects, ``2`` period effects,
 ``3`` both.
@@ -30,10 +26,9 @@ the design, identified by between-group variation and anchoring the level (a
 fixed-prior effect that absorbed the intercept left the filter's amplification
 of the level unconstrained, and ρ drifted to a degenerate mode near 1).  Period
 effects absorb the columns that vary only over time.  With ``mundlak=True`` the
-group means of the time-varying columns are added to the design *inside* the
-filter (Mundlak 1978; the right place in a reduced form, where the effects
-correlate with the filtered design), which absorbs a correlation between the
-effects and ``X``; their coefficients are not reported as effects.
+group means of the time-varying columns are added to the design (Mundlak 1978),
+which absorbs a correlation between the effects and ``X``; their coefficients
+are not reported as effects.
 """
 
 from __future__ import annotations
@@ -166,7 +161,9 @@ class CountPanelFEMixin:
     :meth:`_init_count_fe`.
     """
 
-    _count_spatial: bool = True
+    #: Whether the spatial filter acts on the mean alone, so that the covariates
+    #: identify its parameters: the count flows', not the latent models'.
+    _filters_mean: bool = False
     # Count likelihoods carry no Jacobian; the Lee & Yu adjustments are Gaussian.
     _lee_yu: bool = False
     #: What the effects index: units here, pairs in the flow panels.
@@ -229,7 +226,7 @@ class CountPanelFEMixin:
                 UserWarning,
                 stacklevel=3,
             )
-        if self._count_spatial and self._X.shape[1] == 0:
+        if self._filters_mean and self._X.shape[1] == 0:
             raise ValueError(
                 "No covariate is left after the period effects, so the spatial "
                 "parameters are not identified: the count model filters only the "
@@ -422,7 +419,6 @@ class CountPanelFEMixin:
         log_likelihood: bool,
         store_effects: Optional[bool],
         model_type: str,
-        separable_flow: bool = False,
         thin: int = 1,
     ) -> xr.DataTree:
         """Run :func:`~neighbayes.samplers.count_panel.run_chain` over chains."""
@@ -494,12 +490,9 @@ class CountPanelFEMixin:
             float(np.median([r["alpha"][0] for r in results])),
             float(np.mean(y)),
         )
-        names = list(filt.names)
-        if separable_flow:
-            for r in results:
-                r["rho_w"] = -r["rho_d"] * r["rho_o"]
-            names.append("rho_w")
-        return self._assemble_count_idata(results, names, keep_groups, log_likelihood)
+        return self._assemble_count_idata(
+            results, list(filt.names), keep_groups, log_likelihood
+        )
 
     def _assemble_count_idata(
         self,

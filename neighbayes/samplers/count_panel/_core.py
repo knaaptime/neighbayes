@@ -1,40 +1,35 @@
-r"""Reduced-form NB2 Gibbs for count panels with random group effects and period effects.
+r"""NB2 Gibbs for count panels with random group effects and period effects.
 
 Model, stacked time-first over ``T`` periods of ``N`` groups (spatial units or
 origin–destination pairs):
 
 .. math::
 
-    \eta = (I_T \otimes A(\rho))^{-1} (X\beta + D_g c) + D_\tau \tau,
+    \eta = (I_T \otimes A(\rho))^{-1} X\beta + D_g c + D_\tau \tau,
     \qquad c \sim N(\mu, \sigma^2 I), \qquad y \sim \mathrm{NB2}(e^\eta, \alpha).
 
-The group effects enter inside the filter, with the covariates, as persistent
-unobservables propagate in the space–time steady state.  ``A⁻¹`` commutes
-with the group dummies ``D_g = 1_T ⊗ I_N``, so the working model carries
-``c̃ = A⁻¹c``, under the prior ``N(μA⁻¹1, σ²(AᵀA)⁻¹)``.  That is a different
-model from independent effects outside the filter: the two coincide only for
-unpooled effects.  Period effects ``τ``, outside the filter, join the
-coefficient block ``θ = (β, τ)``.
+It serves two kinds of panel: the aspatial ones (``A = I``), of places or of
+flows, with or without the group effects ``c``; and the unrestricted SAR flows,
+which take period effects only.  Period effects join the coefficient block
+``θ = (β, τ)``.
 
 **Sweep** (partially collapsed Gibbs), one
 :class:`~neighbayes.samplers._utils._glm_equation.MaterializedEquation`:
 
 1. Pólya–Gamma ``ω ~ PG(y + α, η − log α)``, leaving a Gaussian working model
-   ``z = Uθ + D_g c̃ + e``.
-2. Each ρ by slice sampling with ``θ`` and ``c̃`` integrated out — ``c̃``
-   through the ω-weighted within transform of
-   :mod:`~neighbayes.samplers._utils._group_effects`, whose prior precision
-   ``AᵀA/σ²`` moves with ρ.
-3. ``(θ, c̃) | ρ`` jointly: ``θ`` from the Schur Gram, then ``c̃ | θ``; then
+   ``z = Uθ + D_g c + e``.
+2. Each ρ by slice sampling with ``θ`` integrated out.
+3. ``(θ, c) | ρ`` jointly: ``θ`` with ``c`` integrated out, through the
+   ω-weighted within transform of
+   :mod:`~neighbayes.samplers._utils._group_effects`, then ``c | θ``; then
    the effects' sd — centered ``σ | c`` then non-centered ``σ | c/σ``
    (interweaving, so σ mixes at small T), the latter again on the exact NB
    likelihood.
 4. ``α`` by slice sampling on ``log α``, unless ``alpha_fixed`` holds it.
 
-``filter`` is one of :mod:`._filters`; :class:`~._filters.NoFilter` gives the
-aspatial model.  ``U = A⁻¹X`` is materialized, so this kernel suits place-based
-models and flow panels of moderate ``n``; the separable NB flow model at scale
-has its own structured kernel.  A cross-section is a panel of one period.
+``filt`` is one of :mod:`._filters`.  ``U = A⁻¹X`` is materialized, so this kernel
+suits unrestricted flow panels of moderate ``n``; the separable NB flow model has
+its own structured kernel.  A cross-section is a panel of one period.
 """
 
 from __future__ import annotations
@@ -73,10 +68,9 @@ class CountPanelFE:
     Parameters
     ----------
     groups : GroupEffects or None
-        Random group effects (one per unit or pair), inside the filter;
-        integrated out of each ρ update.
+        Random group effects (one per unit or pair).
     D_tau : ndarray, shape (N·T, n_tau), or None
-        Period dummies, outside the filter.
+        Period dummies.
     """
 
     groups: Optional[GroupEffects] = None
@@ -169,7 +163,7 @@ def run_chain(
     from ..negbin._core import GibbsState as _AlphaState
     from ..negbin._core import _nb_loglik_pointwise, _sample_alpha
     from ..negbin_reduced._core import (
-        ReducedGibbsPriors,
+        NegBinGibbsPriors,
         _sample_omega,
         pg_information_ratio,
     )
@@ -185,7 +179,7 @@ def run_chain(
     prec0 = beta_prior_precision(
         mu0, priors.theta_sigma, getattr(priors, "theta_cov", None), k + n_tau
     )[1]
-    alpha_priors = ReducedGibbsPriors(
+    alpha_priors = NegBinGibbsPriors(
         alpha_sigma=priors.alpha_sigma,
         alpha_nu=priors.alpha_nu,
         alpha_fixed=priors.alpha_fixed,
@@ -226,7 +220,7 @@ def run_chain(
         omega = _sample_omega(y, alpha, eq.eta + off - np.log(alpha), rng=rng)
         z = 0.5 * (y - alpha) / omega + np.log(alpha) - off
 
-        # --- 2–3. each ρ, then (θ, c̃) and the effects' sd ---
+        # --- 2–3. each ρ, then (θ, c) and the effects' sd ---
         eq.update(None, z, omega, rng, tuning)
         # Non-centered again on the exact NB likelihood (no PG layer).
         eq.exact_sd_move(lambda e: nb_eta_loglik(y, e + off, alpha), rng)
@@ -250,7 +244,7 @@ def run_chain(
                 if learn_sd:
                     out["group_sd"][j] = eq.group_sd
                 if gstore is not None:
-                    gstore.add(j, eq.effects())
+                    gstore.add(j, eq.c)
                 if store_log_lik:
                     out["log_lik"][j] = _nb_loglik_pointwise(y, eq.eta + off, alpha)
         if progress_manager is not None:

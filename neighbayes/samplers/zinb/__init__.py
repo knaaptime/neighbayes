@@ -1,1 +1,1 @@
-"""ZINB samplers: the panels (:mod:`._generic`) and the flows (:mod:`._flow_structured`)."""
+"""ZINB samplers: the panel (:mod:`._panel`) and the flows (:mod:`._flow_structured`)."""

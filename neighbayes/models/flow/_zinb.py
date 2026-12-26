@@ -90,15 +90,7 @@ class SARZINBFlow(FlowCountDesigns, ZINBMixin, _FlowCount, FlowModel):
         from types import SimpleNamespace
 
         pv = self._flow_count_priors()
-        # Logit scale, centered at even odds: the structural zeros are unobserved.
-        gamma_mu, gamma_cov = self._resolved_beta_cov(
-            self._Z,
-            self._sel_feature_names,
-            link="logit",
-            y=np.full(self._Z.shape[0], 0.5),
-            mu_key="beta_mu_zero",
-            sigma_key="beta_sigma_zero",
-        )
+        gamma_mu, gamma_cov = self._zinb_gamma_cov()
         return SimpleNamespace(
             beta_mu=pv["beta_mu"],
             beta_sigma=pv["beta_sigma"],

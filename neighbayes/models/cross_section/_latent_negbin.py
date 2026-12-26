@@ -29,7 +29,7 @@ from ...samplers._utils._sparse_solve import (
 )
 from ...samplers.negbin_latent._core import LatentNegBinChain, zero_set_logdet
 from .._base._nb import nb_alpha_fixed
-from ..priors import ReducedGibbsPriors
+from ..priors import NegBinGibbsPriors
 from ._latent import (
     _OUTCOME_CHUNK,
     LatentMixin,
@@ -290,13 +290,13 @@ class LatentNegBinMixin(LatentMixin):
 
         return run_chains_jax_latent_negbin(**kwargs)
 
-    def _latent_priors(self, X, names) -> ReducedGibbsPriors:
+    def _latent_priors(self, X, names) -> NegBinGibbsPriors:
         bounds = self._logdet_bounds
         beta_mu, beta_cov = self._resolved_beta_cov(
             design=X, feature_names=names, link="log"
         )
         beta_sigma = np.sqrt(np.diag(beta_cov))
-        return ReducedGibbsPriors(
+        return NegBinGibbsPriors(
             beta_mu=beta_mu,
             beta_sigma=beta_sigma,
             beta_cov=beta_cov,

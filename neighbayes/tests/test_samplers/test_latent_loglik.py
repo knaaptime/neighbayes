@@ -92,7 +92,7 @@ def test_matches_the_integral(fam, kind, par, alpha):
 @pytest.mark.parametrize(
     "cls, simulate, kw, high_k",
     [
-        (M.SARNegBin, dgp.simulate_sar_negbin, {"latent": True}, 0.05),
+        (M.SARNegBin, dgp.simulate_sar_negbin, {}, 0.05),
         (M.SEMLogit, dgp.simulate_sem_logit, {}, 0.05),
         # The normal's light tails make p(y_i | utilities of the rest) small
         # wherever the neighbors point to the other side, so the probit's
@@ -100,7 +100,7 @@ def test_matches_the_integral(fam, kind, par, alpha):
         # draws on this lattice, against none for the latent SAR logit.
         (M.SARProbit, dgp.simulate_sar_probit, {}, 0.15),
     ],
-    ids=["SARNegBin latent", "SEMLogit", "SARProbit"],
+    ids=["SARNegBin", "SEMLogit", "SARProbit"],
 )
 def test_a_fit_stores_it_for_loo(cls, simulate, kw, high_k, backend):
     d = simulate(n_side=8, seed=2, **kw)

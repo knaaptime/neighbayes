@@ -1,4 +1,4 @@
-"""The latent SAR (``SARNegBin(latent=True)``), SEM and SDEM negative binomial.
+"""The latent SAR, SEM and SDEM negative binomial.
 
 The sampler is exact, so at ``n = 3`` its posterior must match the exact one,
 computed by product Gauss–Legendre quadrature over the inverse CDF of the
@@ -22,8 +22,8 @@ QUICK = dict(draws=40, tune=40, chains=1, progressbar=False, random_seed=0, n_jo
 
 @pytest.fixture(scope="module")
 def sar_fit():
-    d = dgp.simulate_sar_negbin(n_side=8, rho=0.4, seed=1, latent=True)
-    m = SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], latent=True)
+    d = dgp.simulate_sar_negbin(n_side=8, rho=0.4, seed=1)
+    m = SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"])
     m.fit(**QUICK)
     return m
 
@@ -46,23 +46,16 @@ def sdem_fit():
 
 def test_designs():
     d = dgp.simulate_sar_negbin(n_side=4, seed=0)
-    latent = SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], latent=True)
-    assert latent._design == "latent"
-    assert latent._gibbs_key == ("count_latent", "cross_section")
-    assert SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"])._design == "latent"
-    with pytest.raises(NotImplementedError, match="panels only"):
-        SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], latent=False)
-    for cls in (SEMNegBin, SDEMNegBin):
+    for cls in (SARNegBin, SEMNegBin, SDEMNegBin):
         m = cls(y=d["y"], X=d["X"], W=d["W_sparse"])
+        assert m._design == "latent"
         assert m._gibbs_key == ("count_latent", "cross_section")
     assert SDEMNegBin(y=d["y"], X=d["X"], W=d["W_sparse"])._latent_design[0].shape == (
         16,
         3,
     )
-    with pytest.raises(ValueError, match="latent must be True or False"):
-        SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], latent="yes")
     panel = dict(y=np.r_[d["y"], d["y"]], X=np.r_[d["X"], d["X"]], W=d["W_sparse"])
-    m = SARNegBin(**panel, N=16, T=2, latent=True, unit_effects="random")
+    m = SARNegBin(**panel, N=16, T=2, unit_effects="random")
     assert (m._design, m._is_panel, m._latent_units, m._latent_periods) == (
         "latent",
         True,
@@ -70,20 +63,20 @@ def test_designs():
         False,
     )
     with pytest.raises(NotImplementedError, match="random unit effects, not fixed"):
-        SARNegBin(**panel, N=16, T=2, latent=True, unit_effects="fixed")
+        SARNegBin(**panel, N=16, T=2, unit_effects="fixed")
     with pytest.raises(NotImplementedError, match="a panel"):
         SEMNegBin(**panel, N=16, T=2)
 
 
 def test_simulators_draw_the_latent_forms():
-    d = dgp.simulate_sar_negbin(n_side=5, seed=3, latent=True)
+    d = dgp.simulate_sar_negbin(n_side=5, seed=3)
     np.testing.assert_allclose(d["mu"], np.exp(d["eta_true"]))
     assert d["params_true"]["rho"] == 0.5
     e = dgp.simulate_sem_negbin(n_side=5, seed=3)
     assert e["params_true"]["lam"] == 0.5
     s = dgp.simulate_sdem_negbin(n_side=5, seed=3)
     np.testing.assert_array_equal(s["params_true"]["theta"], [0.5])
-    p = dgp.simulate_sar_negbin(n_side=4, T=3, latent=True, rho=0.5, seed=3)
+    p = dgp.simulate_sar_negbin(n_side=4, T=3, rho=0.5, seed=3)
     assert p["y"].shape == (48,) and p["params_true"]["rho"] == 0.5
     with pytest.raises(NotImplementedError, match="as a panel"):
         dgp.simulate_sem_negbin(n_side=4, T=2)
@@ -267,7 +260,7 @@ def test_posterior_is_exact_at_n3(process, backend):
     W = sp.csr_matrix(W3)
     if process == "sar":
         priors.update(rho_lower=-BOUND, rho_upper=BOUND)
-        model = SARNegBin(y=Y3, X=X3[:, None], W=W, latent=True, priors=priors)
+        model = SARNegBin(y=Y3, X=X3[:, None], W=W, priors=priors)
         name = "rho"
     else:
         priors.update(lam_lower=-BOUND, lam_upper=BOUND)
@@ -310,8 +303,8 @@ def test_recovery(process, truth):
     coef = BETA
     kw = dict(n_side=30, beta=BETA, alpha=ALPHA)
     if process == "sar":
-        d = dgp.simulate_sar_negbin(rho=truth, seed=101, latent=True, **kw)
-        model = SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], latent=True)
+        d = dgp.simulate_sar_negbin(rho=truth, seed=101, **kw)
+        model = SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"])
         name = "rho"
     elif process == "sem":
         d = dgp.simulate_sem_negbin(lam=truth, seed=205, **kw)
@@ -372,7 +365,7 @@ def test_decision_tree_names_the_generating_form(simulate, leaf):
 # The latent panel: unit and period effects inside the filter
 # ---------------------------------------------------------------------------
 
-PANEL_KW = dict(latent=True, unit_effects="random", time_effects=True)
+PANEL_KW = dict(unit_effects="random", time_effects=True)
 
 
 def _panel(n_side=5, T=3, seed=1, **kw):
@@ -446,7 +439,7 @@ def test_panel_period_effects_carry_the_time_effects_term():
     _, m = _panel(T=4)
     assert m._latent_level_shift == 4.0
     assert m._latent_panel_kwargs()["level_shift"] == 4.0
-    kw = dict(latent=True, unit_effects="random")
+    kw = dict(unit_effects="random")
     d = dgp.simulate_sar_negbin(n_side=5, T=4, seed=1, **kw)
     m = SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], N=25, T=4, **kw)
     assert m._latent_level_shift == 0.0
@@ -461,7 +454,7 @@ def test_level_shift_sweep_is_invariant():
     from that state must return draws from the same joint, so the paired
     differences between its output and input average zero.
     """
-    from neighbayes.models.priors import ReducedGibbsPriors
+    from neighbayes.models.priors import NegBinGibbsPriors
     from neighbayes.samplers._utils._latent_loglik import log_gamma_noise
     from neighbayes.samplers.negbin_latent._core import LatentNegBinChain
     from neighbayes.tests.helpers import make_rook_W
@@ -474,7 +467,7 @@ def test_level_shift_sweep_is_invariant():
         [rng.standard_normal(n * T), np.kron(np.eye(T), np.ones((n, 1)))]
     )
     b0, bs = np.r_[0.6, np.full(T, 0.5)], np.r_[0.5, np.full(T, 0.5)]
-    priors = ReducedGibbsPriors(beta_mu=b0, beta_sigma=bs, rho_lower=lo, rho_upper=hi)
+    priors = NegBinGibbsPriors(beta_mu=b0, beta_sigma=bs, rho_lower=lo, rho_upper=hi)
     chain = LatentNegBinChain(
         y=np.zeros(n * T), X=X, W=sp.csr_matrix(Wd), process="sar", priors=priors,
         logdet_fn=lambda r: float(np.linalg.slogdet(np.eye(n) - r * Wd)[1]),
@@ -598,7 +591,7 @@ def _joint_draw(rng, case, X, Wd, priors, sar=True, T=1, fx=None, shift=0.0):
 
 def _joint_setup(name, rng):
     """``(X, W, priors, sar, T, unit effects, level shift, case)`` of a 3 x 3 case."""
-    from neighbayes.models.priors import ReducedGibbsPriors
+    from neighbayes.models.priors import NegBinGibbsPriors
     from neighbayes.samplers.negbin_latent._core import UnitEffects
     from neighbayes.tests.helpers import make_rook_W
 
@@ -613,7 +606,7 @@ def _joint_setup(name, rng):
     else:
         X, fx = np.column_stack([np.ones(n), x]), None
     k = X.shape[1]
-    priors = ReducedGibbsPriors(
+    priors = NegBinGibbsPriors(
         beta_mu=np.full(k, 0.6),
         beta_sigma=np.full(k, 0.5),
         rho_lower=0.0,

@@ -39,7 +39,7 @@ Two independent families live here:
 * **Internal Gibbs-sampler structs** — resolved-hyperparameter containers
   the numpy/JAX kernels consume (``GibbsBasePriors`` →
   ``GaussianGibbsPriors`` / ``BinaryGibbsPriors`` / ``REGibbsPriors``;
-  standalone ``GibbsPriors``, ``ReducedGibbsPriors``,
+  standalone ``GibbsPriors``, ``NegBinGibbsPriors``,
   ``FlowReducedGibbsPriors``).  Models build these internally in
   ``_fit_gibbs``; they are not part of the user-facing ``priors=`` API.
 """
@@ -850,10 +850,11 @@ class GaussianGibbsPriors:
 
 
 @dataclass
-class ReducedGibbsPriors:
-    """Prior hyperparameters for the reduced-form SAR-NB sampler.
+class NegBinGibbsPriors:
+    """Prior hyperparameters for the negative binomial samplers.
 
-    The NB samplers' shared α step reads its ``alpha_*`` fields.
+    The latent models use every field; the others only the ``alpha_*`` ones, in
+    the α step they share.
     """
 
     beta_mu: np.ndarray | float = 0.0
@@ -952,7 +953,7 @@ __all__ = [
     # Gibbs sampler prior structs
     "GibbsBasePriors",
     "GaussianGibbsPriors",
-    "ReducedGibbsPriors",
+    "NegBinGibbsPriors",
     "FlowReducedGibbsPriors",
     "BinaryGibbsPriors",
     "REGibbsPriors",

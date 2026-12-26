@@ -194,12 +194,13 @@ def test_parallel_chains_relay_worker_warnings_once():
     assert relayed[0].category is RuntimeWarning
 
 
-def _nb_model(**kw):
+def _nb_model(spatial):
     from neighbayes import dgp
-    from neighbayes.models import SARNegBin
+    from neighbayes.models import NegBin, SARNegBin
 
     d = dgp.simulate_sar_negbin(n_side=6, T=2, seed=3)
-    return SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], N=36, T=2, **kw)
+    cls = SARNegBin if spatial else NegBin
+    return cls(y=d["y"], X=d["X"], W=d["W_sparse"], N=36, T=2)
 
 
 @pytest.mark.parametrize("parallel_jobs", [1, 2])
@@ -209,7 +210,7 @@ def test_numpy_count_fit_warns(parallel_jobs):
     if not pg._installed_release_is_biased():
         pytest.skip("installed polyagamma is newer than the biased releases")
     with pytest.warns(RuntimeWarning, match="backend='jax'"):
-        _nb_model(latent=False).fit(
+        _nb_model(spatial=False).fit(
             draws=5, tune=5, chains=2, n_jobs=parallel_jobs, progressbar=False,
             backend="numpy", random_seed=1,
         )  # fmt: skip
@@ -225,7 +226,7 @@ def test_jax_fits_do_not_warn():
     from neighbayes.models import SARZINB
 
     dz = dgp.simulate_sar_zinb(n_side=6, seed=3)
-    models = [_nb_model(), SARZINB(y=dz["y"], X=dz["X"], W=dz["W_sparse"])]
+    models = [_nb_model(spatial=True), SARZINB(y=dz["y"], X=dz["X"], W=dz["W_sparse"])]
     for model in models:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")

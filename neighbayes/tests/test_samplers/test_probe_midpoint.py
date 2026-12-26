@@ -195,10 +195,8 @@ def _negbin_latent(seed=9):
     from neighbayes.models import SARNegBin
 
     # rho high enough that the warmup's draws need more than the first 50 probes
-    d = dgp.simulate_sar_negbin(n_side=8, rho=0.7, seed=seed, latent=True)
-    return SARNegBin(
-        y=d["y"], X=d["X"], W=d["W_sparse"], latent=True, logdet_method="stochastic"
-    )
+    d = dgp.simulate_sar_negbin(n_side=8, rho=0.7, seed=seed)
+    return SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], logdet_method="stochastic")
 
 
 def _fit(model, **kw):
@@ -300,7 +298,7 @@ def test_two_part_parts_on_one_W_share_the_pool(backend, tight_bar):
     from neighbayes import dgp
     from neighbayes.models import SARHurdleNegBin
 
-    d = dgp.simulate_sar_hurdle_negbin(n_side=8, seed=12, latent=True)
+    d = dgp.simulate_sar_hurdle_negbin(n_side=8, seed=12)
 
     def make():
         return SARHurdleNegBin(
@@ -308,7 +306,6 @@ def test_two_part_parts_on_one_W_share_the_pool(backend, tight_bar):
             X=d["X"],
             X_zero=d["X_zero"],
             W=d["W_sparse"],
-            latent=True,
             logdet_method="stochastic",
         )
 

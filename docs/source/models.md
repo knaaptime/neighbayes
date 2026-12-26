@@ -352,25 +352,16 @@ takes no unit or time effects, because a within transformation would mix censore
 and uncensored values in the likelihood. Impacts are on the latent scale, through
 the spatial multiplier within each period.
 
-### Panel count models, reduced form (`SARNegBin(latent=False)`, `NegBin`)
+### Panel count models (`NegBin`)
 
-$$y_{it} \sim \operatorname{NegBin}(\mu_{it}, \alpha), \quad \log \boldsymbol{\mu}_t = (I - \rho W)^{-1} (X_t\beta + c) + \tau_t$$
+$$y_{it} \sim \operatorname{NegBin}(\mu_{it}, \alpha), \quad \log \boldsymbol{\mu}_t = X_t\beta + c + \tau_t$$
 
 Unit effects $c$ come from `unit_effects="random"` and period effects $\tau_t$
 from `time_effects=True`. The Gaussian panels' within transform does not carry
 to a log link, so the effects are parameters, held as a unit index rather than
-dummy columns. The unit effects enter inside the spatial filter, with the
-covariates, as random effects do in every spatial equation of the package:
-persistent unobservables propagate as $X$ does. Under the partial pooling below
-this is a different model from independent effects added after the filter, not
-a reparameterization of it: the propagated effects $(I - \rho W)^{-1} c$ carry
-the SAR covariance $\sigma^2 (A'A)^{-1}$, so the effects themselves inform
-$\rho$. The two coincide only for unpooled effects. The Gibbs sampler
-integrates the unit effects out of every $\rho$ update by an ω-weighted
-analogue of the within transform, recomputed each sweep from the Pólya–Gamma
-weights; its effect block has the sparse precision
-$\operatorname{diag}(w) + A'A/\sigma^2$, factored by CHOLMOD at each
-candidate $\rho$.
+dummy columns. The effects of every count panel, spatial ones included
+([SARNegBin](#sarnegbin)), follow what this section says of pooling and of the
+columns they absorb.
 
 The unit effects are **partially pooled**: $c_i \sim N(\mu, \sigma^2)$ with
 $\sigma$ learned (a half-$t_3$ prior with scale `unit_effect_sd_scale`,
@@ -379,12 +370,12 @@ and `pair_effect_sd` in the flow panels), so a unit seen in few periods is shrun
 proportion to how little its data say. Spatial panels typically have many units
 and few periods (Elhorst 2014), and there a fixed, wide prior leaves each
 unit's level pinned only by its own few periods, which biases the dispersion $\alpha$ and $\rho$ (the incidental-parameter problem)
-and lets $\rho$ drift toward 1, where the filter's amplification of an
-unanchored level goes unchecked. The unit effects absorb no column: the
+and, in a spatial panel, lets $\rho$ drift toward 1, where the filter's
+amplification of an unanchored level goes unchecked. The unit effects absorb no column: the
 intercept and time-invariant covariates stay in the design. Period effects keep
 a fixed prior and absorb the columns that vary only over time. Pooling assumes
 the effects are unrelated to $X$; when they are not, `mundlak=True` adds the
-unit means of the time-varying columns to the design inside the filter (Mundlak
+unit means of the time-varying columns to the design (Mundlak
 1978), which absorbs the correlation (in a nonlinear model only approximately).
 The Gibbs sampler updates $\sigma$ by interweaving a centered step
 ($\sigma \mid c$) with a non-centered one ($\sigma \mid \tilde c$,
@@ -393,7 +384,7 @@ likelihood rather than the Pólya–Gamma working one, so no augmentation layer
 stands between $\sigma$ and the data (Papaspiliopoulos, Roberts & Sermaidis
 2011). That keeps $\sigma$ mixing in the large-$N$, small-$T$ regime, where each
 unit's data say little about its effect.
-Both classes default to Gibbs; `sampler="nuts"` runs the PyMC model. `priors={"alpha_fixed": a}` holds $\alpha$ fixed; a large value
+`NegBin` defaults to Gibbs; `sampler="nuts"` runs the PyMC model. `priors={"alpha_fixed": a}` holds $\alpha$ fixed; a large value
 (10-20 times the typical mean count) gives an essentially Poisson model that
 keeps the exact Pólya–Gamma sampler.
 
@@ -522,13 +513,13 @@ zeros.
 ### ZINB panels (`SARZINB`, `ZINB`)
 
 The same two parts per period, $T$ periods stacked time-first, with
-per-period structural zeros and unit and period effects on the count part,
-inside its filter (`unit_effects="random"`, `time_effects=True`, as for the NB
-panels); the zero part takes none. Its design `X_zero` may vary over time.
-With `latent=False` both parts are reduced-form SARs,
-$\log\boldsymbol{\mu}_t = (I - \rho W)^{-1}(X_t\beta + c) + \tau_t$ and
-$\operatorname{logit}\boldsymbol{\pi}_t = (I - \rho_z W_z)^{-1} X_{z,t}\beta_z$,
-sampled by Pólya–Gamma Gibbs or, with `sampler="nuts"`, as a PyMC model.
+per-period structural zeros and unit and period effects on the count part
+(`unit_effects="random"`, `time_effects=True`, as for the NB panels); the zero
+part takes none. Its design `X_zero` may vary over time. In `SARZINB` the
+effects enter inside the count part's filter. The aspatial `ZINB` has
+$\log\boldsymbol{\mu}_t = X_t\beta + c + \tau_t$ and
+$\operatorname{logit}\boldsymbol{\pi}_t = X_{z,t}\beta_z$, sampled by
+Pólya–Gamma Gibbs or, with `sampler="nuts"`, as a PyMC model.
 
 ### Flow ZINB (`SARZINBFlow`, separable)
 
@@ -587,14 +578,13 @@ the count part's outcome being the expected positive count. NumPy or
   sweep (NumPy or `backend="jax"`), with pair and period effects in both
   parts.
 
-With `latent=False` a panel's parts are reduced-form SARs, as in the ZINB
-panels. The zero part is then a Pólya–Gamma logit. In the count part the
-truncation is augmented exactly: each positive cell gets a geometric count of
+The aspatial `HurdleNegBin` and the flow hurdle have no latent disturbance. The
+zero part is then a Pólya–Gamma logit. In the count part the truncation is
+augmented exactly: each positive cell gets a geometric count of
 the zeros the truncation hid, after which the cell is Pólya–Gamma conjugate.
 When the positive counts are mostly ones, the count level and α trade off along
 a ridge, so they are drawn jointly by a slice sampler that moves along it.
-`sampler="nuts"` fits the same model in PyMC (`HurdleNegativeBinomial`). The
-flow hurdle and `HurdleNegBin` have this form too.
+`sampler="nuts"` fits the same model in PyMC (`HurdleNegativeBinomial`).
 
 Linking the parts through correlated unit (pair) effects is a planned
 extension.
@@ -1056,19 +1046,17 @@ The family accepts one option beyond the shared `fit()` arguments:
 `slice_width`, the initial slice interval for ρ/λ. See the
 [Gibbs sampler how-to](how-to/gibbs_sampler.ipynb) for details.
 
-### Gibbs Sampler (reduced-form count panels)
+### Gibbs Sampler (`NegBin` panels)
 
-The `NegBin` and `SARNegBin(latent=False)` panels sample by Pólya–Gamma Gibbs:
+The `NegBin` panel samples by Pólya–Gamma Gibbs:
 
 | Block | Full conditional | Update |
 |---|---|---|
-| ω \| β, ρ, α, y | Pólya–Gamma | Direct draw (conjugate augmentation) |
-| β \| ρ, ω, y | Normal | Direct draw (conjugate, via $\tilde{X} = (I-\rho W)^{-1}X$) |
-| ρ \| ω, y | 1-D non-conjugate | Adaptive slice sampling (β marginalized) |
+| ω \| β, α, y | Pólya–Gamma | Direct draw (conjugate augmentation) |
+| β \| ω, y | Normal | Direct draw (conjugate), the unit effects integrated out |
 | α \| y, η | 1-D non-conjugate | Slice sampling on log(α) |
 
-Unit effects, when present, are integrated out of the ρ update and drawn after
-β. The latent samplers are described with their models above.
+Unit effects, when present, are drawn after β. The latent samplers are described with their models above.
 
 ### Gibbs Sampler (NB flow models)
 

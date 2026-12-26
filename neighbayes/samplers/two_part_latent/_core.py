@@ -45,7 +45,7 @@ from typing import Callable, Optional
 import numpy as np
 import scipy.sparse as sp
 
-from ...models.priors import BinaryGibbsPriors, ReducedGibbsPriors
+from ...models.priors import BinaryGibbsPriors, NegBinGibbsPriors
 from ..binary_latent._core import LatentBinaryChain
 from ..negbin_latent._core import (
     POISSON,
@@ -127,7 +127,7 @@ class LatentHurdleChain(_TwoPartChain):
         Z: np.ndarray,
         W: sp.csr_matrix,
         W_zero: sp.csr_matrix,
-        priors: ReducedGibbsPriors,
+        priors: NegBinGibbsPriors,
         priors_zero: BinaryGibbsPriors,
         logdet_fn: Callable[[float], float],
         logdet_zero_fn: Callable[[float], float],
@@ -188,7 +188,7 @@ class LatentZINBChain(_TwoPartChain):
         Z: np.ndarray,
         W: sp.csr_matrix,
         W_zero: sp.csr_matrix,
-        priors: ReducedGibbsPriors,
+        priors: NegBinGibbsPriors,
         priors_zero: BinaryGibbsPriors,
         logdet_fn: Callable[[float], float],
         logdet_zero_fn: Callable[[float], float],
@@ -269,7 +269,7 @@ def make_chain(
     Z: np.ndarray,
     W: sp.csr_matrix,
     W_zero: sp.csr_matrix,
-    priors: ReducedGibbsPriors,
+    priors: NegBinGibbsPriors,
     priors_zero: BinaryGibbsPriors,
     logdet_fn: Callable[[float], float],
     logdet_zero_fn: Callable[[float], float],

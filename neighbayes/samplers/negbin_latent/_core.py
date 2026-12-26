@@ -105,7 +105,7 @@ import scipy.sparse as sp
 from scipy.special import digamma, gammaln, polygamma
 
 from ..._sparse_lu import solve_sparse
-from ...models.priors import ReducedGibbsPriors
+from ...models.priors import NegBinGibbsPriors
 from .._utils._beta_prior import priors_precision
 from .._utils._latent_loglik import POISSON, TRUNCATED, UNOBSERVED, log_positive
 from .._utils._slice import (
@@ -605,7 +605,7 @@ class LatentNegBinChain:
         X: np.ndarray,
         W: sp.csr_matrix,
         process: Literal["sar", "sem"],
-        priors: ReducedGibbsPriors,
+        priors: NegBinGibbsPriors,
         logdet_fn: Callable[[float], float],
         rng: np.random.Generator,
         slice_width: float = 0.4,

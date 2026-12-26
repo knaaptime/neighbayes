@@ -17,7 +17,19 @@ from ._two_part import _SUMMARY_DRAWS, TwoPartMixin, _expit, _nb_zero_prob
 
 
 class ZINBMixin(TwoPartMixin):
-    """Zero attribution and prediction for the ZINB models."""
+    """Zero-part prior, zero attribution and prediction for the ZINB models."""
+
+    def _zinb_gamma_cov(self) -> tuple[np.ndarray, np.ndarray]:
+        """Zero part's ``(mu, cov)``: logit scale, centered at even odds because
+        the structural zeros are not observed."""
+        return self._resolved_beta_cov(
+            self._Z,
+            self._sel_feature_names,
+            link="logit",
+            y=np.full(self._Z.shape[0], 0.5),
+            mu_key="beta_mu_zero",
+            sigma_key="beta_sigma_zero",
+        )
 
     def zero_attribution(self, draws: Optional[int] = _SUMMARY_DRAWS) -> dict:
         """Posterior split of each observed zero into structural and sampling.

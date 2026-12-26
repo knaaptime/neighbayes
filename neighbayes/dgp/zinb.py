@@ -58,8 +58,7 @@ def simulate_sar_zinb(
         \varepsilon_i = \log\gamma_i, \;
         \gamma_i \sim \mathrm{Gamma}(\alpha, \alpha);
 
-    an inactive unit's is zero.  With ``T`` (and ``N``) it draws the panel, or
-    with ``latent=False`` the panel's reduced form.
+    an inactive unit's is zero.  With ``T`` (and ``N``) it draws the panel.
 
     Parameters
     ----------

@@ -98,12 +98,6 @@ REFUSALS = [
         TypeError,
         "unit_effect_sd",
     ),
-    (
-        d.simulate_sar_negbin,
-        {"n_side": 4, "latent": False},
-        NotImplementedError,
-        "panels only",
-    ),
     (d.simulate_sar_negbin, {"sigma2": 0.5}, TypeError, "unit_effect_sd"),
     (d.simulate_sar, {"N": 16}, ValueError, "N and T are required"),
     (d.simulate_sar, {"unit_effects": "fixed"}, NotImplementedError, "only in a panel"),

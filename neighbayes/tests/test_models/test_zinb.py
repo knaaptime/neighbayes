@@ -43,7 +43,6 @@ def _panel(seed=1):
         unit_effect_sd=0.5,
         time_effects=True,
         time_effect_sd=0.3,
-        latent=False,
     )
 
 
@@ -87,15 +86,6 @@ class TestFixes:
         assert (count.rho_lower, zero.rho_lower, zero.rho_upper) == (-0.5, -0.5, 0.9)
         assert (count.alpha_sigma, count.alpha_nu, count.alpha_fixed) == (1.5, 4.0, A)
         assert np.allclose(zero.beta_sigma, 2.0)
-
-    def test_reduced_form_selection(self):
-        from neighbayes.dgp.utils import spatial_filter_factor
-
-        d = dgp.simulate_sar_zinb(n_side=6, T=2, seed=3, rho_zero=0.5, latent=False)
-        eta = (d["X_zero"] @ d["params_true"]["beta_zero"]).reshape(2, 36)
-        filtered = spatial_filter_factor(d["W_zero_sparse"], 0.5)
-        expected = np.concatenate([filtered(e) for e in eta])
-        np.testing.assert_allclose(d["eta_zero"], expected, atol=1e-10)
 
     def test_target_pi_reports_the_generating_gamma(self):
         """``target_pi`` shifts the intercept inside the filter, and reports it."""
@@ -176,13 +166,13 @@ class TestSARZINB:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("cls", [SARZINB, ZINB])
+@pytest.mark.parametrize(
+    "cls, sampler", [(SARZINB, "gibbs"), (ZINB, "gibbs"), (ZINB, "nuts")]
+)
 @pytest.mark.parametrize("effects", [0, 1, 2, 3])
-@pytest.mark.parametrize("sampler", ["gibbs", "nuts"])
 def test_zinb_panel_api(cls, effects, sampler):
     d = _panel()
     m = cls(
-        latent=False,
         y=d["y"],
         X=d["X"],
         X_zero=d["X_zero"],
@@ -209,7 +199,7 @@ def test_zinb_panel_registry_and_storage():
 
     assert resolve("zinb", "panel") is not None
     d = _panel()
-    m = SARZINB(
+    m = ZINB(
         unit_effects="random",
         y=d["y"],
         X=d["X"],
@@ -218,7 +208,6 @@ def test_zinb_panel_registry_and_storage():
         N=25,
         T=3,
         priors={"alpha_fixed": A},
-        latent=False,
     )
     idata = m.fit(store_effects=False, thin=2, n_jobs=1, **QUICK)
     assert idata.posterior["beta"].shape[1] == QUICK["draws"] // 2
@@ -316,8 +305,8 @@ def test_flow_zinb_guards():
 
 @pytest.mark.validation
 def test_zinb_panel_gibbs_matches_nuts():
-    d = dgp.simulate_sar_zinb(N=49, T=4, n_side=7, seed=2, fe_x_corr=0.5, unit_effects="random", unit_effect_sd=0.6, time_effects=True, time_effect_sd=0.3, latent=False)  # fmt: skip
-    m = SARZINB(
+    d = dgp.simulate_sar_zinb(N=49, T=4, n_side=7, seed=2, fe_x_corr=0.5, unit_effects="random", unit_effect_sd=0.6, time_effects=True, time_effect_sd=0.3)  # fmt: skip
+    m = ZINB(
         unit_effects="random",
         time_effects=True,
         y=d["y"],
@@ -326,7 +315,6 @@ def test_zinb_panel_gibbs_matches_nuts():
         W=d["W_sparse"],
         N=49,
         T=4,
-        latent=False,
     )
     g = m.fit(
         draws=4000, tune=1000, chains=4, progressbar=False, random_seed=1, n_jobs=4
@@ -335,7 +323,7 @@ def test_zinb_panel_gibbs_matches_nuts():
         sampler="nuts", draws=1500, tune=1500, chains=4, progressbar=False,
         random_seed=2, target_accept=0.95,
     ).posterior  # fmt: skip
-    for var in ("rho", "rho_zero", "beta", "beta_zero", "time_effect", "alpha"):
+    for var in ("beta", "beta_zero", "time_effect", "alpha"):
         _agree(g, n, var)
 
 

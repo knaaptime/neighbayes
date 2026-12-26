@@ -28,8 +28,8 @@ QUICK = dict(draws=40, tune=40, chains=2, progressbar=False, random_seed=0)
 
 def _model(which, n_side=5, seed=1, **kw):
     cls, sim = MODELS[which]
-    d = sim(n_side=n_side, seed=seed, latent=True, **kw)
-    m = cls(y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_sparse"], latent=True)
+    d = sim(n_side=n_side, seed=seed, **kw)
+    m = cls(y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_sparse"])
     return d, m
 
 
@@ -39,11 +39,8 @@ def test_designs(which):
     d, m = _model(which)
     assert m._design == "latent"
     assert m._gibbs_key == (f"{which}_latent", "cross_section")
-    assert cls(y=d["y"], X=d["X"], W=d["W_sparse"])._design == "latent"
-    with pytest.raises(NotImplementedError, match="panels only"):
-        cls(y=d["y"], X=d["X"], W=d["W_sparse"], latent=False)
     panel = dict(y=np.r_[d["y"], d["y"]], X=np.r_[d["X"], d["X"]], W=d["W_sparse"])
-    assert cls(**panel, N=25, T=2, latent=True)._design == "latent"
+    assert cls(**panel, N=25, T=2)._design == "latent"
     with pytest.raises(NotImplementedError, match="Gibbs sampling"):
         m._build_pymc_model_latent()
 
@@ -56,7 +53,7 @@ def test_simulators_draw_the_latent_forms(which):
     assert np.all(d["y"][~on] == 0)
     if which == "hurdle":
         assert np.all(d["y"][on] >= 1)
-    t = MODELS[which][1](n_side=12, seed=3, latent=True, target_pi=0.3)
+    t = MODELS[which][1](n_side=12, seed=3, target_pi=0.3)
     assert abs(np.mean(t["d"]) - 0.3) < 0.1
 
 
@@ -65,7 +62,7 @@ PANEL = dict(unit_effects="random", time_effects=True)
 
 def _panel_model(which, n_side=5, T=3, seed=1, **kw):
     cls, sim = MODELS[which]
-    d = sim(n_side=n_side, T=T, seed=seed, latent=True, **PANEL, **kw)
+    d = sim(n_side=n_side, T=T, seed=seed, **PANEL, **kw)
     m = cls(
         y=d["y"],
         X=d["X"],
@@ -73,7 +70,6 @@ def _panel_model(which, n_side=5, T=3, seed=1, **kw):
         W=d["W_sparse"],
         N=n_side**2,
         T=T,
-        latent=True,
         **PANEL,
     )
     return d, m
@@ -167,10 +163,9 @@ def test_fit_and_summaries(which, backend):
             assert np.all(pp[:, d["y"] == 0] >= 0)
 
 
-def test_reduced_form_reports_the_link_scale_only():
-    cls, sim = MODELS["hurdle"]
-    d = sim(n_side=5, T=3, seed=1, latent=False)
-    m = cls(y=d["y"], X=d["X"], W=d["W_sparse"], N=25, T=3, latent=False)
+def test_aspatial_panel_reports_the_link_scale_only():
+    d = dgp.simulate_hurdle_negbin(n_side=5, T=3, seed=1)
+    m = M.HurdleNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], N=25, T=3)
     m.fit(**QUICK)
     assert m.impacts(equation="zero", scale="logodds").attrs["scale"] == "logodds"
     with pytest.raises(NotImplementedError, match="link scale"):
@@ -220,7 +215,7 @@ def test_recovery(which, backend):
 def test_panel_parts_carry_the_time_effects_term(which, zero_shift):
     """Each part with period effects in its filter carries -T log(1 - rho)."""
     cls, sim = MODELS[which]
-    kw = dict(latent=True, unit_effects="random", time_effects=True)
+    kw = dict(unit_effects="random", time_effects=True)
     d = sim(n_side=4, T=3, seed=1, **kw)
     m = cls(y=d["y"], X=d["X"], W=d["W_sparse"], N=16, T=3, **kw)
     assert m._part_level_shift(zero=False) == 3.0

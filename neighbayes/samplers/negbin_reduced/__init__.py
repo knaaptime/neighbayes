@@ -11,7 +11,7 @@ carries the counts' own noise.  :mod:`._flow`, :mod:`._flow_exact` and
 share with the place-based panels of :mod:`..count_panel`.
 """
 
-from ._core import ReducedGibbsPriors
+from ._core import NegBinGibbsPriors
 from ._flow import (
     FlowReducedGibbsCache,
     FlowReducedGibbsPriors,
@@ -20,7 +20,7 @@ from ._flow import (
 )
 
 __all__ = [
-    "ReducedGibbsPriors",
+    "NegBinGibbsPriors",
     "FlowReducedGibbsCache",
     "FlowReducedGibbsPriors",
     "FlowReducedGibbsState",

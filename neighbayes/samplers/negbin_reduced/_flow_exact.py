@@ -82,7 +82,7 @@ from .._utils._slice import slice_along, slice_sample_1d
 from .._utils._sparse_solve import make_sar_solver
 from ..negbin._core import GibbsState as _StructuralState
 from ..negbin._core import _nb_loglik_pointwise, _sample_alpha
-from ._core import ReducedGibbsPriors
+from ._core import NegBinGibbsPriors
 from ._flow_structured import (
     FlowDesignStructure,
     _low_rank,
@@ -306,7 +306,7 @@ class ExactFlowChain:
         T, n = self.T, self.n
         # The prior precision: the full covariance when the priors carry one.
         self.mu0, self.P0, _ = priors_precision(priors, self.k)
-        self.core_priors = ReducedGibbsPriors(
+        self.core_priors = NegBinGibbsPriors(
             beta_mu=priors.beta_mu,
             beta_sigma=priors.beta_sigma,
             alpha_sigma=priors.alpha_sigma,

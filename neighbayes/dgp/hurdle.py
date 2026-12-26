@@ -90,7 +90,7 @@ def simulate_sar_hurdle_negbin(
     with :math:`\varepsilon_z` logistic and :math:`\varepsilon = \log\gamma`,
     :math:`\gamma \sim \mathrm{Gamma}(\alpha, \alpha)`: a count is positive where
     ``u > 0``, and then ``Poisson(e^η)`` truncated at zero.  With ``T`` (and ``N``)
-    it draws the panel, or with ``latent=False`` the panel's reduced form.
+    it draws the panel.
 
     Parameters
     ----------
@@ -215,29 +215,23 @@ def _simulate_sar_hurdle_negbin_panel_re(
     gdf=None,
     n_side: int | None = None,
     contiguity: str = "queen",
-    latent: bool = True,
     offset: np.ndarray | None = None,
 ) -> dict:
     r"""Simulate a SAR hurdle NB panel with unit and period effects in both parts.
 
-    The count part is :func:`~neighbayes.dgp._simulate_sar_negbin_panel_re`'s
-    log-mean (its ``unit_effect_sd``, ``time_effect_sd`` and ``fe_x_corr``),
-    truncated at zero; the zero part is
+    A count is positive, ``d_{it} = 1``, where the utility
 
     .. math::
 
-        \eta_{z,t} = (I - \rho_z W_z)^{-1} (X_{z,t}\beta_z + c_z) + \tau_{z,t},
+        \eta_{z,t} = (I - \rho_z W_z)^{-1} (X_{z,t}\beta_z + c_z + \tau_{z,t} +
+        \varepsilon_{z,t}), \qquad \varepsilon_{z,it} \sim \mathrm{Logistic}(0, 1),
 
-    with a fresh ``X_{z,t}`` (intercept plus standard-normal columns) each
-    period, ``d_{it} ~ Bernoulli(logit⁻¹(η_{z,it}))`` and ``y = d · tNB``.
+    is, with a fresh ``X_{z,t}`` (intercept plus standard-normal columns) each
+    period, and is then ``Poisson(e^η)`` truncated at zero, ``η`` the log-mean of
+    :func:`~neighbayes.dgp._simulate_sar_negbin_panel_re` (with its
+    ``unit_effect_sd``, ``time_effect_sd`` and ``fe_x_corr``).
     Matches :class:`~neighbayes.models.SARHurdleNegBin` panels
     (``rho = rho_zero = 0`` gives the aspatial :class:`~neighbayes.models.HurdleNegBin`).
-    With ``latent=True``, the default, it draws the latent panel,
-    ``SARHurdleNegBin``'s: each part's disturbance and period
-    effect propagate with its unit effects, a count is positive where the
-    utility :math:`(I - \rho_z W_z)^{-1}(X_{z,t}\beta_z + c_z + \tau_{z,t} +
-    \varepsilon_{z,t})` is, logistic :math:`\varepsilon_z`, and then
-    ``Poisson(e^η)`` truncated at zero (``eta_zero`` holds the utilities).
 
     Parameters
     ----------
@@ -270,8 +264,7 @@ def _simulate_sar_hurdle_negbin_panel_re(
     rng = ensure_rng(rng, seed)
     out = _simulate_panel_count(
         N, T, rho, beta, alpha, unit_effect_sd, time_effect_sd,
-        fe_x_corr, err_hetero, rng, None, W, gdf, n_side, contiguity, latent,
-        offset,
+        fe_x_corr, err_hetero, rng, None, W, gdf, n_side, contiguity, offset,
     )  # fmt: skip
     beta_zero = np.asarray([0.5, 1.0] if beta_zero is None else beta_zero, dtype=float)
     Ws_sel = (
@@ -294,23 +287,15 @@ def _simulate_sar_hurdle_negbin_panel_re(
             [np.ones(N), rng.standard_normal((N, len(beta_zero) - 1))]
         )
         Z_list.append(Z_t)
-        if latent:
-            eps = rng.logistic(size=N)
-            eta_list.append(solve(Z_t @ beta_zero + sel_unit + sel_time[t] + eps))
-        else:
-            eta_list.append(solve(Z_t @ beta_zero + sel_unit) + sel_time[t])
+        eps = rng.logistic(size=N)
+        eta_list.append(solve(Z_t @ beta_zero + sel_unit + sel_time[t] + eps))
     X_zero = np.vstack(Z_list)
     eta_bin = np.concatenate(eta_list)
-    if latent:
-        d = (eta_bin > 0).astype(np.int64)
-    else:
-        d = rng.binomial(1, 1.0 / (1.0 + np.exp(-eta_bin)))
+    d = (eta_bin > 0).astype(np.int64)
     y = np.zeros(N * T, dtype=np.int64)
     pos = d == 1
-    if pos.any() and latent:
+    if pos.any():
         y[pos] = truncated_poisson(rng, np.log(out["mu"][pos]))
-    elif pos.any():
-        y[pos] = truncated_negative_binomial(rng, out["mu"][pos], alpha)
     out.update(y=y, X_zero=X_zero, d=d, eta_zero=eta_bin, W_zero_sparse=Ws_sel)
     out["params_true"].update(
         rho_zero=rho_zero,

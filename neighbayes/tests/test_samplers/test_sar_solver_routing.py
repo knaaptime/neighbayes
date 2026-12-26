@@ -160,7 +160,8 @@ runs = [
     ("SARLogit", dgp.simulate_sar_logit, {}),
     ("SARNegBin", dgp.simulate_sar_negbin, {}),
     ("SARZINB", dgp.simulate_sar_zinb, {}),
-    ("SARNegBin", dgp.simulate_sar_negbin, {"T": 2, "latent": False}),
+    ("SARNegBin", dgp.simulate_sar_negbin, {"T": 2}),
+    ("NegBin", dgp.simulate_negbin, {"T": 2}),
 ]
 for name, simulate, design in runs:
     d = simulate(n_side=6, seed=1, **design)

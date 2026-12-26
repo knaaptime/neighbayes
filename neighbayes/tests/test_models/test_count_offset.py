@@ -17,12 +17,22 @@ import pytest
 from scipy import stats
 
 from neighbayes.dgp import (
+    simulate_hurdle_negbin,
     simulate_sar_hurdle_negbin,
     simulate_sar_negbin,
     simulate_sar_zinb,
     simulate_sem_negbin,
+    simulate_zinb,
 )
-from neighbayes.models import SARZINB, NegBin, SARHurdleNegBin, SARNegBin, SEMNegBin
+from neighbayes.models import (
+    SARZINB,
+    ZINB,
+    HurdleNegBin,
+    NegBin,
+    SARHurdleNegBin,
+    SARNegBin,
+    SEMNegBin,
+)
 
 
 def _exposure(seed, lo=0.2, hi=20.0, n=225):
@@ -97,16 +107,16 @@ def test_simulators_check_the_offset_and_take_one_for_a_panel():
         simulate_sar_negbin(n_side=5, offset=np.zeros(24))
     N, T = 25, 3
     o = _exposure(1, n=N * T)
-    kw = dict(n_side=5, T=T, rho=0.4, seed=2, latent=False)
+    kw = dict(n_side=5, T=T, rho=0.4, seed=2)
     plain, exposed = simulate_sar_negbin(**kw), simulate_sar_negbin(**kw, offset=o)
     np.testing.assert_array_equal(exposed["offset"], o)
-    # The first period shares the draws (NB draws then consume the stream unevenly).
+    # The first period shares the draws (its counts then consume the stream unevenly).
     np.testing.assert_allclose(exposed["mu"][:N], plain["mu"][:N] * np.exp(o[:N]))
 
 
-def _panel_data(latent=False, seed=3, N=100, T=4):
+def _panel_data(seed=3, N=100, T=4, rho=0.4):
     d = simulate_sar_negbin(
-        n_side=int(np.sqrt(N)), T=T, rho=0.4, alpha=3.0, seed=seed, latent=latent,
+        n_side=int(np.sqrt(N)), T=T, rho=rho, alpha=3.0, seed=seed,
         offset=_exposure(seed, 0.2, 10.0, n=N * T),
     )  # fmt: skip
     return d, N, T
@@ -126,7 +136,7 @@ def test_panel_offset_follows_the_formula_sort():
         }
     )
     df = df.sort_values("time", ascending=False, kind="stable").reset_index(drop=True)
-    kw = dict(data=df, W=d["W_graph"], unit_col="unit", time_col="time", latent=False)
+    kw = dict(data=df, W=d["W_graph"], unit_col="unit", time_col="time")
     for offset in ("lo", df["lo"].to_numpy()):
         m = SARNegBin("y ~ x1", offset=offset, **kw)
         np.testing.assert_allclose(m._y, d["y"])
@@ -134,31 +144,21 @@ def test_panel_offset_follows_the_formula_sort():
 
 
 def test_panel_nuts_likelihood_is_the_nb_at_the_offset_mean():
-    import scipy.sparse as sp
-
     d, N, T = _panel_data(N=25, T=3)
-    m = SARNegBin(
-        y=d["y"], X=d["X"], W=d["W_graph"], N=N, T=T, latent=False, offset=d["offset"]
-    )
+    m = NegBin(y=d["y"], X=d["X"], W=d["W_graph"], N=N, T=T, offset=d["offset"])
     model = m._build_pymc_model()
-    beta, alpha, rho = np.array([0.3, 0.5]), 2.5, 0.35
+    beta, alpha = np.array([0.3, 0.5]), 2.5
     point = model.initial_point()
     point["beta"] = beta
     point["alpha_log__"] = np.log(alpha)
-    lo, hi = m._logdet_bounds.rho_min, m._logdet_bounds.rho_max
-    point["rho_interval__"] = np.log((rho - lo) / (hi - rho))
-    A = sp.eye(N, format="csc") - rho * m._W_sparse
-    eta = np.concatenate(
-        [sp.linalg.spsolve(A, (d["X"] @ beta)[t * N : (t + 1) * N]) for t in range(T)]
-    )
-    mu = np.exp(d["offset"] + eta)
+    mu = np.exp(d["offset"] + d["X"] @ beta)
     expected = stats.nbinom.logpmf(d["y"], alpha, alpha / (alpha + mu)).sum()
     got = model.compile_fn(model.observedlogp)(point)
     np.testing.assert_allclose(got, expected, rtol=1e-10)
 
 
 def test_latent_panel_offset_reaches_the_fitted_counts():
-    d, N, T = _panel_data(latent=True, seed=4)
+    d, N, T = _panel_data(seed=4)
     m = SARNegBin(y=d["y"], X=d["X"], W=d["W_graph"], N=N, T=T, offset=d["offset"])
     post = m.fit(**_FIT).posterior
     assert abs(float(post["beta"].values[..., 1].mean()) - 0.6) < 0.15
@@ -172,31 +172,28 @@ def test_latent_panel_offset_reaches_the_fitted_counts():
 
 @pytest.mark.slow
 def test_count_panel_gibbs_and_nuts_agree_with_an_offset():
-    d, N, T = _panel_data()
-    kw = dict(
-        y=d["y"], X=d["X"], W=d["W_graph"], N=N, T=T, latent=False, offset=d["offset"]
-    )
-    gibbs = SARNegBin(**kw).fit(**_FIT)
-    nuts = SARNegBin(**kw).fit(sampler="nuts", **_FIT)
-    _agree(gibbs, nuts, ["rho", "beta", "alpha"])
+    d, N, T = _panel_data(rho=0.0)
+    kw = dict(y=d["y"], X=d["X"], W=d["W_graph"], N=N, T=T, offset=d["offset"])
+    gibbs = NegBin(**kw).fit(**_FIT)
+    nuts = NegBin(**kw).fit(sampler="nuts", **_FIT)
+    _agree(gibbs, nuts, ["beta", "alpha"])
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("cls", [SARZINB, SARHurdleNegBin])
+@pytest.mark.parametrize("cls", [ZINB, HurdleNegBin])
 def test_two_part_panel_gibbs_and_nuts_agree_with_an_offset(cls):
-    sim = simulate_sar_zinb if cls is SARZINB else simulate_sar_hurdle_negbin
+    sim = simulate_zinb if cls is ZINB else simulate_hurdle_negbin
     N, T = 100, 4
     d = sim(
-        n_side=10, T=T, rho=0.3, alpha=3.0, seed=5, latent=False,
-        offset=_exposure(5, 0.07, 3.7, n=N * T),
+        n_side=10, T=T, alpha=3.0, seed=5, offset=_exposure(5, 0.07, 3.7, n=N * T)
     )  # fmt: skip
     kw = dict(
         y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_graph"], N=N, T=T,
-        latent=False, offset=d["offset"],
+        offset=d["offset"],
     )  # fmt: skip
     gibbs = cls(**kw).fit(**_FIT)
     nuts = cls(**kw).fit(sampler="nuts", **_FIT)
-    _agree(gibbs, nuts, ["rho", "beta", "alpha"])
+    _agree(gibbs, nuts, ["beta", "beta_zero", "alpha"])
 
 
 def test_nuts_likelihood_is_the_nb_at_the_offset_mean():

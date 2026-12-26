@@ -301,8 +301,8 @@ def _latent_negbin():
     from neighbayes import dgp
     from neighbayes.models import SARNegBin
 
-    d = dgp.simulate_sar_negbin(n_side=5, seed=1, latent=True)
-    return SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], latent=True)
+    d = dgp.simulate_sar_negbin(n_side=5, seed=1)
+    return SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"])
 
 
 def _latent_logit():
