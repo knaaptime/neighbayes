@@ -1,6 +1,5 @@
 # Supported Models
 
-
 ## Model suite
 
 A model class names a **process** (Aspatial, SLX, SAR, SEM, SDM, SDEM) and a
@@ -180,6 +179,7 @@ $\rho_\ell$ and upper-level $\sigma_\ell$ is drawn from its conditional with tha
 block integrated out (`parametrization="collapsed"`, the default), at one
 refactorization per evaluation. Three other schemes update the upper levels'
 $\rho_\ell$ and $\sigma_\ell$ given the block instead:
+
 - `"centered"`, given the effects;
 - `"noncentered"`, given the standardized innovations $\varepsilon_\ell/\sigma_\ell$, a move that needs no Jacobian;
 - `"interweave"`, both in turn (Yu & Meng 2011).
@@ -198,6 +198,7 @@ complement, which spares the large factorizations. The sweep is compiled once
 per model structure and reused by later fits, including fits to new data of
 the same shape, so a simulation study pays for compilation once. Per sweep it
 ran:
+
 - 2–10× faster than NumPy with about 600 units;
 - 1.5–4× faster with 14,400 units, where the collapsed scheme's cost is
   CHOLMOD's own factorization. `sampler="nuts"` fits the same model
@@ -209,6 +210,7 @@ level's $\rho$ nears 1, where NUTS diverges.
 covariates on the units, through the composed multiplier
 $S_0\Delta_0 S_1 \cdots \Delta_{\ell-1}S_\ell$, where $S_m$ is the identity for a
 level with an error process or none:
+
 - *direct*: the mean effect on a unit of a shift in its own group;
 - *total*: the mean effect of a shift in every group;
 - *indirect*: the difference, which is what reaches a unit from other groups through the filters.

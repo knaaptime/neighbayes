@@ -92,7 +92,7 @@ class _DynamicPanelMixin:
             total_samples = mean_row_sum[:, None] * beta_draws[:, ni]
             indirect_samples = total_samples - direct_samples
 
-        elif self._model_type == "sem":
+        elif self._model_type in ("ols", "sem"):
             beta_draws = _get_posterior_draws(idata, "beta")
             ni = self._nonintercept_indices
             direct_samples = beta_draws[:, ni].copy()
@@ -121,7 +121,7 @@ class _DynamicPanelMixin:
             indirect_samples = total_samples - direct_samples
 
         else:
-            # SLX/SDEM/DLM-like: no rho, effects are linear in beta
+            # SLX and SDEM: no rho, effects are linear in beta
             self._prepare_dynamic_design()
             beta_draws = _get_posterior_draws(idata, "beta")
             k = self._X_dyn.shape[1]
@@ -339,14 +339,12 @@ class _OLSDynamic(_DynamicPanelMixin):
 
     .. math::
 
-        y_{it} = \\phi y_{i,t-1} + x_{it}'\\beta
-        + \\Bigl(\\sum_j w_{ij} x_{jt}\\Bigr)'\\theta + \\varepsilon_{it},
-        \\qquad \\varepsilon_{it} \\sim \\mathcal{N}(0, \\sigma^2),
+        y_{it} = \\phi y_{i,t-1} + x_{it}'\\beta + \\varepsilon_{it},
+        \\qquad \\varepsilon_{it} \\sim \\mathcal{N}(0, \\sigma^2).
 
-    where the :math:`(\\sum_j w_{ij} x_{jt})'\\theta` block is present
-    only when the base design marks covariates as laggable. Time effects are
-    admissible; unit effects with a lagged dependent variable induce Nickell
-    bias and are rejected.
+    With spatially lagged covariates the model is :class:`_SLXDynamic`. Time
+    effects are admissible; unit effects with a lagged dependent variable induce
+    Nickell bias and are rejected.
     """
 
     def _build_pymc_model_dynamic(self) -> pm.Model:
@@ -354,7 +352,7 @@ class _OLSDynamic(_DynamicPanelMixin):
 
         phi_lower = self.priors.get("phi_lower", -0.95)
         phi_upper = self.priors.get("phi_upper", 0.95)
-        beta_mu, beta_cov = self._dyn_beta_cov(self._Z_dyn)
+        beta_mu, beta_cov = self._dyn_beta_cov(self._X_dyn)
         sigma2_alpha = self.priors.get("sigma2_alpha", 2.0)
         sigma2_beta = self.priors.get("sigma2_beta", float(np.var(self._y_dyn)))
 
@@ -363,7 +361,7 @@ class _OLSDynamic(_DynamicPanelMixin):
             beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
             sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
-            mu = phi * self._y_lag + pt.dot(self._Z_dyn, beta)
+            mu = phi * self._y_lag + pt.dot(self._X_dyn, beta)
             if self.robust:
                 nu = self._nu
                 pm.StudentT("obs", nu=nu, mu=mu, sigma=sigma, observed=self._y_dyn)
@@ -376,7 +374,7 @@ class _OLSDynamic(_DynamicPanelMixin):
         self._prepare_dynamic_design()
         phi = float(self._posterior_mean("phi"))
         beta = self._posterior_mean("beta")
-        return phi * self._y_lag + self._Z_dyn @ beta
+        return phi * self._y_lag + self._X_dyn @ beta
 
 
 class _SDMRestrictedDynamic(_DynamicPanelMixin):

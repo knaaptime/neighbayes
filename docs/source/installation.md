@@ -45,5 +45,4 @@ Expect a full build to take tens of minutes.
 [miniforge]: https://github.com/conda-forge/miniforge
 [fork]: https://help.github.com/articles/fork-a-repo/
 [knaaptime/neighbayes]: https://github.com/knaaptime/neighbayes
-[python package index]: https://pypi.org/project/neighbayes/
 [pixi]: https://pixi.prefix.dev/latest/
