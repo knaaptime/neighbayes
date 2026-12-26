@@ -99,3 +99,34 @@ class TestSafeRadius:
         approx = _eval_U_from_basis(basis, effective)
         rel = np.linalg.norm(approx - exact) / np.linalg.norm(exact)
         assert rel < 1e-2, f"rho_c={rho_c}: rel err {rel:.2e} at clamped radius"
+
+
+@pytest.mark.parametrize("separable", [True, False])
+def test_poisson_flow_draws_do_not_depend_on_the_series(separable, monkeypatch):
+    """Direct solves and the Krylov series give the same draws at one seed.
+
+    Each ρ's series is centered on the current values of the others.  Built
+    before they move, it puts ρ_o's slice at the previous ρ_d, and the draws
+    part from the direct solves' at the first sweep.
+    """
+    from neighbayes import dgp
+    from neighbayes.models import SARPoissonFlow
+    from neighbayes.samplers.negbin_reduced import _flow
+
+    d = dgp.simulate_sar_poisson_flow(n=16, rho_d=0.4, rho_o=0.3, rho_w=-0.1, seed=3)
+
+    def draws(degree):
+        init = _flow.FlowReducedGibbsCache.__init__
+        with monkeypatch.context() as m:
+            m.setattr(
+                _flow.FlowReducedGibbsCache,
+                "__init__",
+                lambda self, *a, **k: init(self, *a, **k | {"krylov_degree": degree}),
+            )
+            model = SARPoissonFlow(d["y_vec"], d["X"], d["G"], separable=separable)
+            post = model.fit(
+                draws=8, tune=4, chains=1, random_seed=1, n_jobs=1, progressbar=False
+            ).posterior
+        return np.stack([post[k].values[0] for k in ("rho_d", "rho_o", "rho_w")])
+
+    np.testing.assert_allclose(draws(12), draws(0), atol=1e-4)

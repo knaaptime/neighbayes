@@ -132,6 +132,33 @@ def _solve_U(rho_d, rho_o, rho_w, X, cache, basis=None, rho_val=None):
     return cache.solve(rho_d, rho_o, rho_w, X)
 
 
+def _basis(name, state, X, cache):
+    """The Krylov basis for ``name``'s slice, at the current state.
+
+    It depends on the other spatial parameters, so each is built right before
+    its own slice.  One built before the others move evaluates the slice at
+    their old values, which weakens the draws' correlation.
+    """
+    if cache.krylov_degree <= 0 or cache.T != 1:
+        return None
+    try:
+        if cache.separable:
+            return _build_kron_krylov_basis(
+                state.rho_d,
+                state.rho_o,
+                X,
+                cache.W_csc,
+                cache.n,
+                name,
+                cache.krylov_degree,
+            )
+        return build_unrestricted_krylov_basis(
+            state.rho_d, state.rho_o, state.rho_w, X, cache, name, cache.krylov_degree
+        )
+    except (RuntimeError, ValueError):
+        return None
+
+
 def _sample_beta(
     U: np.ndarray,
     design: AugmentedDesign,
@@ -364,47 +391,6 @@ def _run_chain(
     idx = 0
     for sweep in range(tune + draws):
         rho_w_eff = -state.rho_d * state.rho_o if state.rho_w is None else state.rho_w
-        # The Krylov basis is *direction-specific*: a basis built for rho_d
-        # cannot evaluate rho_o candidates.  Sharing one across both makes the
-        # rho_o conditional a copy of rho_d's, and the two draws come out
-        # numerically identical.  Build one per direction.
-        # The Krylov basis is direction-specific — one basis cannot serve both
-        # rho_d and rho_o (sharing one makes the two draws come out
-        # numerically identical).  Build one per direction; correctness of the
-        # underlying recurrence is pinned by
-        # tests/test_samplers/test_kron_krylov_matvec.py.
-        bases: dict[str, object] = {}
-        if cache.krylov_degree > 0 and cache.T == 1:
-            if separable:
-                for _dir in ("rho_d", "rho_o"):
-                    try:
-                        bases[_dir] = _build_kron_krylov_basis(
-                            state.rho_d,
-                            state.rho_o,
-                            X,
-                            cache.W_csc,
-                            cache.n,
-                            _dir,
-                            cache.krylov_degree,
-                        )
-                    except (RuntimeError, ValueError):
-                        bases[_dir] = None
-            else:
-                # 3 basis builds per sweep instead of ~23 refactorizations.
-                for _dir in ("rho_d", "rho_o", "rho_w"):
-                    try:
-                        bases[_dir] = build_unrestricted_krylov_basis(
-                            state.rho_d,
-                            state.rho_o,
-                            rho_w_eff,
-                            X,
-                            cache,
-                            _dir,
-                            cache.krylov_degree,
-                        )
-                    except (RuntimeError, ValueError):
-                        bases[_dir] = None
-
         U = _solve_U(state.rho_d, state.rho_o, rho_w_eff, X, cache)
         eta = U @ state.beta
 
@@ -430,7 +416,7 @@ def _run_chain(
                 rng=rng,
                 sweep_idx=sweep,
                 tune=tune,
-                basis=bases.get(name),
+                basis=_basis(name, state, X, cache),
             )
             setattr(state, name, val)
 
