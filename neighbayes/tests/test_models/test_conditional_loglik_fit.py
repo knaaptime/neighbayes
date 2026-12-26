@@ -273,22 +273,25 @@ def _flow_case(n=4, periods=1, seed=7):
 
 
 @pytest.mark.parametrize(
-    "cls_name, kw",
+    "cls_name, sampler, kw",
     [
-        ("SARFlow", {}),
-        ("SEMFlow", {}),
-        ("OLSFlow", {}),
-        ("SARFlow", {"separable": True}),
+        ("SARFlow", "gibbs", {}),
+        ("SEMFlow", "gibbs", {}),
+        ("SARFlow", "nuts", {}),
+        ("SEMFlow", "nuts", {}),
+        ("OLSFlow", "nuts", {}),
+        ("SARFlow", "nuts", {"separable": True}),
+        ("SEMFlow", "nuts", {"separable": True}),
     ],
 )
-def test_flow_stores_each_flow_given_the_others(cls_name, kw):
+def test_flow_stores_each_flow_given_the_others(cls_name, sampler, kw):
     import neighbayes.models.flow as F
 
     y, X, out = _flow_case()
     m = getattr(F, cls_name)(y, X, out["G"], col_names=out["col_names"], **kw)
-    sampler = "nuts" if cls_name == "OLSFlow" or kw else None
-    m.fit(**{**QUICK, **({"sampler": sampler} if sampler else {})})
+    m.fit(**QUICK, sampler=sampler)
     post = m.inference_data.posterior
+    joint = m.inference_data["log_joint"]["obs"].values.ravel()
     prefix = next((p for p in ("rho", "lam") if f"{p}_d" in post), None)
     W = sp.csr_matrix(m._W_sparse).toarray()
     I = np.eye(m._n)
@@ -301,9 +304,10 @@ def test_flow_stores_each_flow_given_the_others(cls_name, kw):
         )
         Finv = np.linalg.inv(F_)
         mu = Finv @ m._X @ beta[s] if prefix == "rho" else m._X @ beta[s]
-        np.testing.assert_allclose(
-            ours, _dense(m._y, mu, sigma[s, 0] ** 2 * Finv @ Finv.T), atol=1e-8
-        )
+        cov = sigma[s, 0] ** 2 * Finv @ Finv.T
+        np.testing.assert_allclose(ours, _dense(m._y, mu, cov), atol=1e-8)
+        want = stats.multivariate_normal(mu, cov).logpdf(m._y)
+        np.testing.assert_allclose(joint[s], want, rtol=1e-8)
 
 
 def test_flow_panel_with_pair_effects_integrates_them():

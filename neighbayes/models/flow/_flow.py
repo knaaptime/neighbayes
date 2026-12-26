@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import warnings
 from abc import abstractmethod
+from functools import cached_property
 from typing import Optional, Union
 
 import numpy as np
@@ -26,262 +27,15 @@ import scipy.sparse as sp
 
 from ..._lazy_deps import pm, xr
 from ..._logdet import (
-    FLOW_LOGDET_METHODS,
     fit_key,
     logdet_key,
 )
-from ...graph import _weights_to_csr, flow_lags
+from ..._logdet._flow_aaa import FlowAAALogdet
+from ...graph import _weights_to_csr
 from .._base._panel import _absorbed_columns, _demean_panel
 from .._mixins._flow_shared import FlowSharedMethods
 from ..base import SpatialModel
-
-_EFFECT_KEYS = ("origin", "destination", "intraunit", "network", "total")
-
-
-def _moment_mats(left, right) -> np.ndarray:
-    """The twelve moment matrices of the flow effects, ``(12, a, b)``.
-
-    ``left`` and ``right`` are ``(R, C, D)``, row sums, column sums and diagonals
-    of the origin-side and destination-side operators, each ``(a, n)`` and
-    ``(b, n)``.  With (shock, statistic) running over the shocks and statistics
-    of :func:`_flow_effect_sums`, the sum for that pair is ``Σ_ab c_a e_b M_ab``.
-    """
-    Ra, Ca, Da = left
-    Rb, Cb, Db = right
-    ma, ta = Ra.sum(axis=1), Da.sum(axis=1)  # 1ᵀR, tr
-    mb, tb = Rb.sum(axis=1), Db.sum(axis=1)
-    # Statistics: total, intra, row j (origin = j, intra included), column j
-    # (destination = j).
-    return np.stack(
-        [
-            # destination shock 1·e_jᵀ: entry [o, d] = R[o] (W^q)_{dj}
-            np.outer(ma, mb),
-            Ra @ Db.T,
-            Ra @ Cb.T,
-            np.outer(ma, tb),
-            # origin shock e_j·1ᵀ: entry [o, d] = (W^p)_{oj} R[d]
-            np.outer(ma, mb),
-            Da @ Rb.T,
-            np.outer(ta, mb),
-            Ca @ Rb.T,
-            # intra shock e_j·e_jᵀ: entry [o, d] = (W^p)_{oj} (W^q)_{dj}
-            Ca @ Cb.T,
-            Da @ Db.T,
-            Da @ Cb.T,
-            Ca @ Db.T,
-        ]
-    )
-
-
-class _FlowEffectMoments:
-    r"""W-only moments behind the exact LeSage flow-effects decomposition.
-
-    With ``Y`` the ``n × n`` flow array (origins × destinations, row-major as
-    in the flow vec), the filter acts as
-    ``L(Y) = ρ_o WY + ρ_d YWᵀ + ρ_w WYWᵀ``.  Left and right multiplication
-    commute, so
-
-    .. math::
-
-        A^{-1}(Y) = \sum_{p,q} C_{pq}\, W^p Y (W^\top)^q, \qquad
-        \sum_{p,q} C_{pq} a^p b^q = \frac{1}{1 - \rho_o a - \rho_d b - \rho_w ab}.
-
-    Applied to the region-``j`` shocks (column ``j``, row ``j`` and cell
-    ``(j, j)``) and summed over ``j``, every masked response sum the effects
-    need reduces to inner products of three vector sequences that depend on
-    ``W`` alone: row sums ``R_p = W^p 1``, column sums ``c_p = (Wᵀ)^p 1`` and
-    diagonals ``d_p = diag(W^p)``.  They are computed once per model and
-    extended on demand; no ``n² × n²`` operator or ``(n², n)`` array is formed.
-    ``diag(W^p)`` is taken in column blocks, so memory stays ``n × block``.
-
-    The series serves the unrestricted filter, whose ``C_pq`` does not factor.
-    Its order and its ``(12, P, P)`` moments grow as ``1/(1 − |ρ_d| − |ρ_o| −
-    |ρ_w|)``, so a draw near that wall is slow; the separable filter has its own
-    route (:func:`_separable_effect_sums`).
-    """
-
-    #: bytes allowed for one column block of the diag(W^p) recursion
-    _BLOCK_BYTES = 256 * 1024 * 1024
-
-    def __init__(self, W):
-        self.W = sp.csr_matrix(W, dtype=np.float64)
-        self.n = self.W.shape[0]
-        self.w_inf = float(abs(self.W).sum(axis=1).max()) if self.W.nnz else 0.0
-        self.P = -1
-
-    def ensure(self, P: int) -> None:
-        """Compute moments through order ``P`` (recomputing from scratch)."""
-        if P <= self.P:
-            return
-        n, W = self.n, self.W
-        WT = W.T.tocsr()
-        R = np.empty((P + 1, n))
-        C = np.empty((P + 1, n))
-        D = np.empty((P + 1, n))
-        R[0] = C[0] = D[0] = 1.0
-        for p in range(1, P + 1):
-            R[p] = W @ R[p - 1]
-            C[p] = WT @ C[p - 1]
-        block = max(1, min(n, self._BLOCK_BYTES // (8 * n)))
-        for a in range(0, n, block):
-            b = min(n, a + block)
-            cols = np.arange(a, b)
-            Z = np.zeros((n, b - a))
-            Z[cols, np.arange(b - a)] = 1.0
-            for p in range(1, P + 1):
-                Z = W @ Z
-                D[p, a:b] = Z[cols, np.arange(b - a)]
-        self.P = P
-        self.mats = _moment_mats((R, C, D), (R, C, D))
-
-    def order_for(self, rd, ro, rw, tol: float = 1e-12) -> int:
-        """Series order bounding the neglected tail below ``tol`` (relative)."""
-        w = self.w_inf
-        rd, ro, rw = (np.abs(np.asarray(x, dtype=np.float64)) for x in (rd, ro, rw))
-        r = float(np.max((ro + rd) * w + rw * w * w, initial=0.0))
-        if r >= 1.0:
-            raise ValueError(
-                "Flow effects need |rho_d| + |rho_o| + |rho_w| < 1 in the "
-                f"max-row-sum norm of W; a posterior draw reaches {r:.4f}."
-            )
-        if r == 0.0:
-            return 1
-        return int(np.clip(np.ceil(np.log(tol * (1.0 - r)) / np.log(r)), 1, 20_000))
-
-
-def _effect_sums(acc: np.ndarray, n: int) -> np.ndarray:
-    """``(G, 3, 4)`` from the twelve summed moments ``(12, G)``."""
-    acc = acc / float(n) ** 2
-    r = acc.reshape(3, 4, -1)  # (shock, [total, intra, row j, column j], draw)
-    tot, intra, row, col = r[:, 0], r[:, 1], r[:, 2], r[:, 3]
-    out = np.stack([tot, intra, row - intra, col - intra], axis=1)  # (3, 4, G)
-    return np.transpose(out, (2, 0, 1))
-
-
-def _separable_effect_sums(W, rd: np.ndarray, ro: np.ndarray) -> np.ndarray:
-    r"""The sums on the separable surface, from ``W``'s resolvent at each ``ρ``.
-
-    With :math:`\rho_w = -\rho_d \rho_o` the coefficients factor,
-    :math:`C_{pq} = \rho_o^p \rho_d^q`, so each series :math:`\sum_{pq} C_{pq}
-    M_{pq}` of :class:`_FlowEffectMoments` is a product of one in :math:`\rho_o`
-    and one in :math:`\rho_d`, and those sum to :math:`S(\rho)\mathbf 1`,
-    :math:`S(\rho)^\top \mathbf 1` and :math:`\operatorname{diag} S(\rho)`, with
-    :math:`S(\rho) = (I - \rho W)^{-1}`.  They are interpolated across the draws
-    (:class:`~neighbayes.samplers._utils._sparse_solve.ResolventInterpolant`),
-    so the moment algebra stays the series' with the node values for its powers,
-    and the Lagrange weights for its :math:`\rho^p`.  The cost does not depend on
-    how near a draw comes to :math:`|\rho| = 1`, where the series would need
-    20,000 terms and 38 GB of moments.
-    """
-    from ...samplers._utils._sparse_solve import ResolventInterpolant
-
-    origin, destination = (
-        ResolventInterpolant(W, r, row_sums=True, col_sums=True, diag=True)
-        for r in (ro, rd)
-    )
-    M = _moment_mats(
-        *(
-            (F.values["row_sums"], F.values["col_sums"], F.values["diag"])
-            for F in (origin, destination)
-        )
-    )
-    acc = np.sum((origin.weights(ro) @ M) * destination.weights(rd), axis=-1)
-    return _effect_sums(acc, W.shape[0])
-
-
-def _flow_effect_sums(moments: _FlowEffectMoments, rd, ro, rw) -> np.ndarray:
-    """Masked response sums for every draw, shape ``(G, 3, 4)``.
-
-    Axis 1 is the shock (destination ``D+I``, origin ``O+I``, intra ``I``);
-    axis 2 is (total, intra, origin, destination) as in LeSage's
-    ``calc_effects``, each divided by ``N = n²``.  Exact up to the series tail
-    (unrestricted) or the interpolation tolerance (separable draws).
-    """
-    rd, ro, rw = (np.atleast_1d(np.asarray(x, dtype=np.float64)) for x in (rd, ro, rw))
-    if np.all(np.abs(rw + rd * ro) <= 1e-12 * np.maximum(np.abs(rd * ro), 1e-300)):
-        return _separable_effect_sums(moments.W, rd, ro)
-    return _series_effect_sums(moments, rd, ro, rw)
-
-
-def _series_effect_sums(moments: _FlowEffectMoments, rd, ro, rw) -> np.ndarray:
-    """:func:`_flow_effect_sums` by the double power series, for any ``ρ_w``."""
-    P = moments.order_for(rd, ro, rw)
-    moments.ensure(P)
-    M = moments.mats[:, : P + 1, : P + 1]  # (12, P+1, P+1)
-    G = rd.shape[0]
-    acc = np.zeros((M.shape[0], G))
-    # C on anti-diagonals k = p + q, indexed by p: C_k[p] = C_{p, k−p}.
-    prev2 = np.zeros((P + 1, G))
-    prev1 = np.zeros((P + 1, G))
-    prev1[0] = 1.0  # k = 0
-    acc += M[:, 0, 0][:, None] * prev1[0][None, :]
-    p_all = np.arange(P + 1)
-    for k in range(1, 2 * P + 1):
-        cur = np.zeros((P + 1, G))
-        cur[1:] += ro * prev1[:-1] + rw * prev2[:-1]  # from (p−1, q) and (p−1, q−1)
-        cur += rd * prev1  # from (p, q−1)
-        valid = (p_all <= k) & (k - p_all <= P)
-        cur[~valid] = 0.0
-        pv = p_all[valid]
-        acc += M[:, pv, k - pv] @ cur[pv]
-        prev2, prev1 = prev1, cur
-    return _effect_sums(acc, moments.n)
-
-
-def _compute_flow_effects(
-    sums: np.ndarray,
-    beta_d: np.ndarray,
-    beta_o: np.ndarray,
-    beta_intra: Optional[np.ndarray] = None,
-) -> dict[str, np.ndarray]:
-    """LeSage / Thomas-Agnan scalar effects for every draw.
-
-    Implements the decomposition of Thomas-Agnan & LeSage (2014, §83.5).  The
-    destination shock for predictor p places ``β_d`` on every flow whose
-    destination is region ``j`` and ``β_d + β_intra`` on the intra flow
-    ``(j, j)`` (``X_intra`` is built from ``X_dest``); the origin shock places
-    ``β_o`` on every flow whose origin is ``j``.  Both are linear in β, so the
-    response sums are ``β_d·S_{D+I} + β_intra·S_I`` and ``β_o·S_{O+I}`` with the
-    unit-shock sums from :func:`_flow_effect_sums`.
-
-    Parameters
-    ----------
-    sums : ndarray, shape (G, 3, 4)
-        Output of :func:`_flow_effect_sums`.
-    beta_d, beta_o : ndarray, shape (G, k_d) and (G, k_o)
-    beta_intra : ndarray, shape (G, k_d), optional
-        Coefficients on the ``intra_*`` block; ``None`` means zero.
-
-    Returns
-    -------
-    dict
-        Per-side keys ``"dest_<eff>"`` (G, k_d) and ``"orig_<eff>"`` (G, k_o)
-        and combined keys ``<eff>``: the sum of the two sides when
-        ``k_d == k_o`` (same variables), else their concatenation.
-    """
-    beta_d = np.atleast_2d(beta_d)
-    beta_o = np.atleast_2d(beta_o)
-    k_d, k_o = beta_d.shape[1], beta_o.shape[1]
-    S_DI, S_OI, S_I = sums[:, 0, :], sums[:, 1, :], sums[:, 2, :]  # (G, 4)
-    dest = beta_d[:, :, None] * S_DI[:, None, :]  # (G, k_d, 4)
-    if beta_intra is not None:
-        dest = dest + np.atleast_2d(beta_intra)[:, :, None] * S_I[:, None, :]
-    orig = beta_o[:, :, None] * S_OI[:, None, :]
-
-    out: dict[str, np.ndarray] = {}
-    for side, arr in (("dest", dest), ("orig", orig)):
-        total, intra, origin, destination = (arr[..., i] for i in range(4))
-        out[f"{side}_total"] = total
-        out[f"{side}_intraunit"] = intra
-        out[f"{side}_origin"] = origin
-        out[f"{side}_destination"] = destination
-        out[f"{side}_network"] = total - origin - destination - intra
-    for eff in _EFFECT_KEYS:
-        if k_d == k_o:
-            out[eff] = out[f"dest_{eff}"] + out[f"orig_{eff}"]
-        else:
-            out[eff] = np.concatenate([out[f"dest_{eff}"], out[f"orig_{eff}"]], axis=1)
-    return out
+from ._effects import EFFECT_KEYS, FlowEffectSums, aspatial_sums, flow_effects
 
 
 class FlowModel(FlowSharedMethods, SpatialModel):
@@ -296,8 +50,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
     is the cross-section.
 
     The model accepts a full O-D design matrix *X* of shape ``(N T, p)``,
-    typically produced by :func:`~neighbayes.graph.flow_design_matrix` or
-    :func:`~neighbayes.graph.flow_design_matrix_with_orig`.
+    typically produced by :func:`~neighbayes.graph.flow_design_matrix`.
 
     Parameters
     ----------
@@ -308,7 +61,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         Full origin-destination design matrix, periods stacked time-first.
         If a DataFrame, column names are inferred automatically.
     W : libpysal.graph.Graph or scipy.sparse / dense (n×n) matrix
-        Row-standardized regional weights on *n* units (Graph or matrix).
+        Row-standardized weights on *n* units (Graph or matrix).
         Validated by :func:`~neighbayes.graph._graph_to_csr`.
     T : int, default 1
         Number of periods; ``1`` is the cross-section.
@@ -316,7 +69,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         Column labels for *X*.  If *X* is a DataFrame, column names are
         inferred automatically.  Defaults to ``["x0", "x1", ...]``.
     k : int, optional
-        Number of regional attribute columns in the design matrix (i.e.,
+        Number of unit attribute columns in the design matrix (i.e.,
         the number of destination/origin variable pairs).  When the design
         matrix follows the standard LeSage layout
         ``[intercept, intra_indicator, dest_*, orig_*, intra_*, (dist)]``,
@@ -326,25 +79,24 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         Override default priors.  Supported keys vary by subclass.
     logdet_method : str, optional
         The flow log-determinant; ``None`` (default) auto-selects.  The
-        unrestricted classes take ``"trace_series"`` (the default: exact, a
-        directed ``W``'s falling back on the resolvent estimator near the
-        stability wall) or ``"resolvent"``; the
-        separable classes factor it into ``n x n`` terms and take the
-        single-``W`` methods with ``logdet_decomp``; the aspatial classes have
-        none.
+        unrestricted classes have one, ``"aaa"``, a rational fit to
+        ``log|I - mu W|``; the separable classes factor it into ``n x n`` terms
+        and take the single-``W`` methods; the aspatial classes have none.
+    logdet_decomp : {"auto", "chol", "lu"}, default "auto"
+        What supplies the exact values the fit interpolates: sparse Cholesky
+        for an undirected ``W``, sparse LU for a directed one.
     nonnegative_dependence : bool, default True
-        If True, use a ``pm.Dirichlet`` prior that restricts :math:`\\rho_d,
-        \\rho_o, \\rho_w \\geq 0` with :math:`\\rho_d + \\rho_o + \\rho_w \\leq 1`.
-        This is NUTS-safe and appropriate for most flow applications.
-        If False, use three independent ``pm.Uniform(-1, 1)`` priors with a
-        differentiable quadratic-wall stability potential.
+        The unrestricted filter's prior is flat over its three parameters
+        between the prior's bounds, where the filter is stable.  If True, they
+        are nonnegative as well: with a row-standardized ``W`` and no tighter
+        bounds, :math:`\\rho_d + \\rho_o + \\rho_w < 1`.
     robust : bool, default False
         Student-t observation errors, on the classes whose NUTS model has them.
     shared_od_covariates : bool, optional
         If ``None`` (default), the destination and origin design blocks are
         compared and symmetry is auto-detected.  Set explicitly to override
         the heuristic — for example, when using
-        :func:`~neighbayes.graph.flow_design_matrix_with_orig` with distinct
+        :func:`~neighbayes.graph.flow_design_matrix` with distinct
         attributes for the origin and destination sides.  Controls the default
         behavior of :meth:`impacts` when ``mode="auto"``.
     effects : int, default 0
@@ -352,8 +104,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         both.  A cross-section takes none.
     """
 
-    #: The flow filter: ``"unrestricted"`` (three free ρ, whose log-determinant
-    #: is the trace series or the resolvent estimator), ``"separable"``
+    #: The flow filter: ``"unrestricted"`` (three free ρ), ``"separable"``
     #: (``ρ_w = -ρ_d ρ_o``, so ``A = L_o ⊗ L_d``) or ``None`` (``A = I``).
     _flow_filter: Optional[str] = None
     #: Prefix of the spatial parameters' posterior names (``rho_d``, ``lam_d``);
@@ -431,20 +182,16 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         else:
             self._feature_names = [f"x{i}" for i in range(X_arr.shape[1])]
 
-        # Infer k_d and k_o (number of regional attribute columns) for effects computation.
+        # Infer k_d and k_o (number of unit attribute columns) for effects computation.
         # Standard LeSage layout: [intercept, intra_indicator, dest_*, orig_*, intra_*, (dist)]
         if k is not None:
-            self._k: int = int(k)
-            self._k_d: int = int(k)
-            self._k_o: int = int(k)
+            self._k_d = self._k_o = int(k)
         else:
             self._k_d = sum(n.startswith("dest_") for n in self._feature_names)
             self._k_o = sum(n.startswith("orig_") for n in self._feature_names)
-            # 0 when there are no destination columns: no effects breakdown.
-            self._k = self._k_d
 
         # Locate β_intra slice (Thomas-Agnan & LeSage 2014, §83.4): coefficients
-        # on the `intra_*` block contribute to the intraregional shock.  When
+        # on the `intra_*` block contribute to the intraunit shock.  When
         # the design lacks these columns the intra contribution is zero.
         if self._k_d > 0:
             intra_cols = [
@@ -518,24 +265,17 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         #: ρ_d plus this at ρ_o.
         self._separable_logdet = None
         if self._flow_filter == "unrestricted":
-            if self.logdet_method not in (None, "none", *FLOW_LOGDET_METHODS):
+            if self.logdet_method not in (None, "none", "aaa"):
                 raise ValueError(
-                    f"{type(self).__name__} takes logdet_method 'trace_series', "
-                    f"'resolvent' or None, got {self.logdet_method!r}."
+                    f"{type(self).__name__} takes logdet_method 'aaa' or None, "
+                    f"got {self.logdet_method!r}."
                 )
+            # Reject an unknown decomposition here, not at the first fit.
+            logdet_key("aaa", self.logdet_decomp, W=self._W_sparse)
         elif self._flow_filter == "separable" and self.logdet_method != "none":
             key = logdet_key(self.logdet_method, self.logdet_decomp, W=self._W_sparse)
             self._separable_logdet = fit_key(self._W_sparse, key, T=self._n)
 
-        # Spatial lags of the (demeaned) flows, period by period.
-        # Matrix-free: W⊗W alone would hold nnz(W)² entries.
-        self._Wd_y, self._Wo_y, self._Ww_y = flow_lags(
-            self._W_sparse, self._y, T=self._T
-        )
-
-        # The unrestricted 3-parameter flow log-determinant is handled by the
-        # resolvent-Kronecker gradient sampler; the old "traces" value method was
-        # removed (it amplifies stochastic-moment noise for large directed W).
         self._traces = None
 
     def _flow_vector(self, y) -> np.ndarray:
@@ -603,7 +343,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
 
     @property
     def _flow_fe_dims(self) -> dict:
-        """Likelihood dimensions for the flow resolvent samplers."""
+        """The fixed-effects likelihood's dimensions, for the Gibbs sampler."""
         return {
             "jacobian_T": self._jacobian_T,
             "n_eff": self._n_effective,
@@ -686,7 +426,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
 
         if self._idata is None:
             raise RuntimeError("Model has not been fit yet.  Call fit() first.")
-        if self._k == 0:
+        if self._k_d == 0:
             raise RuntimeError(
                 "Cannot compute impacts: no `dest_*` columns detected "
                 "in the design matrix.  Pass `k=` explicitly when constructing "
@@ -705,9 +445,9 @@ class FlowModel(FlowSharedMethods, SpatialModel):
             effective_mode = mode
 
         if effective_mode == "combined":
-            display = [("combined", eff) for eff in _EFFECT_KEYS]
+            display = [("combined", eff) for eff in EFFECT_KEYS]
         else:
-            display = [(side, eff) for side in ("dest", "orig") for eff in _EFFECT_KEYS]
+            display = [(side, eff) for side in ("dest", "orig") for eff in EFFECT_KEYS]
 
         # Predictor names: dest_* and orig_* labels stripped of the prefix, from
         # the full design (absorbed columns included).
@@ -846,60 +586,28 @@ class FlowModel(FlowSharedMethods, SpatialModel):
     # Internal effects helpers
     # ------------------------------------------------------------------
 
-    def _compute_flow_effects_from_draws(
-        self,
-        rho_d_draws: np.ndarray,
-        rho_o_draws: np.ndarray,
-        rho_w_draws: np.ndarray,
-        beta_draws: np.ndarray,
-        draws: Optional[int] = None,
-    ) -> dict[str, np.ndarray]:
-        """LeSage flow effects from posterior draws of ``ρ`` and ``β`` (full layout).
+    @cached_property
+    def _flow_effect_sums(self) -> FlowEffectSums:
+        """The sums behind the effects, fit once, when impacts are first computed."""
+        return FlowEffectSums(
+            self._W_sparse, separable=self._flow_filter == "separable"
+        )
 
-        Effects are those of one period's ``n^2 x n^2`` system, which is
-        time-invariant under static panel parameters; see
-        :func:`~neighbayes.models.flow._compute_flow_effects` for the
-        decomposition, computed from W-only moments with no ``n^2``-sized
-        arrays.
+    def _flow_effects(self, beta, rho=None, draws: Optional[int] = None) -> dict:
+        """LeSage effects of one period's flows, for the first ``draws`` draws.
+
+        ``beta`` is in the full design's layout.  ``rho`` holds the draws of
+        ``(ρ_d, ρ_o, ρ_w)``; ``None`` means the mean is ``Xβ``.
         """
-        k_d = self._k_d
-        k_o = self._k_o
-        dest_start = 2
-        orig_start = 2 + k_d
-        intra_start = 2 + k_d + k_o
-        has_intra = (
-            self._intra_idx is not None and beta_draws.shape[1] >= intra_start + k_d
+        k_d, k_o = self._k_d, self._k_o
+        sums = (
+            aspatial_sums(self._n)
+            if rho is None
+            else self._flow_effect_sums(*(r[:draws] for r in rho))
         )
-        if draws is not None:
-            keep = min(draws, len(rho_d_draws))
-            rho_d_draws = rho_d_draws[:keep]
-            rho_o_draws = rho_o_draws[:keep]
-            rho_w_draws = rho_w_draws[:keep]
-            beta_draws = beta_draws[:keep]
-        return self._flow_effects_for_draws(
-            rho_d_draws,
-            rho_o_draws,
-            rho_w_draws,
-            beta_draws[:, dest_start : dest_start + k_d],
-            beta_draws[:, orig_start : orig_start + k_o],
-            beta_draws[:, intra_start : intra_start + k_d] if has_intra else None,
-        )
-
-    def _compute_flow_effects_kron(
-        self,
-        rho_d_draws: np.ndarray,
-        rho_o_draws: np.ndarray,
-        beta_draws: np.ndarray,
-        draws: Optional[int] = None,
-    ) -> dict[str, np.ndarray]:
-        """:meth:`_compute_flow_effects_from_draws` under ``ρ_w = −ρ_d ρ_o``."""
-        return self._compute_flow_effects_from_draws(
-            rho_d_draws,
-            rho_o_draws,
-            -rho_d_draws * rho_o_draws,
-            beta_draws,
-            draws=draws,
-        )
+        dest, orig, intra = np.split(beta[:draws, 2:], [k_d, k_d + k_o], axis=1)
+        has_intra = self._intra_idx is not None and intra.shape[1] >= k_d
+        return flow_effects(sums, dest, orig, intra[:, :k_d] if has_intra else None)
 
     def _spatial_draws(self, posterior, keys: str = "dow") -> list[np.ndarray]:
         """The flattened draws of the spatial parameters ``keys`` (``d``, ``o``, ``w``)."""
@@ -919,48 +627,66 @@ class FlowModel(FlowSharedMethods, SpatialModel):
     def _effects_unrestricted(self, draws: Optional[int] = None) -> dict:
         """LeSage effects under the unrestricted filter."""
         post = self._require_idata()
-        return self._compute_flow_effects_from_draws(
-            *self._spatial_draws(post), self._beta_layout(post), draws=draws
+        return self._flow_effects(
+            self._beta_layout(post), self._spatial_draws(post), draws
         )
 
     def _effects_separable(self, draws: Optional[int] = None) -> dict:
         """LeSage effects under the separable filter."""
         post = self._require_idata()
-        return self._compute_flow_effects_kron(
-            *self._spatial_draws(post, "do"), self._beta_layout(post), draws=draws
-        )
+        d, o = self._spatial_draws(post, "do")
+        return self._flow_effects(self._beta_layout(post), (d, o, -d * o), draws)
 
     def _effects_aspatial(self, draws: Optional[int] = None) -> dict:
         """Closed-form effects of a mean ``X β`` (no ``X``-mediated spillovers)."""
-        post = self._require_idata()
-        return _compute_ols_flow_effects(
-            self._idata,
-            beta_draws=self._beta_layout(post),
-            n=self._n,
-            k_d=self._k_d,
-            k_o=self._k_o,
-            feature_names=self._design_feature_names,
-            intra_idx=self._intra_idx,
-            draws=draws,
+        return self._flow_effects(self._beta_layout(self._require_idata()), None, draws)
+
+    def _unrestricted_bounds(self) -> tuple[float, float]:
+        """The interval of each of the unrestricted filter's three parameters."""
+        lower, upper = self._rho_bounds()
+        return (max(lower, 0.0) if self.nonnegative_dependence else lower), upper
+
+    def _pymc_rho(self) -> tuple:
+        """The filter's ``(d, o, w)`` in the PyMC model, flat where it is stable.
+
+        The separable filter's ``d`` and ``o`` are Uniforms.  Where the unrestricted
+        filter's stable region is the whole simplex, its three are a Dirichlet's
+        first three components, which NUTS samples with no wall.  Otherwise they are
+        Uniforms, with a quadratic wall at the edge of the region.
+        """
+        from ...samplers.flow._filters import (
+            STABILITY_MARGIN,
+            spectrum_corners,
+            stable_start,
         )
 
-    def _trace_logdet(self):
-        """Exact ``log|A(ρ)|`` value-and-gradient on the ``n²`` flow system."""
-        if getattr(self, "_trace_logdet_obj", None) is None:
-            from ..._logdet._flow_kron_traces import FlowKronTraceLogdet
+        names = [f"{self._spatial_prefix}_{k}" for k in "dow"]
+        if self._flow_filter == "separable":
+            d, o = (pm.Uniform(k, *self._rho_bounds()) for k in names[:2])
+            return d, o, pm.Deterministic(names[2], -d * o)
+        lower, upper = self._unrestricted_bounds()
+        corners = spectrum_corners(self._W_sparse)
+        edge = 1.0 - STABILITY_MARGIN
+        if lower == 0.0 and upper >= edge and np.allclose(corners[-1], 1.0):
+            simplex = pm.Dirichlet(f"{self._spatial_prefix}_simplex", a=np.ones(4))
+            return tuple(pm.Deterministic(k, simplex[i]) for i, k in enumerate(names))
+        inside = float(stable_start(lower, upper, corners, interior=True)[0])
+        rho = tuple(pm.Uniform(k, lower, upper, initval=inside) for k in names)
+        eigenvalues = 1.0 - pt.dot(corners, pt.stack(rho))
+        slack = pt.min(eigenvalues) - STABILITY_MARGIN
+        pm.Potential("stability", pt.switch(slack > 0.0, 0.0, -1e6 * slack**2))
+        return rho
 
-            self._trace_logdet_obj = FlowKronTraceLogdet(self._W_sparse)
-        return self._trace_logdet_obj
+    @cached_property
+    def _unrestricted_logdet(self) -> FlowAAALogdet:
+        """``log|A(ρ)|`` and its gradient, fit once."""
+        return FlowAAALogdet(self._W_sparse, self.logdet_decomp)
 
-    def _jacobian_unrestricted(self, posterior) -> np.ndarray:
-        """Per-draw Jacobian term of the unrestricted filter (exact trace series)."""
-        ld = self._trace_logdet()
-        d, o, w = self._spatial_draws(posterior)
-        logdet = np.array([ld(*r)[0] for r in zip(d, o, w)])
-        return self._flow_jacobian(logdet, 1 - d - o - w, np)
-
-    def _jacobian_separable(self, posterior) -> np.ndarray:
-        """Per-draw Jacobian term of the separable filter, ``n log|L_d| + n log|L_o|``."""
+    def _logdet_draws(self, posterior) -> np.ndarray:
+        """``log|A(ρ)|`` of one period's filter at every draw, chains end to end."""
+        if self._flow_filter == "unrestricted":
+            draws = zip(*self._spatial_draws(posterior))
+            return np.array([self._unrestricted_logdet(*rho)[0] for rho in draws])
         ld = self._separable_logdet
         if ld is None:
             raise RuntimeError(
@@ -968,8 +694,9 @@ class FlowModel(FlowSharedMethods, SpatialModel):
                 "Initialize with a separable logdet_method (None/auto, "
                 "eigenvalue, cheb, aaa, spline, or stochastic)."
             )
+        # log|L_o ⊗ L_d| = n log|L_o| + n log|L_d|
         d, o = self._spatial_draws(posterior, "do")
-        return self._flow_jacobian(ld.values(d) + ld.values(o), (1 - d) * (1 - o), np)
+        return ld.values(d) + ld.values(o)
 
 
 class _Aspatial:
@@ -987,65 +714,3 @@ class _Aspatial:
         if sigma is None:
             return Xb
         return Xb + rng.normal(scale=float(sigma), size=Xb.shape[0])
-
-
-def _compute_ols_flow_effects(
-    idata: "xr.DataTree",
-    *,
-    n: int,
-    k_d: int,
-    k_o: int,
-    feature_names: list[str],
-    intra_idx: Optional[np.ndarray],
-    draws: Optional[int],
-    beta_draws: Optional[np.ndarray] = None,
-) -> dict[str, np.ndarray]:
-    """Closed-form Thomas-Agnan & LeSage (2014, Table 83.1) effects.
-
-    The effects of :class:`OLSFlow` and :class:`SEMFlow`, whose mean is
-    :math:`\\mathbb{E}[y] = X\\beta` (no :math:`X`-mediated spillovers).
-    """
-    if beta_draws is None:
-        beta_draws = idata.posterior["beta"].values.reshape(-1, len(feature_names))
-
-    dest_start = 2
-    orig_start = 2 + k_d
-    intra_start = 2 + k_d + k_o
-    has_intra = intra_idx is not None and beta_draws.shape[1] >= intra_start + k_d
-
-    n_draws_total = beta_draws.shape[0]
-    if draws is not None:
-        n_draws_total = min(draws, n_draws_total)
-        beta_draws = beta_draws[:n_draws_total]
-
-    bd = beta_draws[:, dest_start : dest_start + k_d]
-    bo = beta_draws[:, orig_start : orig_start + k_o]
-    bi = (
-        beta_draws[:, intra_start : intra_start + k_d]
-        if has_intra
-        else np.zeros((n_draws_total, k_d), dtype=np.float64)
-    )
-
-    zeros_d = np.zeros_like(bd)
-    zeros_o = np.zeros_like(bo)
-    out: dict[str, np.ndarray] = {}
-    out["dest_total"] = bd + bi / n
-    out["dest_destination"] = bd * (n - 1) / n
-    out["dest_intraunit"] = (bd + bi) / n
-    out["dest_origin"] = zeros_d.copy()
-    out["dest_network"] = zeros_d.copy()
-
-    out["orig_total"] = bo
-    out["orig_origin"] = bo * (n - 1) / n
-    out["orig_intraunit"] = bo / n
-    out["orig_destination"] = zeros_o.copy()
-    out["orig_network"] = zeros_o.copy()
-
-    if k_d == k_o:
-        for eff in _EFFECT_KEYS:
-            out[eff] = out[f"dest_{eff}"] + out[f"orig_{eff}"]
-    else:
-        for eff in _EFFECT_KEYS:
-            out[eff] = np.concatenate([out[f"dest_{eff}"], out[f"orig_{eff}"]], axis=1)
-
-    return out

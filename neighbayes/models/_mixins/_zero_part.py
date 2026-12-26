@@ -11,7 +11,6 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from ..._sparse_lu import CachedSparseSolver
 from .._base._shared import _parse_W
 
 
@@ -43,7 +42,7 @@ def _selection_design(Z, formula_zero, data, n: int):
 
 
 class ZeroPartMixin:
-    """The zero part's design, weights, bounds and per-period solves."""
+    """The zero part's design, weights and bounds."""
 
     def _init_zero_part(
         self,
@@ -82,20 +81,3 @@ class ZeroPartMixin:
         lo = float(self.priors.get(f"rho_lower{z}", b.rho_min))
         hi = float(self.priors.get(f"rho_upper{z}", b.rho_max))
         return max(lo, b.rho_min), min(hi, b.rho_max)
-
-    def _solve_periods(self, W, coef: float, b: np.ndarray) -> np.ndarray:
-        """``(I_T ⊗ (I − coef·W))⁻¹ b`` for a time-first stacked ``b``."""
-        N, T = self._N, self._T
-        out = CachedSparseSolver([W], N).solve([-coef], b.reshape(T, N).T)
-        return out.T.reshape(-1)
-
-    def _filters(self):
-        """The count and zero parts' filters for the panel Gibbs kernels."""
-        from ...samplers.count_panel._filters import NoFilter, SARFilter
-
-        if not self._count_spatial:
-            return NoFilter(), NoFilter()
-        return (
-            SARFilter(self._W_sparse, self._T, *self._bounds()),
-            SARFilter(self._W_zero_sparse, self._T, *self._bounds(zero=True)),
-        )

@@ -58,11 +58,10 @@ class TestConstruction:
         model = SARLogit(y=y, X=X, W=W)
         assert model._priors_cls is SARLogitPriors
 
-    def test_spatial_params(self):
+    def test_class_metadata(self):
         """Model should declare rho as spatial parameter."""
         y, X, W = _binary_data()
         model = SARLogit(y=y, X=X, W=W)
-        assert model._spatial_params == ("rho",)
         assert model._jacobian_param == "rho"
         assert model._model_type == "sar_logit"
 
@@ -137,43 +136,6 @@ class TestFittedProbabilities:
 class TestSpatialEffects:
     """impacts should compute direct/indirect/total impacts."""
 
-    def test_probability_scale_eigen(self):
-        """``scale='probability'`` returns response-scale impacts via eigen path."""
-        y, X, W = _binary_data()
-        model = SARLogit(y=y, X=X, W=W)
-        model._idata = _idata(
-            {
-                "beta": np.stack([np.array([0.2, 0.7]), np.array([0.21, 0.71])]),
-                "rho": np.array([0.15, 0.16]),
-            }
-        )
-        df_logodds = model.impacts(scale="logodds")
-        df_prob = model.impacts(scale="probability", method="eigen")
-        # Probability-scale effects are bounded above by log-odds effects in
-        # absolute value because the multiplier p*(1-p) ≤ 1/4 < 1.
-        means_lo = df_logodds["direct"].to_numpy()
-        means_pr = df_prob["direct"].to_numpy()
-        assert np.all(np.abs(means_pr) <= np.abs(means_lo) + 1e-9)
-        assert np.all(np.isfinite(means_pr))
-        assert df_prob.attrs.get("scale") == "probability"
-
-    def test_probability_scale_sparse_matches_eigen(self):
-        """Sparse Hutchinson path agrees with eigen path within MC tolerance."""
-        y, X, W = _binary_data()
-        model = SARLogit(y=y, X=X, W=W)
-        model._idata = _idata(
-            {
-                "beta": np.stack([np.array([0.2, 0.7]), np.array([0.21, 0.71])]),
-                "rho": np.array([0.15, 0.16]),
-            }
-        )
-        df_eig = model.impacts(scale="probability", method="eigen")
-        df_spr = model.impacts(scale="probability", method="sparse")
-        # Hutchinson with 20 probes is noisy; check sign + order of magnitude.
-        e = df_eig["direct"].to_numpy()
-        s = df_spr["direct"].to_numpy()
-        np.testing.assert_allclose(s, e, rtol=0.3, atol=1e-3)
-
     def test_probability_scale_invalid_scale(self):
         y, X, W = _binary_data()
         model = SARLogit(y=y, X=X, W=W)
@@ -213,53 +175,15 @@ class TestDGPIntegration:
         assert model._y.shape == (25,)
 
 
-class TestProgressForwarding:
-    """Progress callbacks should be forwarded into logit chain runners."""
-
-    def test_sar_fit_forwards_progress_manager(self, monkeypatch):
-        """SARLogit.fit should pass progress_manager through to run_chain."""
-        y, X, W = _binary_data()
-        model = SARLogit(y=y, X=X, W=W, latent=False)
-        seen: dict[str, object] = {}
-
-        def _fake_run_chain(
-            y, X, filt, priors, start, draws, tune, *, chain_id, progress_manager, **_
-        ):
-            seen["progress_manager"] = progress_manager
-            seen["chain_id"] = chain_id
-            return {"rho": np.zeros(draws), "beta": np.zeros((draws, X.shape[1]))}
-
-        monkeypatch.setattr(
-            "neighbayes.models.cross_section._reduced_binary.run_chain",
-            _fake_run_chain,
-        )
-
-        model.fit(
-            draws=4,
-            tune=2,
-            chains=1,
-            random_seed=0,
-            n_jobs=1,
-            progressbar=True,
-            backend="numpy",
-        )
-
-        assert seen["progress_manager"] is not None
-        assert seen["chain_id"] == 0
-
-
 # ---------------------------------------------------------------------------
-# JAX vmap (backend="jax") path
+# JAX path
 # ---------------------------------------------------------------------------
 
 
-jax = pytest.importorskip("jax")
-
-
-class TestJaxVectorizedFit:
-    """The jax_dense path should run all chains together via jax.vmap."""
-
-    def test_sar_jax_dense_runs_and_shapes(self):
+@pytest.mark.requires_jax
+class TestJaxFit:
+    def test_shapes_and_distinct_chains(self):
+        pytest.importorskip("jax")
         y, X, W = _binary_data()
         model = SARLogit(y=y, X=X, W=W)
         idata = model.fit(

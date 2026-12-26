@@ -135,7 +135,7 @@ class SDEM(
         Fixed time effects (panels).
     dynamic : bool, default False
         Add the time lag :math:`\\phi y_{t-1}` (priors ``phi_lower``,
-        ``phi_upper``; the ``lam`` bounds default to ``±0.95``).  A dynamic
+        ``phi_upper``).  A dynamic
         panel takes no unit effects (Nickell 1981).
     centered : bool, default False
         With random unit effects, sample them centered under NUTS rather than
@@ -167,13 +167,11 @@ class SDEM(
         "static": {},
         "random": {
             "_priors_cls": PanelSDEMREPriors,
-            "_gibbs_class": None,
             "_gibbs_key": None,
         },
         "dynamic": {
             "_priors_cls": PanelSDEMDynamicPriors,
             "_jacobian_param": None,
-            "_gibbs_class": None,
             "_gibbs_key": None,
             "_likelihood": "",
             "_lee_yu": False,
@@ -181,11 +179,8 @@ class SDEM(
     }
 
     _priors_cls = SDEMPriors
-    _spatial_params: tuple[str, ...] = ("lam",)
-    _lag_terms: tuple[str, ...] = ("WX",)
     _jacobian_param: str | None = "lam"
     _has_wx_in_beta: bool = True
-    _gibbs_class: str | None = "GaussianSEMGibbs"
     _model_type: str = "sdem"
     _likelihood: str = "gaussian"
     _gibbs_key: tuple[str, str] | None = ("gaussian", "cross_section")

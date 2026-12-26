@@ -413,8 +413,8 @@ class _SDMRestrictedDynamic(_DynamicPanelMixin):
     def _build_pymc_model_restricted(self) -> pm.Model:
         self._prepare_dynamic_design()
 
-        rho_lower = self.priors.get("rho_lower", -0.95)
-        rho_upper = self.priors.get("rho_upper", 0.95)
+        rho_lower = self.priors.get("rho_lower", -1.0)
+        rho_upper = self.priors.get("rho_upper", 1.0)
         phi_lower = self.priors.get("phi_lower", -0.95)
         phi_upper = self.priors.get("phi_upper", 0.95)
         beta_mu, beta_cov = self._dyn_beta_cov(self._Z_dyn)
@@ -600,8 +600,8 @@ class _SARDynamic(_DynamicPanelMixin):
     def _build_pymc_model_dynamic(self) -> pm.Model:
         self._prepare_dynamic_design()
 
-        rho_lower = self.priors.get("rho_lower", -0.95)
-        rho_upper = self.priors.get("rho_upper", 0.95)
+        rho_lower = self.priors.get("rho_lower", -1.0)
+        rho_upper = self.priors.get("rho_upper", 1.0)
         phi_lower = self.priors.get("phi_lower", -0.95)
         phi_upper = self.priors.get("phi_upper", 0.95)
         beta_mu, beta_cov = self._dyn_beta_cov(self._X_dyn)
@@ -680,8 +680,8 @@ class _SEMDynamic(_DynamicPanelMixin):
     def _build_pymc_model_dynamic(self, nuts_sampler: str = "pymc") -> pm.Model:
         self._prepare_dynamic_design()
 
-        lam_lower = self.priors.get("lam_lower", -0.95)
-        lam_upper = self.priors.get("lam_upper", 0.95)
+        lam_lower = self.priors.get("lam_lower", -1.0)
+        lam_upper = self.priors.get("lam_upper", 1.0)
         phi_lower = self.priors.get("phi_lower", -0.95)
         phi_upper = self.priors.get("phi_upper", 0.95)
         beta_mu, beta_cov = self._dyn_beta_cov(self._X_dyn)
@@ -828,8 +828,8 @@ class _SDEMDynamic(_DynamicPanelMixin):
 
         Z = np.hstack([self._X_dyn, self._WX_dyn])
 
-        lam_lower = self.priors.get("lam_lower", -0.95)
-        lam_upper = self.priors.get("lam_upper", 0.95)
+        lam_lower = self.priors.get("lam_lower", -1.0)
+        lam_upper = self.priors.get("lam_upper", 1.0)
         phi_lower = self.priors.get("phi_lower", -0.95)
         phi_upper = self.priors.get("phi_upper", 0.95)
         beta_mu, beta_cov = self._dyn_beta_cov(Z)

@@ -52,11 +52,14 @@ def _aaa_algorithm(
     f: np.ndarray,
     tol: float = 1e-13,
     max_iter: int = 100,
+    admissible=None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Core AAA algorithm for rational approximation.
 
     Given sample points ``z`` and function values ``f``, find support
-    points, values, and barycentric weights for a rational approximant.
+    points, values, and barycentric weights for a rational approximant.  Several
+    functions given together share their support points and weights, and so
+    their poles.
 
     **The greedy loop runs on values that have already been paid for.**  Every
     sample in ``f`` cost one sparse factorization before this function was
@@ -78,138 +81,89 @@ def _aaa_algorithm(
     Parameters
     ----------
     z : np.ndarray, shape (M,)
-        Sample points (dense grid of ρ values).
-    f : np.ndarray, shape (M,)
-        Function values at sample points.
+        Sample points, real or complex.
+    f : np.ndarray, shape (M,) or (M, r)
+        Values at the sample points of one function, or of ``r``.
     tol : float, default 1e-13
         **Absolute** tolerance on the nonlinear residual.  Set near the level at
         which the Loewner system stops being solvable in double precision; the
         best-iterate rule above protects against setting it too tight.
     max_iter : int, default 100
         Maximum number of AAA iterations (support points).
+    admissible : callable, optional
+        ``admissible(poles) -> bool``.  An iterate whose poles it refuses is
+        passed over, and the best of the others is returned.  The refusals break
+        up the descent of the residual, so the whole path is searched.
 
     Returns
     -------
     support_points : np.ndarray, shape (m,)
         Selected support points (subset of z).
-    support_values : np.ndarray, shape (m,)
+    support_values : np.ndarray, shape (m,) or (m, r)
         Function values at support points.
     weights : np.ndarray, shape (m,)
         Barycentric weights.
     """
-    z = np.asarray(z, dtype=np.float64)
-    f = np.asarray(f, dtype=np.float64)
+    z, f = np.asarray(z), np.asarray(f)
     M = len(z)
+    F = f.reshape(M, -1)
 
-    # Track which points are support points
     is_support = np.zeros(M, dtype=bool)
-    support_idx = []  # indices into z
-    weights_list = []
-
+    w = np.ones(1)
     # Best iterate seen so far, by max |residual| over the non-support samples.
     # Returned in place of the final iterate; see the note in the docstring.
     best: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
     best_resid = np.inf
     stalled = 0
-
-    # Residual at all non-support points
-    residual = f.copy()
+    residual = np.abs(F).max(axis=1)
 
     for m in range(1, min(max_iter, M // 2) + 1):
-        # Greedy: pick the point with largest |residual|
-        # Exclude already-selected points
-        candidate_residual = np.abs(residual).copy()
-        candidate_residual[is_support] = -1  # exclude support points
-        next_idx = np.argmax(candidate_residual)
-
-        if candidate_residual[next_idx] < tol:
+        # Greedy: the next support point is the sample with the largest residual.
+        residual[is_support] = -1.0
+        if residual.max() < tol:
             break
-
-        is_support[next_idx] = True
-        support_idx.append(next_idx)
-
-        # Get current support points and values
-        sp_z = z[is_support]
-        sp_f = f[is_support]
-        m_curr = len(sp_z)
-
-        # Non-support points
-        non_support = ~is_support
-        z_ns = z[non_support]
-        f_ns = f[non_support]
-
-        if m_curr == 1:
-            # First support point: weight = 1 (trivial)
-            weights_list = [1.0]
-            # Residual = f - f_1 (constant approximant)
-            residual = f - sp_f[0]
+        is_support[np.argmax(residual)] = True
+        sp_z, sp_F = z[is_support], F[is_support]
+        rest = ~is_support
+        if m == 1:
+            residual = np.abs(F - sp_F[0]).max(axis=1)
             continue
 
-        # Build the Loewner matrix for least-squares
-        # A[i, j] = (f_ns[i] - sp_f[j]) / (z_ns[i] - sp_z[j])
-        # We want to minimize ||A @ w|| subject to ||w|| = 1
-        n_ns = len(z_ns)
-        A = np.zeros((n_ns, m_curr), dtype=np.float64)
-        for j in range(m_curr):
-            # Avoid division by zero (shouldn't happen since support != non-support)
-            diff = z_ns - sp_z[j]
-            A[:, j] = (f_ns - sp_f[j]) / diff
+        # The weights minimize the linearized residual ``‖A w‖`` with ``‖w‖ = 1``,
+        # ``A`` the Loewner matrix, each function's rows under the last's.
+        diff = z[rest][:, None] - sp_z
+        A = (F[rest][:, None] - sp_F) / diff[..., None]
+        A = A.transpose(2, 0, 1).reshape(-1, m)
+        w = np.linalg.svd(A, full_matrices=False)[2][-1].conj()
 
-        # Solve min ||A @ w|| s.t. ||w|| = 1 via SVD
-        U, S, Vt = np.linalg.svd(A, full_matrices=False)
-        w = Vt[-1]  # right singular vector for smallest singular value
+        # The barycentric form ``Σ w_j f_j / (z − z_j)  /  Σ w_j / (z − z_j)``.
+        N, D = (w / diff) @ sp_F, (w / diff).sum(axis=1, keepdims=True)
+        safe = np.abs(D) > 1e-15
+        fitted = np.where(safe, N / np.where(safe, D, 1.0), sp_F[0])
+        residual = np.zeros(M)
+        residual[rest] = np.abs(F[rest] - fitted).max(axis=1)
 
-        weights_list = w
-
-        # Compute residual at non-support points
-        # r(z) = n(z)/d(z) where
-        # n(z) = sum_j w_j * sp_f[j] / (z - sp_z[j])
-        # d(z) = sum_j w_j / (z - sp_z[j])
-        n_val = np.zeros(n_ns, dtype=np.float64)
-        d_val = np.zeros(n_ns, dtype=np.float64)
-        for j in range(m_curr):
-            diff = z_ns - sp_z[j]
-            n_val += w[j] * sp_f[j] / diff
-            d_val += w[j] / diff
-
-        # Avoid division by zero
-        r_ns = np.where(
-            np.abs(d_val) > 1e-15,
-            n_val / d_val,
-            sp_f[0],  # fallback
-        )
-
-        # Update residual
-        residual = f.copy()
-        residual[non_support] = f_ns - r_ns
-        # At support points, residual is 0 (interpolation)
+        if admissible is not None and not admissible(aaa_poles(sp_z, w)):
+            continue
 
         # Score this iterate and keep it if it is the best so far.  The score is
         # the max residual over the samples AAA did *not* interpolate, which is
         # the only error estimate available without further factorizations.
-        score = float(np.max(np.abs(residual[non_support]))) if n_ns else 0.0
+        score = float(residual.max())
         if score < best_resid:
             best_resid = score
-            best = (
-                z[is_support].copy(),
-                f[is_support].copy(),
-                np.array(w, dtype=np.float64),
-            )
+            best = (sp_z, f[is_support], w)
             stalled = 0
         else:
             # Conditioning has started to cost more than the extra pole buys.
             stalled += 1
-            if stalled >= 3:
+            if stalled >= 3 and admissible is None:
                 break
 
     if best is None:
         # Fewer than two support points were selected (the constant fit already
         # met `tol`); fall back to whatever the loop produced.
-        return (
-            z[is_support],
-            f[is_support],
-            np.array(weights_list, dtype=np.float64),
-        )
+        return z[is_support], f[is_support], w
     return best
 
 
@@ -254,12 +208,11 @@ def aaa_poles(support_points, weights) -> np.ndarray:
     They are the finite eigenvalues of the arrowhead pencil
     ``([[0, wᵀ], [1, diag(z)]], diag(0, 1, …, 1))`` [@nakatsukasa2018].
     """
-    z = np.asarray(support_points, dtype=np.float64)
-    w = np.asarray(weights, dtype=np.float64)
+    z, w = np.asarray(support_points), np.asarray(weights)
     s = len(z)
     if s < 2:
         return np.empty(0, dtype=complex)
-    E = np.zeros((s + 1, s + 1))
+    E = np.zeros((s + 1, s + 1), dtype=np.result_type(z, w))
     E[0, 1:] = w
     E[1:, 0] = 1.0
     E[1:, 1:] = np.diag(z)

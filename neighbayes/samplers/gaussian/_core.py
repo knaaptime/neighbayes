@@ -49,6 +49,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve, solve_triangular
+from scipy.special import gammaln
 
 from ..._logdet import Logdet
 from ...models.priors import GaussianGibbsPriors
@@ -56,8 +57,8 @@ from .._utils._beta_prior import priors_precision
 from .._utils._slice import (
     SliceWidthState,
     slice_sample_1d_adaptive,
+    start_inside,
 )
-from ._loglik import _eps_log_density
 
 # ---------------------------------------------------------------------------
 # State and configuration dataclasses
@@ -81,8 +82,6 @@ class GaussianGibbsState:
     beta: np.ndarray
     sigma2: float
     rho: float
-    # Student-t mixing variances vᵢ (robust models only).
-    v: np.ndarray | None = None
 
 
 @dataclass
@@ -450,60 +449,19 @@ def _weighted_cache(
     return replace(cache, **fields)
 
 
-def gaussian_sweep(
-    state: GaussianGibbsState,
-    y: np.ndarray,
-    X: np.ndarray,
-    cache: GaussianGibbsCache,
-    priors: GaussianGibbsPriors,
-    rng: np.random.Generator,
-    slice_state: SliceWidthState,
-) -> None:
-    """One partially collapsed Gibbs sweep, updating ``state`` in place.
-
-    Order: [v | β, σ², ρ →] σ² | β, ρ[, v] → ρ | σ²[, v] (β integrated out)
-    → β | ρ, σ²[, v].  The β draw must come straight after the ρ draw that
-    marginalized it.  The bracketed v block runs only for robust models.
-    """
-    if cache.nu is not None:
-        eps = _residual(state, y, X, cache)
-        nu = cache.nu
-        # vᵢ | · ~ InvGamma((ν+1)/2, (ν + εᵢ²/σ²)/2)
-        state.v = (0.5 * (nu + eps * eps / state.sigma2)) / rng.gamma(
-            0.5 * (nu + 1.0), size=eps.shape[0]
-        )
-        w = 1.0 / state.v
-        n_obs = eps.shape[0] if cache.n_eff is None else cache.n_eff
-        a_post = priors.sigma2_alpha + 0.5 * n_obs
-        b_post = priors.sigma2_beta + 0.5 * float(w @ (eps * eps))
-        state.sigma2 = 1.0 / rng.gamma(a_post, 1.0 / b_post)
-        cache = _weighted_cache(cache, y, X, w)
-    else:
-        state.sigma2 = _sample_sigma2(
-            state.rho,
-            state.beta,
-            y,
-            cache.Wy,
-            cache.W_sparse,
-            X,
-            priors,
-            cache.model_type,
-            rng,
-            n_eff=cache.n_eff,
-        )
-    if cache.model_type in ("sar", "sdm"):
-        terms = _sar_sweep_terms(cache, state.sigma2, priors)
-        state.rho = _sample_rho_sar(
-            state.rho, cache, state.sigma2, terms, rng, slice_state
-        )
-        mean = terms.m0 - state.rho * terms.m1
-        state.beta = _draw_beta_from_cho(terms.P_cho, mean, rng)
-    else:  # sem, sdem
-        state.rho = _sample_lam_sem(
-            state.rho, cache, state.sigma2, priors, rng, slice_state
-        )
-        P_cho, b, _ = _sem_precision_terms(state.rho, cache, state.sigma2, priors)
-        state.beta = _draw_beta_from_cho(P_cho, cho_solve(P_cho, b), rng)
+def _error_log_density(
+    eps: np.ndarray, sigma: float, nu: float | None = None
+) -> np.ndarray:
+    """Pointwise Normal(0, σ) or, with ``nu``, Student-t log density."""
+    if nu is None:
+        return -0.5 * (eps / sigma) ** 2 - np.log(sigma) - 0.5 * np.log(2.0 * np.pi)
+    return (
+        gammaln(0.5 * (nu + 1.0))
+        - gammaln(0.5 * nu)
+        - 0.5 * np.log(nu * np.pi)
+        - np.log(sigma)
+        - 0.5 * (nu + 1.0) * np.log1p((eps / sigma) ** 2 / nu)
+    )
 
 
 def _pointwise_loglik(
@@ -515,7 +473,7 @@ def _pointwise_loglik(
     path stores) for robust models.
     """
     eps = _residual(state, y, X, cache)
-    ll = _eps_log_density(eps, np.sqrt(state.sigma2), cache.nu)
+    ll = _error_log_density(eps, np.sqrt(state.sigma2), cache.nu)
     ll = ll + _jacobian(cache, state.rho) / eps.shape[0]
     return np.where(np.isfinite(ll), ll, -1e10)
 
@@ -525,178 +483,109 @@ def _pointwise_loglik(
 # ---------------------------------------------------------------------------
 
 
-def _initialize_gaussian_gibbs(
-    y: np.ndarray,
-    X: np.ndarray,
-    XtX_cho: tuple,
-    priors: GaussianGibbsPriors,
-    rng: np.random.Generator,
+def initialize(
+    y: np.ndarray, X: np.ndarray, XtX_cho: tuple, priors: GaussianGibbsPriors
 ) -> GaussianGibbsState:
-    """Warm-start the Gibbs sampler from an OLS fit.
+    """Start from least squares, with ρ at 0 or the nearest point its prior allows.
 
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix.
-    XtX_cho : tuple of (ndarray, bool)
-        Cholesky factor of X^T X from ``scipy.linalg.cho_factor``.
-    priors : GaussianGibbsPriors
-        Prior hyperparameters.
-    rng : numpy.random.Generator
-        Random state.
-
-    Returns
-    -------
-    GaussianGibbsState
-        Initial state with OLS-based starting values.
+    ``XtX_cho`` is the Cholesky factor of ``XᵀX`` from ``scipy.linalg.cho_factor``.
     """
-    beta_ols = cho_solve(XtX_cho, X.T @ y)
-    resid = y - X @ beta_ols
-    sigma2_ols = np.dot(resid, resid) / len(y)
-    # Start ρ/λ at 0 (no spatial dependence)
-    rho_init = 0.0
-
+    beta = cho_solve(XtX_cho, X.T @ y)
+    resid = y - X @ beta
     return GaussianGibbsState(
-        beta=beta_ols.copy(),
-        sigma2=max(sigma2_ols, 1e-6),
-        rho=rho_init,
+        beta=beta,
+        sigma2=max(np.dot(resid, resid) / len(y), 1e-6),
+        rho=start_inside(0.0, priors.rho_lower, priors.rho_upper),
     )
 
 
 # ---------------------------------------------------------------------------
-# Chain runner
+# The chain
 # ---------------------------------------------------------------------------
 
 
-def run_gaussian_chain(
-    y: np.ndarray,
-    X: np.ndarray,
-    cache: GaussianGibbsCache,
-    priors: GaussianGibbsPriors,
-    init: GaussianGibbsState,
-    draws: int,
-    tune: int,
-    thin: int = 1,
-    rng: np.random.Generator | None = None,
-    progressbar: bool = True,
-    chain_id: int = 0,
-    progress_manager: object | None = None,
-    return_state: bool = False,
-    store_log_lik: bool = True,
-) -> dict[str, np.ndarray]:
-    """Run one chain of the Gaussian spatial Gibbs sampler.
+class GaussianChain:
+    """One chain of the sampler, for :func:`~.._utils._sweeps.run_sweep_chains`."""
 
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix.
-    cache : GaussianGibbsCache
-        Precomputed data.
-    priors : GaussianGibbsPriors
-        Prior hyperparameters.
-    init : GaussianGibbsState
-        Initial state.
-    draws : int
-        Number of post-warmup draws.
-    tune : int
-        Number of warmup draws.
-    thin : int, default 1
-        Keep every thin-th draw after warmup.
-    rng : numpy.random.Generator, optional
-        Random state.
-    progressbar : bool, default True
-        Show progress bar for this chain.
-    chain_id : int, default 0
-        Chain index (0-based) for progress bar display.
-    progress_manager : object or None
-        ``GibbsProgressBarManager`` instance. If provided,
-        ``update()`` is called after each iteration.
-    return_state : bool, default False
-        Also return the final :class:`GaussianGibbsState` under the key
-        ``"_final_state"``, so the chain can be resumed by a later call.
-    store_log_lik : bool, default True
-        Compute the pointwise log-likelihood for each retained draw.  Set
-        ``False`` for a phase whose draws are discarded — it costs an O(n·k)
-        pass per iteration and an ``(n_keep, n)`` array that would otherwise be
-        pickled back from every parallel worker.
+    def __init__(
+        self,
+        y: np.ndarray,
+        X: np.ndarray,
+        cache: GaussianGibbsCache,
+        priors: GaussianGibbsPriors,
+        rng: np.random.Generator,
+    ):
+        self.y, self.X, self.cache, self.priors, self.rng = y, X, cache, priors, rng
+        self.state = initialize(y, X, cache.XtX_cho, priors)
+        self.width = SliceWidthState(w=0.1 * (cache.rho_upper - cache.rho_lower))
+        self.spatial_name = "rho" if cache.model_type in ("sar", "sdm") else "lam"
 
-    Returns
-    -------
-    dict[str, np.ndarray]
-        Posterior samples with keys ``rho`` (or ``lam``), ``beta``,
-        ``sigma``, and ``log_lik``.  Each array has shape
-        ``(n_keep, ...)`` where n_keep = draws // thin.
-    """
-    if rng is None:
-        rng = np.random.default_rng()
-
-    n, k = X.shape
-    total_iters = tune + draws
-    n_keep = draws // thin if thin > 0 else draws
-    model_type = cache.model_type
-
-    # Pre-allocate storage
-    rho_samples = np.empty(n_keep, dtype=np.float64)
-    beta_samples = np.empty((n_keep, k), dtype=np.float64)
-    sigma_samples = np.empty(n_keep, dtype=np.float64)
-    log_lik_samples = (
-        np.empty((n_keep, n), dtype=np.float64)
-        if store_log_lik
-        else np.empty((0, 0), dtype=np.float64)
-    )
-
-    # Copy initial state
-    state = GaussianGibbsState(
-        beta=init.beta.copy(),
-        sigma2=init.sigma2,
-        rho=init.rho,
-        v=None if init.v is None else init.v.copy(),
-    )
-
-    # Adaptive slice width for ρ/λ
-    rho_range = cache.rho_upper - cache.rho_lower
-    slice_state = SliceWidthState(w=rho_range * 0.1)
-
-    for i in range(total_iters):
-        gaussian_sweep(state, y, X, cache, priors, rng, slice_state)
-
-        # Store post-warmup draws
-        if i >= tune and (i - tune) % thin == 0:
-            j = (i - tune) // thin
-            rho_samples[j] = state.rho
-            beta_samples[j] = state.beta
-            sigma_samples[j] = np.sqrt(state.sigma2)
-
-        # Pointwise log-likelihood (including Jacobian/n)
-        if store_log_lik and i >= tune and (i - tune) % thin == 0:
-            log_lik_samples[(i - tune) // thin] = _pointwise_loglik(state, y, X, cache)
-
-        # Update progress bar
-        if progress_manager is not None:
-            progress_manager.update(chain_id, i, tuning=i < tune)
-
-    # Name the spatial parameter appropriately
-    param_name = "rho" if model_type in ("sar", "sdm") else "lam"
-    result = {
-        param_name: rho_samples,
-        "beta": beta_samples,
-        "sigma": sigma_samples,
-        "log_lik": log_lik_samples,
-    }
-    if return_state:
-        # Lets a caller stop a chain, adapt something the chain depends on, and
-        # resume from where it left off — used by the warmup Jacobian refit,
-        # which pools ρ across chains partway through warmup and rebuilds the
-        # interpolant on the range they found.
-        result["_final_state"] = GaussianGibbsState(
-            beta=state.beta.copy(),
-            sigma2=state.sigma2,
-            rho=state.rho,
-            v=None if state.v is None else state.v.copy(),
+    def set_logdet(self, logdet: Logdet) -> None:
+        """Use ``logdet`` from here on, with ρ confined to the interval it was fitted on."""
+        self.cache = replace(
+            self.cache,
+            logdet=logdet,
+            rho_lower=logdet.rho_min,
+            rho_upper=logdet.rho_max,
         )
 
-    return result
+    def sweep(self, tuning: bool) -> None:
+        """One partially collapsed Gibbs sweep.
+
+        Order: [v | β, σ², ρ →] σ² | β, ρ[, v] → ρ | σ²[, v] (β integrated out)
+        → β | ρ, σ²[, v].  The β draw must come straight after the ρ draw that
+        marginalized it.  The bracketed v block runs only for robust models.
+        """
+        y, X, cache, priors = self.y, self.X, self.cache, self.priors
+        state, rng = self.state, self.rng
+        if cache.nu is not None:
+            eps = _residual(state, y, X, cache)
+            nu = cache.nu
+            # vᵢ | · ~ InvGamma((ν+1)/2, (ν + εᵢ²/σ²)/2)
+            v = (0.5 * (nu + eps * eps / state.sigma2)) / rng.gamma(
+                0.5 * (nu + 1.0), size=eps.shape[0]
+            )
+            w = 1.0 / v
+            n_obs = eps.shape[0] if cache.n_eff is None else cache.n_eff
+            a_post = priors.sigma2_alpha + 0.5 * n_obs
+            b_post = priors.sigma2_beta + 0.5 * float(w @ (eps * eps))
+            state.sigma2 = 1.0 / rng.gamma(a_post, 1.0 / b_post)
+            cache = _weighted_cache(cache, y, X, w)
+        else:
+            state.sigma2 = _sample_sigma2(
+                state.rho,
+                state.beta,
+                y,
+                cache.Wy,
+                cache.W_sparse,
+                X,
+                priors,
+                cache.model_type,
+                rng,
+                n_eff=cache.n_eff,
+            )
+        if cache.model_type in ("sar", "sdm"):
+            terms = _sar_sweep_terms(cache, state.sigma2, priors)
+            state.rho = _sample_rho_sar(
+                state.rho, cache, state.sigma2, terms, rng, self.width
+            )
+            mean = terms.m0 - state.rho * terms.m1
+            state.beta = _draw_beta_from_cho(terms.P_cho, mean, rng)
+        else:  # sem, sdem
+            state.rho = _sample_lam_sem(
+                state.rho, cache, state.sigma2, priors, rng, self.width
+            )
+            P_cho, b, _ = _sem_precision_terms(state.rho, cache, state.sigma2, priors)
+            state.beta = _draw_beta_from_cho(P_cho, cho_solve(P_cho, b), rng)
+
+    def draw(self, pointwise: bool) -> dict:
+        """The current parameters, and the pointwise log-likelihood if ``pointwise``."""
+        state = self.state
+        out = {
+            self.spatial_name: state.rho,
+            "beta": state.beta,
+            "sigma": np.sqrt(state.sigma2),
+        }
+        if pointwise:
+            out["log_lik"] = _pointwise_loglik(state, self.y, self.X, self.cache)
+        return out

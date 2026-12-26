@@ -19,7 +19,9 @@ pytest.importorskip("jax")
 import pytensor
 import pytensor.tensor as pt
 
+from neighbayes._logdet._flow_aaa import FlowAAALogdet
 from neighbayes._ops import (
+    FlowLogdetOp,
     KroneckerFlowSolveMatrixOp,
     KroneckerFlowSolveOp,
     SparseFlowSolveMatrixOp,
@@ -287,6 +289,27 @@ def test_sparse_flow_matrix_vjp_parity(kron_matrices):
     rng = np.random.default_rng(7)
     Bv = rng.standard_normal((n * n, T))
     _assert_close(f_c(0.2, 0.15, -0.03, Bv), f_j(0.2, 0.15, -0.03, Bv))
+
+
+def test_flow_logdet_parity(small_W):
+    """Value and gradient agree, by PyTensor's derivative and by JAX's own, and
+    outside the stable region the value is -inf with no gradient."""
+    import jax
+
+    op = FlowLogdetOp(FlowAAALogdet(small_W))
+    rho = pt.dvector("rho")
+    value, _ = op(rho[0], rho[1], rho[2])
+    f_c, f_j = _compile_pair([rho], [value, pytensor.grad(value, rho)])
+    forward = pytensor.function([rho], value, mode="JAX").vm.jit_fn
+    for at in ([0.3, 0.2, -0.05], [0.6, 0.5, -0.35], [0.0, 0.0, 0.0]):
+        at = np.array(at)
+        _assert_close(f_c(at), f_j(at))
+        _assert_close(f_c(at)[1], jax.grad(lambda r: forward(r)[0])(at))
+    outside = np.array([0.8, 0.5, 0.1])
+    for f in (f_c, f_j):
+        assert f(outside)[0] == -np.inf
+        np.testing.assert_array_equal(f(outside)[1], 0.0)
+    np.testing.assert_array_equal(jax.grad(lambda r: forward(r)[0])(outside), 0.0)
 
 
 def test_sampler_resolution_with_jax_present():

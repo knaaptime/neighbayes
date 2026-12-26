@@ -155,3 +155,11 @@ def sample_polyagamma(
         warnings.warn(BIAS_MESSAGE, RuntimeWarning, stacklevel=2)
     omega = _pg_draw(h=h, z=z, method=None, random_state=rng)
     return np.asarray(omega, dtype=np.float64)
+
+
+def logit_working_data(d, eta, rng) -> tuple[np.ndarray, np.ndarray]:
+    """``(z, ω)`` of a logit for the outcomes ``d`` at ``eta``: ``ω ~ PG(1, η)`` and
+    ``z = (d − ½)/ω``."""
+    omega = sample_polyagamma(np.ones(eta.size), eta.ravel(), rng=rng)
+    omega = omega.reshape(eta.shape)
+    return (d - 0.5) / omega, omega

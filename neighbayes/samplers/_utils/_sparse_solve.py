@@ -6,8 +6,9 @@ have their own solves (:mod:`._sparsax_lu`).
 * :func:`make_sar_solver` picks a factorization of :math:`I - \rho W` from the
   weights: Cholesky (:class:`_DSymCholSolver`) when they are symmetrizable, LU
   (:class:`KluSarSolver`) when they are not.
-* :class:`ResolventInterpolant` carries functions of :math:`(I - \rho W)^{-1}`
-  across posterior draws from a few factorizations.
+* :class:`ResolventValues` computes functions of :math:`(I - \rho W)^{-1}`, and
+  :class:`ResolventInterpolant` carries them across posterior draws from a few
+  factorizations.
 """
 
 from __future__ import annotations
@@ -199,15 +200,17 @@ _START_NODES = 5
 _MAX_NODES = 513
 
 
-def _column_blocks(solver: CachedSparseSolver, rho: np.ndarray):
-    """Yield ``(a, b, x)``, columns ``a:b`` of ``(I − ρW)⁻¹``, ``x`` ``(rho.size, n, b − a)``."""
+def _column_blocks(solver: CachedSparseSolver, coefs, columns: int | None = None):
+    """Yield ``(a, b, x)``, columns ``a:b`` of ``(I + Σ_k c_k W_k)⁻¹`` at each row ``c``
+    of ``coefs``, ``x`` ``(len(coefs), n, b − a)``: all ``n`` columns, or the first few."""
     n = solver.n
-    block = int(np.clip(_BATCH_BYTES // (8 * n * _NODE_BATCH), 1, n))
-    factors = [solver.triangles([-r]) for r in rho]
+    columns = columns or n
+    block = int(np.clip(_BATCH_BYTES // (8 * n * _NODE_BATCH), 1, columns))
+    factors = [solver.triangles(c) for c in coefs]
     with ThreadPoolExecutor() as pool:
-        for a in range(0, n, block):
-            b = min(n, a + block)
-            x = np.empty((rho.size, n, b - a))
+        for a in range(0, columns, block):
+            b = min(columns, a + block)
+            x = np.empty((len(factors), n, b - a))
 
             def fill(job):
                 i, c = job
@@ -215,7 +218,7 @@ def _column_blocks(solver: CachedSparseSolver, rho: np.ndarray):
                 x[i, :, c - a : d - a] = factors[i].inverse_columns(c, d)
 
             starts = range(a, b, _THREAD_COLUMNS)
-            list(pool.map(fill, [(i, c) for i in range(rho.size) for c in starts]))
+            list(pool.map(fill, [(i, c) for i in range(len(factors)) for c in starts]))
             yield a, b, x
 
 
@@ -229,7 +232,7 @@ def fold_resolvent_columns(solver: CachedSparseSolver, rho, fold) -> np.ndarray:
     rho = np.atleast_1d(np.asarray(rho, dtype=np.float64))
     total = None
     with ThreadPoolExecutor() as pool:
-        for _, _, x in _column_blocks(solver, rho):
+        for _, _, x in _column_blocks(solver, -rho[:, None]):
             part = np.stack(list(pool.map(fold, x, range(rho.size))))
             total = part if total is None else total + part
     return total
@@ -247,7 +250,7 @@ def _multiplier_diagonal(W_csc: sp.csc_matrix, solver: CachedSparseSolver):
 
     def by_columns(rho):
         out = np.empty((rho.size, solver.n))
-        for a, b, x in _column_blocks(solver, rho):
+        for a, b, x in _column_blocks(solver, -rho[:, None]):
             out[:, a:b] = x[:, np.arange(a, b), np.arange(b - a)]
         return out
 
@@ -270,6 +273,95 @@ def _lagrange_weights(nodes: np.ndarray, x: np.ndarray) -> np.ndarray:
     on_node = hit.any(axis=1)
     L[on_node] = hit[on_node]
     return L
+
+
+class ResolventValues:
+    r"""Functions of :math:`S(\rho) = (I - \rho W)^{-1}`, exact at the ``rho`` they are asked for.
+
+    Parameters
+    ----------
+    W : scipy.sparse matrix, shape (n, n)
+    rhs : ndarray, shape (n, k), optional
+    row_sums, col_sums, diag : bool
+    column_fold : callable, optional
+        As in :class:`ResolventInterpolant`.
+
+    Calling the instance with an array of ``rho`` returns a dict of the functions
+    asked for, each with one row per ``rho``.
+    """
+
+    def __init__(
+        self,
+        W,
+        *,
+        rhs=None,
+        row_sums: bool = False,
+        col_sums: bool = False,
+        diag: bool = False,
+        column_fold=None,
+    ):
+        W_csc = sp.csc_matrix(W, dtype=np.float64)
+        n = W_csc.shape[0]
+        self._solver = CachedSparseSolver([W_csc], n)
+        self._transposed = CachedSparseSolver([W_csc.T], n) if col_sums else None
+        self._diagonal = _multiplier_diagonal(W_csc, self._solver) if diag else None
+        self._fold = column_fold
+        columns = (
+            [] if rhs is None else [np.asarray(rhs, dtype=np.float64).reshape(n, -1)]
+        )
+        self._k = columns[0].shape[1] if columns else 0
+        self._row_sums = row_sums
+        if row_sums:
+            columns.append(np.ones((n, 1)))
+        self._B = np.hstack(columns) if columns else None
+
+    def __call__(self, rho: np.ndarray) -> dict[str, np.ndarray]:
+        out: dict[str, list] = {}
+        for a in range(0, rho.size, _NODE_BATCH):
+            part = rho[a : a + _NODE_BATCH]
+            if self._B is not None:
+                sol = self._solver.solve_batch(
+                    -part[:, None],
+                    np.broadcast_to(self._B, (part.size,) + self._B.shape),
+                )
+                if self._k:
+                    out.setdefault("rhs", []).append(sol[..., : self._k])
+                if self._row_sums:
+                    out.setdefault("row_sums", []).append(sol[..., -1])
+            if self._transposed is not None:
+                sol = self._transposed.solve_batch(
+                    -part[:, None],
+                    np.ones((part.size, self._solver.n, 1)),
+                )
+                out.setdefault("col_sums", []).append(sol[..., 0])
+            if self._diagonal is not None:
+                out.setdefault("diag", []).append(self._diagonal(part))
+            if self._fold is not None:
+                out.setdefault("fold", []).append(
+                    fold_resolvent_columns(self._solver, part, self._fold)
+                )
+        return {name: np.concatenate(v) for name, v in out.items()}
+
+
+def complex_resolvent_sums(W, mu: np.ndarray) -> np.ndarray:
+    r"""``(len(mu), 3, n)``: the row sums, column sums and diagonal of
+    :math:`(I - \mu W)^{-1}` at complex ``mu``.
+
+    The real and imaginary parts of a solution solve one real system of order ``2n``.
+    """
+    n = W.shape[0]
+    parts = [sp.block_diag([W, W]), sp.bmat([[None, W], [-W, None]])]
+    solver = CachedSparseSolver([sp.csc_matrix(M) for M in parts], 2 * n)
+    coefs = np.stack([-mu.real, mu.imag], axis=1)
+    out = np.zeros((mu.size, 3, n), dtype=complex)
+    for i in range(0, mu.size, _NODE_BATCH):
+        some = out[i : i + _NODE_BATCH]
+        for a, b, x in _column_blocks(solver, coefs[i : i + _NODE_BATCH], n):
+            x = x[:, :n] + 1j * x[:, n:]
+            some[:, 0] += x.sum(axis=2)
+            some[:, 1, a:b] = x.sum(axis=1)
+            some[:, 2, a:b] = x[:, np.arange(a, b), np.arange(b - a)]
+    return out
 
 
 class ResolventInterpolant:
@@ -324,8 +416,6 @@ class ResolventInterpolant:
         column_fold=None,
         tol: float = 1e-10,
     ):
-        W_csc = sp.csc_matrix(W, dtype=np.float64)
-        n = W_csc.shape[0]
         rho = np.atleast_1d(np.asarray(rho, dtype=np.float64))
         self._scale = max(1.0, 1.001 * float(np.abs(rho).max()))
         u = np.arctanh(rho / self._scale)
@@ -334,44 +424,17 @@ class ResolventInterpolant:
             lo, hi = lo - 1e-3, hi + 1e-3
         self._mid, self._half = 0.5 * (lo + hi), 0.5 * (hi - lo)
 
-        solver = CachedSparseSolver([W_csc], n)
-        transposed = CachedSparseSolver([W_csc.T], n) if col_sums else None
-        diagonal = _multiplier_diagonal(W_csc, solver) if diag else None
-        columns = (
-            [] if rhs is None else [np.asarray(rhs, dtype=np.float64).reshape(n, -1)]
+        exact = ResolventValues(
+            W,
+            rhs=rhs,
+            row_sums=row_sums,
+            col_sums=col_sums,
+            diag=diag,
+            column_fold=column_fold,
         )
-        k = columns[0].shape[1] if columns else 0
-        if row_sums:
-            columns.append(np.ones((n, 1)))
-        B = np.hstack(columns) if columns else None
 
         def at_nodes(x):
-            r = np.tanh(self._mid + self._half * x) * self._scale
-            out: dict[str, list] = {}
-            for a in range(0, r.size, _NODE_BATCH):
-                part = r[a : a + _NODE_BATCH]
-                if B is not None:
-                    sol = solver.solve_batch(
-                        -part[:, None],
-                        np.broadcast_to(B, (part.size,) + B.shape),
-                    )
-                    if k:
-                        out.setdefault("rhs", []).append(sol[..., :k])
-                    if row_sums:
-                        out.setdefault("row_sums", []).append(sol[..., -1])
-                if col_sums:
-                    sol = transposed.solve_batch(
-                        -part[:, None],
-                        np.ones((part.size, n, 1)),
-                    )
-                    out.setdefault("col_sums", []).append(sol[..., 0])
-                if diag:
-                    out.setdefault("diag", []).append(diagonal(part))
-                if column_fold is not None:
-                    out.setdefault("fold", []).append(
-                        fold_resolvent_columns(solver, part, column_fold)
-                    )
-            return {name: np.concatenate(v) for name, v in out.items()}
+            return exact(np.tanh(self._mid + self._half * x) * self._scale)
 
         K = _START_NODES
         values = at_nodes(_lobatto(K))

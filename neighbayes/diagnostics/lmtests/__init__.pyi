@@ -198,8 +198,7 @@ from .suites import (
 from .suites import (
     OLS_SUITE as OLS_SUITE,
 )
-from .suites import SAR_LOGIT_SUITE as SAR_LOGIT_SUITE
-from .suites import SAR_NEGBIN_SUITE as SAR_NEGBIN_SUITE
+from .suites import PROBIT_SUITE as PROBIT_SUITE
 from .suites import (
     SAR_PANEL_SUITE as SAR_PANEL_SUITE,
 )

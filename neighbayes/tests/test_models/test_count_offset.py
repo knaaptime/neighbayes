@@ -17,12 +17,22 @@ import pytest
 from scipy import stats
 
 from neighbayes.dgp import (
+    simulate_hurdle_negbin,
     simulate_sar_hurdle_negbin,
     simulate_sar_negbin,
     simulate_sar_zinb,
     simulate_sem_negbin,
+    simulate_zinb,
 )
-from neighbayes.models import SARZINB, NegBin, SARHurdleNegBin, SARNegBin, SEMNegBin
+from neighbayes.models import (
+    SARZINB,
+    ZINB,
+    HurdleNegBin,
+    NegBin,
+    SARHurdleNegBin,
+    SARNegBin,
+    SEMNegBin,
+)
 
 
 def _exposure(seed, lo=0.2, hi=20.0, n=225):
@@ -30,15 +40,15 @@ def _exposure(seed, lo=0.2, hi=20.0, n=225):
     return np.random.default_rng(seed + 100).uniform(np.log(lo), np.log(hi), size=n)
 
 
-def _offset_data(seed=4, latent=False):
+def _offset_data(seed=4):
     """SAR NB counts at an exposure spanning 0.2-20, drawn by the simulator."""
     d = simulate_sar_negbin(
-        n_side=15, rho=0.4, alpha=3.0, seed=seed, latent=latent, offset=_exposure(seed)
+        n_side=15, rho=0.4, alpha=3.0, seed=seed, offset=_exposure(seed)
     )
     return d["y"], d["X"], d["W_graph"], d["offset"]
 
 
-def _latent_plain(process="sar", seed=4, par=0.6):
+def _spatial_plain(process="sar", seed=4, par=0.6):
     """Latent SAR or SEM NB counts with no exposure."""
     if process == "sar":
         d = simulate_sar_negbin(n_side=15, rho=par, alpha=3.0, seed=seed)
@@ -74,12 +84,11 @@ def test_offset_is_validated_and_in_the_signature():
     assert SARNegBin(y=y, X=X, W=W)._offset is None
 
 
-@pytest.mark.parametrize("latent", [False, True])
-def test_simulators_put_the_offset_outside_the_filter(latent):
+def test_simulators_put_the_offset_outside_the_filter():
     """Same seed, with and without an offset: the predictor is unchanged and the
     mean scales by the exposure; the zero parts take none."""
     o = _exposure(4)
-    kw = dict(n_side=15, rho=0.4, alpha=3.0, seed=4, latent=latent)
+    kw = dict(n_side=15, rho=0.4, alpha=3.0, seed=4)
     plain, exposed = simulate_sar_negbin(**kw), simulate_sar_negbin(**kw, offset=o)
     np.testing.assert_allclose(exposed["mu"], plain["mu"] * np.exp(o), rtol=1e-12)
     np.testing.assert_array_equal(exposed["offset"], o)
@@ -98,16 +107,16 @@ def test_simulators_check_the_offset_and_take_one_for_a_panel():
         simulate_sar_negbin(n_side=5, offset=np.zeros(24))
     N, T = 25, 3
     o = _exposure(1, n=N * T)
-    kw = dict(n_side=5, T=T, rho=0.4, seed=2, latent=False)
+    kw = dict(n_side=5, T=T, rho=0.4, seed=2)
     plain, exposed = simulate_sar_negbin(**kw), simulate_sar_negbin(**kw, offset=o)
     np.testing.assert_array_equal(exposed["offset"], o)
-    # The first period shares the draws (NB draws then consume the stream unevenly).
+    # The first period shares the draws (its counts then consume the stream unevenly).
     np.testing.assert_allclose(exposed["mu"][:N], plain["mu"][:N] * np.exp(o[:N]))
 
 
-def _panel_data(latent=False, seed=3, N=100, T=4):
+def _panel_data(seed=3, N=100, T=4, rho=0.4):
     d = simulate_sar_negbin(
-        n_side=int(np.sqrt(N)), T=T, rho=0.4, alpha=3.0, seed=seed, latent=latent,
+        n_side=int(np.sqrt(N)), T=T, rho=rho, alpha=3.0, seed=seed,
         offset=_exposure(seed, 0.2, 10.0, n=N * T),
     )  # fmt: skip
     return d, N, T
@@ -127,7 +136,7 @@ def test_panel_offset_follows_the_formula_sort():
         }
     )
     df = df.sort_values("time", ascending=False, kind="stable").reset_index(drop=True)
-    kw = dict(data=df, W=d["W_graph"], unit_col="unit", time_col="time", latent=False)
+    kw = dict(data=df, W=d["W_graph"], unit_col="unit", time_col="time")
     for offset in ("lo", df["lo"].to_numpy()):
         m = SARNegBin("y ~ x1", offset=offset, **kw)
         np.testing.assert_allclose(m._y, d["y"])
@@ -135,31 +144,21 @@ def test_panel_offset_follows_the_formula_sort():
 
 
 def test_panel_nuts_likelihood_is_the_nb_at_the_offset_mean():
-    import scipy.sparse as sp
-
     d, N, T = _panel_data(N=25, T=3)
-    m = SARNegBin(
-        y=d["y"], X=d["X"], W=d["W_graph"], N=N, T=T, latent=False, offset=d["offset"]
-    )
+    m = NegBin(y=d["y"], X=d["X"], W=d["W_graph"], N=N, T=T, offset=d["offset"])
     model = m._build_pymc_model()
-    beta, alpha, rho = np.array([0.3, 0.5]), 2.5, 0.35
+    beta, alpha = np.array([0.3, 0.5]), 2.5
     point = model.initial_point()
     point["beta"] = beta
     point["alpha_log__"] = np.log(alpha)
-    lo, hi = m._logdet_bounds.rho_min, m._logdet_bounds.rho_max
-    point["rho_interval__"] = np.log((rho - lo) / (hi - rho))
-    A = sp.eye(N, format="csc") - rho * m._W_sparse
-    eta = np.concatenate(
-        [sp.linalg.spsolve(A, (d["X"] @ beta)[t * N : (t + 1) * N]) for t in range(T)]
-    )
-    mu = np.exp(d["offset"] + eta)
+    mu = np.exp(d["offset"] + d["X"] @ beta)
     expected = stats.nbinom.logpmf(d["y"], alpha, alpha / (alpha + mu)).sum()
     got = model.compile_fn(model.observedlogp)(point)
     np.testing.assert_allclose(got, expected, rtol=1e-10)
 
 
-def test_latent_panel_offset_reaches_the_fitted_counts():
-    d, N, T = _panel_data(latent=True, seed=4)
+def test_panel_offset_reaches_the_fitted_counts():
+    d, N, T = _panel_data(seed=4)
     m = SARNegBin(y=d["y"], X=d["X"], W=d["W_graph"], N=N, T=T, offset=d["offset"])
     post = m.fit(**_FIT).posterior
     assert abs(float(post["beta"].values[..., 1].mean()) - 0.6) < 0.15
@@ -173,93 +172,48 @@ def test_latent_panel_offset_reaches_the_fitted_counts():
 
 @pytest.mark.slow
 def test_count_panel_gibbs_and_nuts_agree_with_an_offset():
-    d, N, T = _panel_data()
-    kw = dict(
-        y=d["y"], X=d["X"], W=d["W_graph"], N=N, T=T, latent=False, offset=d["offset"]
-    )
-    gibbs = SARNegBin(**kw).fit(**_FIT)
-    nuts = SARNegBin(**kw).fit(sampler="nuts", **_FIT)
-    _agree(gibbs, nuts, ["rho", "beta", "alpha"])
+    d, N, T = _panel_data(rho=0.0)
+    kw = dict(y=d["y"], X=d["X"], W=d["W_graph"], N=N, T=T, offset=d["offset"])
+    gibbs = NegBin(**kw).fit(**_FIT)
+    nuts = NegBin(**kw).fit(sampler="nuts", **_FIT)
+    _agree(gibbs, nuts, ["beta", "alpha"])
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("cls", [SARZINB, SARHurdleNegBin])
+@pytest.mark.parametrize("cls", [ZINB, HurdleNegBin])
 def test_two_part_panel_gibbs_and_nuts_agree_with_an_offset(cls):
-    sim = simulate_sar_zinb if cls is SARZINB else simulate_sar_hurdle_negbin
+    sim = simulate_zinb if cls is ZINB else simulate_hurdle_negbin
     N, T = 100, 4
     d = sim(
-        n_side=10, T=T, rho=0.3, alpha=3.0, seed=5, latent=False,
-        offset=_exposure(5, 0.07, 3.7, n=N * T),
+        n_side=10, T=T, alpha=3.0, seed=5, offset=_exposure(5, 0.07, 3.7, n=N * T)
     )  # fmt: skip
     kw = dict(
         y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_graph"], N=N, T=T,
-        latent=False, offset=d["offset"],
+        offset=d["offset"],
     )  # fmt: skip
     gibbs = cls(**kw).fit(**_FIT)
     nuts = cls(**kw).fit(sampler="nuts", **_FIT)
-    _agree(gibbs, nuts, ["rho", "beta", "alpha"])
+    _agree(gibbs, nuts, ["beta", "beta_zero", "alpha"])
 
 
-@pytest.mark.parametrize("cls", [NegBin, SARNegBin])
-def test_nuts_likelihood_is_the_nb_at_the_offset_mean(cls):
+def test_nuts_likelihood_is_the_nb_at_the_offset_mean():
     """The PyMC model's log density is the NB log-pmf at ``mu = e^(o + eta)``."""
-    import scipy.sparse as sp
-
     y, X, W, o = _offset_data()
-    kw = {} if cls is NegBin else {"latent": False}
-    m = cls(y=y, X=X, W=W, offset=o, **kw)
-    model = m._build_pymc_model()
-    beta, alpha, rho = np.array([0.3, 0.5]), 2.5, 0.35
+    model = NegBin(y=y, X=X, W=W, offset=o)._build_pymc_model()
+    beta, alpha = np.array([0.3, 0.5]), 2.5
     point = model.initial_point()
     point["beta"] = beta
     point["alpha_log__"] = np.log(alpha)
-    eta = X @ beta
-    if "rho" in model.named_vars:
-        lo, hi = m._logdet_bounds.rho_min, m._logdet_bounds.rho_max
-        point["rho_interval__"] = np.log((rho - lo) / (hi - rho))
-        A = sp.eye(len(y), format="csc") - rho * m._W_sparse
-        eta = sp.linalg.spsolve(A, eta)
-    mu = np.exp(o + eta)
+    mu = np.exp(o + X @ beta)
     expected = stats.nbinom.logpmf(y, alpha, alpha / (alpha + mu)).sum()
     got = model.compile_fn(model.observedlogp)(point)
     np.testing.assert_allclose(got, expected, rtol=1e-10)
 
 
-def test_reduced_gibbs_and_nuts_agree_with_an_offset():
-    y, X, W, o = _offset_data()
-    gibbs = SARNegBin(y=y, X=X, W=W, latent=False, offset=o).fit(**_FIT)
-    nuts = SARNegBin(y=y, X=X, W=W, latent=False, offset=o).fit(sampler="nuts", **_FIT)
-    _agree(gibbs, nuts, ["rho", "beta", "alpha"])
-
-
-@pytest.mark.requires_jax
-def test_reduced_backends_agree_with_an_offset():
-    y, X, W, o = _offset_data()
-    numpy = SARNegBin(y=y, X=X, W=W, latent=False, offset=o).fit(**_FIT)
-    jax = SARNegBin(y=y, X=X, W=W, latent=False, offset=o).fit(backend="jax", **_FIT)
-    _agree(numpy, jax, ["rho", "beta", "alpha"])
-
-
-@pytest.mark.parametrize("cls", [SARZINB, SARHurdleNegBin])
-def test_two_part_reduced_gibbs_and_nuts_agree_with_an_offset(cls):
-    sim = simulate_sar_zinb if cls is SARZINB else simulate_sar_hurdle_negbin
-    d = sim(
-        n_side=15, rho=0.3, alpha=3.0, seed=8, latent=False,
-        offset=_exposure(8, 0.2, 5.0),
-    )  # fmt: skip
-    kw = dict(
-        y=d["y"], X=d["X"], W=d["W_graph"], X_zero=d["X_zero"], latent=False,
-        offset=d["offset"],
-    )  # fmt: skip
-    gibbs = cls(**kw).fit(**_FIT)
-    nuts = cls(**kw).fit(sampler="nuts", **_FIT)
-    _agree(gibbs, nuts, ["rho", "beta", "alpha"])
-
-
 @pytest.mark.parametrize(
     "backend", ["numpy", pytest.param("jax", marks=pytest.mark.requires_jax)]
 )
-def test_latent_sar_offset_sits_outside_the_filter(backend):
+def test_sar_offset_sits_outside_the_filter(backend):
     """A constant offset ``c`` is the intercept shift ``c (1 - rho)``.
 
     With ``W`` row-standardized, ``c + S(rho)(X beta + eps)`` equals
@@ -267,7 +221,7 @@ def test_latent_sar_offset_sits_outside_the_filter(backend):
     offset fit's ``beta_0 + c (1 - rho)`` has the plain fit's ``beta_0``
     posterior.  An offset inside the filter would shift ``beta_0`` by ``c``.
     """
-    y, X, W = _latent_plain("sar")
+    y, X, W = _spatial_plain("sar")
     c = 3.0
     kw = dict(_FIT, backend=backend)
     plain = SARNegBin(y=y, X=X, W=W).fit(**kw).posterior
@@ -284,8 +238,8 @@ def test_latent_sar_offset_sits_outside_the_filter(backend):
         assert abs(a.mean() - b.mean()) < 0.5 * a.std(), name
 
 
-def test_latent_sem_constant_offset_is_an_intercept_shift():
-    y, X, W = _latent_plain("sem", seed=12, par=0.5)
+def test_sem_constant_offset_is_an_intercept_shift():
+    y, X, W = _spatial_plain("sem", seed=12, par=0.5)
     c = 3.0
     plain = SEMNegBin(y=y, X=X, W=W).fit(**_FIT).posterior
     shifted = SEMNegBin(y=y, X=X, W=W, offset=np.full(y.size, c)).fit(**_FIT).posterior
@@ -297,9 +251,9 @@ def test_latent_sem_constant_offset_is_an_intercept_shift():
         assert abs(a.mean() - b.mean()) < 0.5 * a.std(), name
 
 
-def test_latent_offset_reaches_the_fitted_counts_and_the_log_likelihood():
+def test_offset_reaches_the_fitted_counts_and_the_log_likelihood():
     """Fitted means, predictive draws and the stored log-likelihood carry the offset."""
-    y, X, W, o = _offset_data(latent=True)
+    y, X, W, o = _offset_data()
     m = SARNegBin(y=y, X=X, W=W, offset=o)
     idata = m.fit(idata_kwargs={"log_likelihood": True}, **_FIT)
     ratio = m._fitted_mean_from_posterior().mean() / y.mean()
@@ -374,7 +328,7 @@ def test_flow_nuts_likelihood_is_the_nb_at_the_offset_mean():
     lo, hi = m.priors.get("rho_lower", -0.999), m.priors.get("rho_upper", 0.999)
     for name, v in (("rho_d", rho_d), ("rho_o", rho_o)):
         point[f"{name}_interval__"] = np.log((v - lo) / (hi - v))
-    eta = m._eta_reduced({"rho_d": rho_d, "rho_o": rho_o}, beta)
+    eta = m._flow_eta({"rho_d": rho_d, "rho_o": rho_o}, beta)
     mu = np.exp(d["offset"] + eta)
     expected = stats.nbinom.logpmf(d["y_vec"], alpha, alpha / (alpha + mu)).sum()
     got = model.compile_fn(model.observedlogp)(point)
@@ -402,7 +356,7 @@ def test_poisson_flow_dispersion_sees_the_offset():
 
 
 @pytest.mark.requires_jax
-def test_flow_exact_backends_agree_with_an_offset():
+def test_separable_flow_backends_agree_with_an_offset():
     from neighbayes.models import SARNegBinFlow
 
     d, n = _flow_data(n=12)

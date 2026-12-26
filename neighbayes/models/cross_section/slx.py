@@ -146,11 +146,8 @@ class SLX(
     }
 
     _priors_cls = SLXPriors
-    _spatial_params: tuple[str, ...] = ()
-    _lag_terms: tuple[str, ...] = ("WX",)
     _jacobian_param: str | None = None
     _has_wx_in_beta: bool = True
-    _gibbs_class: str | None = None
     _model_type: str = "slx"
     _likelihood: str = "gaussian"  # NUTS-only (no _gibbs_key)
 

@@ -170,7 +170,7 @@ class TestBiasWarning:
             sample_polyagamma(np.full(4, 2.5), np.zeros(4), rng=rng)
 
 
-def _warning_chain(chain_id, seed, progress_manager=None, chain_id_kw=0):
+def _warning_chain(chain_id, seed, progress):
     import warnings
 
     warnings.warn("relayed from a worker", RuntimeWarning)
@@ -181,25 +181,24 @@ def test_parallel_chains_relay_worker_warnings_once():
     """A loky worker's warning reaches the parent, once however many chains."""
     import warnings
 
-    from neighbayes.samplers.gaussian._chain_runner import run_chains
+    from neighbayes.samplers._utils._chains import run_chains
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        results = run_chains(
-            _warning_chain, 2, seeds=[1, 2], parallel=True, progressbar=False
-        )
+        results = run_chains(_warning_chain, [1, 2], draws=1, tune=0, progressbar=False)
     assert [r["chain"] for r in results] == [0, 1]
     relayed = [w for w in caught if str(w.message) == "relayed from a worker"]
     assert len(relayed) == 1
     assert relayed[0].category is RuntimeWarning
 
 
-def _nb_model():
+def _nb_model(spatial):
     from neighbayes import dgp
-    from neighbayes.models import SARNegBin
+    from neighbayes.models import NegBin, SARNegBin
 
-    d = dgp.simulate_sar_negbin(n_side=6, seed=3, latent=False)
-    return SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], latent=False)
+    d = dgp.simulate_sar_negbin(n_side=6, T=2, seed=3)
+    cls = SARNegBin if spatial else NegBin
+    return cls(y=d["y"], X=d["X"], W=d["W_sparse"], N=36, T=2)
 
 
 @pytest.mark.parametrize("parallel_jobs", [1, 2])
@@ -209,7 +208,7 @@ def test_numpy_count_fit_warns(parallel_jobs):
     if not pg._installed_release_is_biased():
         pytest.skip("installed polyagamma is newer than the biased releases")
     with pytest.warns(RuntimeWarning, match="backend='jax'"):
-        _nb_model().fit(
+        _nb_model(spatial=False).fit(
             draws=5, tune=5, chains=2, n_jobs=parallel_jobs, progressbar=False,
             backend="numpy", random_seed=1,
         )  # fmt: skip
@@ -224,11 +223,8 @@ def test_jax_fits_do_not_warn():
     from neighbayes import dgp
     from neighbayes.models import SARZINB
 
-    dz = dgp.simulate_sar_zinb(n_side=6, seed=3, latent=False)
-    models = [
-        _nb_model(),
-        SARZINB(y=dz["y"], X=dz["X"], W=dz["W_sparse"], latent=False),
-    ]
+    dz = dgp.simulate_sar_zinb(n_side=6, seed=3)
+    models = [_nb_model(spatial=True), SARZINB(y=dz["y"], X=dz["X"], W=dz["W_sparse"])]
     for model in models:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")

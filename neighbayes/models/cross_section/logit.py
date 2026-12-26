@@ -56,11 +56,8 @@ class Logit(BinaryDesigns, SpatialModel):
     """
 
     _priors_cls = SARLogitPriors
-    _spatial_params: tuple[str, ...] = ()
-    _lag_terms: tuple[str, ...] = ()
     _jacobian_param: str | None = None
     _has_wx_in_beta: bool = False
-    _gibbs_class: str | None = None
     _model_type: str = "logit"
     _link: str = "logit"
 

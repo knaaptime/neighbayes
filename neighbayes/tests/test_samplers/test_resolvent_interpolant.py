@@ -17,6 +17,7 @@ from neighbayes.samplers._utils import _sparse_solve
 from neighbayes.samplers._utils._sparse_solve import (
     ResolventInterpolant,
     _multiplier_diagonal,
+    complex_resolvent_sums,
     fold_resolvent_columns,
 )
 
@@ -147,3 +148,12 @@ def test_solve_batch_checks_its_shapes():
     solver = CachedSparseSolver([W], W.shape[0])
     with pytest.raises(ValueError, match="rhs must be"):
         solver.solve_batch(np.zeros((2, 1)), np.zeros((3, W.shape[0], 1)))
+
+
+@pytest.mark.parametrize("graph", list(GRAPHS))
+def test_complex_sums_match_the_dense_inverse(graph):
+    W = GRAPHS[graph]
+    mu = 0.95 * np.exp(1j * np.linspace(0.1, 3.0, 11))  # more than one batch
+    for got, m in zip(complex_resolvent_sums(W, mu), mu):
+        S = _dense(W, m)
+        np.testing.assert_allclose(got, [S.sum(1), S.sum(0), np.diag(S)], atol=1e-10)

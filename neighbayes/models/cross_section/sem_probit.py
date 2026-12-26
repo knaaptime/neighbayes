@@ -8,8 +8,7 @@ r"""Latent SEM probit, and the SEM probit with random unit effects.
 
 The error process carries the probit's own disturbance, so :math:`\lambda = 0`
 is the probit, and the GLM suite's ``LM-Error`` is this model's score test.  A
-SEM whose error process carried no disturbance would be the aspatial probit,
-so the unmarked SEM probit is the latent one (ADR 0003).
+SEM whose error process carried no disturbance would be the aspatial probit.
 
 With ``unit_effects="random"`` each unit (a row of ``W``) is observed more
 than once, and the error process carries a normal random effect per unit in
@@ -43,10 +42,10 @@ from .._design import _is_panel, _pop_design
 from .._mixins._designs import BinaryDesigns, _by_design, _constructor_signature
 from ..base import SpatialModel
 from ..priors import SEMProbitPriors, SEMProbitREPriors, priors_as_dict, resolve_priors
-from ._latent_binary import LatentProbitMixin
+from ._spatial_binary import SpatialProbitMixin
 
 
-class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
+class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
     r"""Bayesian latent SEM probit, or the SEM probit with random unit effects.
 
     .. math::
@@ -113,14 +112,16 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
     """
 
     _priors_cls = SEMProbitPriors
-    _spatial_params: tuple[str, ...] = ("lam",)
     _jacobian_param: str | None = "lam"
     _model_type: str = "sem_probit"
-    _gibbs_key: tuple[str, str] | None = ("binary_latent", "cross_section")
-    _latent_process = "sem"
+    _gibbs_key: tuple[str, str] | None = ("binary", "cross_section")
     _DESIGNS = {
         "static": {},
-        "random": {"_priors_cls": SEMProbitREPriors, "_gibbs_key": None},
+        "random": {
+            "_priors_cls": SEMProbitREPriors,
+            "_gibbs_key": None,
+            "_lm_tests_underived": False,
+        },
     }
 
     def __init__(
@@ -159,10 +160,10 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
                 )
             return super()._resolve_design(kw)
         _, time, dynamic = _pop_design(kw)
-        if time or dynamic or _is_panel(kw) or kw.pop("latent", None):
+        if time or dynamic or _is_panel(kw):
             raise NotImplementedError(
                 f"{name} with random unit effects is a cross-section with repeated "
-                "observations of each unit; it takes no time, dynamics or latent=."
+                "observations of each unit; it takes no time or dynamics."
             )
         if unit_col is None and units is None:
             raise ValueError(
@@ -170,14 +171,6 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
                 "(matrix mode)."
             )
         return "random", dict(kw, unit_col=unit_col, units=units)
-
-    # The one cross-section design is the latent SEM.
-    _fit_gibbs_static = LatentProbitMixin._fit_gibbs_latent
-    _build_pymc_model_static = LatentProbitMixin._build_pymc_model_latent
-    _fitted_probabilities_static = LatentProbitMixin._fitted_probabilities_latent
-    _fitted_mean_from_posterior_static = (
-        LatentProbitMixin._fitted_mean_from_posterior_latent
-    )
 
     fit = _by_design("fit")
     fit.__doc__ = SpatialModel.fit.__doc__
@@ -207,7 +200,7 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
                 return_posterior_samples=return_posterior_samples,
                 scale=scale,
             )
-        return self._latent_impacts(scale, return_posterior_samples)
+        return self._impacts_on_scale(scale, return_posterior_samples)
 
     # ------------------------------------------------------------------
     # The SEM probit with random unit effects

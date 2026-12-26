@@ -36,7 +36,7 @@ def test_gibbs_mixture_targets_the_half_t_prior(nu, scale):
     no_effects = np.zeros(0)
     s2, draws = scale**2, np.empty(200_000)
     for i in range(draws.size):
-        s2, _ = _sample_sigma_alpha2(no_effects, s2, priors, rng)
+        s2 = _sample_sigma_alpha2(no_effects, s2, priors, rng)
         draws[i] = np.sqrt(s2)
     probs = np.array([0.25, 0.5, 0.75, 0.9])
     # The half-t is the |t| distribution: its p-quantile is t's (1+p)/2.

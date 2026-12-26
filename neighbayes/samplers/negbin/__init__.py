@@ -1,10 +1,20 @@
-"""Shared pieces of the Pólya–Gamma negative binomial samplers.
+"""Gibbs sampler for the SAR and SEM negative binomial (:mod:`._core`).
 
-The α step and the pointwise log-likelihood that the reduced-form, panel,
-ZINB, hurdle and flow samplers share (:mod:`._core`).  No model samples
-through this package directly, so it registers no Gibbs entry.
+Registers ``("count", "cross_section")``, which the
+:class:`~neighbayes.models.SARNegBin`, :class:`~neighbayes.models.SEMNegBin`
+and :class:`~neighbayes.models.SDEMNegBin` share, on the NumPy and JAX
+(:mod:`._jax`) backends.
 """
 
-from ._core import GibbsState
+from .._registry import register
+from ._core import NegBinChain
 
-__all__ = ["GibbsState"]
+__all__ = ["NegBinChain"]
+
+
+register(
+    "count",
+    "cross_section",
+    backends={"numpy", "jax"},
+    options={"slice_width"},
+)

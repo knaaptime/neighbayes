@@ -564,52 +564,37 @@ def _single_spec(null: str, *, prefix: str = "", family: str = "") -> TreeNode:
 
 
 def _glm_spec(family: str) -> TreeNode:
-    """A GLM's tests, read as a pair (:mod:`.lmtests.cross_sectional_glm`).
+    r"""A GLM's tests, read as a pair (:mod:`.lmtests.cross_sectional_glm`).
 
     ``family`` is the aspatial class (``"Logit"``, ``"Probit"``, ``"NegBin"``),
-    whose SAR, SEM and SDEM classes the leaves name: the unmarked SAR is the
-    latent one and the reduced form is marked ``latent=False`` (ADR 0004).  At
-    the GLM null the latent SAR's
-    score splits into the spillover term (``Robust-LM-Lag``, the reduced-form
-    SAR's score) and the error term (``LM-Error``, the latent SEM's), and
-    ``Robust-LM-Error`` tests whether they move in the proportion one
-    :math:`\rho` implies:
+    whose latent SAR, SEM and SDEM classes the leaves name.  At the GLM null the
+    latent SAR's score splits into the spillover term (``Robust-LM-Lag``) and the
+    error term (``LM-Error``, the latent SEM's score), and ``Robust-LM-Error``
+    tests whether they move in the proportion one :math:`\rho` implies:
 
-    - spillover alone → the reduced-form SAR;
-    - both, in proportion → the latent SAR;
-    - both, out of proportion (opposite signs among them) → the SDEM,
-      separate parameters for the covariates' spillover and the clustering;
-    - error alone, out of proportion → the latent SEM; in proportion, the data
-      cannot tell the latent SEM from the latent SAR, whose spillover would
-      have stayed undetectable.
+    - spillover, with the error term in proportion → the SAR;
+    - spillover, out of proportion → the SDEM, separate parameters for the
+      covariates' spillover and the clustering, either of which may be zero;
+    - error alone, out of proportion → the SEM; in proportion, the data cannot
+      tell the SEM from the SAR, whose spillover would have stayed undetectable.
 
     The full test (``LM-Lag``) and ``LM-SARMA`` are reported beside the tree.
     """
-    sem, sdem = f"SEM{family}", f"SDEM{family}"
-    sar, latent_sar = f"SAR{family}(latent=False)", f"SAR{family}"
+    sar, sem, sdem = f"SAR{family}", f"SEM{family}", f"SDEM{family}"
+
+    def proportion(if_true, if_false):
+        return TreeNode(
+            kind="test", name="Robust-LM-Error", if_true=if_true, if_false=if_false
+        )
+
     return TreeNode(
         kind="test",
         name="Robust-LM-Lag",
-        if_true=TreeNode(
-            kind="test",
-            name="LM-Error",
-            if_true=TreeNode(
-                kind="test",
-                name="Robust-LM-Error",
-                if_true=sdem,
-                if_false=latent_sar,
-            ),
-            if_false=sar,
-        ),
+        if_true=proportion(sdem, sar),
         if_false=TreeNode(
             kind="test",
             name="LM-Error",
-            if_true=TreeNode(
-                kind="test",
-                name="Robust-LM-Error",
-                if_true=sem,
-                if_false=f"{sem} or {latent_sar}",
-            ),
+            if_true=proportion(sem, f"{sem} or {sar}"),
             if_false=family,
         ),
     )

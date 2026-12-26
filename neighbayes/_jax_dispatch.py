@@ -40,12 +40,6 @@ def ensure_x64() -> None:
 
 
 @lru_cache(maxsize=1)
-def _eqx_available() -> bool:
-    """Return ``True`` when optional ``equinox`` is importable."""
-    return importlib.util.find_spec("equinox") is not None
-
-
-@lru_cache(maxsize=1)
 def _jax_available() -> bool:
     """Return ``True`` if JAX and PyTensor's JAX dispatch are importable."""
     return (
@@ -236,6 +230,7 @@ def register_jax_dispatch() -> bool:
     sar_solver = _select_jax_sar_solver()
 
     from ._ops import (
+        FlowLogdetOp,
         KroneckerFlowSolveMatrixOp,
         KroneckerFlowSolveOp,
         SparseFlowSolveOp,
@@ -269,7 +264,7 @@ def register_jax_dispatch() -> bool:
         return M.T.reshape(-1)
 
     def _kron_sparsax_ctx(op):
-        """sparsax LU context for the separable-Kronecker regional solves.
+        """sparsax LU context for the separable-Kronecker ``n × n`` solves.
 
         ``Ld = I − ρ_d W`` and ``Lo = I − ρ_o W`` are sparse (``W`` is sparse),
         so we solve them with sparsax's asymmetric sparse LU (KLU or UMFPACK,
@@ -313,6 +308,18 @@ def register_jax_dispatch() -> bool:
             return lu_solve(Aj, Ai, Ax, rhs)
 
         return n, eye_vals, w_vals, solve, tsolve, W_bcoo
+
+    # ------------------------------------------------------------------
+    # Unrestricted flow log-determinant — pure JAX
+    # ------------------------------------------------------------------
+
+    @jax_funcify.register(FlowLogdetOp)
+    def _funcify_flow_logdet(op, **kwargs):
+        def flow_logdet(rho_d, rho_o, rho_w):
+            value, grad, stable = op._logdet.evaluate(rho_d, rho_o, rho_w, xp=jnp)
+            return jnp.where(stable, value, -jnp.inf), jnp.where(stable, grad, 0.0)
+
+        return flow_logdet
 
     # ------------------------------------------------------------------
     # Kronecker forward — pure JAX

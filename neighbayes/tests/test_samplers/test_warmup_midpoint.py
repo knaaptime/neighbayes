@@ -23,11 +23,10 @@ def _sweep(st, key, tuning, consts):
     import jax.numpy as jnp
 
     x = st["x"] + consts["scale"] * jax.random.normal(key) + jnp.sum(st["params"])
-    return dict(st, x=x), (x, st["params"][0], st["chain"])
+    return dict(st, x=x), {"x": x, "param": st["params"][0], "chain": st["chain"]}
 
 
 def _run(hook=None):
-    import jax
     import jax.numpy as jnp
 
     from neighbayes._jax_dispatch import ensure_x64
@@ -38,13 +37,10 @@ def _run(hook=None):
         {"x": jnp.float64(0.0), "params": jnp.zeros(4), "chain": jnp.float64(c)}
         for c in range(CHAINS)
     ]
-    warm = [jax.random.PRNGKey(c) for c in range(CHAINS)]
-    draw = [jax.random.fold_in(jax.random.PRNGKey(c), 1) for c in range(CHAINS)]
     return run_chains_chunked(
         _sweep,
         states,
-        warm,
-        draw,
+        range(CHAINS),
         tune=TUNE,
         draws=DRAWS,
         consts={"scale": jnp.float64(1.0)},
@@ -55,7 +51,7 @@ def _run(hook=None):
 def _hook(adapt):
     from neighbayes.samplers._utils._jax_utils import WarmupMidpoint
 
-    return WarmupMidpoint(keep=lambda trace: trace[2], adapt=adapt)
+    return WarmupMidpoint(keep=lambda trace: trace["chain"], adapt=adapt)
 
 
 def _known_update(kept, *, draws, chains):
@@ -78,8 +74,9 @@ def test_a_hook_that_substitutes_nothing_leaves_the_draws_unchanged():
         seen.update(kept=kept, draws=draws, chains=chains)
 
     _, hooked = _run(_hook(adapt))
-    for a, b in zip(plain, hooked):
-        np.testing.assert_array_equal(a, b)
+    for a, b in zip(plain, hooked, strict=True):
+        for name in a:
+            np.testing.assert_array_equal(a[name], b[name])
     # The hook saw each chain's own first-half trace, chains apart.
     assert seen["kept"].shape == (CHAINS, TUNE // 2)
     np.testing.assert_array_equal(
@@ -89,11 +86,12 @@ def test_a_hook_that_substitutes_nothing_leaves_the_draws_unchanged():
 
 
 def test_a_substituted_value_is_seen_by_the_next_sweep():
-    final, (x, p0, _) = _run(_hook(_known_update))
+    final, traces = _run(_hook(_known_update))
     # Draws ran under the new parameters and the new consts: x climbs by
     # exactly sum(ones(4)) a sweep, without noise.
-    np.testing.assert_array_equal(p0, np.ones((CHAINS, DRAWS)))
-    np.testing.assert_allclose(np.diff(x, axis=1), 4.0)
+    for trace in traces:
+        np.testing.assert_array_equal(trace["param"], np.ones(DRAWS))
+        np.testing.assert_allclose(np.diff(trace["x"]), 4.0)
     for st in final:
         np.testing.assert_array_equal(np.asarray(st["params"]), np.ones(4))
 

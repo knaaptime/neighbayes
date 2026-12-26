@@ -8,16 +8,16 @@ from ._core import (
     PARAMETRIZATIONS,
     PROCESSES,
     LevelSpec,
+    MultilevelChain,
     MultilevelGibbsPriors,
     MultilevelStructure,
-    run_multilevel_chain,
 )
 
 __all__ = [
     "PARAMETRIZATIONS",
     "PROCESSES",
     "LevelSpec",
+    "MultilevelChain",
     "MultilevelGibbsPriors",
     "MultilevelStructure",
-    "run_multilevel_chain",
 ]

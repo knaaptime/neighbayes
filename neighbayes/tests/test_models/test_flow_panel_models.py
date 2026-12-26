@@ -29,7 +29,6 @@ def _panel_flow_stack(n: int, T: int, k: int, seed: int = 0):
     out = simulate_sar_flow(
         n=n,
         T=T,
-        k=k,
         rho_d=0.0,
         rho_o=0.0,
         rho_w=0.0,
@@ -61,7 +60,6 @@ class TestFlowPanelConstruction:
         assert model._N == n * n
         assert model._y.shape == (n * n * T,)
         assert model._X.shape[0] == n * n * T
-        assert model._Wd_y.shape == (n * n * T,)
 
     def test_pair_fixed_effect_demeaning_zero_mean_by_pair(self):
         n = 4
@@ -101,7 +99,7 @@ class TestFlowPanelConstruction:
 # Parameter recovery tests (slow — deselected by default)
 # ---------------------------------------------------------------------------
 
-# Panel flow dimensions — larger n for reliable recovery with the resolvent sampler
+# Panel flow dimensions — larger n for reliable recovery with the Gibbs sampler
 PANEL_FLOW_N = 8  # 64 O-D pairs per period
 PANEL_FLOW_T = 5  # 5 periods → 320 total obs
 
@@ -164,8 +162,6 @@ class TestSARFlowPanelRecovery:
             chains=2,
             progressbar=False,
             random_seed=42,
-            n_probes=48,
-            n_quad=8,
         )
         return idata
 
@@ -288,7 +284,6 @@ def _ols_panel_flow_data(n: int, T: int, beta_d, beta_o, sigma, seed=0):
     out = simulate_sar_flow(
         n=n,
         T=T,
-        k=len(beta_d),
         rho_d=0.0,
         rho_o=0.0,
         rho_w=0.0,
@@ -468,7 +463,7 @@ class TestFlowPanelSamplerDispatch:
     """Flow panel models should dispatch sampler='gibbs'/'nuts' correctly."""
 
     def test_sar_flow_panel_sampler_gibbs(self):
-        """Unrestricted SARFlowPanelFE with sampler='gibbs' uses the resolvent sampler."""
+        """Unrestricted SARFlowPanelFE samples with sampler='gibbs'."""
         n, T = 4, 3
         G = _flow_test_graph(n)
         y, X, col_names = _panel_flow_stack(n=n, T=T, k=2, seed=50)

@@ -26,16 +26,7 @@ def _cases():
 
     from neighbayes import dgp
     from neighbayes import models as M
-    from neighbayes.tests.helpers import (
-        W_to_graph,
-        _as_sparse,
-        make_rook_W,
-        make_sar_logit_data,
-    )
 
-    Wd = make_rook_W(6)
-    W = W_to_graph(Wd)
-    beta = np.array([0.3, 1.0])
     out = {}
     for name, sim, cls in (
         ("SAR", dgp.simulate_sar, M.SAR),
@@ -53,45 +44,33 @@ def _cases():
             unit_effects="fixed", y=y, X=dp["X"], W=dp["W_sparse"], N=36, T=3
         ),
     )
-    y, X = make_sar_logit_data(np.random.default_rng(3), Wd, rho=0.4, beta=beta)
-    out["SARLogit"] = (y, lambda y, X=X: M.SARLogit(y=y, X=X, W=W, latent=False))
-    dn = dgp.simulate_sar_negbin(W=_as_sparse(W), rho=0.4, beta=np.array([0.5, 0.8]), alpha=2.0, rng=np.random.default_rng(4), latent=False)  # fmt: skip
-    out["SARNegBin"] = (
-        dn["y"],
-        lambda y: M.SARNegBin(y=y, X=dn["X"], W=W, latent=False),
-    )
-    dz = dgp.simulate_sar_zinb(n_side=6, seed=6, latent=False)
-    out["SARZINB"] = (
-        dz["y"],
-        lambda y: M.SARZINB(y=y, X=dz["X"], W=dz["W_sparse"], latent=False),
-    )
-    dl = dgp.simulate_sar_logit(n_side=6, seed=7, latent=True)
-    out["SARLogitLatent"] = (
+    dl = dgp.simulate_sar_logit(n_side=6, seed=7)
+    out["SARLogit"] = (
         dl["y"],
-        lambda y: M.SARLogit(y=y, X=dl["X"], W=dl["W_sparse"], latent=True),
+        lambda y: M.SARLogit(y=y, X=dl["X"], W=dl["W_sparse"]),
     )
     de = dgp.simulate_sem_logit(n_side=6, seed=8)
     out["SEMLogit"] = (de["y"], lambda y: M.SEMLogit(y=y, X=de["X"], W=de["W_sparse"]))
-    dnl = dgp.simulate_sar_negbin(n_side=6, seed=9, latent=True)
-    out["SARNegBinLatent"] = (
+    dnl = dgp.simulate_sar_negbin(n_side=6, seed=9)
+    out["SARNegBin"] = (
         dnl["y"],
-        lambda y: M.SARNegBin(y=y, X=dnl["X"], W=dnl["W_sparse"], latent=True),
+        lambda y: M.SARNegBin(y=y, X=dnl["X"], W=dnl["W_sparse"]),
     )
-    panel = dict(latent=True, unit_effects="random", time_effects=True)
+    panel = dict(unit_effects="random", time_effects=True)
     dpn = dgp.simulate_sar_negbin(n_side=5, T=3, seed=11, **panel)
-    out["SARNegBinLatentPanel"] = (
+    out["SARNegBinPanel"] = (
         dpn["y"],
         lambda y: M.SARNegBin(y=y, X=dpn["X"], W=dpn["W_sparse"], N=25, T=3, **panel),
     )
     for name, sim, cls in (
-        ("SARZINBLatent", dgp.simulate_sar_zinb, M.SARZINB),
-        ("SARHurdleNegBinLatent", dgp.simulate_sar_hurdle_negbin, M.SARHurdleNegBin),
+        ("SARZINB", dgp.simulate_sar_zinb, M.SARZINB),
+        ("SARHurdleNegBin", dgp.simulate_sar_hurdle_negbin, M.SARHurdleNegBin),
     ):
-        dt = sim(n_side=6, seed=12, latent=True)
+        dt = sim(n_side=6, seed=12)
         out[name] = (
             dt["y"],
             lambda y, dt=dt, cls=cls: cls(
-                y=y, X=dt["X"], X_zero=dt["X_zero"], W=dt["W_sparse"], latent=True
+                y=y, X=dt["X"], X_zero=dt["X_zero"], W=dt["W_sparse"]
             ),
         )
         dtp = sim(n_side=5, T=3, seed=13, **panel)
@@ -189,16 +168,13 @@ _CASES = (
     "SEM",
     "SARPanelFE",
     "SARLogit",
-    "SARNegBin",
-    "SARZINB",
-    "SARLogitLatent",
     "SEMLogit",
-    "SARNegBinLatent",
-    "SARNegBinLatentPanel",
-    "SARZINBLatent",
-    "SARHurdleNegBinLatent",
-    "SARZINBLatentPanel",
-    "SARHurdleNegBinLatentPanel",
+    "SARNegBin",
+    "SARNegBinPanel",
+    "SARZINB",
+    "SARHurdleNegBin",
+    "SARZINBPanel",
+    "SARHurdleNegBinPanel",
     "SEMNegBin",
     "SARNegBinFlow",
     "SARNegBinFlow(separable)",
@@ -225,6 +201,8 @@ def compile_count():
     """A callable returning the number of XLA compilations so far."""
     import jax.monitoring
 
+    # An earlier test in this process may have compiled the same program.
+    jax.clear_caches()
     events = []
 
     def listener(name, _secs, **_kw):

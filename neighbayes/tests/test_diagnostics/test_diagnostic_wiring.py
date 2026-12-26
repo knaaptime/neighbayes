@@ -228,7 +228,7 @@ def test_every_test_a_tree_reads_is_in_the_models_suite(model):
 
 
 def test_count_suites_follow_the_design():
-    """A reduced-form count cross-section has its SAR suite; the latent SAR and panels have none."""
+    """The aspatial count cross-section has a suite; the latent SAR and panels have none."""
     from neighbayes.diagnostics.lmtests.registry import get_diagnostic_suite
     from neighbayes.models import NegBin, SARNegBin
     from neighbayes.tests.helpers import W_to_graph, make_line_W
@@ -240,12 +240,9 @@ def test_count_suites_follow_the_design():
     W = W_to_graph(make_line_W(N))
     xs = dict(y=y[:N], X=X[:N], W=W)
 
-    def labels(model):
-        return [label for _, label in get_diagnostic_suite(model).tests]
-
-    assert labels(SARNegBin(**xs, latent=False)) == ["LM-Error", "LM-WX"]
     assert get_diagnostic_suite(SARNegBin(**xs)) is None
-    assert labels(NegBin(**xs)) == [
+    suite = get_diagnostic_suite(NegBin(**xs))
+    assert [label for _, label in suite.tests] == [
         "LM-Lag",
         "LM-Error",
         "Robust-LM-Lag",

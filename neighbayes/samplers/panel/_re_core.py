@@ -92,7 +92,7 @@ Econometrics*. CRC Press.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 import numpy as np
@@ -101,11 +101,11 @@ from scipy.linalg import cho_factor, cho_solve, solve_triangular
 
 from ..._logdet import Logdet
 from ...models.priors import REGibbsPriors
-from .._utils._base import GibbsBaseState
 from .._utils._beta_prior import priors_precision
 from .._utils._slice import (
     SliceWidthState,
     slice_sample_1d_adaptive,
+    start_inside,
 )
 from .._utils._spatial_normal import CholmodFactor, NotPositiveDefiniteError
 
@@ -115,7 +115,7 @@ from .._utils._spatial_normal import CholmodFactor, NotPositiveDefiniteError
 
 
 @dataclass
-class REGibbsState(GibbsBaseState):
+class REGibbsState:
     """Mutable state for the RE panel Gibbs sampler.
 
     Parameters
@@ -130,15 +130,13 @@ class REGibbsState(GibbsBaseState):
         Variance of random effects σ_α².
     rho : float
         Spatial autoregressive parameter (ρ for SAR, λ for SEM).
-    sigma_alpha_aux : float
-        Auxiliary variable ``a`` of the Huang & Wand (2013) mixture that
-        makes the half-t prior on σ_α conditionally conjugate.
     """
 
-    sigma2: float = 1.0
-    alpha: np.ndarray = None
-    sigma_alpha2: float = 1.0
-    sigma_alpha_aux: float = 1.0
+    beta: np.ndarray
+    sigma2: float
+    alpha: np.ndarray
+    sigma_alpha2: float
+    rho: float
 
 
 @dataclass
@@ -197,72 +195,6 @@ class REGibbsCache:
 # ---------------------------------------------------------------------------
 
 
-def _sample_beta_re_sar(
-    rho: float,
-    sigma2: float,
-    alpha_expanded: np.ndarray,
-    y: np.ndarray,
-    Wy: np.ndarray,
-    X: np.ndarray,
-    XtX: np.ndarray,
-    priors: REGibbsPriors,
-    rng: np.random.Generator,
-) -> np.ndarray:
-    """Sample β from conjugate normal posterior (SAR-RE).
-
-    Model: r = y - ρWy - α_expanded = Xβ + ε,  ε ~ N(0, σ²I)
-
-    Parameters
-    ----------
-    rho : float
-        Current spatial autoregressive parameter.
-    sigma2 : float
-        Current residual variance.
-    alpha_expanded : ndarray of shape (n,)
-        Random effects expanded to observation level (α[unit_idx]).
-    y, Wy, X, XtX, priors, rng
-        As in the FE Gibbs sampler.
-
-    Returns
-    -------
-    beta : ndarray of shape (k,)
-    """
-    r = y - rho * Wy - alpha_expanded
-    return _sample_beta_conjugate(r, X, XtX, sigma2, priors, rng)
-
-
-def _sample_beta_re_sem(
-    lam: float,
-    sigma2: float,
-    alpha_expanded: np.ndarray,
-    y: np.ndarray,
-    X: np.ndarray,
-    W_sparse: sp.csr_matrix,
-    priors: REGibbsPriors,
-    rng: np.random.Generator,
-) -> np.ndarray:
-    """Sample β from conjugate normal posterior (SEM-RE).
-
-    Model: (I-λW)(y - α_expanded) = (I-λW)X β + ε,  ε ~ N(0, σ²I)
-
-    Parameters
-    ----------
-    lam : float
-        Current spatial error parameter.
-    sigma2, alpha_expanded, y, X, W_sparse, priors, rng
-        As described above.
-
-    Returns
-    -------
-    beta : ndarray of shape (k,)
-    """
-    r = y - alpha_expanded
-    r_star = r - lam * (W_sparse @ r)
-    X_star = X - lam * (W_sparse @ X)
-    XtX_star = X_star.T @ X_star
-    return _sample_beta_conjugate(r_star, X_star, XtX_star, sigma2, priors, rng)
-
-
 def _sample_beta_conjugate(
     r: np.ndarray,
     X: np.ndarray,
@@ -299,47 +231,15 @@ def _sample_beta_conjugate(
     return beta
 
 
-def _sample_sigma2_re(
-    rho: float,
-    beta: np.ndarray,
-    alpha_expanded: np.ndarray,
-    y: np.ndarray,
-    Wy: np.ndarray | None,
-    W_sparse: sp.csr_matrix | None,
-    X: np.ndarray,
-    priors: REGibbsPriors,
-    model_type: str,
-    rng: np.random.Generator,
-) -> float:
-    """Sample σ² from conjugate inverse-gamma posterior (RE model).
-
-    For SAR-RE:
-        resid = y - ρWy - Xβ - α_expanded
-        σ² | · ~ Inv-Γ(a_post, b_post)
-
-    For SEM-RE:
-        resid_raw = y - Xβ - α_expanded
-        ε = (I - λW) resid_raw
-        σ² | · ~ Inv-Γ(a_post, b_post)
-
-    Prior σ² ~ Inv-Γ(priors.sigma2_alpha, priors.sigma2_beta), the same
-    prior the NUTS build uses.
-    """
-    n = len(y)
-
-    if model_type in ("sar", "sdm"):
-        resid = y - rho * Wy - X @ beta - alpha_expanded
-        ss = np.dot(resid, resid)
-    else:  # sem, sdem
-        resid_raw = y - X @ beta - alpha_expanded
-        eps = resid_raw - rho * (W_sparse @ resid_raw)
-        ss = np.dot(eps, eps)
-
-    a_post = priors.sigma2_alpha + n / 2
-    b_post = priors.sigma2_beta + ss / 2
-
-    sigma2 = 1.0 / rng.gamma(a_post, 1.0 / b_post)
-    return sigma2
+def _residual(
+    state: REGibbsState, cache: REGibbsCache, y: np.ndarray, X: np.ndarray
+) -> np.ndarray:
+    """``ε``: ``y − ρWy − Xβ − Dα`` for SAR-RE, ``(I − λW)(y − Xβ − Dα)`` for SEM-RE."""
+    alpha = state.alpha[cache.unit_idx]
+    if cache.model_type == "sar":
+        return y - state.rho * cache.Wy - X @ state.beta - alpha
+    u = y - X @ state.beta - alpha
+    return u - state.rho * (cache.W_sparse @ u)
 
 
 @dataclass
@@ -408,21 +308,12 @@ def _sem_re_alpha_structure(
 
 
 def _sample_alpha_re(
-    rho: float,
-    beta: np.ndarray,
-    sigma2: float,
+    state: REGibbsState,
+    cache: REGibbsCache,
     y: np.ndarray,
-    Wy: np.ndarray | None,
-    W_sparse: sp.csr_matrix | None,
     X: np.ndarray,
-    N: int,
-    unit_idx: np.ndarray,
-    unit_counts: np.ndarray,
-    sigma_alpha2: float,
-    model_type: str,
+    factor: CholmodFactor | None,
     rng: np.random.Generator,
-    sem_alpha: SemReAlphaStructure | None = None,
-    factor: CholmodFactor | None = None,
 ) -> np.ndarray:
     """Sample α (unit random effects) from its conditional posterior.
 
@@ -432,19 +323,21 @@ def _sample_alpha_re(
     **SEM-RE**: the filter A = I − λW couples units, so
     α | rest ~ N(P⁻¹q/σ², P⁻¹) with the sparse precision
     P = DᵀAᵀAD/σ² + I/σ_α² and q = DᵀAᵀA r, r = y − Xβ; drawn with a
-    CHOLMOD refactorization of ``factor`` on ``sem_alpha.pattern``.
+    CHOLMOD refactorization of ``factor`` on ``cache.sem_alpha.pattern``.
     """
-    if model_type in ("sar", "sdm"):
-        r = y - rho * Wy - X @ beta
-        r_sum = np.bincount(unit_idx, weights=r, minlength=N)
-        tau2 = 1.0 / (unit_counts / sigma2 + 1.0 / sigma_alpha2)
+    rho, sigma2, sigma_alpha2 = state.rho, state.sigma2, state.sigma_alpha2
+    if cache.model_type == "sar":
+        r = y - rho * cache.Wy - X @ state.beta
+        r_sum = np.bincount(cache.unit_idx, weights=r, minlength=cache.N)
+        tau2 = 1.0 / (cache.unit_counts / sigma2 + 1.0 / sigma_alpha2)
         return rng.normal(loc=tau2 * r_sum / sigma2, scale=np.sqrt(tau2))
 
-    r = y - X @ beta
-    Ar = r - rho * (W_sparse @ r)
-    AtAr = Ar - rho * (W_sparse.T @ Ar)
-    q = np.bincount(unit_idx, weights=AtAr, minlength=N)
-    factor.factorize(sem_alpha.precision(rho, sigma2, sigma_alpha2))
+    W = cache.W_sparse
+    r = y - X @ state.beta
+    Ar = r - rho * (W @ r)
+    AtAr = Ar - rho * (W.T @ Ar)
+    q = np.bincount(cache.unit_idx, weights=AtAr, minlength=cache.N)
+    factor.factorize(cache.sem_alpha.precision(rho, sigma2, sigma_alpha2))
     return factor.sample(q / sigma2, rng=rng)
 
 
@@ -453,8 +346,8 @@ def _sample_sigma_alpha2(
     sigma_alpha2: float,
     priors: REGibbsPriors,
     rng: np.random.Generator,
-) -> tuple[float, float]:
-    """Draw σ_α² under the half-t prior, returning ``(σ_α², a)``.
+) -> float:
+    """Draw σ_α² under the half-t prior.
 
     Prior σ_α ~ half-t_ν(0, A), written as the inverse-gamma scale mixture of
     Huang & Wand (2013)::
@@ -473,7 +366,7 @@ def _sample_sigma_alpha2(
     a = 1.0 / rng.gamma((nu + 1.0) / 2.0, 1.0 / (nu / sigma_alpha2 + 1.0 / A**2))
     a_post = (len(alpha) + nu) / 2.0
     b_post = np.dot(alpha, alpha) / 2.0 + nu / a
-    return 1.0 / rng.gamma(a_post, 1.0 / b_post), a
+    return 1.0 / rng.gamma(a_post, 1.0 / b_post)
 
 
 def _noncentered_sigma_alpha(
@@ -497,7 +390,7 @@ def _noncentered_sigma_alpha(
     sd = np.sqrt(state.sigma_alpha2)
     ct = state.alpha / sd
     a = ct[cache.unit_idx]
-    if cache.model_type in ("sar", "sdm"):
+    if cache.model_type == "sar":
         r = y - state.rho * cache.Wy - X @ state.beta
     else:
         W = cache.W_sparse
@@ -661,302 +554,102 @@ def _sample_lam_re_sem(
 # ---------------------------------------------------------------------------
 
 
-def _initialize_re_gibbs(
-    y: np.ndarray,
-    X: np.ndarray,
-    XtX_cho: tuple,
-    N: int,
-    T: int,
-    unit_idx: np.ndarray,
-    priors: REGibbsPriors,
-    rng: np.random.Generator,
+def initialize(
+    y: np.ndarray, X: np.ndarray, cache: REGibbsCache, priors: REGibbsPriors
 ) -> REGibbsState:
-    """Warm-start the RE Gibbs sampler from pooled OLS + unit means.
-
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix.
-    XtX_cho : tuple of (ndarray, bool)
-        Cholesky factor of X^T X from ``scipy.linalg.cho_factor``.
-    N : int
-        Number of cross-sectional units.
-    T : int
-        Number of time periods.
-    unit_idx : ndarray of shape (n,)
-        Maps observation index to unit index.
-    priors : REGibbsPriors
-        Prior hyperparameters.
-    rng : numpy.random.Generator
-        Random state.
-
-    Returns
-    -------
-    REGibbsState
-        Initial state with OLS-based starting values.
-    """
-    # Pooled OLS for β
-    beta_ols = cho_solve(XtX_cho, X.T @ y)
-    resid = y - X @ beta_ols
-
-    # Unit means as initial α
-    group_counts = np.bincount(unit_idx, minlength=N)
-    alpha_init = np.bincount(unit_idx, weights=resid, minlength=N) / group_counts
-
-    # Residual variance after removing β and α
-    resid_full = resid - alpha_init[unit_idx]
-    sigma2_ols = np.dot(resid_full, resid_full) / len(y)
-
-    # Random effects variance
-    sigma_alpha2_init = max(np.var(alpha_init), 1e-6)
-
-    # Start ρ/λ at 0 (no spatial dependence)
-    rho_init = 0.0
-
+    """Start from pooled least squares and the unit means of its residuals."""
+    beta = cho_solve(cache.XtX_cho, X.T @ y)
+    resid = y - X @ beta
+    alpha = (
+        np.bincount(cache.unit_idx, weights=resid, minlength=cache.N)
+        / cache.unit_counts
+    )
+    within = resid - alpha[cache.unit_idx]
     return REGibbsState(
-        beta=beta_ols.copy(),
-        sigma2=max(sigma2_ols, 1e-6),
-        alpha=alpha_init.copy(),
-        sigma_alpha2=sigma_alpha2_init,
-        rho=rho_init,
-        # a | σ_α² is drawn before it is used, so any positive start works.
-        sigma_alpha_aux=priors.unit_effect_sd_scale**2,
+        beta=beta,
+        sigma2=max(np.dot(within, within) / len(y), 1e-6),
+        alpha=alpha,
+        sigma_alpha2=max(np.var(alpha), 1e-6),
+        rho=start_inside(0.0, priors.rho_lower, priors.rho_upper),
     )
 
 
 # ---------------------------------------------------------------------------
-# Chain runner
+# The chain
 # ---------------------------------------------------------------------------
 
 
-def run_re_chain(
-    y: np.ndarray,
-    X: np.ndarray,
-    cache: REGibbsCache,
-    priors: REGibbsPriors,
-    init: REGibbsState,
-    draws: int,
-    tune: int,
-    thin: int = 1,
-    rng: np.random.Generator | None = None,
-    progressbar: bool = True,
-    chain_id: int = 0,
-    progress_manager: object | None = None,
-    store_log_lik: bool = True,
-    return_state: bool = False,
-) -> dict[str, np.ndarray]:
-    """Run one chain of the RE panel Gibbs sampler.
+class REChain:
+    """One chain of the sampler, for :func:`~.._utils._sweeps.run_sweep_chains`."""
 
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix.
-    cache : REGibbsCache
-        Precomputed data.
-    priors : REGibbsPriors
-        Prior hyperparameters.
-    init : REGibbsState
-        Initial state.
-    draws : int
-        Number of post-warmup draws.
-    tune : int
-        Number of warmup draws.
-    thin : int, default 1
-        Keep every thin-th draw after warmup.
-    rng : numpy.random.Generator, optional
-        Random state.
-    progressbar : bool, default True
-        Show progress bar for this chain.
-    chain_id : int, default 0
-        Chain index (0-based) for progress bar display.
-    progress_manager : object or None
-        ``GibbsProgressBarManager`` instance. If provided,
-        ``update()`` is called after each iteration.
-    return_state : bool, default False
-        Add the final state under ``"_final_state"``, so a later call can
-        resume the chain from it.
+    def __init__(
+        self,
+        y: np.ndarray,
+        X: np.ndarray,
+        cache: REGibbsCache,
+        priors: REGibbsPriors,
+        rng: np.random.Generator,
+    ):
+        self.y, self.X, self.cache, self.priors, self.rng = y, X, cache, priors, rng
+        self.state = initialize(y, X, cache, priors)
+        self.width = SliceWidthState(w=0.1 * (cache.rho_upper - cache.rho_lower))
+        self.factor = None if cache.sem_alpha is None else cache.sem_alpha.new_factor()
+        self.spatial_name = "rho" if cache.model_type == "sar" else "lam"
 
-    Returns
-    -------
-    dict[str, np.ndarray]
-        Posterior samples with keys ``rho`` (or ``lam``), ``beta``,
-        ``sigma``, ``alpha``, ``sigma_alpha``, and ``log_lik``.
-        Each array has shape ``(n_keep, ...)`` where n_keep = draws // thin.
-    """
-    if rng is None:
-        rng = np.random.default_rng()
+    def set_logdet(self, logdet: Logdet) -> None:
+        """Use ``logdet`` from here on."""
+        self.cache = replace(self.cache, logdet=logdet)
 
-    n, k = X.shape
-    N = cache.N
-    unit_idx = cache.unit_idx
-    total_iters = tune + draws
-    n_keep = draws // thin if thin > 0 else draws
-    model_type = cache.model_type
+    def sweep(self, tuning: bool) -> None:
+        """One partially collapsed sweep, the six steps of the module docstring."""
+        y, X, cache, priors = self.y, self.X, self.cache, self.priors
+        state, rng = self.state, self.rng
 
-    # Pre-allocate storage
-    rho_samples = np.empty(n_keep, dtype=np.float64)
-    beta_samples = np.empty((n_keep, k), dtype=np.float64)
-    sigma_samples = np.empty(n_keep, dtype=np.float64)
-    alpha_samples = np.empty((n_keep, N), dtype=np.float64)
-    sigma_alpha_samples = np.empty(n_keep, dtype=np.float64)
-    log_lik_samples = np.empty((n_keep, n), dtype=np.float64) if store_log_lik else None
+        alpha = state.alpha[cache.unit_idx]
+        if cache.model_type == "sar":
+            r, X_f, XtX_f = y - state.rho * cache.Wy - alpha, X, cache.XtX
+        else:
+            r = y - alpha
+            r = r - state.rho * (cache.W_sparse @ r)
+            X_f = X - state.rho * (cache.W_sparse @ X)
+            XtX_f = X_f.T @ X_f
+        state.beta = _sample_beta_conjugate(r, X_f, XtX_f, state.sigma2, priors, rng)
 
-    # Copy initial state
-    state = REGibbsState(
-        beta=init.beta.copy(),
-        sigma2=init.sigma2,
-        alpha=init.alpha.copy(),
-        sigma_alpha2=init.sigma_alpha2,
-        rho=init.rho,
-        sigma_alpha_aux=init.sigma_alpha_aux,
-    )
+        eps = _residual(state, cache, y, X)
+        a_post = priors.sigma2_alpha + len(y) / 2
+        b_post = priors.sigma2_beta + np.dot(eps, eps) / 2
+        state.sigma2 = 1.0 / rng.gamma(a_post, 1.0 / b_post)
 
-    # Adaptive slice width for ρ/λ
-    rho_range = cache.rho_upper - cache.rho_lower
-    slice_state = SliceWidthState(w=rho_range * 0.1)
-
-    Wy = cache.Wy
-    counts = cache.unit_counts
-    # One CHOLMOD factor per chain (chains may run in threads).
-    factor = cache.sem_alpha.new_factor() if cache.sem_alpha is not None else None
-
-    for i in range(total_iters):
-        alpha_expanded = state.alpha[unit_idx]
-
-        # --- Block 1: β | α, σ², ρ/λ, y ---
-        if model_type in ("sar", "sdm"):
-            state.beta = _sample_beta_re_sar(
-                state.rho,
-                state.sigma2,
-                alpha_expanded,
-                y,
-                Wy,
-                X,
-                cache.XtX,
-                priors,
-                rng,
-            )
-        else:  # sem, sdem
-            state.beta = _sample_beta_re_sem(
-                state.rho,
-                state.sigma2,
-                alpha_expanded,
-                y,
-                X,
-                cache.W_sparse,
-                priors,
-                rng,
-            )
-
-        # --- Block 2: σ² | β, α, ρ/λ, y ---
-        state.sigma2 = _sample_sigma2_re(
-            state.rho,
-            state.beta,
-            alpha_expanded,
-            y,
-            Wy,
-            cache.W_sparse,
-            X,
-            priors,
-            model_type,
-            rng,
-        )
-
-        # --- Block 3: σ_α² | α (and the half-t mixture variable) ---
-        state.sigma_alpha2, state.sigma_alpha_aux = _sample_sigma_alpha2(
+        state.sigma_alpha2 = _sample_sigma_alpha2(
             state.alpha, state.sigma_alpha2, priors, rng
         )
-
-        # --- Block 4: ρ/λ | β, σ², σ_α², y (α integrated out) ---
-        if model_type in ("sar", "sdm"):
-            state.rho = _sample_rho_re_sar(state, cache, y, X, rng, slice_state)
-        else:  # sem, sdem
-            state.rho = _sample_lam_re_sem(state, cache, y, X, factor, rng, slice_state)
-
-        # --- Block 5: α | β, σ², σ_α², ρ/λ, y — straight after block 4 ---
-        state.alpha = _sample_alpha_re(
-            state.rho,
-            state.beta,
-            state.sigma2,
-            y,
-            Wy,
-            cache.W_sparse,
-            X,
-            N,
-            unit_idx,
-            counts,
-            state.sigma_alpha2,
-            model_type,
-            rng,
-            cache.sem_alpha,
-            factor,
-        )
-
-        # --- Block 6: σ_α | α̃, rest — non-centered, interwoven with block 3 ---
+        if cache.model_type == "sar":
+            state.rho = _sample_rho_re_sar(state, cache, y, X, rng, self.width)
+        else:
+            state.rho = _sample_lam_re_sem(
+                state, cache, y, X, self.factor, rng, self.width
+            )
+        # Straight after the ρ/λ draw, which integrated α out.
+        state.alpha = _sample_alpha_re(state, cache, y, X, self.factor, rng)
         _noncentered_sigma_alpha(state, cache, y, X, priors, rng)
 
-        # Store post-warmup draws
-        if i >= tune and (i - tune) % thin == 0:
-            j = (i - tune) // thin
-            rho_samples[j] = state.rho
-            beta_samples[j] = state.beta
-            sigma_samples[j] = np.sqrt(state.sigma2)
-            alpha_samples[j] = state.alpha
-            sigma_alpha_samples[j] = np.sqrt(state.sigma_alpha2)
-
-            # Log-likelihood (Gaussian + Jacobian / N·T correction so
-            # that the per-obs contributions sum to the joint log-density
-            # used by NUTS).  Matches the convention in
-            # ``run_gaussian_chain`` and the SAR NUTS post-sample path.
-            if store_log_lik:
-                alpha_exp = state.alpha[unit_idx]
-                if model_type in ("sar", "sdm"):
-                    resid = y - state.rho * Wy - X @ state.beta - alpha_exp
-                else:
-                    resid_raw = y - X @ state.beta - alpha_exp
-                    resid = resid_raw - state.rho * (cache.W_sparse @ resid_raw)
-                sigma = np.sqrt(state.sigma2)
-                ll = (
-                    -0.5 * (resid / sigma) ** 2
-                    - np.log(sigma)
-                    - 0.5 * np.log(2.0 * np.pi)
-                )
-                # T·log|I - ρ W_N| spread across all n = N·T observations.
-                # ``cache.logdet`` was fitted with the panel's T, so this
-                # returns the total log-Jacobian.
-                jacobian = cache.logdet.value(state.rho)
-                ll = ll + jacobian / n
-                ll = np.where(np.isfinite(ll), ll, -1e10)
-                log_lik_samples[j] = ll
-
-        # Progress bar
-        if progressbar and progress_manager is None:
-            if i % 100 == 0:
-                pass  # Progress handled by progress_manager if available
-
-        if progress_manager is not None:
-            progress_manager.update(chain_id, i, tuning=i < tune)
-
-    spatial_param = "rho" if model_type in ("sar", "sdm") else "lam"
-    result = {
-        spatial_param: rho_samples,
-        "beta": beta_samples,
-        "sigma": sigma_samples,
-        "unit_effect": alpha_samples,
-        "unit_effect_sd": sigma_alpha_samples,
-        "log_lik": log_lik_samples,
-    }
-    if return_state:
-        result["_final_state"] = REGibbsState(
-            beta=state.beta.copy(),
-            sigma2=state.sigma2,
-            alpha=state.alpha.copy(),
-            sigma_alpha2=state.sigma_alpha2,
-            rho=state.rho,
-            sigma_alpha_aux=state.sigma_alpha_aux,
-        )
-    return result
+    def draw(self, pointwise: bool) -> dict:
+        """The current parameters and effects, and the pointwise log-likelihood
+        given the effects, the Jacobian spread evenly over observations, if
+        ``pointwise``."""
+        state = self.state
+        sigma = np.sqrt(state.sigma2)
+        out = {
+            self.spatial_name: state.rho,
+            "beta": state.beta,
+            "sigma": sigma,
+            "unit_effect": state.alpha,
+            "unit_effect_sd": np.sqrt(state.sigma_alpha2),
+        }
+        if pointwise:
+            eps = _residual(state, self.cache, self.y, self.X)
+            ll = (
+                -0.5 * (eps / sigma) ** 2 - np.log(sigma) - 0.5 * np.log(2.0 * np.pi)
+            ) + self.cache.logdet.value(state.rho) / len(eps)
+            out["log_lik"] = np.where(np.isfinite(ll), ll, -1e10)
+        return out

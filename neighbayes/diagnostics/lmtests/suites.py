@@ -147,19 +147,10 @@ _GLM_NULL_TESTS = (
     ("bayesian_glm_lm_wx_test", "LM-WX"),
     ("bayesian_glm_moran_working_test", "Moran-Working"),
 )
-# At a reduced-form SAR null the error and WX scores are uncorrelated with
-# every other score, so their robust forms are these.
-_GLM_SAR_TESTS = (
-    ("bayesian_glm_lm_error_test", "LM-Error"),
-    ("bayesian_glm_lm_wx_test", "LM-WX"),
-)
 
 LOGIT_SUITE = DiagnosticSuite(name="Logit", tests=_suite(*_GLM_NULL_TESTS))
 PROBIT_SUITE = DiagnosticSuite(name="Probit", tests=_suite(*_GLM_NULL_TESTS))
 NEGBIN_SUITE = DiagnosticSuite(name="NegBin", tests=_suite(*_GLM_NULL_TESTS))
-SAR_LOGIT_SUITE = DiagnosticSuite(name="SARLogit", tests=_suite(*_GLM_SAR_TESTS))
-SAR_PROBIT_SUITE = DiagnosticSuite(name="SARProbit", tests=_suite(*_GLM_SAR_TESTS))
-SAR_NEGBIN_SUITE = DiagnosticSuite(name="SARNegBin", tests=_suite(*_GLM_SAR_TESTS))
 
 # ---------------------------------------------------------------------------
 # Flow (origin-destination) suites
@@ -274,9 +265,6 @@ __all__ = [
     "LOGIT_SUITE",
     "PROBIT_SUITE",
     "NEGBIN_SUITE",
-    "SAR_LOGIT_SUITE",
-    "SAR_PROBIT_SUITE",
-    "SAR_NEGBIN_SUITE",
     "FLOW_SUITE",
     "OLS_PANEL_SUITE",
     "SAR_PANEL_SUITE",

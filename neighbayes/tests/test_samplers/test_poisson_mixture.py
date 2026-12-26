@@ -1,6 +1,6 @@
 """Tests for the auxiliary-mixture Poisson augmentation.
 
-The mixture tables in :mod:`neighbayes.samplers.poisson_reduced._mixture` were
+The mixture tables in :mod:`neighbayes.samplers.flow._poisson_mixture` were
 fitted numerically rather than transcribed, so their accuracy is a measurable
 property.  These tests re-derive the exact density independently and pin the
 error bounds the module's docstring quotes.
@@ -10,11 +10,11 @@ import numpy as np
 import pytest
 from scipy.special import digamma, gammaln, polygamma
 
-from neighbayes.samplers.poisson_reduced._augment import (
+from neighbayes.samplers.flow._poisson_augment import (
     build_augmented_index,
     draw_augmentation,
 )
-from neighbayes.samplers.poisson_reduced._mixture import (
+from neighbayes.samplers.flow._poisson_mixture import (
     MAX_TABULATED_SHAPE,
     mixture_for_shape,
     mixture_for_unit_shape,

@@ -18,13 +18,14 @@ This module provides four small helpers used by ``fit()`` methods:
 * :func:`prepare_compile_kwargs` — auto-inject ``compile_kwargs={"mode": "NUMBA"}``
   when the resolved sampler is ``"pymc"`` and ``numba`` is importable.
 * :func:`prepare_mp_context` — keep ``pm.sample`` from forking a process that
-  has loaded JAX.
+  uses Apple's Accelerate or has loaded JAX.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import multiprocessing
+import platform
 import sys
 import warnings
 from functools import lru_cache
@@ -264,20 +265,29 @@ def prepare_compile_kwargs(
 
 
 def prepare_mp_context(sample_kwargs: dict | None, nuts_sampler: str) -> dict:
-    """Default ``mp_ctx="forkserver"`` for the PyMC sampler once JAX is loaded.
+    """How the PyMC sampler starts its chains' workers, where forking is unsafe.
 
-    JAX runs threads, and a fork copies their locks but not the threads, so a
-    chain's worker can wait forever on one.  PyMC forks its workers on Linux
-    before Python 3.14, and avoids it only when the model itself compiles to
-    JAX; a Gibbs fit on the JAX backend earlier in the process is enough to
-    hang it.  A caller's ``mp_ctx`` is kept.  Never mutates the input.
+    On Apple silicon they are spawned, as PyMC does from 6.5: a forked worker
+    crashes in Accelerate, and ``pm.sample`` raises ``EOFError``.  A script that
+    fits a model there needs an ``if __name__ == "__main__":`` guard, since each
+    worker imports it.
+
+    On Linux ``mp_ctx="forkserver"`` once JAX is loaded.  JAX runs threads, and
+    a fork copies their locks but not the threads, so a worker can wait forever
+    on one.  PyMC forks there before Python 3.14, and avoids it only when the
+    model itself compiles to JAX; a Gibbs fit on the JAX backend earlier in the
+    process is enough to hang it.
+
+    A caller's ``mp_ctx`` is kept.  Never mutates the input.
     """
     out = dict(sample_kwargs or {})
-    if (
-        nuts_sampler == "pymc"
-        and "mp_ctx" not in out
-        and "jax" in sys.modules
-        and "forkserver" in multiprocessing.get_all_start_methods()
+    if nuts_sampler != "pymc" or "mp_ctx" in out:
+        return out
+    if platform.system() == "Darwin":
+        if platform.processor() == "arm":
+            out["mp_ctx"] = "spawn"
+    elif "jax" in sys.modules and (
+        "forkserver" in multiprocessing.get_all_start_methods()
     ):
         out["mp_ctx"] = "forkserver"
     return out

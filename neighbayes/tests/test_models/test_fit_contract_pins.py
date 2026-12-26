@@ -335,64 +335,21 @@ def _count_graph():
     return W_to_graph(make_line_W(_N_COUNT))
 
 
-# name -> (ctor, zero_inflate, {sampler: expected_varnames})
-COUNT_XS: dict[str, tuple] = {
-    "SARNegBin": (
-        SARNegBin,
-        False,
-        {"gibbs": {"beta", "rho", "alpha"}, "nuts": {"beta", "rho", "alpha", "mu"}},
-    ),
-    "SARZINB": (
-        SARZINB,
-        True,
-        {"gibbs": {"beta", "rho", "alpha", "beta_zero", "rho_zero"}},
-    ),
-}
-
-
-def _count_cases():
-    for name, (ctor, zi, expected_by_sampler) in COUNT_XS.items():
-        for sampler, expected in expected_by_sampler.items():
-            yield pytest.param(
-                name, ctor, zi, expected, sampler, id=f"{name}-{sampler}"
-            )
-
-
-@pytest.mark.parametrize("name,ctor,zi,expected,sampler", list(_count_cases()))
-@pytest.mark.filterwarnings("ignore:SAR Negative Binomial:UserWarning")
-@pytest.mark.filterwarnings("ignore:Zero-inflated NB:UserWarning")
-def test_count_xs_fit_contract(name, ctor, zi, expected, sampler):
+@pytest.mark.parametrize(
+    "backend", ["numpy", pytest.param("jax", marks=pytest.mark.requires_jax)]
+)
+@pytest.mark.parametrize(
+    "ctor, zi, expected",
+    [
+        (SARNegBin, False, {"beta", "rho", "alpha"}),
+        (SARZINB, True, {"beta", "rho", "alpha", "beta_zero", "rho_zero"}),
+    ],
+)
+def test_count_xs_fit_contract(ctor, zi, expected, backend):
+    """Both backends store the same variables, and the log-likelihood on request."""
     y, X = _count_xy(zero_inflate=zi)
-    model = ctor(y=y, X=X, W=_count_graph(), latent=False)  # the reduced forms
-    kwargs = dict(
-        sampler=sampler, draws=6, tune=6, chains=1, progressbar=False, random_seed=1
-    )
-    if sampler == "gibbs":
-        kwargs["n_jobs"] = 1
-        kwargs["idata_kwargs"] = _LL
-    idata = model.fit(**kwargs)
-    varnames = set(idata.posterior.data_vars)
-    assert varnames == expected, f"{name} [{sampler}]: {sorted(varnames)}"
-    if sampler == "gibbs":
-        assert "log_likelihood" in idata.children, (
-            f"{name} gibbs should attach log_lik on request"
-        )
-
-
-@pytest.mark.requires_jax
-@pytest.mark.filterwarnings("ignore:Zero-inflated NB:UserWarning")
-def test_zinb_jax_backend_fit_contract():
-    """SARZINB's opt-in JAX backend yields the same posterior contract.
-
-    Both backends fit the same reduced-form ZINB, so the JAX path exposes the
-    identical parameter set and attaches a pointwise log-likelihood, and
-    downstream tooling is backend-agnostic.
-    """
-    y, X = _count_xy(zero_inflate=True)
-    model = SARZINB(y=y, X=X, W=_count_graph())
-    idata = model.fit(
-        sampler="gibbs",
-        backend="jax",
+    idata = ctor(y=y, X=X, W=_count_graph()).fit(
+        backend=backend,
         draws=6,
         tune=6,
         chains=1,
@@ -401,10 +358,7 @@ def test_zinb_jax_backend_fit_contract():
         random_seed=1,
         idata_kwargs=_LL,
     )
-    varnames = set(idata.posterior.data_vars)
-    assert varnames == {"beta", "rho", "alpha", "beta_zero", "rho_zero"}, sorted(
-        varnames
-    )
+    assert set(idata.posterior.data_vars) == expected
     assert "log_likelihood" in idata.children
 
 

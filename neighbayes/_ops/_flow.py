@@ -136,20 +136,16 @@ class SparseFlowSolveMatrixOp(SparseFlowSolveOp):
 class FlowLogdetOp(pt.Op):
     r"""Differentiable unrestricted flow log-determinant :math:`\log|A(\rho)|`.
 
-    Wraps an exact value-and-gradient evaluator such as
-    :class:`~neighbayes._logdet._flow_kron_traces.FlowKronTraceLogdet` for
-    :math:`A = I_N - \rho_d W_d - \rho_o W_o - \rho_w W_w`.  The single
-    ``perform`` returns the value and the three partial derivatives; the
-    pullback scales the latter by the upstream gradient.  Outside the region
-    where the evaluator converges the system is at or past the stability wall,
-    so the value is :math:`-\infty` (the limit of :math:`\log|A|` there) and
-    the proposal is rejected.
+    Here :math:`A = I_N - \rho_d W_d - \rho_o W_o - \rho_w W_w`.  The Op returns
+    the value and the three partial derivatives, which the pullback scales by the
+    upstream gradient.  Outside the stable region the value is :math:`-\infty`
+    (the limit of :math:`\log|A|` at its edge) and the proposal is rejected.
 
     Parameters
     ----------
-    logdet : callable
-        ``logdet(rho_d, rho_o, rho_w) -> (value, grad)`` with ``grad`` ordered
-        ``(d, o, w)``.
+    logdet : FlowAAALogdet
+        The fit to the single-``W`` log-determinant
+        (:class:`~neighbayes._logdet._flow_aaa.FlowAAALogdet`).
     """
 
     __props__ = ("_op_id",)
@@ -166,12 +162,9 @@ class FlowLogdetOp(pt.Op):
         return Apply(self, inputs, [pt.dscalar(), pt.dvector()])
 
     def perform(self, node, inputs, outputs):
-        try:
-            value, grad = self._logdet(*(float(r) for r in inputs))
-        except ValueError:
-            value, grad = -np.inf, np.zeros(3)
-        outputs[0][0] = np.asarray(value, dtype=np.float64)
-        outputs[1][0] = np.asarray(grad, dtype=np.float64).reshape(3)
+        value, grad, stable = self._logdet.evaluate(*(float(r) for r in inputs))
+        outputs[0][0] = np.asarray(value if stable else -np.inf, dtype=np.float64)
+        outputs[1][0] = grad if stable else np.zeros(3)
 
     def infer_shape(self, node, input_shapes):
         return [(), (3,)]

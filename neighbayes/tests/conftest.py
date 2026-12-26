@@ -52,6 +52,18 @@ def pytest_collection_modifyitems(config, items):
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture(autouse=True, scope="module")
+def _drop_jax_programs():
+    """Clear JAX's compiled programs after each module.
+
+    JAX keeps every one for the life of the process, and a worker that holds the
+    whole suite's outgrows a CI runner's memory.
+    """
+    yield
+    if "jax" in sys.modules:
+        sys.modules["jax"].clear_caches()
+
+
 @pytest.fixture
 def rng() -> np.random.Generator:
     return np.random.default_rng(0)

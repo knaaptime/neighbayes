@@ -13,7 +13,6 @@ import pytest
 import scipy.sparse as sp
 
 from neighbayes._logdet import (
-    FLOW_LOGDET_METHODS,
     LOGDET_DECOMPS,
     LOGDET_METHODS,
     logdet_key,
@@ -91,7 +90,9 @@ def test_unimplemented_pairs_raise(W):
         logdet_key("spline", "chol", W=W)
 
 
-@pytest.mark.parametrize("method", ["exact", "chebyshev", "slq", "chol_cheb", "traces"])
+@pytest.mark.parametrize(
+    "method", ["exact", "chebyshev", "slq", "chol_cheb", "trace_series", "resolvent"]
+)
 def test_internal_and_retired_names_are_refused(W, method):
     with pytest.raises(ValueError, match="logdet_method must be one of"):
         logdet_key(method, W=W)
@@ -101,13 +102,6 @@ def test_internal_and_retired_names_are_refused(W, method):
 def test_unknown_decomposition_is_refused(W, decomp):
     with pytest.raises(ValueError, match="logdet_decomp must be one of"):
         logdet_key("aaa", decomp, W=W)
-
-
-@pytest.mark.parametrize("method", FLOW_LOGDET_METHODS)
-def test_flow_methods_are_refused_outside_the_flows(W, method):
-    assert method in LOGDET_METHODS
-    with pytest.raises(ValueError, match="unrestricted flow"):
-        logdet_key(method, W=W)
 
 
 # ---------------------------------------------------------------------------
@@ -150,18 +144,25 @@ def test_retired_switches_are_refused(kw):
         SAR(y=y, X=X, W=W, **kw)
 
 
-def test_unrestricted_flow_refuses_a_single_w_method():
+@pytest.mark.parametrize(
+    "kw, message",
+    [
+        ({"logdet_method": "cheb"}, "takes logdet_method 'aaa' or None"),
+        ({"logdet_decomp": "eig"}, "logdet_decomp must be one of"),
+    ],
+)
+def test_unrestricted_flow_refuses_what_it_cannot_run(kw, message):
     from neighbayes.dgp import simulate_sar_flow
     from neighbayes.models import SARFlow
 
     out = simulate_sar_flow(
         n=4, rho_d=0.2, rho_o=0.1, rho_w=-0.02, beta_d=[1.0], beta_o=[0.5], seed=1
     )
-    with pytest.raises(ValueError, match="trace_series"):
+    with pytest.raises(ValueError, match=message):
         SARFlow(
             out["y_vec"],
             out["X"],
             out["G"],
             col_names=out["col_names"],
-            logdet_method="aaa",
+            **kw,
         )

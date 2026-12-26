@@ -29,14 +29,13 @@ RANDOM = dict(unit_effects="random")
 
 
 def _counts(seed=1):
-    return dgp.simulate_sar_negbin(n_side=6, T=T, rho=0.3, seed=seed, latent=False)
+    return dgp.simulate_sar_negbin(n_side=6, T=T, rho=0.3, seed=seed)
 
 
-@pytest.mark.parametrize("latent", [False, True])
 @pytest.mark.parametrize("cls", [SARNegBin, SARZINB, SARHurdleNegBin])
-def test_pooled_effects_need_a_level(cls, latent):
+def test_pooled_effects_need_a_level(cls):
     d = _counts()
-    kw = dict(y=d["y"], W=d["W_graph"], latent=latent, **PANEL, **RANDOM)
+    kw = dict(y=d["y"], W=d["W_graph"], **PANEL, **RANDOM)
     slopes = d["X"][:, 1:]
     with pytest.raises(ValueError, match="unit_effect_mu"):
         cls(X=slopes, **kw)
@@ -46,7 +45,7 @@ def test_pooled_effects_need_a_level(cls, latent):
 def test_the_users_mean_lifts_the_refusal():
     d = _counts()
     m = SARNegBin(
-        y=d["y"], X=d["X"][:, 1:], W=d["W_graph"], latent=False,
+        y=d["y"], X=d["X"][:, 1:], W=d["W_graph"],
         priors={"unit_effect_mu": 0.7}, **PANEL, **RANDOM,
     )  # fmt: skip
     assert m._count_fe_priors()["effect_mu"] == 0.7
@@ -56,7 +55,7 @@ def test_dummies_that_sum_to_one_carry_the_level():
     d = _counts()
     group = np.tile(np.arange(N) % 3, T)
     X = np.column_stack([np.eye(3)[group], d["X"][:, 1:]])
-    m = SARNegBin(y=d["y"], X=X, W=d["W_graph"], latent=False, **PANEL, **RANDOM)
+    m = SARNegBin(y=d["y"], X=X, W=d["W_graph"], **PANEL, **RANDOM)
     assert m._count_fe_priors()["effect_mu"] == 0.0
 
 
@@ -72,14 +71,12 @@ def test_other_panels_are_checked_too():
     # The hurdle's zero part has effects, and so a level, of its own.
     with pytest.raises(ValueError, match="unit_effect_mu_zero"):
         SARHurdleNegBin(
-            y=d["y"], X=d["X"], X_zero=slopes, W=d["W_graph"], latent=False,
+            y=d["y"], X=d["X"], X_zero=slopes, W=d["W_graph"],
             **PANEL, **RANDOM,
         )  # fmt: skip
     # No effects, or period effects that carry the level: nothing to refuse.
-    SARNegBin(y=d["y"], X=slopes, W=d["W_graph"], latent=False, **PANEL)
-    SARNegBin(
-        y=d["y"], X=slopes, W=d["W_graph"], latent=False, time_effects=True, **PANEL
-    )
+    SARNegBin(y=d["y"], X=slopes, W=d["W_graph"], **PANEL)
+    SARNegBin(y=d["y"], X=slopes, W=d["W_graph"], time_effects=True, **PANEL)
 
 
 @pytest.mark.parametrize("cls", [SARNegBin, SARZINB, SARHurdleNegBin])

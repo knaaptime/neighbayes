@@ -92,18 +92,6 @@ class TestSemFlowPanelConstruction:
         )
         assert model._n == self.n
 
-    def test_pymc_model_builds(self):
-        """SEMFlowPanelFE samples via the resolvent sampler; the PyMC path was removed."""
-        model = SEMFlow(
-            self.data["y"],
-            self.data["X"],
-            self.data["G"],
-            T=self.T,
-            col_names=self.data["col_names"],
-        )
-        with pytest.raises(NotImplementedError, match="resolvent"):
-            model._build_pymc_model()
-
 
 class TestSemFlowPanelRecovery:
     def test_rho_recovery(self):
@@ -136,7 +124,6 @@ class TestSemFlowPanelRecovery:
             draws=300,
             tune=300,
             chains=2,
-            target_accept=0.9,
             random_seed=7,
             progressbar=False,
         )

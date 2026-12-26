@@ -36,26 +36,19 @@ def _register(
 ) -> None:
     """Register a model class (by dotted path) to a diagnostic suite.
 
-    ``variant`` is ``"panel"``, ``"dynamic"`` or ``"latent"`` for the suite of
-    one of a class's designs (see :func:`_variant`); a ``None`` suite records
-    that the design has none, rather than the class's.
+    ``variant`` is ``"panel"`` or ``"dynamic"`` for the suite of the class's panel
+    (see :func:`_variant`); a ``None`` suite records that the panel has none,
+    rather than the class's.
     """
     _REGISTRY[(class_path, variant)] = suite
 
 
 def _variant(model) -> str | None:
-    """A model instance's suite variant.
-
-    ``"dynamic"`` for a dynamic panel, ``"panel"`` for another panel, a
-    cross-section's design when it is not the static one (``"latent"``), else
-    ``None``.
-    """
-    if isinstance(model, type):
+    """``"dynamic"`` for a dynamic panel, ``"panel"`` for another, else ``None``."""
+    if isinstance(model, type) or not getattr(model, "_is_panel", False):
         return None
-    design = getattr(model, "_design", "static")
-    if getattr(model, "_is_panel", False):
-        return "dynamic" if design in ("dynamic", "restricted") else "panel"
-    return None if design == "static" else design
+    dynamic = getattr(model, "_design", None) in ("dynamic", "restricted")
+    return "dynamic" if dynamic else "panel"
 
 
 def get_diagnostic_suite(model: "SpatialModel | type") -> DiagnosticSuite | None:
@@ -89,9 +82,6 @@ from .suites import (  # noqa: E402
     NEGBIN_SUITE,
     OLS_SUITE,
     PROBIT_SUITE,
-    SAR_LOGIT_SUITE,
-    SAR_NEGBIN_SUITE,
-    SAR_PROBIT_SUITE,
     SAR_SUITE,
     SDEM_SUITE,
     SDM_SUITE,
@@ -112,21 +102,10 @@ _register("neighbayes.models.cross_section.tobit.SARTobit", SAR_SUITE)
 _register("neighbayes.models.cross_section.tobit.SEMTobit", SEM_SUITE)
 _register("neighbayes.models.cross_section.tobit.SDMTobit", SDM_SUITE)
 
-# NegBin: the count panels have no suite.
-_register("neighbayes.models.cross_section.sar_negbin.SARNegBin", SAR_NEGBIN_SUITE)
-_register("neighbayes.models.cross_section.sar_logit.SARLogit", SAR_LOGIT_SUITE)
-_register("neighbayes.models.cross_section.sar_probit.SARProbit", SAR_PROBIT_SUITE)
-# The latent SARs' tests at their own nulls are not derived.
-_register("neighbayes.models.cross_section.sar_logit.SARLogit", None, variant="latent")
-_register(
-    "neighbayes.models.cross_section.sar_probit.SARProbit", None, variant="latent"
-)
-_register(
-    "neighbayes.models.cross_section.sar_negbin.SARNegBin", None, variant="latent"
-)
-_register("neighbayes.models.cross_section.sar_negbin.SARNegBin", None, variant="panel")
+# The latent SARs, SEMs and SDEMs have none: the tests at their nulls are not
+# derived.  The aspatial fits below test for them.
 
-# Non-spatial GLM baselines
+# Aspatial GLMs; the count panels have no suite.
 _register("neighbayes.models.cross_section.logit.Logit", LOGIT_SUITE)
 _register("neighbayes.models.cross_section.probit.Probit", PROBIT_SUITE)
 _register("neighbayes.models.cross_section.negbin.NegBin", NEGBIN_SUITE)

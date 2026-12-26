@@ -1,27 +1,20 @@
-"""Registry mapping ``(likelihood, structure)`` → a Gibbs runner.
+"""Which ``(likelihood, structure)`` pairs have a Gibbs sampler, and on which backends.
 
-A plain module-level dict — no plugins, no entry points (3 structures × ~7
-likelihoods is well under the point where anything fancier pays off).
+A model whose pair is registered samples itself in ``_fit_gibbs``, which takes the
+resolved sampling controls and returns a finished :class:`xarray.DataTree`::
 
-Contract
---------
-Each model family registers **one** :class:`GibbsEntry` whose ``run`` callable
-takes the model plus the resolved sampling controls and returns a finished
-:class:`xarray.DataTree`::
+    def _fit_gibbs(self, *, draws, tune, chains, random_seed, thin, n_jobs,
+                   progressbar, log_likelihood, [backend,] **family_opts)
 
-    def run(model, *, draws, tune, chains, random_seed, thin, n_jobs,
-            progressbar, backend, **family_opts) -> xr.DataTree
+``backend`` is passed only to a family that has more than one.  ``log_likelihood``
+asks for the pointwise log-likelihood, which, as in PyMC, is stored only on
+request (``idata_kwargs={"log_likelihood": True}``): the array holds one value per
+draw, chain, and observation (16 GB at n = 250,000 with 4 × 2,000 draws), and only
+LOO/WAIC read it.
 
-Returning a finished ``DataTree`` (rather than raw chain results) is a
-deliberate low-risk choice: class-based families keep ``Gaussian*Gibbs.fit`` and
-function-based families keep ``run_chains`` + ``gibbs_to_inference_data``; the
-registry unifies only the *dispatch* layer, not the sampler internals.
-
-Registration strategy
-----------------------
-Each runner module calls :func:`register` at import time.  A model cannot reach
+Each family's module calls :func:`register` at import time.  A model cannot reach
 ``fit(sampler="gibbs")`` without its class being imported, and each model module
-imports its (cheap — JAX stays lazy inside function bodies) runner module, so the
+imports its (cheap — JAX stays lazy inside function bodies) sampler module, so the
 entry is always registered by the time :func:`resolve` runs.  NUTS needs no
 entry; a missing entry simply means "no Gibbs sampler for this model".
 """
@@ -29,13 +22,6 @@ entry; a missing entry simply means "no Gibbs sampler for this model".
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Callable
-
-if TYPE_CHECKING:
-    import xarray as xr
-
-# A runner returns a finished DataTree.
-GibbsRunner = Callable[..., "xr.DataTree"]
 
 
 @dataclass(frozen=True)
@@ -44,33 +30,24 @@ class GibbsEntry:
 
     Attributes
     ----------
-    run
-        Callable ``(model, *, draws, tune, chains, ...) -> xr.DataTree``.
     backends
         Execution backends this family supports, a subset of
         ``{"jax", "numpy"}``.  ``"auto"`` resolves to JAX when the family
         supports it and JAX is installed, else NumPy.
     options
-        Names of family-specific ``fit`` keyword arguments this runner accepts
+        Names of family-specific ``fit`` keyword arguments ``_fit_gibbs`` accepts
         (e.g. ``{"init_jitter", "slice_width", "krylov_degree"}``).  The base
         ``fit()`` pops exactly these from ``**sample_kwargs`` and rejects any
         leftover when ``sampler="gibbs"``.
     supports_robust
         Whether the Gibbs sampler supports a robust (Student-t) likelihood.
         When ``False`` the base ``fit()`` raises a clear ``NotImplementedError``
-        for ``robust=True`` models instead of each runner re-checking.
-    skips_log_likelihood
-        Whether ``run`` accepts ``log_likelihood=`` and skips computing the
-        pointwise log-likelihood when it is ``False``.  Every family stores it
-        only on request (:func:`run_entry`); for the others the group is
-        computed and then dropped.
+        for ``robust=True`` models instead of each family re-checking.
     """
 
-    run: GibbsRunner
     backends: frozenset[str]
     options: frozenset[str] = field(default_factory=frozenset)
     supports_robust: bool = False
-    skips_log_likelihood: bool = False
 
 
 _REGISTRY: dict[tuple[str, str], GibbsEntry] = {}
@@ -80,13 +57,11 @@ def register(
     likelihood: str,
     structure: str,
     *,
-    run: GibbsRunner,
     backends,
     options=(),
     supports_robust: bool = False,
-    skips_log_likelihood: bool = False,
 ) -> GibbsEntry:
-    """Register (once) the Gibbs runner for ``(likelihood, structure)``."""
+    """Register (once) the Gibbs sampler of ``(likelihood, structure)``."""
     key = (likelihood, structure)
     if key in _REGISTRY:
         raise ValueError(f"duplicate Gibbs registry entry for {key!r}")
@@ -99,11 +74,9 @@ def register(
             f"{{'jax', 'numpy'}}, got {sorted(backends)}"
         )
     entry = GibbsEntry(
-        run=run,
         backends=backends,
         options=frozenset(options),
         supports_robust=supports_robust,
-        skips_log_likelihood=bool(skips_log_likelihood),
     )
     _REGISTRY[key] = entry
     return entry
@@ -203,16 +176,8 @@ def pop_options(sample_kwargs: dict, entry: GibbsEntry) -> dict:
     return opts
 
 
-def run_entry(entry: GibbsEntry, model, *, log_likelihood: bool, **kwargs):
-    """Run ``entry`` and store the pointwise log-likelihood only when requested.
-
-    Matches PyMC, where ``idata_kwargs={"log_likelihood": True}`` opts in: the
-    array holds one value per draw, chain, and observation (16 GB at
-    n = 250,000 with 4 × 2,000 draws), and only LOO/WAIC read it.
-    """
-    if entry.skips_log_likelihood:
-        kwargs["log_likelihood"] = bool(log_likelihood)
-    idata = entry.run(model, **kwargs)
-    if not log_likelihood and "log_likelihood" in idata.children:
-        del idata["log_likelihood"]
-    return idata
+def run_entry(entry: GibbsEntry, model, *, backend: str, **controls):
+    """Have ``model`` sample itself, telling it the backend if its family has a choice."""
+    if len(entry.backends) > 1:
+        controls["backend"] = backend
+    return model._fit_gibbs(**controls)

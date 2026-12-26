@@ -42,6 +42,9 @@ class TwoPartMixin:
     ``_same_W``, ``_is_sel_row_std``, ``_y`` and :meth:`_part_etas`.
     """
 
+    #: Whether a panel's zero part takes the unit and period effects too.
+    _zero_effects: bool = False
+
     # ------------------------------------------------------------------
     # Per-draw linear predictors
     # ------------------------------------------------------------------

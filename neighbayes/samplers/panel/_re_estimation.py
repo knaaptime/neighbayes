@@ -1,43 +1,32 @@
-"""GibbsEstimation-style orchestrator for RE panel Gibbs samplers.
-
-Provides ``GaussianSARREGibbs`` and ``GaussianSEMREGibbs`` classes that
-handle chain running, DataTree assembly, and method dispatch for
-the 5-block RE panel Gibbs sampler (β, σ², α, σ_α², ρ/λ).
-
-The architecture mirrors ``_gibbs_estimation.py`` for the FE (3-block)
-Gibbs sampler, but adds the α and σ_α² blocks for random effects.
-"""
+"""The Gibbs sampler of the random-effects SAR and SEM panels, from data to a DataTree."""
 
 from __future__ import annotations
 
 import logging
 import time
-from abc import abstractmethod
+from functools import partial
 
 import numpy as np
 import scipy.sparse as sp
+from scipy.linalg import cho_factor
 
 from ..._lazy_deps import xr
 from ..._logdet import Logdet
+from ..._logdet._probe_check import WarmupProbes
+from .._utils._idata import gibbs_to_inference_data
+from .._utils._seeds import spawn_chain_seeds
+from .._utils._sweeps import logdet_sweep_midpoint, run_sweep_chains
+from ._re_core import REChain, REGibbsCache, REGibbsPriors, _sem_re_alpha_structure
 
 _log = logging.getLogger(__name__)
 
-from .._utils._idata import gibbs_to_inference_data
-from ..gaussian._chain_runner import run_chains
-from ._re_core import (
-    REGibbsCache,
-    REGibbsPriors,
-    _initialize_re_gibbs,
-    _sem_re_alpha_structure,
-    run_re_chain,
-)
+
+def _chain_rho(chain) -> float:
+    return chain.state.rho
 
 
-class REGibbsEstimation:
-    """Base class for RE panel Gibbs sampler configuration and execution.
-
-    Encapsulates the data, priors, cache, and chain-running logic for
-    the 5-block RE Gibbs sampler (β, σ², α, σ_α², ρ/λ).
+class REGibbs:
+    """The random-effects Gibbs sampler (β, σ², α, σ_α², ρ/λ) for one model's data.
 
     Parameters
     ----------
@@ -47,8 +36,6 @@ class REGibbsEstimation:
         Design matrix.
     W_sparse : csr_matrix of shape (n, n)
         Row-standardized spatial weights matrix.
-    Wy : ndarray of shape (n,) or None
-        W @ y (precomputed, for SAR).
     priors : REGibbsPriors
         Prior hyperparameters.
     logdet : Logdet or None
@@ -64,12 +51,14 @@ class REGibbsEstimation:
         Number of time periods.
     unit_idx : ndarray of shape (n,)
         Maps observation index to unit index.
+    Wy : ndarray of shape (n,) or None
+        W @ y, which the SAR needs.
     logdet_method : str or None
-        Logdet method for JAX path (auto-selected when None).
+        How ``logdet`` was fitted.
     logdet_adapt : bool, default True
         Size a stochastic log-determinant's probe pool halfway through warmup
-        (:class:`~neighbayes._logdet._probe_check.WarmupProbes`); ``logdet_fn``
-        and ``logdet_vec_fn`` may then be ``None``.
+        (:class:`~neighbayes._logdet._probe_check.WarmupProbes`); ``logdet``
+        may then be ``None``.
     """
 
     def __init__(
@@ -77,7 +66,6 @@ class REGibbsEstimation:
         y: np.ndarray,
         X: np.ndarray,
         W_sparse: sp.csr_matrix,
-        Wy: np.ndarray | None,
         priors: REGibbsPriors,
         logdet: Logdet | None,
         feature_names: list[str],
@@ -85,6 +73,7 @@ class REGibbsEstimation:
         N: int,
         T: int,
         unit_idx: np.ndarray,
+        Wy: np.ndarray | None = None,
         logdet_method: str | None = None,
         logdet_adapt: bool = True,
     ):
@@ -96,6 +85,7 @@ class REGibbsEstimation:
         self.logdet = logdet
         self.feature_names = feature_names
         self.model_type = model_type
+        self.spatial_name = "rho" if model_type == "sar" else "lam"
         self.N = N
         self.T = T
         self.unit_idx = unit_idx
@@ -140,114 +130,39 @@ class REGibbsEstimation:
             With ``posterior``, ``log_likelihood``, and ``observed_data``
             groups.
         """
-        # Build cache
         cache = self._build_cache()
+        # A stochastic log-determinant starts warmup on a small probe pool and
+        # sizes it halfway, on where the chains settled, before any retained draw.
+        probes = self.warmup_probes = self._warmup_probes()
+        midpoint = None
+        if probes is not None:
+            cache.logdet = probes.initial(tune)
+            midpoint = logdet_sweep_midpoint([(probes, _chain_rho, REChain.set_logdet)])
 
-        spatial_param = self._spatial_param_name()
         _log.info(
-            f"RE Gibbs sampling ({chains} chains, 5-block: β, σ², α, σ_α², {spatial_param})"
+            f"RE Gibbs sampling ({chains} chains, 5-block: β, σ², α, σ_α², "
+            f"{self.spatial_name})"
         )
         t_start = time.time()
-
-        # Derive per-chain seeds; a scouting phase draws from the extra one, so
-        # runs without it keep their seeding.
-        from .._utils._seeds import spawn_chain_seeds
-
-        all_seeds = spawn_chain_seeds(random_seed, chains, extra=1)
-        seeds = all_seeds[:chains]
-        scouting_seeds = all_seeds[chains].spawn(chains)
-
-        def _chain_fn(inits, phase_draws, phase_tune, *, scouting=False):
-            def _run_one_chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
-                rng = np.random.default_rng(
-                    scouting_seeds[chain_id] if scouting else seed
-                )
-                init = inits[chain_id]
-                if init is None:
-                    init = _initialize_re_gibbs(
-                        self.y,
-                        self.X,
-                        cache.XtX_cho,
-                        self.N,
-                        self.T,
-                        self.unit_idx,
-                        self.priors,
-                        rng,
-                    )
-                return run_re_chain(
-                    y=self.y,
-                    X=self.X,
-                    cache=cache,
-                    priors=self.priors,
-                    init=init,
-                    draws=phase_draws,
-                    tune=phase_tune,
-                    thin=thin,
-                    rng=rng,
-                    progressbar=progressbar,
-                    chain_id=chain_id_kw if chain_id_kw is not None else chain_id,
-                    progress_manager=progress_manager,
-                    store_log_lik=log_likelihood and not scouting,
-                    return_state=scouting,
-                )
-
-            return _run_one_chain
-
-        parallel = n_jobs != 1
-        inits: list = [None] * chains
-        tune_remaining = tune
-        # A stochastic log-determinant starts warmup on a small probe pool and
-        # sizes it halfway, on where the chains settled, before any retained
-        # draw (see GibbsEstimation.fit).
-        wp = self.warmup_probes = self._warmup_probes()
-        if wp is not None:
-            cache.logdet = wp.initial(tune)
-        if wp is not None and wp.adapts(tune):
-            tune_a = tune // 2
-            warm = run_chains(
-                chain_fn=_chain_fn(inits, tune_a, 0, scouting=True),
-                n_chains=chains,
-                seeds=seeds,
-                n_jobs=n_jobs,
-                progressbar=False,
-                parallel=parallel,
-                draws=tune_a,
-                tune=0,
-                model_type=f"re_{self.model_type}",
-            )
-            inits = [c["_final_state"] for c in warm]
-            tune_remaining = tune - tune_a
-            adapted = wp.adapt(
-                np.stack([c[spatial_param][tune_a // 2 :] for c in warm]),
-                draws=draws,
-                chains=chains,
-            )
-            if adapted is not None:
-                cache.logdet = adapted
-
-        chain_results = run_chains(
-            chain_fn=_chain_fn(inits, draws, tune_remaining),
-            n_chains=chains,
-            seeds=seeds,
+        chain_results = run_sweep_chains(
+            partial(REChain, self.y, self.X, cache, self.priors),
+            seeds=spawn_chain_seeds(random_seed, chains),
+            draws=draws,
+            tune=tune,
+            thin=thin,
+            midpoint=midpoint,
+            pointwise=log_likelihood,
             n_jobs=n_jobs,
             progressbar=progressbar,
-            parallel=parallel,
-            draws=draws,
-            tune=tune_remaining,
             model_type=f"re_{self.model_type}",
-            # The scouting phase just spawned this pool with the same workers.
-            reuse_workers=inits[0] is not None,
         )
-
-        # Assemble DataTree
         idata = self._assemble_idata(chain_results, log_likelihood=log_likelihood)
-        if wp is not None:
-            wp.record(idata, np.concatenate([c[spatial_param] for c in chain_results]))
-        elapsed = time.time() - t_start
+        if probes is not None:
+            probes.record(idata, idata.posterior[self.spatial_name].values)
         _log.info(
             f"Sampling {chains} chains for {tune} tune and {draws} draw "
             f"iterations ({chains * tune:,} + {chains * draws:,} draws total) "
-            f"took {elapsed:.0f} seconds."
+            f"took {time.time() - t_start:.0f} seconds."
         )
         return idata
 
@@ -255,8 +170,6 @@ class REGibbsEstimation:
         """The probe check of a stochastic log-determinant, or ``None`` for any other."""
         if not self.logdet_adapt or self.logdet_method != "stoch_cheb":
             return None
-        from ..._logdet._probe_check import WarmupProbes
-
         return WarmupProbes.for_sampler(
             self.W_sparse,
             T=self.T,
@@ -266,8 +179,6 @@ class REGibbsEstimation:
 
     def _build_cache(self) -> REGibbsCache:
         """Build the REGibbsCache from model data."""
-        from scipy.linalg import cho_factor
-
         XtX = self.X.T @ self.X
         XtX_cho = cho_factor(XtX)
 
@@ -310,7 +221,7 @@ class REGibbsEstimation:
         -------
         xr.DataTree
         """
-        spatial_param = self._spatial_param_name()
+        spatial_param = self.spatial_name
 
         # Stack chain results
         posterior_samples = {}
@@ -352,143 +263,3 @@ class REGibbsEstimation:
         )
 
         return idata
-
-    @abstractmethod
-    def _spatial_param_name(self) -> str:
-        """Return the name of the spatial parameter ('rho' or 'lam')."""
-        ...
-
-
-class GaussianSARREGibbs(REGibbsEstimation):
-    """Gibbs sampler for SAR panel model with random effects.
-
-    5-block sampler: β (conjugate normal), σ² (conjugate Inv-Γ),
-    α (conjugate normal, vectorized), σ_α² (conjugate Inv-Γ),
-    ρ (collapsed slice sampling).
-
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix.
-    W_sparse : csr_matrix of shape (n, n)
-        Row-standardized spatial weights matrix.
-    Wy : ndarray of shape (n,)
-        W @ y (precomputed).
-    priors : REGibbsPriors
-        Prior hyperparameters.
-    logdet : Logdet or None
-        The panel Jacobian's ``T·log|I - ρW|``; ``None`` for a stochastic one,
-        which the sampler fits.
-    feature_names : list of str
-        Names for the columns of X.
-    N : int
-        Number of cross-sectional units.
-    T : int
-        Number of time periods.
-    unit_idx : ndarray of shape (n,)
-        Maps observation index to unit index.
-    logdet_method : str or None
-        Logdet method (auto-selected when None).
-    """
-
-    def __init__(
-        self,
-        y: np.ndarray,
-        X: np.ndarray,
-        W_sparse: sp.csr_matrix,
-        Wy: np.ndarray,
-        priors: REGibbsPriors,
-        logdet: Logdet | None,
-        feature_names: list[str],
-        N: int,
-        T: int,
-        unit_idx: np.ndarray,
-        logdet_method: str | None = None,
-        logdet_adapt: bool = True,
-    ):
-        super().__init__(
-            y=y,
-            X=X,
-            W_sparse=W_sparse,
-            Wy=Wy,
-            priors=priors,
-            logdet=logdet,
-            feature_names=feature_names,
-            model_type="sar",
-            N=N,
-            T=T,
-            unit_idx=unit_idx,
-            logdet_method=logdet_method,
-            logdet_adapt=logdet_adapt,
-        )
-
-    def _spatial_param_name(self) -> str:
-        return "rho"
-
-
-class GaussianSEMREGibbs(REGibbsEstimation):
-    """Gibbs sampler for SEM panel model with random effects.
-
-    5-block sampler: β (conjugate normal), σ² (conjugate Inv-Γ),
-    α (conjugate normal, vectorized), σ_α² (conjugate Inv-Γ),
-    λ (collapsed slice sampling).
-
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix.
-    W_sparse : csr_matrix of shape (n, n)
-        Row-standardized spatial weights matrix.
-    priors : REGibbsPriors
-        Prior hyperparameters.
-    logdet : Logdet or None
-        The panel Jacobian's ``T·log|I - ρW|``; ``None`` for a stochastic one,
-        which the sampler fits.
-    feature_names : list of str
-        Names for the columns of X.
-    N : int
-        Number of cross-sectional units.
-    T : int
-        Number of time periods.
-    unit_idx : ndarray of shape (n,)
-        Maps observation index to unit index.
-    logdet_method : str or None
-        Logdet method (auto-selected when None).
-    """
-
-    def __init__(
-        self,
-        y: np.ndarray,
-        X: np.ndarray,
-        W_sparse: sp.csr_matrix,
-        priors: REGibbsPriors,
-        logdet: Logdet | None,
-        feature_names: list[str],
-        N: int,
-        T: int,
-        unit_idx: np.ndarray,
-        logdet_method: str | None = None,
-        logdet_adapt: bool = True,
-    ):
-        super().__init__(
-            y=y,
-            X=X,
-            W_sparse=W_sparse,
-            Wy=None,  # SEM doesn't use Wy
-            priors=priors,
-            logdet=logdet,
-            feature_names=feature_names,
-            model_type="sem",
-            N=N,
-            T=T,
-            unit_idx=unit_idx,
-            logdet_method=logdet_method,
-            logdet_adapt=logdet_adapt,
-        )
-
-    def _spatial_param_name(self) -> str:
-        return "lam"

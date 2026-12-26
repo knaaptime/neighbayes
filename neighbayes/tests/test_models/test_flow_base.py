@@ -54,44 +54,30 @@ def test_y_is_checked_against_n_and_T(flows):
 
 @pytest.mark.parametrize("panel", [False, True])
 @pytest.mark.parametrize("cls", [M.OLSFlow, M.SARFlow, M.SEMFlow])
-def test_the_gaussian_nuts_models_take_robust(flows, cls, panel):
+def test_the_gaussian_flows_take_robust(flows, cls, panel):
     d, y, X = flows
     kw = dict(T=T) if panel else {}
     yy, XX = (y, X) if panel else (d["y_vec"], d["X"])
-    m = cls(
-        yy,
-        XX,
-        d["G"],
-        robust=True,
-        separable=cls is M.SEMFlow,
-        col_names=d["col_names"],
-        **kw,
-    )
-    assert m.robust
+    assert cls(yy, XX, d["G"], robust=True, col_names=d["col_names"], **kw).robust
 
 
-@pytest.mark.parametrize(
-    "cls, panel", [(M.SEMFlow, False), (M.SEMFlow, True), (M.NegBinFlow, True)]
-)
-def test_robust_needs_a_student_t_model(flows, cls, panel):
-    """Only the Gaussian NUTS models with Student-t errors take ``robust=True``."""
+def test_a_count_flow_refuses_robust(flows):
+    """Its errors are not Normal, so there is no Student-t to put in their place."""
     d, y, X = flows
-    if cls is M.NegBinFlow:
-        y = np.round(np.exp(y - y.max())).astype(int)
-    kw = dict(T=T) if panel else {}
-    yy, XX = (y, X) if panel else (d["y_vec"], d["X"])
+    y = np.round(np.exp(y - y.max())).astype(int)
     with pytest.raises(NotImplementedError, match="robust=True"):
-        cls(yy, XX, d["G"], robust=True, col_names=d["col_names"], **kw)
+        M.NegBinFlow(y, X, d["G"], T=T, robust=True, col_names=d["col_names"])
 
 
-def test_a_robust_resolvent_flow_samples_by_nuts(flows):
+@pytest.mark.parametrize("cls, par", [(M.SARFlow, "rho_d"), (M.SEMFlow, "lam_d")])
+def test_a_robust_unrestricted_flow_samples_by_nuts(flows, cls, par):
     d, y, X = flows
-    m = M.SARFlow(y, X, d["G"], T=T, robust=True, col_names=d["col_names"])
+    m = cls(y, X, d["G"], T=T, robust=True, col_names=d["col_names"])
     with pytest.raises(NotImplementedError, match="no Gibbs sampler"):
         m.fit(sampler="gibbs", draws=5, tune=5, chains=1, progressbar=False)
     m.fit(draws=20, tune=20, chains=1, progressbar=False, random_seed=0, cores=1)
     assert m._pymc_model is not None  # the NUTS path builds the PyMC model
-    assert "rho_d" in m.inference_data.posterior
+    assert par in m.inference_data.posterior
 
 
 def test_a_panel_reads_the_panel_tree(flows):
@@ -126,5 +112,6 @@ def test_sem_flow_posterior_predictive(flows, separable):
     """SEMFlow predicts from its ``lam_*`` draws (it read ``rho_*`` before)."""
     d, y, X = flows
     m = M.SEMFlow(y, X, d["G"], T=T, separable=separable, col_names=d["col_names"])
-    m.fit(draws=10, tune=10, chains=1, progressbar=False, random_seed=0, cores=1)
+    one_process = {"cores": 1} if separable else {"n_jobs": 1}  # NUTS, Gibbs
+    m.fit(draws=10, tune=10, chains=1, progressbar=False, random_seed=0, **one_process)
     assert m.posterior_predictive(n_draws=3, random_seed=0).shape == (3, 16 * T)

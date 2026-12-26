@@ -1,7 +1,7 @@
 """Mixin providing a unified ``_build_pymc_model`` for Gaussian spatial models.
 
 The mixin is driven by declarative attributes already present on the model
-class (``_jacobian_param``, ``_has_wx_in_beta``, ``_spatial_params``).
+class (``_jacobian_param``, ``_has_wx_in_beta``).
 Subclasses only need to set those attributes and inherit from both
 ``SpatialModel`` and ``GaussianLikelihoodMixin``;
 the mixin supplies the full ``_build_pymc_model`` implementation.
@@ -48,7 +48,6 @@ class GaussianLikelihoodMixin:
 
     * ``_jacobian_param``: ``None``, ``"rho"``, or ``"lam"``
     * ``_has_wx_in_beta``: ``bool``
-    * ``_spatial_params``: ``tuple[str, ...]``
     * ``robust``: ``bool``
     * ``priors``: dict-like with prior hyper-parameters
 
@@ -494,48 +493,11 @@ class GaussianLikelihoodMixin:
 # ---------------------------------------------------------------------------
 
 
-def _run_gaussian_gibbs(
-    model,
-    *,
-    draws,
-    tune,
-    chains,
-    random_seed,
-    thin,
-    n_jobs,
-    progressbar,
-    backend,
-    slice_width=None,
-    log_likelihood=False,
-):
-    """Registry runner for Gaussian Gibbs (cross-section and panel FE).
-
-    Thin adapter over ``model._fit_gibbs``; ``backend`` (``"jax"`` or
-    ``"numpy"``) maps directly onto the sampler's ``gibbs_method``.
-    :meth:`SpatialModel._fit_gibbs` passes a panel's ``W ⊗ I_T`` and
-    fixed-effects dimensions, so the same runner serves both registry keys.
-    """
-    return model._fit_gibbs(
-        draws=draws,
-        tune=tune,
-        chains=chains,
-        random_seed=random_seed,
-        thin=thin,
-        n_jobs=n_jobs,
-        progressbar=progressbar,
-        gibbs_method=backend,
-        slice_width=slice_width,
-        log_likelihood=log_likelihood,
-    )
-
-
 for _structure in ("cross_section", "panel_fe"):
     register(
         "gaussian",
         _structure,
-        run=_run_gaussian_gibbs,
         backends={"jax", "numpy"},
         options={"slice_width"},
         supports_robust=True,
-        skips_log_likelihood=True,
     )

@@ -1,14 +1,14 @@
 """Nonlinear and censored DGP functions.
 
 Simulates data from spatial Tobit, logit and probit models: the left-censored
-SAR, SEM, and SDM Tobit; the SAR (latent or reduced-form), SEM and SDEM logit
-and probit; and the SEM probit with random unit effects.
+SAR, SEM, and SDM Tobit; the latent SAR, SEM and SDEM logit and probit; and the
+SEM probit with random unit effects.
 """
 
 from __future__ import annotations
 
 import numpy as np
-from scipy.special import erf, ndtr
+from scipy.special import erf
 
 from ._design import aspatial, binary, sem_probit, simulator, tobit
 from .cross_sectional import (
@@ -124,22 +124,11 @@ def _disturbances(link: str, rng, n: int) -> np.ndarray:
     return rng.standard_normal(n)
 
 
-def _bernoulli(link: str, rng, eta: np.ndarray) -> np.ndarray:
-    """``y ~ Bernoulli(F(eta))``, ``F`` the link's inverse."""
-    p = 1.0 / (1.0 + np.exp(-eta)) if link == "logit" else ndtr(eta)
-    return rng.binomial(1, p).astype(float)
-
-
 def _sar_binary(
     link, *, W, gdf, n_side, rho, beta, err_hetero, rng, seed, contiguity,
-    create_gdf, geometry_type, latent,
+    create_gdf, geometry_type,
 ) -> dict:  # fmt: skip
-    """The SAR of a binary link: latent, or the reduced form."""
-    if err_hetero and not latent:
-        raise ValueError(
-            "err_hetero scales the latent SAR's disturbances; the reduced form "
-            "has none (pass latent=True)."
-        )
+    """The latent SAR of a binary link."""
     rng = ensure_rng(rng, seed)
     W_sparse, Wg = resolve_weights(W=W, gdf=gdf, n_side=n_side, contiguity=contiguity)
     n_obs = W_sparse.shape[0]
@@ -150,21 +139,13 @@ def _sar_binary(
 
     X = make_design_matrix(rng, n_obs, k=max(len(beta) - 1, 0), add_intercept=True)
 
-    solve = spatial_filter_factor(W_sparse, rho)
-    if latent:
-        # The latent SAR: the multiplier propagates the link's disturbance.
-        eps = _disturbances(link, rng, n_obs)
-        if err_hetero:
-            eps = eps * _hetero_scale(X, 1.0)
-        eta = solve(X @ beta + eps)
-        y = (eta > 0).astype(float)
-    else:
-        # The reduced form: eta = (I - rho W)^{-1} X beta, y ~ Bernoulli.
-        eta = solve(X @ beta)
-        y = _bernoulli(link, rng, eta)
+    eps = _disturbances(link, rng, n_obs)
+    if err_hetero:
+        eps = eps * _hetero_scale(X, 1.0)
+    eta = spatial_filter_factor(W_sparse, rho)(X @ beta + eps)
 
     out = {
-        "y": y,
+        "y": (eta > 0).astype(float),
         "X": X,
         "W_sparse": W_sparse,
         "W_graph": Wg,
@@ -237,17 +218,14 @@ def simulate_sar_logit(
     contiguity: str = "queen",
     create_gdf: bool = False,
     geometry_type: str = "polygon",
-    latent: bool = True,
 ) -> dict:
     """Simulate SAR-logit binary outcome data.
 
     DGP
     ---
-    The latent SAR the unmarked :class:`~neighbayes.models.SARLogit` fits,
+    The latent SAR that :class:`~neighbayes.models.SARLogit` fits,
     ``y* = (I - rho W)^{-1} (X beta + eps)``, ``eps`` iid standard logistic,
-    ``y = 1(y* > 0)``.  With ``latent=False``, the reduced form
-    ``SARLogit(latent=False)`` fits: ``eta = (I - rho W)^{-1} X beta``,
-    ``y ~ Bernoulli(logit^{-1}(eta))``.
+    ``y = 1(y* > 0)``.
 
     Parameters
     ----------
@@ -262,8 +240,8 @@ def simulate_sar_logit(
     beta : np.ndarray, optional
         Coefficients including intercept. Defaults to ``[0.3, 1.0]``.
     err_hetero : bool, default False
-        Scale each latent SAR disturbance by ``sqrt(1 + ||x_i||^2)``, a
-        heteroskedastic departure from the model (``latent=True`` only).
+        Scale each disturbance by ``sqrt(1 + ||x_i||^2)``, a heteroskedastic
+        departure from the model.
     rng, seed
         Random state controls.
     contiguity : str, default="queen"
@@ -275,16 +253,12 @@ def simulate_sar_logit(
     geometry_type : {"point", "polygon"}, default="polygon"
         Geometry to generate when ``create_gdf=True`` and no source
         ``gdf`` is provided.
-    latent : bool, default=True
-        The latent SAR, whose ``eta_true`` is the latent utility ``y*``;
-        ``False`` draws the reduced form, whose ``eta_true`` is the linear
-        predictor.
 
     Returns
     -------
     dict or geopandas.GeoDataFrame
-        Dict with keys ``y``, ``X``, ``W_sparse``, ``W_graph``,
-        ``eta_true``, ``params_true``.  When ``create_gdf=True`` (or a
+        Dict with keys ``y``, ``X``, ``W_sparse``, ``W_graph``, ``eta_true``
+        (the latent utility ``y*``) and ``params_true``.  When ``create_gdf=True`` (or a
         source ``gdf`` is supplied) a GeoDataFrame with ``y`` and
         ``X_*`` columns is returned instead.
     """
@@ -292,7 +266,7 @@ def simulate_sar_logit(
         "logit", W=W, gdf=gdf, n_side=n_side, rho=rho, beta=beta,
         err_hetero=err_hetero, rng=rng,
         seed=seed, contiguity=contiguity, create_gdf=create_gdf,
-        geometry_type=geometry_type, latent=latent,
+        geometry_type=geometry_type,
     )  # fmt: skip
 
 
@@ -404,25 +378,18 @@ def simulate_sar_probit(
     contiguity: str = "queen",
     create_gdf: bool = False,
     geometry_type: str = "polygon",
-    latent: bool = True,
 ) -> dict:
     """Simulate the SAR probit that :class:`~neighbayes.models.SARProbit` fits.
 
     DGP
     ---
     ``y* = (I - rho W)^{-1} (X beta + eps)``, ``eps`` iid standard normal,
-    ``y = 1(y* > 0)``: the latent SAR, the unmarked SAR probit.  With
-    ``latent=False``, the reduced form ``SARProbit(latent=False)`` fits:
-    ``eta = (I - rho W)^{-1} X beta``, ``y ~ Bernoulli(Phi(eta))``.
+    ``y = 1(y* > 0)``.
 
     Parameters
     ----------
     W, gdf, n_side, contiguity, rho, beta, err_hetero, rng, seed, create_gdf, geometry_type
         As for :func:`simulate_sar_logit`.
-    latent : bool, default=True
-        ``False`` draws the reduced form; ``eta_true`` is the latent utility
-        ``y*`` for the latent SAR and the linear predictor for the reduced
-        form.
 
     Returns
     -------
@@ -433,7 +400,7 @@ def simulate_sar_probit(
         "probit", W=W, gdf=gdf, n_side=n_side, rho=rho, beta=beta,
         err_hetero=err_hetero, rng=rng,
         seed=seed, contiguity=contiguity, create_gdf=create_gdf,
-        geometry_type=geometry_type, latent=latent,
+        geometry_type=geometry_type,
     )  # fmt: skip
 
 

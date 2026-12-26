@@ -31,7 +31,7 @@ class TestFlowModelConstruction:
             seed=10,
         )
         self.G = out["G"]
-        self.X_regional = out["X_regional"]
+        self.X_units = out["X_units"]
         self.design = out["design"]
         self.X = out["X"]
         self.col_names = out["col_names"]
@@ -95,7 +95,7 @@ class TestFlowModelConstruction:
         assert data["beta_o"].shape == (2,)
 
     def test_unrestricted_pymc_model_has_the_jacobian(self):
-        """The unrestricted SARFlow's NUTS model carries the trace-series Jacobian."""
+        """The unrestricted SARFlow's NUTS model carries the flow Jacobian."""
         from neighbayes.models.flow import SARFlow
 
         model = SARFlow(
@@ -133,7 +133,7 @@ class TestGenerateFlowData:
             "y_vec",
             "y_mat",
             "X",
-            "X_regional",
+            "X_units",
             "col_names",
             "design",
             "W",
@@ -584,15 +584,28 @@ class TestSARFlowSeparableLogdetMethods:
             seed=1,
         )
         G = out["G"]
-        with pytest.raises(ValueError, match="logdet_method"):
-            SARFlow(
-                out["y_vec"],
-                out["X"],
-                G,
-                separable=True,
-                col_names=out["col_names"],
-                logdet_method="trace_series",
-            )
+        for separable, method in ((True, "resolvent"), (False, "cheb")):
+            with pytest.raises(ValueError, match="logdet_method"):
+                SARFlow(
+                    out["y_vec"],
+                    out["X"],
+                    G,
+                    separable=separable,
+                    col_names=out["col_names"],
+                    logdet_method=method,
+                )
+
+    def test_the_unrestricted_gibbs_sampler_refuses_what_it_ignores(self):
+        from neighbayes.dgp import simulate_sar_flow
+
+        out = simulate_sar_flow(
+            n=4, rho_d=0.2, rho_o=0.1, rho_w=0.0, beta_d=[1.0], beta_o=[0.5], seed=1
+        )
+        model = SARFlow(out["y_vec"], out["X"], out["G"], col_names=out["col_names"])
+        with pytest.raises(ValueError, match="backend='jax' is not supported"):
+            model.fit(draws=5, tune=5, chains=1, backend="jax", progressbar=False)
+        with pytest.raises(TypeError, match="target_accept"):
+            model.fit(draws=5, tune=5, chains=1, target_accept=0.9, progressbar=False)
 
 
 @pytest.mark.slow
@@ -776,7 +789,7 @@ class TestFlowSpatialEffectsAndPPC:
         for key in ["origin", "destination", "intraunit", "network", "total"]:
             arr = samples[key]
             assert arr.ndim == 2
-            assert arr.shape[1] == fitted._k
+            assert arr.shape[1] == fitted._k_d
 
     def test_posterior_predictive_shape(self, fitted):
         y_rep = fitted.posterior_predictive(n_draws=10, random_seed=3)
@@ -787,227 +800,6 @@ class TestFlowSpatialEffectsAndPPC:
         a = fitted.posterior_predictive(n_draws=5, random_seed=7)
         b = fitted.posterior_predictive(n_draws=5, random_seed=7)
         np.testing.assert_allclose(a, b)
-
-
-# ---------------------------------------------------------------------------
-# LeSage-decomposition correctness tests for the new impacts math
-# ---------------------------------------------------------------------------
-
-
-def _reference_masks(n):
-    """Dense boolean LeSage masks (N, n) — test-only reference."""
-    N = n * n
-    flat = np.arange(N)
-    o_idx, d_idx = np.divmod(flat, n)
-    j = np.arange(n)
-    dmask = (d_idx[:, None] == j) & (o_idx[:, None] != j)
-    omask = (o_idx[:, None] == j) & (d_idx[:, None] != j)
-    imask = (o_idx[:, None] == j) & (d_idx[:, None] == j)
-    return dmask, omask, imask
-
-
-def _reference_unit_sums(W, rd, ro, rw):
-    """Masked response sums by dense n² × n² solves — test-only reference."""
-    import scipy.sparse as sp_local
-
-    W = sp_local.csr_matrix(W)
-    n = W.shape[0]
-    N = n * n
-    eye = sp_local.eye(n)
-    A = (
-        sp_local.eye(N)
-        - rd * sp_local.kron(eye, W)
-        - ro * sp_local.kron(W, eye)
-        - rw * sp_local.kron(W, W)
-    ).tocsc()
-    lu = sp_local.linalg.splu(A)
-    dmask, omask, imask = _reference_masks(n)
-    out = []
-    for shock in (dmask | imask, omask | imask, imask):
-        T = lu.solve(shock.astype(float))
-        out.append([T.sum(), T[imask].sum(), T[omask].sum(), T[dmask].sum()])
-    return np.array(out) / N
-
-
-def _ring_W(n, row_standardize=True):
-    import scipy.sparse as sp_local
-
-    A = sp_local.diags(np.ones(n - 1), 1) + sp_local.diags(np.ones(n - 1), -1)
-    A = A + sp_local.csr_matrix(([1.0, 1.0], ([0, n - 1], [n - 1, 0])), shape=(n, n))
-    if row_standardize:
-        return sp_local.diags(1.0 / np.asarray(A.sum(1)).ravel()) @ A
-    return 0.4 * A
-
-
-class TestFlowEffectsLeSageDecomposition:
-    """Verify impacts matches the LeSage (2008) calc_effects.m reference."""
-
-    @pytest.mark.parametrize("row_standardize", [True, False])
-    @pytest.mark.parametrize(
-        "rhos",
-        [(0.4, 0.3, 0.1), (0.4, 0.3, -0.12), (-0.3, 0.5, 0.15), (0.2, 0.15, -0.03)],
-    )
-    def test_moment_sums_match_dense_solve(self, rhos, row_standardize):
-        """W-only moment series equals the dense n²×n² solve, for any W."""
-        from neighbayes.models.flow import _flow_effect_sums, _FlowEffectMoments
-
-        W = _ring_W(7, row_standardize)
-        got = _flow_effect_sums(_FlowEffectMoments(W), *rhos)[0]
-        np.testing.assert_allclose(got, _reference_unit_sums(W, *rhos), atol=1e-12)
-
-    @pytest.mark.parametrize("row_standardize", [True, False])
-    @pytest.mark.parametrize(
-        "rd, ro", [(0.9876, 0.9988), (-0.9, 0.95), (0.0, 0.5), (0.3, 0.2)]
-    )
-    def test_separable_sums_match_dense_solve(self, rd, ro, row_standardize):
-        """On ρ_w = −ρ_d ρ_o, by the resolvent: exact at any ρ, near a bound too."""
-        from neighbayes.models.flow import _flow_effect_sums, _FlowEffectMoments
-
-        W = _ring_W(7, row_standardize)
-        rho = (rd, ro, -rd * ro)
-        got = _flow_effect_sums(_FlowEffectMoments(W), *rho)[0]
-        np.testing.assert_allclose(
-            got, _reference_unit_sums(W, *rho), rtol=1e-7, atol=1e-10
-        )
-
-    def test_separable_route_matches_the_series(self):
-        from neighbayes.models.flow._flow import (
-            _flow_effect_sums,
-            _FlowEffectMoments,
-            _series_effect_sums,
-        )
-
-        moments = _FlowEffectMoments(_ring_W(9))
-        rng = np.random.default_rng(0)
-        rd, ro = rng.uniform(0.1, 0.4, 50), rng.uniform(-0.2, 0.3, 50)
-        np.testing.assert_allclose(
-            _flow_effect_sums(moments, rd, ro, -rd * ro),
-            _series_effect_sums(moments, rd, ro, -rd * ro),
-            rtol=1e-8,
-            atol=1e-11,
-        )
-
-    def test_separable_draws_near_the_bound_do_not_cost_the_series(self):
-        """2000 draws up to ρ = 0.9995: the series would need 38 GB of moments."""
-        from neighbayes.models.flow import _flow_effect_sums, _FlowEffectMoments
-
-        W = _ring_W(36)
-        rng = np.random.default_rng(1)
-        rd, ro = rng.uniform(0.99, 0.9995, 2000), rng.uniform(0.3, 0.5, 2000)
-        moments = _FlowEffectMoments(W)
-        sums = _flow_effect_sums(moments, rd, ro, -rd * ro)
-        assert sums.shape == (2000, 3, 4) and moments.P == -1
-        np.testing.assert_allclose(
-            sums[0],
-            _reference_unit_sums(W, rd[0], ro[0], -rd[0] * ro[0]),
-            rtol=1e-7,
-            atol=1e-10,
-        )
-
-    def test_zero_rho_closed_form(self):
-        """With A = I, effects collapse to closed-form expressions."""
-        from neighbayes.models.flow import (
-            _compute_flow_effects,
-            _flow_effect_sums,
-            _FlowEffectMoments,
-        )
-
-        n = 4
-        sums = _flow_effect_sums(_FlowEffectMoments(_ring_W(n)), 0.0, 0.0, 0.0)
-        beta_d = np.array([[2.0, -1.0]])
-        beta_o = np.array([[0.5, 3.0]])
-        res = _compute_flow_effects(sums, beta_d, beta_o)
-        for p in range(2):
-            bd, bo = beta_d[0, p], beta_o[0, p]
-            assert np.isclose(res["total"][0, p], bd + bo)
-            assert np.isclose(res["intraunit"][0, p], (bd + bo) / n)
-            assert np.isclose(res["origin"][0, p], (n - 1) / n * bo)
-            assert np.isclose(res["destination"][0, p], (n - 1) / n * bd)
-            assert np.isclose(res["network"][0, p], 0.0)
-
-    def test_total_identity(self):
-        """total == origin + destination + intra + network."""
-        from neighbayes.models.flow import (
-            _compute_flow_effects,
-            _flow_effect_sums,
-            _FlowEffectMoments,
-        )
-
-        rng = np.random.default_rng(0)
-        sums = _flow_effect_sums(
-            _FlowEffectMoments(_ring_W(6)), [0.3, -0.2], [0.2, 0.4], [0.1, -0.1]
-        )
-        res = _compute_flow_effects(
-            sums, rng.standard_normal((2, 2)), rng.standard_normal((2, 2))
-        )
-        s = res["origin"] + res["destination"] + res["intraunit"] + res["network"]
-        np.testing.assert_allclose(res["total"], s)
-
-    def test_calc_effects_reference_match(self):
-        """End-to-end: impacts matches a hand-rolled LeSage solve at one draw."""
-        import scipy.sparse as sp_local
-
-        from neighbayes.dgp import simulate_sar_flow
-        from neighbayes.models.flow import SARFlow
-
-        n = 4
-        data = simulate_sar_flow(
-            n=n,
-            rho_d=0.2,
-            rho_o=0.15,
-            rho_w=0.1,
-            beta_d=[1.0],
-            beta_o=[0.5],
-            sigma=1.0,
-            seed=3,
-        )
-        model = SARFlow(
-            data["y_vec"],
-            data["X"],
-            data["G"],
-            col_names=data["col_names"],
-        )
-        model.fit(draws=20, tune=20, chains=1, progressbar=False, random_seed=0)
-
-        _, samples = model.impacts(return_posterior_samples=True)
-        post = model.inference_data.posterior
-        rho_d = float(post["rho_d"].values.reshape(-1)[0])
-        rho_o = float(post["rho_o"].values.reshape(-1)[0])
-        rho_w = float(post["rho_w"].values.reshape(-1)[0])
-        beta = post["beta"].values.reshape(-1, len(model._feature_names))[0]
-        k = model._k
-        beta_d = beta[2 : 2 + k]
-        beta_o = beta[2 + k : 2 + 2 * k]
-        # Posterior β_intra (DGP value is 0, but the fitted draw is generally nonzero).
-        beta_intra = beta[2 + 2 * k : 2 + 3 * k]
-
-        N = n * n
-        dmask, omask, imask = _reference_masks(n)
-        Wd = sp_local.kron(sp_local.eye(n), model._W_sparse, format="csr")
-        Wo = sp_local.kron(model._W_sparse, sp_local.eye(n), format="csr")
-        Ww = sp_local.kron(model._W_sparse, model._W_sparse, format="csr")
-        A = (sp_local.eye(N) - rho_d * Wd - rho_o * Wo - rho_w * Ww).tocsc()
-        lu = sp_local.linalg.splu(A)
-
-        for p in range(k):
-            shock = np.zeros((N, n))
-            shock[dmask] = beta_d[p]
-            shock[omask] = beta_o[p]
-            # X_intra = intra_indicator * X_dest, so shocking X_dest also shocks
-            # the intra cell by β_intra (Thomas-Agnan & LeSage 2014, §83.5).
-            shock[imask] = beta_d[p] + beta_o[p] + beta_intra[p]
-            T_resp = lu.solve(shock)
-            ref_total = T_resp.sum() / N
-            ref_intra = T_resp[imask].sum() / N
-            ref_origin = T_resp[omask].sum() / N
-            ref_dest = T_resp[dmask].sum() / N
-            ref_network = ref_total - ref_origin - ref_dest - ref_intra
-
-            assert np.isclose(samples["total"][0, p], ref_total)
-            assert np.isclose(samples["intraunit"][0, p], ref_intra)
-            assert np.isclose(samples["origin"][0, p], ref_origin)
-            assert np.isclose(samples["destination"][0, p], ref_dest)
-            assert np.isclose(samples["network"][0, p], ref_network)
 
 
 class TestFlowPanelSpatialEffectsAndPPC:
@@ -1073,58 +865,10 @@ class TestFlowPanelSpatialEffectsAndPPC:
 class TestFlowEffectsAsymmetricAndIntra:
     """Tests for the new asymmetric Xo/Xd shocks and beta_intra contribution."""
 
-    def test_intra_shock_includes_beta_intra(self):
-        """β_intra adds β_intra/n to the intra effect on the dest side under A=I."""
-        from neighbayes.models.flow import (
-            _compute_flow_effects,
-            _flow_effect_sums,
-            _FlowEffectMoments,
-        )
-
-        n = 4
-        sums = _flow_effect_sums(_FlowEffectMoments(_ring_W(n)), 0.0, 0.0, 0.0)
-        beta_d, beta_o, beta_intra = (
-            np.array([[1.0]]),
-            np.array([[0.5]]),
-            np.array([[2.0]]),
-        )
-        res_with = _compute_flow_effects(sums, beta_d, beta_o, beta_intra)
-        res_without = _compute_flow_effects(sums, beta_d, beta_o, None)
-        # Intra increases by β_intra/n (single perturbed region averaged).
-        assert np.isclose(
-            res_with["intraunit"][0, 0] - res_without["intraunit"][0, 0], 2.0 / n
-        )
-        # Total increases by β_intra/n as well.
-        assert np.isclose(res_with["total"][0, 0] - res_without["total"][0, 0], 2.0 / n)
-        # Network unchanged (intra is part of the "owner" region's column).
-        assert np.isclose(res_with["network"][0, 0], res_without["network"][0, 0])
-
-    def test_per_side_keys_decompose_combined(self):
-        """combined_eff == dest_eff + orig_eff for every effect type."""
-        from neighbayes.models.flow import (
-            _EFFECT_KEYS,
-            _compute_flow_effects,
-            _flow_effect_sums,
-            _FlowEffectMoments,
-        )
-
-        rng = np.random.default_rng(7)
-        sums = _flow_effect_sums(_FlowEffectMoments(_ring_W(5)), 0.3, 0.2, 0.1)
-        res = _compute_flow_effects(
-            sums,
-            rng.standard_normal((1, 2)),
-            rng.standard_normal((1, 2)),
-            rng.standard_normal((1, 2)),
-        )
-        for eff in _EFFECT_KEYS:
-            np.testing.assert_allclose(
-                res[eff], res[f"dest_{eff}"] + res[f"orig_{eff}"], atol=1e-12
-            )
-
     def test_asymmetric_design_separate_mode(self):
         """Asymmetric Xo!=Xd auto-detects to 'separate' mode and reports both sides."""
         from neighbayes.dgp import simulate_sar_flow
-        from neighbayes.graph import flow_design_matrix_with_orig
+        from neighbayes.graph import flow_design_matrix
         from neighbayes.models.flow import SARFlow
 
         n = 4
@@ -1144,7 +888,7 @@ class TestFlowEffectsAsymmetricAndIntra:
         )
         G = data["G"]
         # Override design with asymmetric Xo!=Xd
-        design = flow_design_matrix_with_orig(Xd, Xo, col_names=["x"])
+        design = flow_design_matrix(Xd, Xo, col_names=["x"])
         model = SARFlow(
             data["y_vec"],
             design.combined,

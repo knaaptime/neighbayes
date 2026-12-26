@@ -1,27 +1,10 @@
-"""Gaussian (SAR/SEM/SDM/SDEM) Gibbs samplers.
+"""The partially collapsed Gibbs sampler of the Gaussian SAR, SEM, SDM and SDEM models.
 
-This subpackage provides the 3-block Gaussian Gibbs sampler for spatial
-autoregressive models, along with the JAX-accelerated backend and
-chain-running orchestration.
-
-Public API
-----------
-GibbsEstimation
-    Base class for Gaussian Gibbs sampler configuration and execution.
-GaussianSARGibbs
-    Gibbs sampler for SAR and SDM models (lag dependence).
-GaussianSEMGibbs
-    Gibbs sampler for SEM and SDEM models (error dependence).
-GaussianGibbsPriors
-    Dataclass holding prior hyperparameters for the Gaussian Gibbs sampler.
+:class:`GaussianGibbs` runs it on NumPy (:mod:`._core`) or JAX (:mod:`._jax`), under
+the priors in :class:`GaussianGibbsPriors`.
 """
 
 from ._core import GaussianGibbsPriors
-from ._estimation import GaussianSARGibbs, GaussianSEMGibbs, GibbsEstimation
+from ._estimation import GaussianGibbs
 
-__all__ = [
-    "GibbsEstimation",
-    "GaussianSARGibbs",
-    "GaussianSEMGibbs",
-    "GaussianGibbsPriors",
-]
+__all__ = ["GaussianGibbs", "GaussianGibbsPriors"]

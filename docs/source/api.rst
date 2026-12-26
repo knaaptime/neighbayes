@@ -104,9 +104,8 @@ Default Gibbs Priors
 
    GibbsBasePriors
    GaussianGibbsPriors
-   ReducedGibbsPriors
-   FlowReducedGibbsPriors
-   ZINBGibbsPriors
+   NegBinGibbsPriors
+   CountGibbsPriors
    BinaryGibbsPriors
    REGibbsPriors
 
@@ -191,7 +190,7 @@ Bayesian Diagnostics
 GLM Bayesian LM Tests
 ^^^^^^^^^^^^^^^^^^^^^
 
-LM tests for the logit, probit and NB families: the latent SAR and SEM score tests at the GLM null (Logit, Probit, NegBin), the error and WX tests at a reduced-form SAR null (``SARLogit(latent=False)``, ``SARProbit(latent=False)``, ``SARNegBin(latent=False)``), and a Moran diagnostic on working residuals.
+LM tests for the logit, probit and NB families, at the GLM null (Logit, Probit, NegBin): the score tests of the latent SAR and SEM, a WX test, and a Moran diagnostic on working residuals.
 
 .. autosummary::
    :toctree: generated/
@@ -277,9 +276,8 @@ and the decision-tree renderers.
    FLOW_SUITE
    FLOW_PANEL_SUITE
    LOGIT_SUITE
+   PROBIT_SUITE
    NEGBIN_SUITE
-   SAR_LOGIT_SUITE
-   SAR_NEGBIN_SUITE
 
 
 Bayesian Model Comparison
@@ -413,8 +411,6 @@ Graph Utilities
 
    FlowDesignMatrix
    flow_design_matrix
-   flow_design_matrix_asymmetric
-   flow_design_matrix_with_orig
    flow_weight_matrices
    destination_weights
    origin_weights

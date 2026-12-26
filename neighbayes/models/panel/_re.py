@@ -88,29 +88,12 @@ def _random_effects(pv: dict, centered: bool):
     return sigma_alpha, alpha
 
 
-def _re_gibbs_priors(pv: dict, rho_lower: float, rho_upper: float):
-    """The Gibbs sampler's priors, built from the same resolved values."""
-    from ...samplers.panel import REGibbsPriors
-
-    return REGibbsPriors(
-        beta_mu=pv["beta_mu"],
-        beta_sigma=pv["beta_sigma"],
-        beta_cov=pv["beta_cov"],
-        rho_lower=rho_lower,
-        rho_upper=rho_upper,
-        sigma2_alpha=pv["sigma2_alpha"],
-        sigma2_beta=pv["sigma2_beta"],
-        unit_effect_sd_nu=pv["unit_effect_sd_nu"],
-        unit_effect_sd_scale=pv["unit_effect_sd_scale"],
-    )
-
-
 class _RandomEffectsMixin:
     """The random-effects design: a normal effect per unit on pooled data.
 
-    Construction (``_init_random``), the ``unit`` coordinate and the impacts
-    are shared; each process's mixin supplies its model, fitted mean and, for
-    SAR and SEM, its Gibbs sampler.
+    Construction (``_init_random``), the ``unit`` coordinate, the Gibbs sampler
+    of the SAR and SEM, and the impacts are shared; each process's mixin supplies
+    its model and fitted mean.
     """
 
     def _init_random(self) -> None:
@@ -121,6 +104,37 @@ class _RandomEffectsMixin:
         coords = super()._model_coords(extra)
         coords["unit"] = list(range(self._N))
         return coords
+
+    def _fit_gibbs_random(self, *, log_likelihood=False, **run) -> xr.DataTree:
+        """Sample the SAR or SEM posterior by :class:`~neighbayes.samplers.panel.REGibbs`."""
+        from ...samplers.panel import REGibbs, REGibbsPriors
+
+        bounds = self._logdet_bounds
+        # The sampler fits a stochastic log-determinant itself, since it sizes
+        # the probe pool in warmup.
+        probes = self.logdet_adapt and bounds.method == "stoch_cheb"
+        gibbs = REGibbs(
+            y=self._y,
+            X=self._X,
+            W_sparse=self._W_sparse_NT,
+            Wy=self._Wy if self._jacobian_param == "rho" else None,
+            priors=REGibbsPriors(
+                rho_lower=bounds.rho_min,
+                rho_upper=bounds.rho_max,
+                **_re_prior_values(self, self._X),
+            ),
+            logdet=None if probes else self._jacobian_logdet,
+            feature_names=list(self._feature_names),
+            model_type=self._model_type,
+            N=self._N,
+            T=self._T,
+            unit_idx=self._unit_idx,
+            logdet_method=bounds.method,
+            logdet_adapt=self.logdet_adapt,
+        )
+        self._idata = gibbs.fit(log_likelihood=log_likelihood, **run)
+        self._fitted_probes = gibbs.warmup_probes
+        return self._idata
 
     def _compute_impacts_posterior_random(
         self,
@@ -237,87 +251,6 @@ class _SARRandomEffects(_RandomEffectsMixin):
             pm.Potential("jacobian", logdet_fn(rho))
 
         return model
-
-    def _fit_gibbs_random(
-        self,
-        draws: int = 2000,
-        tune: int = 1000,
-        chains: int = 4,
-        random_seed: int | None = None,
-        thin: int = 1,
-        n_jobs: int = -1,
-        progressbar: bool = True,
-        log_likelihood: bool = False,
-    ) -> "xr.DataTree":
-        """Sample posterior via 5-block RE Gibbs (β, σ², α, σ_α², ρ).
-
-        NumPy-only; there is no JAX kernel for the RE sampler.
-
-        Parameters
-        ----------
-        draws : int, default 2000
-            Number of post-warmup draws per chain.
-        tune : int, default 1000
-            Number of warmup (burn-in) draws per chain.
-        chains : int, default 4
-            Number of independent chains.
-        random_seed : int or None
-            Seed for reproducibility.
-        thin : int, default 1
-            Keep every ``thin``-th draw after warmup.
-        n_jobs : int, default -1
-            Number of parallel workers. ``-1`` uses all CPUs.
-        progressbar : bool, default True
-            Show per-chain progress bars.
-
-        Returns
-        -------
-        xr.DataTree
-        """
-        if self.robust:
-            raise NotImplementedError(
-                "Gibbs sampling is not yet supported for robust (Student-t) "
-                "models. Use sampler='nuts' (the default)."
-            )
-
-        from ...samplers.panel import GaussianSARREGibbs
-
-        priors = _re_gibbs_priors(
-            _re_prior_values(self, self._X),
-            self._logdet_bounds.rho_min,
-            self._logdet_bounds.rho_max,
-        )
-
-        probes = self.logdet_adapt and self._logdet_bounds.method == "stoch_cheb"
-        gibbs = GaussianSARREGibbs(
-            y=self._y,
-            X=self._X,
-            W_sparse=self._W_sparse_NT,
-            Wy=self._Wy,
-            priors=priors,
-            # A stochastic log-determinant is built by the sampler, which sizes
-            # its probe pool in warmup.
-            logdet=None if probes else self._jacobian_logdet,
-            feature_names=list(self._feature_names),
-            N=self._N,
-            T=self._T,
-            unit_idx=self._unit_idx,
-            logdet_method=self._logdet_bounds.method,
-            logdet_adapt=self.logdet_adapt,
-        )
-
-        self._idata = gibbs.fit(
-            draws=draws,
-            tune=tune,
-            chains=chains,
-            random_seed=random_seed,
-            thin=thin,
-            n_jobs=n_jobs,
-            progressbar=progressbar,
-            log_likelihood=log_likelihood,
-        )
-        self._fitted_probes = gibbs.warmup_probes
-        return self._idata
 
     def _fitted_mean_from_posterior_random(self) -> np.ndarray:
         """Posterior-mean fitted values.
@@ -446,86 +379,6 @@ class _SEMRandomEffects(_RandomEffectsMixin):
                 pm.Potential("jacobian", logdet_fn(lam))
 
         return model
-
-    def _fit_gibbs_random(
-        self,
-        draws: int = 2000,
-        tune: int = 1000,
-        chains: int = 4,
-        random_seed: int | None = None,
-        thin: int = 1,
-        n_jobs: int = -1,
-        progressbar: bool = True,
-        log_likelihood: bool = False,
-    ) -> "xr.DataTree":
-        """Sample posterior via 5-block RE Gibbs (β, σ², α, σ_α², λ).
-
-        NumPy-only; there is no JAX kernel for the RE sampler.
-
-        Parameters
-        ----------
-        draws : int, default 2000
-            Number of post-warmup draws per chain.
-        tune : int, default 1000
-            Number of warmup (burn-in) draws per chain.
-        chains : int, default 4
-            Number of independent chains.
-        random_seed : int or None
-            Seed for reproducibility.
-        thin : int, default 1
-            Keep every ``thin``-th draw after warmup.
-        n_jobs : int, default -1
-            Number of parallel workers. ``-1`` uses all CPUs.
-        progressbar : bool, default True
-            Show per-chain progress bars.
-
-        Returns
-        -------
-        xr.DataTree
-        """
-        if self.robust:
-            raise NotImplementedError(
-                "Gibbs sampling is not yet supported for robust (Student-t) "
-                "models. Use sampler='nuts' (the default)."
-            )
-
-        from ...samplers.panel import GaussianSEMREGibbs
-
-        priors = _re_gibbs_priors(
-            _re_prior_values(self, self._X),
-            self._logdet_bounds.rho_min,
-            self._logdet_bounds.rho_max,
-        )
-
-        probes = self.logdet_adapt and self._logdet_bounds.method == "stoch_cheb"
-        gibbs = GaussianSEMREGibbs(
-            y=self._y,
-            X=self._X,
-            W_sparse=self._W_sparse_NT,
-            priors=priors,
-            # A stochastic log-determinant is built by the sampler, which sizes
-            # its probe pool in warmup.
-            logdet=None if probes else self._jacobian_logdet,
-            feature_names=list(self._feature_names),
-            N=self._N,
-            T=self._T,
-            unit_idx=self._unit_idx,
-            logdet_method=self._logdet_bounds.method,
-            logdet_adapt=self.logdet_adapt,
-        )
-
-        self._idata = gibbs.fit(
-            draws=draws,
-            tune=tune,
-            chains=chains,
-            random_seed=random_seed,
-            thin=thin,
-            n_jobs=n_jobs,
-            progressbar=progressbar,
-            log_likelihood=log_likelihood,
-        )
-        self._fitted_probes = gibbs.warmup_probes
-        return self._idata
 
     def _fitted_mean_from_posterior_random(self) -> np.ndarray:
         """Posterior-mean fitted values (on the observed y scale).
@@ -686,47 +539,8 @@ class _SDEMRandomEffects(_RandomEffectsMixin):
         return direct_samples, indirect_samples, total_samples
 
 
-# ---------------------------------------------------------------------------
-# Gibbs registry entry
-# ---------------------------------------------------------------------------
-
-
-def _run_gaussian_re(
-    model,
-    *,
-    draws,
-    tune,
-    chains,
-    random_seed,
-    thin,
-    n_jobs,
-    progressbar,
-    backend,
-    log_likelihood=False,
-):
-    """Registry runner for Gaussian panel random-effects Gibbs.
-
-    Thin adapter over the per-class ``_fit_gibbs`` (SAR/SEM RE own their own
-    5-block sampler).  RE Gibbs is NumPy-only — there is no JAX kernel and no
-    ``slice_width`` option — so ``backend`` is always
-    ``"numpy"`` and no family options are threaded.
-    """
-    return model._fit_gibbs(
-        draws=draws,
-        tune=tune,
-        chains=chains,
-        random_seed=random_seed,
-        thin=thin,
-        n_jobs=n_jobs,
-        progressbar=progressbar,
-        log_likelihood=log_likelihood,
-    )
-
-
 register(
     "gaussian",
     "panel_re",
-    run=_run_gaussian_re,
     backends={"numpy"},
-    skips_log_likelihood=True,
 )

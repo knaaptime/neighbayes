@@ -1,58 +1,45 @@
-r"""SAR logit: the latent SAR, or the reduced form with ``latent=False``.
-
-The unmarked ``SARLogit`` is the latent SAR (ADR 0004), which propagates the
-logit's own disturbance, ``y = 1{(I - ρW)⁻¹(Xβ + ε) > 0}`` with ε standard
-logistic (:mod:`._latent_binary`).
-
-``latent=False`` is the reduced form, Krisztin et al.'s (2022) SAR logit,
+r"""SAR logit: the latent SAR.
 
 .. math::
 
-    y_i \sim \mathrm{Bernoulli}(\mathrm{logit}^{-1}(\eta_i)), \quad
-    \eta = (I - \rho W)^{-1} X\beta,
+    y_i = \mathbf 1\{y^*_i > 0\}, \qquad
+    y^* = (I - \rho W)^{-1}(X\beta + \varepsilon), \qquad
+    \varepsilon_i \sim \mathrm{Logistic}(0, 1)
 
-whose spatial lag enters the *linear predictor* as a deterministic
-mean-propagator (there is **no** latent noise field, so σ does not appear).
-The ``|I − ρW|`` Jacobian cancels when β is marginalized out, making the ρ
-conditional linear and Krylov-accelerable.  The Pólya–Gamma augmentation
-yields fully conjugate Gibbs updates for β and ρ (via a collapsed slice
-sampler).  Both backends fit it: ``backend="jax"`` (the default) runs the
-chains in parallel threads, one ``jax.jit`` program each; ``"numpy"`` uses
-the CHOLMOD factorization path.
-
-There is no SAR logit with random effects: in a cross-section their sd and ρ
-are barely identified from binary outcomes.
-
-Use this model when:
-- The response is binary (0/1).
-- You need spatial autocorrelation in the log-odds.
-- NUTS is slow or unreliable for the spatial parameter ρ.
-
-References
-----------
-Polson, N. G., Scott, J. G., & Windle, J. (2013). Bayesian inference
-for logistic models using Pólya–Gamma latent variables.
-*Journal of the American Statistical Association*, 108(504), 1339–1349.
+The multiplier propagates the logit's own disturbance, so :math:`\rho = 0` is
+the logit (:mod:`._spatial_binary`).
 """
 
 from __future__ import annotations
+
+import numpy as np
 
 from .._mixins._count_panel import CountPanelFEMixin
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel
 from ..priors import SARLogitPriors
-from ._latent_binary import LatentLogitMixin
-from ._reduced_binary import ReducedBinaryMixin
+from ._spatial_binary import SpatialLogitMixin
 
 
 class SARLogit(
     BinaryDesigns,
-    ReducedBinaryMixin,
-    LatentLogitMixin,
+    SpatialLogitMixin,
     CountPanelFEMixin,
     SpatialModel,
 ):
-    """Bayesian SAR logit: the latent SAR, or the reduced form with ``latent=False``.
+    """Bayesian SAR logit, the latent SAR.
+
+    .. math::
+
+        y_i = \\mathbb 1\\{y^*_i > 0\\}, \\qquad
+        (I - \\rho W) y^* = X\\beta + \\varepsilon, \\qquad
+        \\varepsilon_i \\sim \\mathrm{Logistic}(0, 1),
+
+    whose ρ = 0 member is the logit.  It is sampled by an exact Gibbs sweep over
+    the latent utilities and the Kolmogorov scales of the logistic (Albert & Chib
+    1993; Holmes & Held 2006): on JAX by default (the ``backend`` extra), the
+    utilities by color class, or with ``backend="numpy"`` one at a time.  There is
+    no NUTS path, the likelihood being an orthant probability.
 
     Parameters
     ----------
@@ -98,20 +85,6 @@ class SARLogit(
         raises.
     robust : bool, default False
         Not supported. Raises ``NotImplementedError`` if True.
-    latent : bool, default True
-        The latent SAR; ``False`` fits the reduced form.  The latent SAR is
-
-        .. math::
-            y_i = \\mathbb 1\\{y^*_i > 0\\}, \\qquad
-            (I - \\rho W) y^* = X\\beta + \\varepsilon, \\qquad
-            \\varepsilon_i \\sim \\mathrm{Logistic}(0, 1),
-
-        whose ρ = 0 member is the logit.  It is sampled by an exact Gibbs sweep
-        over the latent utilities and the Kolmogorov scales of the logistic
-        (Albert & Chib 1993; Holmes & Held 2006): on JAX by default (the
-        ``backend`` extra), the utilities by color class, or with
-        ``backend="numpy"`` one at a time.  Its impacts are on the latent
-        index, ``scale="logodds"``.  As a panel it is the latent SAR only.
     unit_effects : {None, "random", "spatial"}, optional
         A panel's unit effects inside the filter, :math:`(I - \\rho W)y^*_t
         = X_t\\beta + c + \\varepsilon_t`: independent, or with a SAR of their
@@ -126,76 +99,19 @@ class SARLogit(
 
     Notes
     -----
-    The reduced form parameterizes the log-odds as the deterministic
-    mean-propagator ``eta = (I - rho * W)^{-1} X @ beta`` (no latent noise
-    field), and augments the logistic likelihood with Pólya–Gamma auxiliary
-    variables to obtain fully conjugate Gibbs updates for β and a
-    β-marginalized collapsed slice update for ρ (the ``|I − ρW|`` Jacobian
-    cancels, so ρ is Krylov-accelerable).
-
-    The sampler bypasses PyMC's NUTS entirely. It produces an
-    ``xarray.DataTree`` object compatible with all downstream
-    diagnostics (``spatial_diagnostics()``, ``impacts()``,
-    ``summary()``).
-
-    With the Gibbs sampler, ``fit()`` does **not** accept ``target_accept``,
-    a NUTS-only argument; passing it raises ``TypeError``.
-
-    The PG shape parameter is
-    always h = 1 (one trial per observation).
+    Impacts are on the latent index (``scale="logodds"``) or on
+    :math:`P(y_i = 1)` (``scale="probability"``).  ``fit()`` does not accept
+    ``target_accept``, a NUTS argument.
     """
 
-    _spatial_params: tuple[str, ...] = ("rho",)
-    _lag_terms: tuple[str, ...] = ("Wy",)
     _jacobian_param: str | None = "rho"
-    _gibbs_class: str | None = None  # Gibbs-only, no NUTS
     _model_type: str = "sar_logit"
     _gibbs_key: tuple[str, str] | None = ("binary", "cross_section")
     _priors_cls = SARLogitPriors
-    _DESIGNS = {
-        "static": {},
-        "latent": {"_gibbs_key": ("binary_latent", "cross_section")},
-    }
-    _latent_process = "sar"
-    _latent_default = True
-    _binary_panel = True
+    _has_panel = True
 
-    def impacts(
+    def _compute_impacts_posterior(
         self,
-        return_posterior_samples: bool = False,
-        scale: str = "logodds",
-        method: str = "auto",
-    ):
-        r"""Compute Bayesian inference for direct, indirect, and total impacts.
-
-        Parameters
-        ----------
-        return_posterior_samples : bool, optional
-            If ``True``, also return the posterior draws for each effect type.
-        scale : {"logodds", "probability"}, default "logodds"
-            Scale on which impacts are reported.
-
-            ``"logodds"`` returns impacts on the linear-predictor (log-odds)
-            scale :math:`\eta = (I - \rho W)^{-1} X\beta`. This is the
-            cheap default; effects are linear in :math:`\beta` and do not
-            require evaluating the link.
-
-            ``"probability"`` returns response-scale impacts
-
-            .. math::
-
-                \partial p / \partial x_r =
-                \operatorname{diag}(p(1-p))\,(I - \rho W)^{-1}\beta_r,
-
-            which match the LeSage-Pace (2009) and PG-paper formulas. This
-            is more expensive because it requires the diagonal of the
-            spatial multiplier and the fitted probabilities for each draw.
-        method : {"auto", "eigen", "sparse"}, default "auto"
-            Only used when ``scale="probability"``. ``"eigen"`` uses the
-            shared eigendecomposition cache (O(n²) per draw); ``"sparse"``
-            uses one sparse LU per draw plus a Hutchinson diagonal
-            estimator (O(nnz) per draw); ``"auto"`` picks sparse when
-            :math:`n` exceeds :attr:`_PROBABILITY_EFFECTS_EIGEN_MAX_N`
-            (default 2000).
-        """
-        return self._sar_binary_impacts(scale, return_posterior_samples, method)
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Impacts on the latent index for each draw."""
+        return self._sar_effects()

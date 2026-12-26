@@ -4,7 +4,6 @@ r"""Shared methods of the flow models (:class:`~neighbayes.models.flow.FlowModel
 * ``_posterior_var_names`` — filter free_RVs / deterministics
 * ``spatial_diagnostics_decision`` — decision tree
 * ``_attach_complete_log_likelihood`` — Jacobian-corrected log-likelihood
-* ``_attach_flow_log_abs_det`` — diagnostic log-determinant in sample_stats
 * ``_A_solver`` / ``_solve_A`` — sparse flow filter solves
 * ``_compute_jacobian_log_det`` — default ``None`` (subclasses override)
 * ``_fitted_mean_from_posterior`` — default ``NotImplementedError``
@@ -40,25 +39,6 @@ class FlowSharedMethods:
     calling any mixin method.
     """
 
-    def _flow_logdet_choice(self, backend: str | None, sample_kwargs: dict) -> str:
-        """The unrestricted flow log-determinant the resolvent sampler runs.
-
-        ``"kron_traces"`` for the exact trace series (``logdet_method=
-        "trace_series"`` or ``None``; a directed ``W``'s falls back on the
-        resolvent estimator near the stability wall), else the resolvent
-        estimator on ``"jax"`` or ``"numpy"`` (``backend``; ``"auto"`` takes JAX
-        when the ``backend`` extra is installed).
-        """
-        backend = select_backend("gibbs", backend, sample_kwargs)
-        method = self.logdet_method
-        if method is None:
-            method = "trace_series"
-        if method == "trace_series":
-            return "kron_traces"
-        if backend == "auto":
-            return "jax" if jax_available() else "numpy"
-        return backend
-
     def _resolve_gibbs_backend(self, requested: str, *, jax: bool) -> str:
         """The Gibbs ``backend`` resolved for this flow configuration.
 
@@ -80,9 +60,9 @@ class FlowSharedMethods:
         """The ``N × N`` flow weights ``I⊗W``, ``W⊗I``, ``W⊗W``, built on first use.
 
         ``W⊗W`` holds ``nnz(W)²`` entries, so the constructors never build it:
-        lags use :func:`~neighbayes.graph.flow_lags` and effects use W-only
-        moments.  Only the samplers and PyMC ops that factor the ``N × N``
-        system ask for these.
+        lags use :func:`~neighbayes.graph.flow_lags`, and effects need ``W`` alone.
+        Only the samplers and PyMC ops that factor the ``N × N`` system ask for
+        these.
         """
         from ...graph import flow_weight_matrices
 
@@ -99,24 +79,6 @@ class FlowSharedMethods:
     @property
     def _Ww(self) -> sp.csr_matrix:
         return self._flow_kron_weights["od"]
-
-    @cached_property
-    def _flow_effect_moments(self):
-        """W-only moments for the exact LeSage effects breakdown.
-
-        Built on first use, only when impacts are computed; see
-        :class:`~neighbayes.models.flow._flow._FlowEffectMoments`.
-        """
-        from ..flow._flow import _FlowEffectMoments
-
-        return _FlowEffectMoments(self._W_sparse)
-
-    def _flow_effects_for_draws(self, rho_d, rho_o, rho_w, beta_d, beta_o, beta_intra):
-        """LeSage effects for every posterior draw, with no n²-sized arrays."""
-        from ..flow._flow import _compute_flow_effects, _flow_effect_sums
-
-        sums = _flow_effect_sums(self._flow_effect_moments, rho_d, rho_o, rho_w)
-        return _compute_flow_effects(sums, beta_d, beta_o, beta_intra)
 
     @property
     def _flow_spec_fn(self):
@@ -320,32 +282,6 @@ class FlowSharedMethods:
             "sigma2_beta": float(p.get("sigma2_beta", np.var(self._y))),
         }
 
-    def _flow_count_priors(self) -> dict:
-        """Resolved priors for the count flow models, shared by NUTS and Gibbs.
-
-        ``beta`` gets the Gelman et al. (2008) default on the log scale
-        (:func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): the
-        intercept at average inputs has scale 10 about 0 and each slope scale
-        ``2.5 / (2 sd(x_j))``, carried as a full covariance on the design's
-        own coefficients (``beta_cov``; ``beta_sigma`` holds its marginal
-        sds).  The NB2 dispersion ``alpha`` gets a half-t(``alpha_nu``,
-        ``alpha_sigma``), default half-t(3, 2.5), unless ``alpha_fixed``
-        holds it (see :mod:`neighbayes.models._base._nb`).
-        """
-        from .._base._nb import nb_alpha_fixed
-
-        k = self._X.shape[1]
-        names = list(self._feature_names) or [f"x{j}" for j in range(k)]
-        mu, cov = self._resolved_beta_cov(self._X, names, link="log")
-        return {
-            "beta_mu": mu,
-            "beta_sigma": np.sqrt(np.diag(cov)),
-            "beta_cov": cov,
-            "alpha_sigma": float(self.priors.get("alpha_sigma", 2.5)),
-            "alpha_nu": float(self.priors.get("alpha_nu", 3.0)),
-            "alpha_fixed": nb_alpha_fixed(self.priors),
-        }
-
     def _flow_sigma(self, pv: dict):
         """``σ² ~ IG`` with ``σ`` recorded as a deterministic (inside a model)."""
         import pytensor.tensor as pt
@@ -409,45 +345,6 @@ class FlowSharedMethods:
 
         new_da = xr.DataArray(ll_array, dims=("chain", "draw", "obs_dim"), name="obs")
         idata["log_likelihood"] = xr.Dataset({"obs": new_da})
-
-    def _attach_flow_log_abs_det(self, idata, *, n_probes: int = 16, n_quad: int = 6):
-        """Record per-draw ``T·log|A(ρ)|`` in ``idata.sample_stats`` as a diagnostic.
-
-        Used by the count (NB) flow models: the discrete likelihood carries no
-        ``|A|`` change-of-variables term (so it must not enter the LOO
-        ``log_likelihood``), but the spatial-filter log-determinant is still
-        exposed for inspection, scaled by the panel length ``T``.  Separable
-        classes use the closed form :math:`n\\log|L_o| + n\\log|L_d|`; the
-        unrestricted classes use the scalable resolvent value estimator.
-        """
-        import xarray as xr
-
-        T = int(getattr(self, "_T", 1))
-        ld = self._separable_logdet
-        if self._flow_filter == "separable" and ld is not None:
-            # log|L_o ⊗ L_d| = n log|L_o| + n log|L_d|: n × n work, exact up to
-            # the single-W logdet method.  The resolvent route below would
-            # factor the N × N system, which runs out of memory at metro scale.
-            post = idata.posterior
-            rd, ro = post["rho_d"].values, post["rho_o"].values
-            vals = (ld.values(rd.ravel()) + ld.values(ro.ravel())).reshape(rd.shape)
-            da = xr.DataArray(T * vals, dims=("chain", "draw"), name="log_abs_det")
-            if "sample_stats" in idata.children:
-                idata.sample_stats["log_abs_det"] = da
-            else:
-                idata["sample_stats"] = xr.DataTree(xr.Dataset({"log_abs_det": da}))
-            return idata
-
-        from ...samplers.gaussian._flow_resolvent import attach_flow_log_abs_det
-
-        attach_flow_log_abs_det(
-            idata,
-            self._W_sparse,
-            T=T,
-            n_probes=n_probes,
-            n_quad=n_quad,
-        )
-        return idata
 
     # ------------------------------------------------------------------
     # Internal helpers — sparse flow filter A = I - ρ_d W_d - ρ_o W_o - ρ_w W_w
