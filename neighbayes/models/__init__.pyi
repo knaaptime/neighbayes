@@ -1,3 +1,4 @@
+from . import priors as priors
 from .cross_section.logit import Logit as Logit
 from .cross_section.multilevel import Level as Level
 from .cross_section.multilevel import Multilevel as Multilevel

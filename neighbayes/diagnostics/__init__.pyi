@@ -1,3 +1,4 @@
+from . import lmtests as lmtests
 from .bayesfactor import (
     ModelComparison as ModelComparison,
 )
