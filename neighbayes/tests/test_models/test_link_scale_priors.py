@@ -166,7 +166,7 @@ def test_nb_flow_nuts_and_gibbs_resolve_the_same_priors(monkeypatch):
 
     model = m._build_pymc_model()
     beta = model.named_vars["beta"]
-    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), pr.beta_cov)
+    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), pr.beta_cov, atol=1e-12)
     np.testing.assert_allclose(beta.owner.inputs[-2].eval(), pr.beta_mu)
 
     captured = {}

@@ -156,10 +156,11 @@ def beta_prior_rv(name: str, mu: np.ndarray, cov: np.ndarray, dims=None):
     # length unknown to the graph, as a Normal declared by ``dims`` does: a
     # CustomDist that takes ``beta`` beside another vector parameter (the
     # Tobit's censored gaps, say) would otherwise broadcast the two lengths.
+    # The Cholesky factor, because nutpie's compiler cannot factor a shared matrix.
     return pm.MvNormal(
         name,
         mu=pytensor.shared(np.asarray(mu, dtype=np.float64)),
-        cov=pytensor.shared(cov),
+        chol=pytensor.shared(np.linalg.cholesky(cov)),
         dims=dims,
     )
 
