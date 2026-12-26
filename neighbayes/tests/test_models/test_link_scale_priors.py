@@ -147,7 +147,7 @@ def _nb_flow():
 
 
 def test_nb_flow_nuts_and_gibbs_resolve_the_same_priors(monkeypatch):
-    import neighbayes.samplers.negbin_reduced._flow_exact as exact
+    import neighbayes.samplers.flow._negbin_separable as exact
 
     d = _nb_flow()
     m = SARNegBinFlow(
@@ -178,7 +178,7 @@ def test_nb_flow_nuts_and_gibbs_resolve_the_same_priors(monkeypatch):
         captured.update(kw)
         raise _Stop
 
-    monkeypatch.setattr(exact, "ExactFlowChain", _capture)
+    monkeypatch.setattr(exact, "SeparableNegBinChain", _capture)
     with pytest.raises(_Stop):
         m.fit(backend="numpy", draws=5, tune=5, chains=1, n_jobs=1, progressbar=False)
     np.testing.assert_array_equal(captured["priors"].beta_cov, pr.beta_cov)
@@ -232,15 +232,15 @@ def test_gaussian_nuts_gibbs_and_quadrature_share_the_full_prior(monkeypatch):
     np.testing.assert_allclose(captured["beta_cov"], cov)
 
 
-def test_latent_negbin_gibbs_carries_the_full_prior():
+def test_spatial_negbin_gibbs_carries_the_full_prior():
     """The latent SAR NB's Gibbs priors carry the same full covariance."""
     from neighbayes.dgp import simulate_sar_negbin
     from neighbayes.models import SARNegBin
 
     d = simulate_sar_negbin(n_side=10, rho=0.3, seed=2)
     m = SARNegBin(y=d["y"], X=d["X"], W=d["W_graph"])
-    X, names = m._latent_design
-    priors = m._latent_priors(X, names)
+    X, names = m._beta_design
+    priors = m._gibbs_priors(X, names)
     mu, cov = m._resolved_beta_cov(X, names, link="log")
     np.testing.assert_allclose(priors.beta_cov, cov)
     np.testing.assert_allclose(priors.beta_mu, mu)

@@ -42,34 +42,34 @@ ROUTES = [
     (m.SDM, {**PANEL, "dynamic": "restricted"}, "restricted", 0),
     (m.SAR, {"time_col": "year", "unit_col": "id"}, "static", 0),
     # Count families
-    (m.SARNegBin, {}, "latent", None),
-    (m.SARNegBin, PANEL, "latent", 0),
+    (m.SARNegBin, {}, "static", None),
+    (m.SARNegBin, PANEL, "static", 0),
     (
         m.SARNegBin,
         {**PANEL, "unit_effects": "random", "time_effects": True},
-        "latent",
+        "static",
         3,
     ),
     (m.NegBin, {**PANEL, "unit_effects": "random"}, "panel", 1),
     (m.ZINB, {**PANEL, "time_effects": True}, "panel", 2),
-    (m.SARZINB, {**PANEL, "unit_effects": "random"}, "latent", 1),
+    (m.SARZINB, {**PANEL, "unit_effects": "random"}, "static", 1),
     (m.HurdleNegBin, PANEL, "panel", 0),
-    (m.SARHurdleNegBin, {**PANEL, "unit_effects": "random"}, "latent", 1),
+    (m.SARHurdleNegBin, {**PANEL, "unit_effects": "random"}, "static", 1),
     # Logit, Tobit and probit families
-    (m.SARLogit, {}, "latent", None),
-    (m.SARLogit, {**PANEL, "unit_effects": "random"}, "latent", 1),
-    (m.SEMLogit, {}, "latent", None),
-    (m.SDEMLogit, {}, "latent", None),
-    (m.SEMNegBin, {}, "latent", None),
-    (m.SDEMNegBin, {}, "latent", None),
+    (m.SARLogit, {}, "static", None),
+    (m.SARLogit, {**PANEL, "unit_effects": "random"}, "static", 1),
+    (m.SEMLogit, {}, "static", None),
+    (m.SDEMLogit, {}, "static", None),
+    (m.SEMNegBin, {}, "static", None),
+    (m.SDEMNegBin, {}, "static", None),
     (m.NegBin, {}, "static", None),
     (m.Logit, {}, "static", None),
     (m.SARTobit, PANEL, "static", None),
     (m.SEMTobit, PANEL, "static", None),
     (m.SEMProbit, {"unit_effects": "random", "units": [0, 1]}, "random", None),
-    (m.SEMProbit, {}, "latent", None),
-    (m.SDEMProbit, {}, "latent", None),
-    (m.SARProbit, {}, "latent", None),
+    (m.SEMProbit, {}, "static", None),
+    (m.SDEMProbit, {}, "static", None),
+    (m.SARProbit, {}, "static", None),
     (m.Probit, {}, "static", None),
     # Flows
     (m.SARFlow, {}, "static", None),
@@ -214,12 +214,12 @@ def test_a_count_cross_section_is_the_public_class(panel_data):
     y = np.random.default_rng(1).poisson(2.0, size=n)
     model = m.SARNegBin(y=y, X=panel_data["X"][:n], W=panel_data["W"])
     assert type(model) is m.SARNegBin
-    assert model._design == "latent"
+    assert model._design == "static"
 
 
 @pytest.mark.parametrize(
     "cls, design",
-    [(m.SARNegBin, "latent"), (m.ZINB, "panel"), (m.SARHurdleNegBin, "latent")],
+    [(m.SARNegBin, "static"), (m.ZINB, "panel"), (m.SARHurdleNegBin, "static")],
 )
 def test_a_count_panel_is_the_public_class(panel_data, cls, design):
     y = np.random.default_rng(1).poisson(2.0, size=panel_data["N"] * panel_data["T"])

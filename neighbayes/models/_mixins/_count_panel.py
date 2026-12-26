@@ -368,7 +368,7 @@ class CountPanelFEMixin:
         )
 
     def _count_fe_spec(self):
-        from ...samplers.count_panel._core import CountPanelFE
+        from ...samplers._utils._glm_equation import CountPanelFE
 
         groups = None
         if self._fe_groups:
@@ -458,7 +458,7 @@ class CountPanelFEMixin:
 
     def _count_filter(self):
         """The spatial filter of a materialized design; none for the panels."""
-        from ...samplers.count_panel._filters import NoFilter
+        from ...samplers._utils._glm_equation import NoFilter
 
         return NoFilter()
 
@@ -506,9 +506,9 @@ class CountPanelFEMixin:
 
     def _fit_negbin_gibbs(self, **run) -> xr.DataTree:
         """Pólya–Gamma Gibbs on the materialized design
-        (:mod:`neighbayes.samplers.count_panel`); ``run`` as :meth:`_run_count_chains`."""
-        from ...samplers.count_panel._core import NegBinChain, count_equation
-        from ...samplers.negbin._core import warn_pg_information
+        (:mod:`neighbayes.samplers.polya_gamma`); ``run`` as :meth:`_run_count_chains`."""
+        from ...samplers._utils._glm_equation import count_equation
+        from ...samplers.polya_gamma._negbin import PGNegBinChain, warn_pg_information
 
         data, filt, fe = self._gibbs_data(), self._count_filter(), self._count_fe_spec()
         priors = self._with_period_priors(self._count_priors())
@@ -516,7 +516,7 @@ class CountPanelFEMixin:
 
         def make_chain(rng):
             eq = count_equation(**data, filt=filt, fe=fe, priors=priors, rng=rng)
-            return NegBinChain(y, eq, priors, rng, offset)
+            return PGNegBinChain(y, eq, priors, rng, offset)
 
         results = self._run_count_chains(
             make_chain,

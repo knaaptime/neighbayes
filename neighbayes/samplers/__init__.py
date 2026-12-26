@@ -1,12 +1,12 @@
 """Custom Gibbs samplers for spatial econometric models.
 
-One subpackage per family (:mod:`.gaussian`, :mod:`.binary_latent`,
-:mod:`.negbin_latent`, :mod:`.two_part_latent`, :mod:`.multilevel`,
-:mod:`.panel` for the random-effects panels, :mod:`.count_panel` and the flow
-samplers in :mod:`.negbin_reduced`, :mod:`.poisson_reduced`, :mod:`.zinb` and
-:mod:`.hurdle`), and :mod:`._utils` for what they share: the chain loops of
-each backend (``_sweeps``, ``_jax_utils``), slice sampling, progress bars and
-the assembly of a ``DataTree``.
+The spatial families each have a subpackage: :mod:`.gaussian`, :mod:`.binary`
+(logit and probit), :mod:`.negbin` and :mod:`.two_part` (hurdle and zero-inflated
+NB), with :mod:`.multilevel` and :mod:`.panel` for the multilevel and
+random-effects Gaussian models.  :mod:`.flow` holds the flows' samplers and
+:mod:`.polya_gamma` the aspatial count panels'.  :mod:`._utils` holds what they
+share: the chain loops of each backend (``_sweeps``, ``_jax_utils``), slice
+sampling, progress bars and the assembly of a ``DataTree``.
 
 This module re-exports nothing: a family registers its Gibbs sampler
 (:mod:`._registry`) when its own module is imported, and every model module

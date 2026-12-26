@@ -45,7 +45,7 @@ def _simulate_panel_count(
         warnings.warn(
             "err_hetero does not apply to count DGPs and is ignored.", stacklevel=3
         )
-    from ..samplers._utils._latent_loglik import log_gamma_noise
+    from ..samplers._utils._integrated_loglik import log_gamma_noise
 
     rng = ensure_rng(rng, seed)
     Ws, Wg = resolve_weights(W=W, gdf=gdf, n_side=n_side, contiguity=contiguity)

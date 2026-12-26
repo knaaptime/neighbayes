@@ -8,8 +8,7 @@ r"""Latent SEM logit.
 
 The error process carries the logit's own disturbance, so :math:`\lambda = 0`
 is the logit, and the GLM suite's ``LM-Error`` is this model's score test.  A
-SEM whose error process carried no disturbance would be the aspatial logit, so
-the unmarked SEM logit is the latent one (ADR 0003).
+SEM whose error process carried no disturbance would be the aspatial logit.
 """
 
 from __future__ import annotations
@@ -19,10 +18,10 @@ import numpy as np
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel
 from ..priors import SEMLogitPriors
-from ._latent_binary import LatentLogitMixin
+from ._spatial_binary import SpatialLogitMixin
 
 
-class SEMLogit(BinaryDesigns, LatentLogitMixin, SpatialModel):
+class SEMLogit(BinaryDesigns, SpatialLogitMixin, SpatialModel):
     r"""Bayesian latent SEM logit, sampled by an exact Gibbs sweep.
 
     .. math::
@@ -65,12 +64,9 @@ class SEMLogit(BinaryDesigns, LatentLogitMixin, SpatialModel):
     """
 
     _priors_cls = SEMLogitPriors
-    _spatial_params: tuple[str, ...] = ("lam",)
     _jacobian_param: str | None = "lam"
     _model_type: str = "sem_logit"
-    _gibbs_key: tuple[str, str] | None = ("binary_latent", "cross_section")
-    _latent_process = "sem"
-    _DESIGNS = {"latent": {}}
+    _gibbs_key: tuple[str, str] | None = ("binary", "cross_section")
 
     def _compute_impacts_posterior(
         self,

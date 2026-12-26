@@ -211,7 +211,7 @@ def test_worker_chains_report_through_shared_memory():
 # ---------------------------------------------------------------------------
 
 
-def _latent_negbin():
+def _spatial_negbin():
     from neighbayes import dgp
     from neighbayes.models import SARNegBin
 
@@ -219,7 +219,7 @@ def _latent_negbin():
     return SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"])
 
 
-def _latent_logit():
+def _spatial_logit():
     from neighbayes import dgp
     from neighbayes.models import SARLogit
 
@@ -237,7 +237,7 @@ def _separable_negbin_flow():
 
 @pytest.mark.requires_jax
 @pytest.mark.parametrize(
-    "build", [_latent_negbin, _latent_logit, _separable_negbin_flow]
+    "build", [_spatial_negbin, _spatial_logit, _separable_negbin_flow]
 )
 def test_jax_fit_shows_sweep_counts_before_it_returns(monkeypatch, build):
     """The bars advance at chunk boundaries, not only once the run is over."""

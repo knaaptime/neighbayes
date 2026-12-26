@@ -2,7 +2,7 @@ r"""Zero-inflated SAR negative binomial: the latent model.
 
 Each part is a latent SAR propagating its own disturbance, a unit active when
 its logistic utility is positive and its count then Poisson given the log-mean
-(:mod:`._latent_two_part`).  Given time it is a panel.
+(:mod:`._spatial_two_part`).  Given time it is a panel.
 
 Use this model when:
 - The response is a non-negative integer count with excess zeros.
@@ -25,12 +25,12 @@ from .._mixins._zero_part import ZeroPartMixin
 from .._mixins._zinb import ZINBMixin
 from ..base import SpatialModel
 from ..priors import PanelZINBPriors, SARZINBPriors
-from ._latent_two_part import LatentZINBMixin
+from ._spatial_two_part import SpatialZINBMixin
 
 
 class SARZINB(
     CountDesigns,
-    LatentZINBMixin,
+    SpatialZINBMixin,
     ZINBMixin,
     ZeroPartMixin,
     CountPanelFEMixin,
@@ -126,7 +126,7 @@ class SARZINB(
     -----
     Each part is a latent SAR propagating its own disturbance: a unit is active
     when its logistic utility is positive, and its count is then Poisson given
-    the log-mean (:mod:`neighbayes.samplers.two_part_latent`).  ``fit()`` runs a
+    the log-mean (:mod:`neighbayes.samplers.two_part`).  ``fit()`` runs a
     Gibbs sampler; there is no NUTS path.
 
     ``activation_probabilities``, ``zero_attribution`` and the fitted means are
@@ -134,12 +134,10 @@ class SARZINB(
     simulates ``d ~ Bern(π)``, ``y = d · NB``.
     """
 
-    _DESIGNS = {"latent": {}}
     _zero_part = True
     _has_panel = True
 
-    _spatial_params: tuple[str, ...] = ("rho", "rho_zero")
     _model_type: str = "zinb_sar"
-    _gibbs_key: tuple[str, str] | None = ("zinb_latent", "cross_section")
+    _gibbs_key: tuple[str, str] | None = ("zinb", "cross_section")
     _priors_cls = SARZINBPriors
     _panel_priors_cls = PanelZINBPriors

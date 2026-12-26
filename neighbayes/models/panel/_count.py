@@ -8,8 +8,8 @@ r"""The NB2 count panel with random unit effects and period effects.
 
 stacked time-first over ``T`` periods of ``N`` units: the panel design of
 :class:`~neighbayes.models.NegBin`.  (:class:`~neighbayes.models.SARNegBin`'s
-panel is latent, :mod:`..cross_section._latent_negbin`.)  Its Pólya–Gamma Gibbs
-sampler (:mod:`neighbayes.samplers.count_panel`) draws β, the period effects and
+panel is in :mod:`..cross_section._spatial_negbin`.)  Its Pólya–Gamma Gibbs
+sampler (:mod:`neighbayes.samplers.polya_gamma`) draws β, the period effects and
 the unit effects jointly; ``sampler="nuts"`` runs the PyMC model instead.
 
 ``unit_effects="random"`` and ``time_effects=True`` set the effects.  The

@@ -1,7 +1,7 @@
 r"""Spatial autoregressive negative binomial: the latent SAR.
 
 ``SARNegBin`` propagates the negative binomial's own gamma disturbance through
-the multiplier (:mod:`._latent_negbin`).  Given time it is a panel, which takes
+the multiplier (:mod:`._spatial_negbin`).  Given time it is a panel, which takes
 random unit effects inside the filter.
 """
 
@@ -13,10 +13,10 @@ from .._mixins._count_panel import CountPanelFEMixin
 from .._mixins._designs import CountDesigns
 from ..base import SpatialModel
 from ..priors import PanelCountPriors, SARNegBinPriors
-from ._latent_negbin import LatentNegBinMixin
+from ._spatial_negbin import SpatialNegBinMixin
 
 
-class SARNegBin(CountDesigns, LatentNegBinMixin, CountPanelFEMixin, SpatialModel):
+class SARNegBin(CountDesigns, SpatialNegBinMixin, CountPanelFEMixin, SpatialModel):
     r"""Bayesian SAR negative binomial, the latent SAR.
 
     The multiplier propagates the negative binomial's own
@@ -30,7 +30,7 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, CountPanelFEMixin, SpatialModel
         \gamma_i \sim \mathrm{Gamma}(\alpha, \alpha),
 
     so that :math:`\rho = 0` is :class:`NegBin`.  It is sampled by an exact
-    Gibbs sweep over the log-means (:mod:`neighbayes.samplers.negbin_latent`),
+    Gibbs sweep over the log-means (:mod:`neighbayes.samplers.negbin`),
     on JAX by default; there is no NUTS path.  Its pointwise
     log-likelihood integrates each log-mean out given the rest, and its
     impacts are on the log-mean or, ``impacts(scale="count")``, the expected
@@ -95,14 +95,14 @@ class SARNegBin(CountDesigns, LatentNegBinMixin, CountPanelFEMixin, SpatialModel
         and ``X``.  Needs unit effects.
     """
 
-    _DESIGNS = {"latent": {}}
     _has_panel = True
+    _jacobian_param: str | None = "rho"
 
     _priors_cls = SARNegBinPriors
     _panel_priors_cls = PanelCountPriors
-    _gibbs_key: tuple[str, str] | None = ("count_latent", "cross_section")
+    _gibbs_key: tuple[str, str] | None = ("count", "cross_section")
 
-    def _compute_impacts_posterior_latent(
+    def _compute_impacts_posterior_static(
         self,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Impacts on the log-mean for each draw."""

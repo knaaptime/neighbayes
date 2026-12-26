@@ -362,7 +362,7 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
     # -- unrestricted ------------------------------------------------------
 
     def _sample_resolvent(self, **kwargs) -> xr.DataTree:
-        from ...samplers.gaussian._flow_resolvent import sample_flow_resolvent
+        from ...samplers.flow._gaussian import sample_flow_resolvent
 
         return sample_flow_resolvent(
             self._W_sparse, self._y, self._X, **self._resolvent_kwargs(), **kwargs
@@ -505,7 +505,7 @@ class SEMFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
     # -- unrestricted ------------------------------------------------------
 
     def _sample_resolvent(self, **kwargs) -> xr.DataTree:
-        from ...samplers.gaussian._flow_resolvent import sample_sem_flow_resolvent
+        from ...samplers.flow._gaussian import sample_sem_flow_resolvent
 
         return sample_sem_flow_resolvent(
             self._W_sparse, self._y, self._X, **self._resolvent_kwargs(), **kwargs

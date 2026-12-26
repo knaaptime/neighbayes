@@ -2,7 +2,7 @@ r"""SAR hurdle negative binomial: the latent model.
 
 Each part is a latent SAR propagating its own disturbance, a count positive when
 its logistic utility is and then Poisson given the log-mean, truncated at zero
-(:mod:`._latent_two_part`).  Given time it is a panel.
+(:mod:`._spatial_two_part`).  Given time it is a panel.
 
 A hurdle separates *whether* a count is positive from *how large* it is when it
 is.  Unlike a zero-inflated model it has no latent allocation: the zero part is
@@ -19,12 +19,12 @@ from .._mixins._hurdle import HurdleMixin
 from .._mixins._zero_part import ZeroPartMixin
 from ..base import SpatialModel
 from ..priors import PanelHurdlePriors, SARHurdlePriors
-from ._latent_two_part import LatentHurdleMixin
+from ._spatial_two_part import SpatialHurdleMixin
 
 
 class SARHurdleNegBin(
     CountDesigns,
-    LatentHurdleMixin,
+    SpatialHurdleMixin,
     HurdleMixin,
     ZeroPartMixin,
     CountPanelFEMixin,
@@ -97,7 +97,7 @@ class SARHurdleNegBin(
     -----
     Each part is a latent SAR propagating its own disturbance: a count is
     positive when its logistic utility is, and then Poisson given the log-mean,
-    truncated at zero (:mod:`neighbayes.samplers.two_part_latent`).  ``fit()``
+    truncated at zero (:mod:`neighbayes.samplers.two_part`).  ``fit()``
     runs a Gibbs sampler; there is no NUTS path.
 
     The zero part is ``impacts(equation="zero")``, with parameters
@@ -105,13 +105,11 @@ class SARHurdleNegBin(
     ``P(y > 0)``, :meth:`positive_mean` ``E[y | y > 0]``.
     """
 
-    _DESIGNS = {"latent": {}}
     _zero_part = True
     _has_panel = True
     _needs_positive = True
 
-    _spatial_params: tuple[str, ...] = ("rho", "rho_zero")
     _model_type: str = "hurdle_sar"
-    _gibbs_key: tuple[str, str] | None = ("hurdle_latent", "cross_section")
+    _gibbs_key: tuple[str, str] | None = ("hurdle", "cross_section")
     _priors_cls = SARHurdlePriors
     _panel_priors_cls = PanelHurdlePriors

@@ -7,7 +7,7 @@ r"""SAR logit: the latent SAR.
     \varepsilon_i \sim \mathrm{Logistic}(0, 1)
 
 The multiplier propagates the logit's own disturbance, so :math:`\rho = 0` is
-the logit (:mod:`._latent_binary`).
+the logit (:mod:`._spatial_binary`).
 """
 
 from __future__ import annotations
@@ -18,12 +18,12 @@ from .._mixins._count_panel import CountPanelFEMixin
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel
 from ..priors import SARLogitPriors
-from ._latent_binary import LatentLogitMixin
+from ._spatial_binary import SpatialLogitMixin
 
 
 class SARLogit(
     BinaryDesigns,
-    LatentLogitMixin,
+    SpatialLogitMixin,
     CountPanelFEMixin,
     SpatialModel,
 ):
@@ -104,14 +104,10 @@ class SARLogit(
     ``target_accept``, a NUTS argument.
     """
 
-    _spatial_params: tuple[str, ...] = ("rho",)
-    _lag_terms: tuple[str, ...] = ("Wy",)
     _jacobian_param: str | None = "rho"
     _model_type: str = "sar_logit"
-    _gibbs_key: tuple[str, str] | None = ("binary_latent", "cross_section")
+    _gibbs_key: tuple[str, str] | None = ("binary", "cross_section")
     _priors_cls = SARLogitPriors
-    _DESIGNS = {"latent": {}}
-    _latent_process = "sar"
     _has_panel = True
 
     def _compute_impacts_posterior(

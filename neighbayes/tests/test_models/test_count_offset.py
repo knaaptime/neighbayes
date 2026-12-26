@@ -48,7 +48,7 @@ def _offset_data(seed=4):
     return d["y"], d["X"], d["W_graph"], d["offset"]
 
 
-def _latent_plain(process="sar", seed=4, par=0.6):
+def _spatial_plain(process="sar", seed=4, par=0.6):
     """Latent SAR or SEM NB counts with no exposure."""
     if process == "sar":
         d = simulate_sar_negbin(n_side=15, rho=par, alpha=3.0, seed=seed)
@@ -157,7 +157,7 @@ def test_panel_nuts_likelihood_is_the_nb_at_the_offset_mean():
     np.testing.assert_allclose(got, expected, rtol=1e-10)
 
 
-def test_latent_panel_offset_reaches_the_fitted_counts():
+def test_panel_offset_reaches_the_fitted_counts():
     d, N, T = _panel_data(seed=4)
     m = SARNegBin(y=d["y"], X=d["X"], W=d["W_graph"], N=N, T=T, offset=d["offset"])
     post = m.fit(**_FIT).posterior
@@ -213,7 +213,7 @@ def test_nuts_likelihood_is_the_nb_at_the_offset_mean():
 @pytest.mark.parametrize(
     "backend", ["numpy", pytest.param("jax", marks=pytest.mark.requires_jax)]
 )
-def test_latent_sar_offset_sits_outside_the_filter(backend):
+def test_sar_offset_sits_outside_the_filter(backend):
     """A constant offset ``c`` is the intercept shift ``c (1 - rho)``.
 
     With ``W`` row-standardized, ``c + S(rho)(X beta + eps)`` equals
@@ -221,7 +221,7 @@ def test_latent_sar_offset_sits_outside_the_filter(backend):
     offset fit's ``beta_0 + c (1 - rho)`` has the plain fit's ``beta_0``
     posterior.  An offset inside the filter would shift ``beta_0`` by ``c``.
     """
-    y, X, W = _latent_plain("sar")
+    y, X, W = _spatial_plain("sar")
     c = 3.0
     kw = dict(_FIT, backend=backend)
     plain = SARNegBin(y=y, X=X, W=W).fit(**kw).posterior
@@ -238,8 +238,8 @@ def test_latent_sar_offset_sits_outside_the_filter(backend):
         assert abs(a.mean() - b.mean()) < 0.5 * a.std(), name
 
 
-def test_latent_sem_constant_offset_is_an_intercept_shift():
-    y, X, W = _latent_plain("sem", seed=12, par=0.5)
+def test_sem_constant_offset_is_an_intercept_shift():
+    y, X, W = _spatial_plain("sem", seed=12, par=0.5)
     c = 3.0
     plain = SEMNegBin(y=y, X=X, W=W).fit(**_FIT).posterior
     shifted = SEMNegBin(y=y, X=X, W=W, offset=np.full(y.size, c)).fit(**_FIT).posterior
@@ -251,7 +251,7 @@ def test_latent_sem_constant_offset_is_an_intercept_shift():
         assert abs(a.mean() - b.mean()) < 0.5 * a.std(), name
 
 
-def test_latent_offset_reaches_the_fitted_counts_and_the_log_likelihood():
+def test_offset_reaches_the_fitted_counts_and_the_log_likelihood():
     """Fitted means, predictive draws and the stored log-likelihood carry the offset."""
     y, X, W, o = _offset_data()
     m = SARNegBin(y=y, X=X, W=W, offset=o)
@@ -328,7 +328,7 @@ def test_flow_nuts_likelihood_is_the_nb_at_the_offset_mean():
     lo, hi = m.priors.get("rho_lower", -0.999), m.priors.get("rho_upper", 0.999)
     for name, v in (("rho_d", rho_d), ("rho_o", rho_o)):
         point[f"{name}_interval__"] = np.log((v - lo) / (hi - v))
-    eta = m._eta_reduced({"rho_d": rho_d, "rho_o": rho_o}, beta)
+    eta = m._flow_eta({"rho_d": rho_d, "rho_o": rho_o}, beta)
     mu = np.exp(d["offset"] + eta)
     expected = stats.nbinom.logpmf(d["y_vec"], alpha, alpha / (alpha + mu)).sum()
     got = model.compile_fn(model.observedlogp)(point)
@@ -356,7 +356,7 @@ def test_poisson_flow_dispersion_sees_the_offset():
 
 
 @pytest.mark.requires_jax
-def test_flow_exact_backends_agree_with_an_offset():
+def test_separable_flow_backends_agree_with_an_offset():
     from neighbayes.models import SARNegBinFlow
 
     d, n = _flow_data(n=12)

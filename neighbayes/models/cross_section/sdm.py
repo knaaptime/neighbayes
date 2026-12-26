@@ -177,8 +177,6 @@ class SDM(
     }
 
     _priors_cls = SDMPriors
-    _spatial_params: tuple[str, ...] = ("rho",)
-    _lag_terms: tuple[str, ...] = ("Wy", "WX")
     _jacobian_param: str | None = "rho"
     _has_wx_in_beta: bool = True
     _model_type: str = "sdm"

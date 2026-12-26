@@ -1,6 +1,6 @@
 """The NB models' data checks, NegBin's NUTS prior and the Pólya–Gamma warning.
 
-``test_latent_negbin.py`` has ``SARNegBin``'s sampler, ``test_count_panel_fe.py``
+``test_spatial_negbin.py`` has ``SARNegBin``'s sampler, ``test_count_panel_fe.py``
 the panels'.
 """
 
@@ -55,7 +55,7 @@ def test_nuts_uses_the_resolved_beta_prior():
 
 def test_pg_information_ratio_grows_as_alpha_leaves_the_counts_scale():
     """Near one when alpha is near the mean; large far above or below it."""
-    from neighbayes.samplers.negbin._core import pg_information_ratio
+    from neighbayes.samplers.polya_gamma._negbin import pg_information_ratio
 
     rng = np.random.default_rng(0)
     mu = 5.0

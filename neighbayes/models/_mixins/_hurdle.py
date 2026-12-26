@@ -163,8 +163,8 @@ class HurdleMixin(TwoPartMixin):
         return self._effect_priors(float(np.log(share / (1.0 - share))), zero=True)
 
     def _sel_fe_spec(self):
-        """The zero part's :class:`~neighbayes.samplers.count_panel._core.CountPanelFE`."""
-        from ...samplers.count_panel._core import CountPanelFE
+        """The zero part's :class:`~neighbayes.samplers._utils._glm_equation.CountPanelFE`."""
+        from ...samplers._utils._glm_equation import CountPanelFE
 
         groups = None
         if self._fe_groups:

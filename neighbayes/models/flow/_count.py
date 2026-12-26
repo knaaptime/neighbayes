@@ -144,7 +144,7 @@ def _absorbed_by_levels(X, n: int, T: int, kinds) -> np.ndarray:
     a column is absorbed when sweeping out each set's means in turn leaves no
     residual (exact on the balanced flow array).
     """
-    from ...samplers.negbin_reduced._flow_exact import _LEVEL_AXES
+    from ...samplers.flow._negbin_separable import _LEVEL_AXES
 
     B = np.asarray(X, dtype=np.float64).T.reshape(-1, T, n, n)
     rest = B
@@ -296,7 +296,7 @@ class _FlowCount(CountPanelFEMixin):
         """
         if not self._level_kinds:
             return None
-        from ...samplers.negbin_reduced._flow_exact import FlowLevels, LevelSet
+        from ...samplers.flow._negbin_separable import FlowLevels, LevelSet
 
         p = self.priors
         y, offset = self._y_int_vec, getattr(self, "_offset", None)
@@ -445,7 +445,7 @@ class _FlowCount(CountPanelFEMixin):
             return self._effects_separable(draws)
         return self._effects_aspatial(draws)
 
-    def _eta_reduced(self, rho: dict, beta: np.ndarray, inner=None) -> np.ndarray:
+    def _flow_eta(self, rho: dict, beta: np.ndarray, inner=None) -> np.ndarray:
         """``(I_T ⊗ A(ρ))⁻¹ (Xβ + inner)`` for one draw, time-first stacked."""
         Xb = self._X @ beta if inner is None else self._X @ beta + inner
         if self._flow_filter is None:
@@ -460,7 +460,7 @@ class _FlowCount(CountPanelFEMixin):
         return self._solve_A(rho["rho_d"], rho["rho_o"], rho["rho_w"], Xb).T.reshape(-1)
 
     def _count_filter(self):
-        from ...samplers.count_panel._filters import (
+        from ...samplers.flow._filters import (
             FlowSeparableFilter,
             FlowUnrestrictedFilter,
         )
@@ -522,7 +522,7 @@ class _FlowCount(CountPanelFEMixin):
                 pm.Deterministic(k, rho_simplex[i])
                 for i, k in enumerate(("rho_d", "rho_o", "rho_w"))
             )
-        from ...samplers.count_panel._filters import STABILITY_MARGIN, spectrum_corners
+        from ...samplers.flow._filters import STABILITY_MARGIN, spectrum_corners
 
         rho = tuple(
             pm.Uniform(k, *self._rho_bounds()) for k in ("rho_d", "rho_o", "rho_w")
@@ -561,7 +561,7 @@ class _FlowCount(CountPanelFEMixin):
         rng = np.random.default_rng(random_seed)
         out = np.empty((total, self._N * self._T), dtype=np.float64)
         for g in range(total):
-            eta = self._eta_reduced(
+            eta = self._flow_eta(
                 {k: float(v[g]) for k, v in rho.items()},
                 beta_draws[g],
                 None if inner is None else inner[g],
@@ -763,9 +763,11 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
     ) -> xr.DataTree:
         """The sampler of :meth:`_fit_negbin_gibbs` on JAX, for one period without effects."""
         from ...samplers._utils._seeds import jax_chain_seeds
-        from ...samplers.negbin_reduced._flow_jax import run_chains_jax_flow
+        from ...samplers.flow._negbin_unrestricted_jax import (
+            run_chains_jax_negbin_unrestricted,
+        )
 
-        results = run_chains_jax_flow(
+        results = run_chains_jax_negbin_unrestricted(
             **self._gibbs_data(),
             filt=self._count_filter(),
             priors=self._count_priors(),
@@ -877,14 +879,14 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
         cell_mask: Optional[np.ndarray],
     ) -> xr.DataTree:
         """The separable flow, by slices on the exact NB2 likelihood
-        (:mod:`neighbayes.samplers.negbin_reduced._flow_exact`)."""
+        (:mod:`neighbayes.samplers.flow._negbin_separable`)."""
         from ...samplers._utils._seeds import jax_chain_seeds
-        from ...samplers.negbin_reduced._flow_exact import (
-            ExactFlowChain,
+        from ...samplers.flow._design import classify_flow_design
+        from ...samplers.flow._negbin_separable import (
+            SeparableNegBinChain,
             jittered_start,
             normalize_cell_mask,
         )
-        from ...samplers.negbin_reduced._flow_structured import classify_flow_design
 
         cell_mask = normalize_cell_mask(cell_mask, self._T, self._n)
         data = self._gibbs_data()
@@ -902,14 +904,14 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
         )
         run = dict(draws=draws, tune=tune, progressbar=progressbar)
         if backend == "jax":
-            from ...samplers.negbin_reduced._flow_exact_jax import (
-                run_chains_jax_flow_exact,
+            from ...samplers.flow._negbin_separable_jax import (
+                run_chains_jax_negbin_separable,
             )
 
             seeds = jax_chain_seeds(random_seed, chains)
             starts = [jittered_start(priors, np.random.default_rng(s)) for s in seeds]
             keep = self._store_group_draws(store_effects, chains, draws)
-            results = run_chains_jax_flow_exact(
+            results = run_chains_jax_negbin_separable(
                 **model,
                 starts=starts,
                 seeds=seeds,
@@ -921,7 +923,7 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
 
             def make_chain(rng):
                 start = jittered_start(priors, rng)
-                return ExactFlowChain(**model, start=start, tune=tune, rng=rng)
+                return SeparableNegBinChain(**model, start=start, tune=tune, rng=rng)
 
             results = self._run_count_chains(
                 make_chain,
@@ -1036,10 +1038,10 @@ class SARPoissonFlow(FlowCountDesigns, _FlowCount, FlowModel):
         return idata
 
     def _fit_poisson_gibbs(self, **run) -> xr.DataTree:
-        """The sampler of :mod:`neighbayes.samplers.poisson_reduced`; ``run`` as
+        """The sampler of :mod:`neighbayes.samplers.flow._poisson`; ``run`` as
         :meth:`_run_count_chains`."""
-        from ...samplers.count_panel._core import count_equation
-        from ...samplers.poisson_reduced._core import PoissonChain
+        from ...samplers._utils._glm_equation import count_equation
+        from ...samplers.flow._poisson import PoissonChain
 
         data, filt, fe = self._gibbs_data(), self._count_filter(), self._count_fe_spec()
         priors, y, offset = self._count_priors(), data["y"], data["offset"]
@@ -1064,7 +1066,7 @@ class SARPoissonFlow(FlowCountDesigns, _FlowCount, FlowModel):
         post = idata.posterior
         rho = {k: float(v.mean()) for k, v in self._rho_draws(post).items()}
         beta = post["beta"].mean(("chain", "draw")).values
-        eta = self._with_offset(self._eta_reduced(rho, beta))
+        eta = self._with_offset(self._flow_eta(rho, beta))
         mu = np.exp(np.clip(eta, -50.0, 50.0))
         y = self._y_int_vec.astype(np.float64)
         phi = float(np.sum((y - mu) ** 2 / mu) / max(y.size - beta.size, 1))

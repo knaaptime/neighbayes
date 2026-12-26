@@ -790,7 +790,7 @@ def test_od_levels_reproduce_the_margins():
     mu = np.mean(
         [
             np.exp(
-                m._eta_reduced(
+                m._flow_eta(
                     {"rho_d": rd[i], "rho_o": ro[i], "rho_w": -rd[i] * ro[i]}, beta[i]
                 ).reshape(n, n)
                 + gam[i][:, None]

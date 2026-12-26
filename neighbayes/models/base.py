@@ -126,12 +126,6 @@ class SpatialModel(SharedSpatialMethods, ABC):
 
     Attributes
     ----------
-    _spatial_params : tuple[str, ...]
-        Spatial autoregressive parameters in the model (e.g. ``("rho",)``
-        for SAR, ``("lam",)`` for SEM).  Empty for OLS and SLX.
-    _lag_terms : tuple[str, ...]
-        Lagged terms present in the model specification (e.g. ``("Wy",)``
-        for SAR, ``("WX",)`` for SLX, ``("Wy", "WX")`` for SDM).
     _jacobian_param : str or None
         Name of the parameter that appears in the Jacobian determinant
         ``log|I - param * W|``.  ``"rho"`` for SAR/SDM, ``"lam"`` for
@@ -151,13 +145,13 @@ class SpatialModel(SharedSpatialMethods, ABC):
 
     # --- Declarative model metadata ----------------------------------------
     # Subclasses override these to declare their spatial structure.
-    _spatial_params: tuple[str, ...] = ()
-    _lag_terms: tuple[str, ...] = ()
     _jacobian_param: str | None = None
     _has_wx_in_beta: bool = False
     _model_type: str = ""
     _likelihood: str = ""
     _gibbs_key: tuple[str, str] | None = None
+    #: Whether the LM tests with this model as their null are still to be derived.
+    _lm_tests_underived: bool = False
     _is_panel: bool = False
 
     # Emit a ResourceWarning before materializing very large dense panel

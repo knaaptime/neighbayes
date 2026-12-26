@@ -1,7 +1,7 @@
 """Mixin providing a unified ``_build_pymc_model`` for Gaussian spatial models.
 
 The mixin is driven by declarative attributes already present on the model
-class (``_jacobian_param``, ``_has_wx_in_beta``, ``_spatial_params``).
+class (``_jacobian_param``, ``_has_wx_in_beta``).
 Subclasses only need to set those attributes and inherit from both
 ``SpatialModel`` and ``GaussianLikelihoodMixin``;
 the mixin supplies the full ``_build_pymc_model`` implementation.
@@ -48,7 +48,6 @@ class GaussianLikelihoodMixin:
 
     * ``_jacobian_param``: ``None``, ``"rho"``, or ``"lam"``
     * ``_has_wx_in_beta``: ``bool``
-    * ``_spatial_params``: ``tuple[str, ...]``
     * ``robust``: ``bool``
     * ``priors``: dict-like with prior hyper-parameters
 

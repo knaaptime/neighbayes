@@ -19,9 +19,9 @@ import numpy as np
 import pytest
 from scipy.stats import nbinom, poisson
 
-from neighbayes.samplers.negbin._core import _nb_loglik_pointwise
-from neighbayes.samplers.poisson_reduced._core import _poisson_loglik_pointwise
-from neighbayes.samplers.zinb._core import _zinb_loglik_pointwise
+from neighbayes.samplers.flow._poisson import _poisson_loglik_pointwise
+from neighbayes.samplers.polya_gamma._negbin import _nb_loglik_pointwise
+from neighbayes.samplers.polya_gamma._zinb import _zinb_loglik_pointwise
 
 
 def _case(seed=0, n=40):

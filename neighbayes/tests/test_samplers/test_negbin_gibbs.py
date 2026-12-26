@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from neighbayes.models.priors import NegBinGibbsPriors
-from neighbayes.samplers.negbin._core import _sample_alpha
+from neighbayes.samplers.polya_gamma._negbin import _sample_alpha
 
 PRIORS = NegBinGibbsPriors(alpha_sigma=10.0)
 

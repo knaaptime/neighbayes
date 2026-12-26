@@ -1,8 +1,8 @@
 """The separable NB flow sampler must match an independent reference posterior.
 
 The production sampler slices the exact NB2 likelihood
-(:mod:`neighbayes.samplers.negbin_reduced._flow_exact`); the reference is the
-Pólya–Gamma chain of :mod:`neighbayes.samplers.count_panel` with the separable
+(:mod:`neighbayes.samplers.flow._negbin_separable`); the reference is the
+Pólya–Gamma chain of :mod:`neighbayes.samplers.polya_gamma` with the separable
 filter.  The two share only the α step, so their agreement on the posterior means and SDs of ρ, on both
 backends, for the cross-section and a panel, checks each.  (A sampler that once
 reused a ρ Krylov basis across sweeps got the means right and the SDs 10–20%

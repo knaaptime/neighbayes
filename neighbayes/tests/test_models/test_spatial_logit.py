@@ -58,11 +58,10 @@ class TestConstruction:
         model = SARLogit(y=y, X=X, W=W)
         assert model._priors_cls is SARLogitPriors
 
-    def test_spatial_params(self):
+    def test_class_metadata(self):
         """Model should declare rho as spatial parameter."""
         y, X, W = _binary_data()
         model = SARLogit(y=y, X=X, W=W)
-        assert model._spatial_params == ("rho",)
         assert model._jacobian_param == "rho"
         assert model._model_type == "sar_logit"
 
@@ -177,17 +176,14 @@ class TestDGPIntegration:
 
 
 # ---------------------------------------------------------------------------
-# JAX vmap (backend="jax") path
+# JAX path
 # ---------------------------------------------------------------------------
 
 
-jax = pytest.importorskip("jax")
-
-
-class TestJaxVectorizedFit:
-    """The jax_dense path should run all chains together via jax.vmap."""
-
-    def test_sar_jax_dense_runs_and_shapes(self):
+@pytest.mark.requires_jax
+class TestJaxFit:
+    def test_shapes_and_distinct_chains(self):
+        pytest.importorskip("jax")
         y, X, W = _binary_data()
         model = SARLogit(y=y, X=X, W=W)
         idata = model.fit(

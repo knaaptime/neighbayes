@@ -38,6 +38,11 @@ models/          SAR, SDM, panel FE, flow …  — thin, declarative
   priors.py      frozen dataclasses, inheritance mirrors the models
 samplers/        Gibbs samplers, one per (likelihood, structure)
   _registry.py   which pairs have one, and on which backends
+  gaussian/, panel/, multilevel/    the Gaussian models
+  binary/, negbin/, two_part/       the spatial logit, probit, NB, hurdle and ZINB
+  polya_gamma/   the aspatial count panels, and what the count flows take from them
+  flow/          the origin-destination flows
+  _utils/        chain loops, slice steps, sparse solves
 _logdet/         log|I - rho W|: methods, fits, auto-selection
 _ops/            sparse/dense linear algebra, Kronecker helpers, backends
 diagnostics/     LM tests, decision trees, effects, Bayes factors, spatial CV
@@ -57,8 +62,6 @@ The whole of `SAR`'s structural definition is:
 ```python
 class SAR(GaussianLikelihoodMixin, SpatialModel):
     _priors_cls = SARPriors
-    _spatial_params = ("rho",)        # autoregressive parameters
-    _lag_terms = ("Wy",)              # which lags appear in the specification
     _jacobian_param = "rho"           # the parameter inside log|I - .W|, or None
     _has_wx_in_beta = False           # is the design matrix [X, WX] or just X?
     _model_type = "sar"
@@ -69,9 +72,8 @@ class SAR(GaussianLikelihoodMixin, SpatialModel):
 Those attributes are what the shared machinery reads. `_jacobian_param` tells the base
 class whether to build a log-determinant at all and which parameter to feed it —
 `"rho"` for SAR and SDM, `"lam"` for SEM and SDEM, `None` for OLS and SLX, which
-therefore skip the Jacobian entirely. `_lag_terms` and `_has_wx_in_beta` drive design
-matrix assembly and coefficient labeling. `_spatial_params` drives which diagnostics
-and effects decompositions apply.
+therefore skip the Jacobian entirely. `_has_wx_in_beta` drives design matrix assembly and
+coefficient labeling.
 
 The payoff is that the differences between the fifty-odd model classes are legible in a
 few lines each, and a bug fixed in the shared path is fixed everywhere at once. The cost

@@ -1614,9 +1614,9 @@ class SharedSpatialMethods(metaclass=ABCMeta):
         from ...diagnostics.lmtests.registry import get_diagnostic_suite
 
         suite = get_diagnostic_suite(self)
-        if suite is None and getattr(self, "_design", None) == "latent":
+        if suite is None and self._lm_tests_underived:
             raise ValueError(
-                f"The LM tests with {type(self).__name__}'s latent process as "
+                f"The LM tests with {type(self).__name__}'s process as "
                 "their null are not derived.  The tests for it are the aspatial "
                 "model's: run spatial_diagnostics() on that fit."
             )

@@ -127,7 +127,7 @@ def test_spec_validation():
 def test_structured_gram_block_matches_materialized(n_tau_full):
     """``_gram_block`` on ``n × n`` arrays equals the row-level moments."""
     from neighbayes.samplers._utils._group_effects import _weighted_moments
-    from neighbayes.samplers.negbin_reduced._flow_structured_fe import _gram_block
+    from neighbayes.samplers.flow._equation import _gram_block
 
     rng = np.random.default_rng(7)
     n, T, k = 4, 3, 2
@@ -165,11 +165,11 @@ def test_structured_jax_moments_match_numpy(pairs, n_tau_full):
     import scipy.sparse as sp
 
     from neighbayes._jax_dispatch import ensure_x64
-    from neighbayes.samplers.negbin_reduced._flow_structured import (
+    from neighbayes.samplers.flow._design import (
         classify_flow_design,
     )
-    from neighbayes.samplers.negbin_reduced._flow_structured_fe import _gram_block
-    from neighbayes.samplers.negbin_reduced._flow_structured_fe_jax import (
+    from neighbayes.samplers.flow._equation import _gram_block
+    from neighbayes.samplers.flow._equation_jax import (
         _moments,
         flow_equation,
     )
@@ -207,7 +207,7 @@ def test_structured_jax_moments_match_numpy(pairs, n_tau_full):
 def test_masked_cells_drop_out_of_structured_moments():
     """``Ω = 0`` cells (the ZINB count's structural zeros) equal a row subset."""
     from neighbayes.samplers._utils._group_effects import _weighted_moments
-    from neighbayes.samplers.negbin_reduced._flow_structured_fe import _gram_block
+    from neighbayes.samplers.flow._equation import _gram_block
 
     rng = np.random.default_rng(11)
     n, T, k = 4, 3, 2

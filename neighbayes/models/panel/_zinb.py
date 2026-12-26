@@ -16,7 +16,7 @@ process for the same information).  ``β_z`` is the posterior's ``beta_zero``.
 
 :class:`ZINB` is the aspatial baseline of :class:`~neighbayes.models.SARZINB`'s
 panel, and is implemented for panels only.  It defaults to the Pólya–Gamma Gibbs
-sampler of :mod:`neighbayes.samplers.zinb._panel`; ``sampler="nuts"`` fits the
+sampler of :mod:`neighbayes.samplers.polya_gamma._zinb`; ``sampler="nuts"`` fits the
 same model in PyMC.
 """
 
@@ -57,7 +57,7 @@ class ZINB(
 
     def _fit_gibbs(self, **run) -> xr.DataTree:
         """Sample via Pólya–Gamma Gibbs (registry entry ``("zinb", "panel")``)."""
-        from ...samplers.zinb._panel import zinb_panel_chain
+        from ...samplers.polya_gamma._zinb import zinb_panel_chain
 
         data, fe = self._gibbs_data(), self._count_fe_spec()
         priors = self._with_period_priors(self._count_priors())

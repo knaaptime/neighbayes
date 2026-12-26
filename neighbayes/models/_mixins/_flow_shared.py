@@ -412,7 +412,7 @@ class FlowSharedMethods:
                 idata["sample_stats"] = xr.DataTree(xr.Dataset({"log_abs_det": da}))
             return idata
 
-        from ...samplers.gaussian._flow_resolvent import attach_flow_log_abs_det
+        from ...samplers.flow._gaussian import attach_flow_log_abs_det
 
         attach_flow_log_abs_det(
             idata,

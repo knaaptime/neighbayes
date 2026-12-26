@@ -146,8 +146,6 @@ class SLX(
     }
 
     _priors_cls = SLXPriors
-    _spatial_params: tuple[str, ...] = ()
-    _lag_terms: tuple[str, ...] = ("WX",)
     _jacobian_param: str | None = None
     _has_wx_in_beta: bool = True
     _model_type: str = "slx"

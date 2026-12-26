@@ -21,11 +21,10 @@ The count families (NegBin, SARNegBin, SEMNegBin, SDEMNegBin, ZINB, SARZINB,
 HurdleNegBin, SARHurdleNegBin), :class:`CountDesigns`:
 
 ``"static"``
-    The aspatial NegBin's cross-section.
-``"latent"``
-    The latent SAR, SEM or SDEM, whose filter propagates the negative
-    binomial's gamma disturbance (:mod:`..cross_section._latent_negbin`,
-    :mod:`..cross_section._latent_two_part`); the SARs are panels too.
+    The aspatial NegBin's cross-section, and the SAR, SEM and SDEM, whose filter
+    propagates the negative binomial's gamma disturbance
+    (:mod:`..cross_section._spatial_negbin`,
+    :mod:`..cross_section._spatial_two_part`); the SARs are panels too.
 ``"panel"``
     The aspatial panel, pooled or with random unit effects and fixed time
     effects (:mod:`..panel._count`, :mod:`..panel._zinb`,
@@ -35,10 +34,9 @@ The binary families (Logit, SARLogit, SEMLogit, SDEMLogit, Probit, SARProbit,
 SEMProbit, SDEMProbit), :class:`BinaryDesigns`:
 
 ``"static"``
-    The aspatial Logit and Probit.
-``"latent"``
-    The latent SAR, SEM or SDEM, whose filter propagates the link's own
-    disturbance (:mod:`..cross_section._latent_binary`); the SARs are panels too.
+    The aspatial Logit and Probit, and the SAR, SEM and SDEM, whose filter
+    propagates the link's own disturbance (:mod:`..cross_section._spatial_binary`);
+    the SARs are panels too.
 ``"random"``
     ``SEMProbit(unit_effects="random")``, repeated observations of each unit.
 
@@ -211,7 +209,7 @@ class BinaryDesigns(DesignDispatch):
 
     The response is validated as binary.  A cross-section takes no unit
     effects.  A class with ``_has_panel`` (the SAR probit and logit) is
-    also a latent panel: pooled, with random unit effects
+    also a panel: pooled, with random unit effects
     (``unit_effects="random"``) or spatially correlated ones
     (``unit_effects="spatial"``, a SAR on the effects), time effects, and
     Mundlak terms (``mundlak=True`` for the unit means, ``"durbin"`` for the
@@ -219,7 +217,7 @@ class BinaryDesigns(DesignDispatch):
     """
 
     _likelihood: str = "binary"
-    #: The link, ``"logit"`` or ``"probit"``, which the class or its latent
+    #: The link, ``"logit"`` or ``"probit"``, which the class or its
     #: mixin sets.
     _link: str
     #: Whether the class is implemented as a panel too.
@@ -281,7 +279,7 @@ class BinaryDesigns(DesignDispatch):
             )
         self._y_int_vec = np.asarray(self._y).astype(np.int64)
         self._init_count_fe(effects, self._N, self._T, mundlak)
-        self._gibbs_key = ("binary_latent", "panel")
+        self._gibbs_key = ("binary", "panel")
 
     @classmethod
     def _resolve_design(cls, kw: dict) -> tuple[str, dict]:
@@ -300,12 +298,12 @@ class BinaryDesigns(DesignDispatch):
                     "carry the incidental-parameter bias."
                 )
             kw["effects"] = _effects_code(unit is not None, time)
-            return "latent", kw
+            return "static", kw
         _cross_section_only(name, time, dynamic)
         if unit is not None:
             # One draw per observation is a disturbance, not a unit effect.
             raise NotImplementedError(f"{name} takes no unit effects.")
-        return ("latent" if "latent" in cls._DESIGNS else "static"), kw
+        return "static", kw
 
     _build_pymc_model = _by_design("_build_pymc_model")
     _fit_gibbs = _by_design("_fit_gibbs")
@@ -464,7 +462,6 @@ class CountDesigns(DesignDispatch):
         """The design the arguments describe, and the base class's arguments."""
         name = cls.__name__
         unit, time, dynamic = _pop_design(kw)
-        latent = "latent" in cls._DESIGNS
         if not _is_panel(kw):
             _cross_section_only(name, time, dynamic)
             if unit is not None:
@@ -472,12 +469,11 @@ class CountDesigns(DesignDispatch):
                 raise NotImplementedError(
                     f"{name} takes unit effects only in a panel (pass time_col or T)."
                 )
-            design = "latent" if latent else "static"
-            if design not in cls._DESIGNS:
+            if "static" not in cls._DESIGNS:
                 raise NotImplementedError(
                     f"{name} is implemented for panels only (pass time_col or T)."
                 )
-            return design, kw
+            return "static", kw
         if not cls._has_panel:
             raise NotImplementedError(f"{name} is not implemented with a panel.")
         if dynamic:
@@ -487,7 +483,7 @@ class CountDesigns(DesignDispatch):
                 f"{name} panels take random unit effects, not fixed ones."
             )
         kw["effects"] = _effects_code(unit == "random", time)
-        return ("latent" if latent else "panel"), kw
+        return ("panel" if "panel" in cls._DESIGNS else "static"), kw
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)

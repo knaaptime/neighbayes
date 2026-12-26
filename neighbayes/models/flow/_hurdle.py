@@ -51,7 +51,7 @@ class SARHurdleNegBinFlow(
     are the posterior's ``rho_d_zero``, ``rho_o_zero``, ``beta_zero``.
 
     Sampling: ``fit()`` runs the structured ``n × n`` Pólya–Gamma sweep
-    (:mod:`neighbayes.samplers.hurdle._flow_structured`), on NumPy or
+    (:mod:`neighbayes.samplers.flow._hurdle`), on NumPy or
     ``backend="jax"``; ``sampler="nuts"`` fits the same model in PyMC.
 
     Parameters
@@ -78,12 +78,12 @@ class SARHurdleNegBinFlow(
     @staticmethod
     def _flow_chain(model: dict, tune: int):
         """``make_chain(rng)`` of the NumPy sampler."""
-        from ...samplers.hurdle._flow_structured import hurdle_flow_chain
+        from ...samplers.flow._hurdle import hurdle_flow_chain
 
         return lambda rng: hurdle_flow_chain(**model, tune=tune, rng=rng)
 
     @staticmethod
     def _flow_chains_jax(**kwargs) -> list[dict]:
-        from ...samplers.hurdle._flow_structured_jax import run_chains_jax_hurdle_flow
+        from ...samplers.flow._hurdle_jax import run_chains_jax_hurdle_flow
 
         return run_chains_jax_hurdle_flow(**kwargs)

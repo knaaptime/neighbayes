@@ -16,7 +16,7 @@ from .utils import (
     resolve_weights,
     spatial_filter_factor,
 )
-from .zinb import _latent_parts
+from .zinb import _two_part_predictors
 
 
 def truncated_negative_binomial(rng, mu, alpha: float) -> np.ndarray:
@@ -150,7 +150,7 @@ def simulate_sar_hurdle_negbin(
     _check_rho_stability(rho_zero, name="rho_zero")
     off = resolve_offset(offset, n)
 
-    eta_bin, eta_cnt, beta_zero = _latent_parts(
+    eta_bin, eta_cnt, beta_zero = _two_part_predictors(
         rng, Ws, W_zero_s, X, X_zero, beta, beta_zero, rho, rho_zero, alpha, target_pi
     )
     d = (eta_bin > 0).astype(np.int64)

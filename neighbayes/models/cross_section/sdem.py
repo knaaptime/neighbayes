@@ -179,8 +179,6 @@ class SDEM(
     }
 
     _priors_cls = SDEMPriors
-    _spatial_params: tuple[str, ...] = ("lam",)
-    _lag_terms: tuple[str, ...] = ("WX",)
     _jacobian_param: str | None = "lam"
     _has_wx_in_beta: bool = True
     _model_type: str = "sdem"

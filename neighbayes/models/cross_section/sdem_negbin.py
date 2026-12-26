@@ -20,10 +20,10 @@ import numpy as np
 from .._mixins._designs import CountDesigns
 from ..base import SpatialModel
 from ..priors import SEMNegBinPriors
-from ._latent_negbin import LatentNegBinMixin
+from ._spatial_negbin import SpatialNegBinMixin
 
 
-class SDEMNegBin(CountDesigns, LatentNegBinMixin, SpatialModel):
+class SDEMNegBin(CountDesigns, SpatialNegBinMixin, SpatialModel):
     r"""Bayesian latent SDEM negative binomial, sampled as :class:`SEMNegBin` is.
 
     .. math::
@@ -54,17 +54,13 @@ class SDEMNegBin(CountDesigns, LatentNegBinMixin, SpatialModel):
     row-standardized ``W``).
     """
 
-    _DESIGNS = {"latent": {}}
     _priors_cls = SEMNegBinPriors
-    _spatial_params: tuple[str, ...] = ("lam",)
-    _lag_terms: tuple[str, ...] = ("WX",)
     _jacobian_param: str | None = "lam"
     _has_wx_in_beta: bool = True
     _model_type: str = "sdem_negbin"
-    _gibbs_key: tuple[str, str] | None = ("count_latent", "cross_section")
-    _latent_process = "sem"
+    _gibbs_key: tuple[str, str] | None = ("count", "cross_section")
 
-    def _compute_impacts_posterior_latent(
+    def _compute_impacts_posterior_static(
         self,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Direct ``beta``, indirect ``theta`` on the log-mean (as SLX/SDEM)."""

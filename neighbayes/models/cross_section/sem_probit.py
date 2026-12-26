@@ -8,8 +8,7 @@ r"""Latent SEM probit, and the SEM probit with random unit effects.
 
 The error process carries the probit's own disturbance, so :math:`\lambda = 0`
 is the probit, and the GLM suite's ``LM-Error`` is this model's score test.  A
-SEM whose error process carried no disturbance would be the aspatial probit,
-so the unmarked SEM probit is the latent one (ADR 0003).
+SEM whose error process carried no disturbance would be the aspatial probit.
 
 With ``unit_effects="random"`` each unit (a row of ``W``) is observed more
 than once, and the error process carries a normal random effect per unit in
@@ -43,10 +42,10 @@ from .._design import _is_panel, _pop_design
 from .._mixins._designs import BinaryDesigns, _by_design, _constructor_signature
 from ..base import SpatialModel
 from ..priors import SEMProbitPriors, SEMProbitREPriors, priors_as_dict, resolve_priors
-from ._latent_binary import LatentProbitMixin
+from ._spatial_binary import SpatialProbitMixin
 
 
-class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
+class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
     r"""Bayesian latent SEM probit, or the SEM probit with random unit effects.
 
     .. math::
@@ -113,14 +112,16 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
     """
 
     _priors_cls = SEMProbitPriors
-    _spatial_params: tuple[str, ...] = ("lam",)
     _jacobian_param: str | None = "lam"
     _model_type: str = "sem_probit"
-    _gibbs_key: tuple[str, str] | None = ("binary_latent", "cross_section")
-    _latent_process = "sem"
+    _gibbs_key: tuple[str, str] | None = ("binary", "cross_section")
     _DESIGNS = {
-        "latent": {},
-        "random": {"_priors_cls": SEMProbitREPriors, "_gibbs_key": None},
+        "static": {},
+        "random": {
+            "_priors_cls": SEMProbitREPriors,
+            "_gibbs_key": None,
+            "_lm_tests_underived": False,
+        },
     }
 
     def __init__(
@@ -199,7 +200,7 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
                 return_posterior_samples=return_posterior_samples,
                 scale=scale,
             )
-        return self._latent_impacts(scale, return_posterior_samples)
+        return self._impacts_on_scale(scale, return_posterior_samples)
 
     # ------------------------------------------------------------------
     # The SEM probit with random unit effects

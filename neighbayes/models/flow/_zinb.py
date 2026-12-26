@@ -38,7 +38,7 @@ class SARZINBFlow(TwoPartFlowMixin, FlowCountDesigns, ZINBMixin, _FlowCount, Flo
     ``rho_d_zero``, ``rho_o_zero``, ``beta_zero``.
 
     Sampling: ``fit()`` runs the structured ``n × n`` Pólya–Gamma sweep
-    (:mod:`neighbayes.samplers.zinb._flow_structured`), on NumPy or
+    (:mod:`neighbayes.samplers.flow._zinb`), on NumPy or
     ``backend="jax"``; ``sampler="nuts"`` fits the same model in PyMC.
 
     On sparse flows (active pairs averaging about one count) the zero part is
@@ -68,12 +68,12 @@ class SARZINBFlow(TwoPartFlowMixin, FlowCountDesigns, ZINBMixin, _FlowCount, Flo
     @staticmethod
     def _flow_chain(model: dict, tune: int):
         """``make_chain(rng)`` of the NumPy sampler."""
-        from ...samplers.zinb._flow_structured import zinb_flow_chain
+        from ...samplers.flow._zinb import zinb_flow_chain
 
         return lambda rng: zinb_flow_chain(**model, rng=rng)
 
     @staticmethod
     def _flow_chains_jax(**kwargs) -> list[dict]:
-        from ...samplers.zinb._flow_structured_jax import run_chains_jax_zinb_flow
+        from ...samplers.flow._zinb_jax import run_chains_jax_zinb_flow
 
         return run_chains_jax_zinb_flow(**kwargs)

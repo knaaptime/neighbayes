@@ -12,8 +12,8 @@ import scipy.sparse as sp
 
 from neighbayes import dgp
 from neighbayes.models import SARNegBinFlow, SARPoissonFlow
-from neighbayes.samplers.count_panel import _filters
-from neighbayes.samplers.count_panel._filters import (
+from neighbayes.samplers.flow import _filters
+from neighbayes.samplers.flow._filters import (
     FlowSeparableFilter,
     FlowUnrestrictedFilter,
     spectrum_corners,
@@ -104,7 +104,7 @@ def test_the_jax_series_matches_a_direct_solve():
 
     from neighbayes._jax_dispatch import ensure_x64
     from neighbayes.samplers._utils._sparsax_lu import bind_sar_solve, sar_lu
-    from neighbayes.samplers.negbin_reduced._flow_jax import (
+    from neighbayes.samplers.flow._negbin_unrestricted_jax import (
         _eval_basis,
         _krylov_basis,
         _series_radius,
@@ -141,11 +141,13 @@ def test_draws_do_not_depend_on_the_series(model, backend, monkeypatch):
     """
     modules = [_filters]
     if backend == "jax":
-        from neighbayes.samplers.negbin_reduced import _flow_jax
+        from neighbayes.samplers.flow import _negbin_unrestricted_jax
 
         # The sweep is compiled again, with the step it is given here.
-        monkeypatch.setattr(_flow_jax, "cached_sweep", lambda key, build: build())
-        modules.append(_flow_jax)
+        monkeypatch.setattr(
+            _negbin_unrestricted_jax, "cached_sweep", lambda key, build: build()
+        )
+        modules.append(_negbin_unrestricted_jax)
     d = dgp.simulate_sar_poisson_flow(n=16, rho_d=0.4, rho_o=0.3, rho_w=-0.1, seed=3)
 
     def draws(max_step):

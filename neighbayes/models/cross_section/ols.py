@@ -124,8 +124,6 @@ class OLS(
     }
 
     _priors_cls = OLSPriors
-    _spatial_params: tuple[str, ...] = ()
-    _lag_terms: tuple[str, ...] = ()
     _jacobian_param: str | None = None
     _has_wx_in_beta: bool = False
     _model_type: str = "ols"

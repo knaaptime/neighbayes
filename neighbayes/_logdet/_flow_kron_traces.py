@@ -71,7 +71,7 @@ class FlowKronTraceLogdet:
 
     Calling the instance with ``(rho_d, rho_o, rho_w)`` returns
     ``(value, grad)`` with ``grad`` ordered ``(d, o, w)``, the contract of
-    :class:`~neighbayes.samplers.gaussian._flow_resolvent.FlowResolventTarget`.
+    :class:`~neighbayes.samplers.flow._gaussian.FlowResolventTarget`.
     """
 
     def __init__(

@@ -21,7 +21,7 @@ extension), so the posterior factorizes.  ``β_z`` is the posterior's
 :class:`HurdleNegBin` is the aspatial baseline of
 :class:`~neighbayes.models.SARHurdleNegBin`'s panel, and is implemented for
 panels only.  It defaults to the Pólya–Gamma Gibbs sampler of
-:mod:`neighbayes.samplers.hurdle._panel`; ``sampler="nuts"`` fits the same
+:mod:`neighbayes.samplers.polya_gamma._hurdle`; ``sampler="nuts"`` fits the same
 model in PyMC.
 """
 
@@ -64,7 +64,7 @@ class HurdleNegBin(
 
     def _fit_gibbs(self, **run) -> xr.DataTree:
         """Sample via Pólya–Gamma Gibbs (registry entry ``("hurdle", "panel")``)."""
-        from ...samplers.hurdle._panel import hurdle_panel_chain
+        from ...samplers.polya_gamma._hurdle import hurdle_panel_chain
 
         data, tune = self._gibbs_data(), run["tune"]
         fe, fe_zero = self._count_fe_spec(), self._sel_fe_spec()

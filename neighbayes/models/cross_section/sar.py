@@ -173,8 +173,6 @@ class SAR(
     }
 
     _priors_cls = SARPriors
-    _spatial_params: tuple[str, ...] = ("rho",)
-    _lag_terms: tuple[str, ...] = ("Wy",)
     _jacobian_param: str | None = "rho"
     _has_wx_in_beta: bool = False
     _model_type: str = "sar"

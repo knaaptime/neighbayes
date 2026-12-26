@@ -84,7 +84,7 @@ def test_backends_agree(name):
 # This one is not decoration.  An earlier JAX flow kernel fit a permuted
 # system (a transposed Kronecker solve) and reported rho_d = -0.21 against a
 # true +0.35 with R-hat = 1.00 — converged, and wrong.  The structured JAX
-# kernels are pinned against dense algebra in ``test_flow_structured.py``;
+# kernels are pinned against dense algebra in ``test_flow_design.py``;
 # this test is the end-to-end backstop that both backends agree.
 
 

@@ -110,9 +110,9 @@ GIBBS = [
         ("beta", "beta_zero"),
         {},
     ),
-    ("latent_zinb", lambda: _two_part("SARZINB"), ("beta", "beta_zero"), {}),
+    ("sar_zinb", lambda: _two_part("SARZINB"), ("beta", "beta_zero"), {}),
     (
-        "latent_hurdle",
+        "sar_hurdle",
         lambda: _two_part("SARHurdleNegBin"),
         ("beta", "beta_zero"),
         {},

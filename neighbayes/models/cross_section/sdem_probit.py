@@ -20,10 +20,10 @@ import numpy as np
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel
 from ..priors import SEMProbitPriors
-from ._latent_binary import LatentProbitMixin
+from ._spatial_binary import SpatialProbitMixin
 
 
-class SDEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
+class SDEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
     r"""Bayesian latent SDEM probit, sampled by the latent probit's exact Gibbs sweep.
 
     .. math::
@@ -55,14 +55,10 @@ class SDEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
     """
 
     _priors_cls = SEMProbitPriors
-    _spatial_params: tuple[str, ...] = ("lam",)
-    _lag_terms: tuple[str, ...] = ("WX",)
     _jacobian_param: str | None = "lam"
     _has_wx_in_beta: bool = True
     _model_type: str = "sdem_probit"
-    _gibbs_key: tuple[str, str] | None = ("binary_latent", "cross_section")
-    _latent_process = "sem"
-    _DESIGNS = {"latent": {}}
+    _gibbs_key: tuple[str, str] | None = ("binary", "cross_section")
 
     def _compute_impacts_posterior(
         self,

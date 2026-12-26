@@ -170,8 +170,6 @@ class SEM(
     }
 
     _priors_cls = SEMPriors
-    _spatial_params: tuple[str, ...] = ("lam",)
-    _lag_terms: tuple[str, ...] = ()
     _jacobian_param: str | None = "lam"
     _has_wx_in_beta: bool = False
     _model_type: str = "sem"

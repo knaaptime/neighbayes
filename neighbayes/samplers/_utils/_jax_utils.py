@@ -46,7 +46,7 @@ def run_chains_in_threads(fn, per_chain_args):
 
     - ``jax.pmap`` is now implemented on ``shard_map``
       (``jax_pmap_shmap_merge``), and on CPU that path runs a Gibbs sweep ~8x
-      slower than the same program under ``jit`` — reduced-form SAR-NB at
+      slower than the same program under ``jit`` — a SAR-NB at
       n=625: 7.5 ms against 0.9 ms per sweep, even for a single chain.
     - ``jax.vmap`` lowers every ``lax.cond`` whose predicate differs across
       chains to ``select``, so the sparse solves in untaken branches (Krylov

@@ -168,7 +168,7 @@ def simulate_sar_zinb(
     _check_rho_stability(rho_zero, name="rho_zero")
     off = resolve_offset(offset, nobs)
 
-    eta_sel, eta_cnt, beta_zero = _latent_parts(
+    eta_sel, eta_cnt, beta_zero = _two_part_predictors(
         rng, Ws, W_zero_s, X, X_zero, beta, beta_zero, rho, rho_zero, alpha, target_pi
     )
     d = (eta_sel > 0).astype(np.float64)
@@ -217,7 +217,7 @@ def _zinb_output(
     )
 
 
-def _latent_parts(
+def _two_part_predictors(
     rng, Ws, W_zero_s, X, X_zero, beta, beta_zero, rho, rho_zero, alpha, target_pi
 ):
     """The latent two-part utilities and log-means, each disturbance propagated.
@@ -246,7 +246,7 @@ def _latent_parts(
                 hi = mid
         beta_zero[0] += 0.5 * (lo + hi)
     u = solve_z(X_zero @ beta_zero + rng.logistic(size=n))
-    from ..samplers._utils._latent_loglik import log_gamma_noise
+    from ..samplers._utils._integrated_loglik import log_gamma_noise
 
     eps = log_gamma_noise(rng, alpha, n)
     eta = spatial_filter_factor(Ws, rho)(X @ beta + eps)

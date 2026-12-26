@@ -3,7 +3,7 @@
 Fast tests pin the truncated-NB pieces, the DGPs, construction, and the API
 of every class on short chains.  The ``slow`` tests check the augmentation
 against quadrature, and the Gibbs samplers against NUTS and against each
-other.  ``test_latent_two_part.py`` has the latent model's own tests.
+other.  ``test_spatial_two_part.py`` has the SAR model's own tests.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from scipy.special import logsumexp
 from neighbayes import dgp
 from neighbayes.dgp.hurdle import truncated_negative_binomial
 from neighbayes.models import HurdleNegBin, SARHurdleNegBin
-from neighbayes.samplers.hurdle._truncated import (
+from neighbayes.samplers.polya_gamma._truncated import (
     draw_missed_zeros,
     hurdle_loglik_pointwise,
     log_nb_zero,
@@ -95,10 +95,12 @@ class TestDGP:
 
 @pytest.mark.parametrize("effects", ["groups", "periods", "intercept"])
 def test_level_direction_shifts_eta(effects):
-    from neighbayes.samplers._utils._glm_equation import MaterializedEquation
+    from neighbayes.samplers._utils._glm_equation import (
+        CountPanelFE,
+        MaterializedEquation,
+        NoFilter,
+    )
     from neighbayes.samplers._utils._group_effects import GroupEffects
-    from neighbayes.samplers.count_panel._core import CountPanelFE
-    from neighbayes.samplers.count_panel._filters import NoFilter
 
     d = _panel()
     N, T = 25, 4
@@ -316,9 +318,9 @@ def test_truncated_count_matches_quadrature(mu):
     α's sd has a long right tail there and the widest Monte Carlo error.
     """
     from neighbayes.models.priors import CountGibbsPriors
+    from neighbayes.samplers._utils._glm_equation import CountPanelFE
     from neighbayes.samplers._utils._sweeps import run_sweep_chains
-    from neighbayes.samplers.count_panel._core import CountPanelFE
-    from neighbayes.samplers.hurdle._panel import hurdle_panel_chain
+    from neighbayes.samplers.polya_gamma._hurdle import hurdle_panel_chain
 
     rng = np.random.default_rng(42)
     y = truncated_negative_binomial(rng, np.full(200, mu), 2.0).astype(float)

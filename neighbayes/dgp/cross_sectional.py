@@ -309,18 +309,18 @@ def simulate_sar_negbin(
         ``W_graph``, ``eta_true`` (the log-mean less the ``offset``) and
         ``params_true``.
     """
-    return _simulate_latent_negbin(
+    return _simulate_spatial_negbin(
         "sar", n_side, W, gdf, rho, beta, None, alpha, err_hetero, rng, seed,
         contiguity, create_gdf, geometry_type, offset,
     )  # fmt: skip
 
 
-def _simulate_latent_negbin(
+def _simulate_spatial_negbin(
     process, n_side, W, gdf, par, beta, theta, alpha, err_hetero, rng, seed,
     contiguity, create_gdf, geometry_type, offset=None,
 ) -> dict:  # fmt: skip
     """The latent SAR, SEM or SDEM negative binomial: one gamma disturbance each."""
-    from ..samplers._utils._latent_loglik import log_gamma_noise
+    from ..samplers._utils._integrated_loglik import log_gamma_noise
 
     if alpha <= 0:
         raise ValueError("alpha must be strictly positive.")
@@ -389,7 +389,7 @@ def simulate_sem_negbin(
     so that ``lam = 0`` draws the NB2 of :class:`NegBin`.  Parameters as for
     :func:`simulate_sar_negbin`, the spatial parameter being ``lam``; ``eta_true`` is the log-mean less the ``offset``.
     """
-    return _simulate_latent_negbin(
+    return _simulate_spatial_negbin(
         "sem", n_side, W, gdf, lam, beta, None, alpha, err_hetero, rng, seed,
         contiguity, create_gdf, geometry_type, offset,
     )  # fmt: skip
@@ -424,7 +424,7 @@ def simulate_sdem_negbin(
     """
     beta_ = np.array([1.0, 0.6]) if beta is None else np.asarray(beta, dtype=float)
     theta = np.full(len(beta_) - 1, 0.5) if theta is None else np.asarray(theta, float)
-    return _simulate_latent_negbin(
+    return _simulate_spatial_negbin(
         "sem", n_side, W, gdf, lam, beta_, theta, alpha, err_hetero, rng, seed,
         contiguity, create_gdf, geometry_type, offset,
     )  # fmt: skip

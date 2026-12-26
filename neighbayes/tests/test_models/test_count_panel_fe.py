@@ -137,7 +137,7 @@ class TestConstruction:
         )
         assert m._X.shape[1] == 2
 
-    def test_reduced_form_with_nothing_left_raises(self):
+    def test_design_with_nothing_left_raises(self):
         """The flows' filter acts on the covariates alone, which identify ρ."""
         data = _flow()
         with pytest.raises(ValueError, match="not identified"):
@@ -525,7 +525,7 @@ def test_unit_effects_gibbs_matches_nuts(alpha_fixed):
 
 
 def test_cg_diagnostic_warns_only_above_its_threshold():
-    from neighbayes.samplers.negbin_reduced._flow_structured_fe_jax import (
+    from neighbayes.samplers.flow._equation_jax import (
         _CG_WARN,
         warn_unconverged_cg,
     )

@@ -20,12 +20,12 @@ from .._mixins._count_panel import CountPanelFEMixin
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel
 from ..priors import SARProbitPriors
-from ._latent_binary import LatentProbitMixin
+from ._spatial_binary import SpatialProbitMixin
 
 
 class SARProbit(
     BinaryDesigns,
-    LatentProbitMixin,
+    SpatialProbitMixin,
     CountPanelFEMixin,
     SpatialModel,
 ):
@@ -91,14 +91,10 @@ class SARProbit(
     variances the multiplier makes unequal.
     """
 
-    _spatial_params: tuple[str, ...] = ("rho",)
-    _lag_terms: tuple[str, ...] = ("Wy",)
     _jacobian_param: str | None = "rho"
     _model_type: str = "sar_probit"
-    _gibbs_key: tuple[str, str] | None = ("binary_latent", "cross_section")
+    _gibbs_key: tuple[str, str] | None = ("binary", "cross_section")
     _priors_cls = SARProbitPriors
-    _DESIGNS = {"latent": {}}
-    _latent_process = "sar"
     _has_panel = True
 
     def _compute_impacts_posterior(

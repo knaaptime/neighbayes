@@ -5,9 +5,10 @@ r"""One count or logit equation with a materialized filtered design.
     \eta = (I_T \otimes A(\rho))^{-1} X\theta_x + D_g c + D_\tau\tau,
     \qquad c \sim N(\mu, \sigma^2 I),
 
-``θ = (θ_x, τ)``, for any filter of
-:mod:`neighbayes.samplers.count_panel._filters` (``NoFilter`` for an aspatial
-equation, the only kind that takes the group effects ``c``).
+stacked time-first over ``T`` periods of ``N`` groups (spatial units, or
+origin–destination pairs), with ``θ = (θ_x, τ)``.  The filter is
+:class:`NoFilter` for an aspatial equation, the only kind that takes the group
+effects ``c``, or one of :mod:`neighbayes.samplers.flow._filters`.
 :meth:`MaterializedEquation.update` takes one sweep's Gaussian working data
 ``(z, ω)`` on a subset of the rows — Pólya–Gamma for a logit or an NB count —
 and draws each filter parameter with ``θ`` and the group effects integrated
@@ -18,16 +19,18 @@ effect from the prior.
 
 A count sampler's chain moves one equation, or two for the two-part models, through
 ``eta``, ``update``, ``exact_sd_move``, ``level_direction`` and ``draw``.  The
-separable flows' :class:`~neighbayes.samplers.negbin_reduced._flow_structured_fe.StructuredEquation`
+separable flows' :class:`~neighbayes.samplers.flow._equation.StructuredEquation`
 has the same five, so each chain serves both.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
 
+from ._beta_prior import beta_prior_precision
 from ._group_effects import (
     GroupEffects,
     GroupProjector,
@@ -35,6 +38,37 @@ from ._group_effects import (
     draw_collapsed,
 )
 from ._slice import SliceWidthState, slice_sample_1d_adaptive, update_slice_width
+
+
+class NoFilter:
+    """``A = I``: the aspatial model."""
+
+    names: tuple[str, ...] = ()
+
+    def solve(self, rho: dict, X: np.ndarray) -> np.ndarray:
+        return X
+
+    def init(self, rng: np.random.Generator) -> dict:
+        return {}
+
+    def named(self, rho: dict) -> dict:
+        return {}
+
+
+@dataclass
+class CountPanelFE:
+    """Effects of the rows of a time-first stacked design.
+
+    ``groups`` holds the random effects, one per unit or pair, and ``D_tau`` the
+    ``(N·T, n_tau)`` period dummies.
+    """
+
+    groups: Optional[GroupEffects] = None
+    D_tau: Optional[np.ndarray] = None
+
+    @property
+    def n_tau(self) -> int:
+        return 0 if self.D_tau is None else self.D_tau.shape[1]
 
 
 def const_col(X) -> tuple[Optional[int], float]:
@@ -77,7 +111,7 @@ class MaterializedEquation:
     X : ndarray, shape (N·T, k)
         Time-first stacked design (absorbed columns already dropped).
     filt
-        A filter from :mod:`neighbayes.samplers.count_panel._filters`.
+        :class:`NoFilter`, or a filter from :mod:`neighbayes.samplers.flow._filters`.
     mu0 : ndarray, shape (k + n_tau,)
     prec0 : ndarray, shape (k + n_tau,) or (k + n_tau, k + n_tau)
         Normal prior on ``θ = (θ_x, τ)``: its precision, or the diagonal of it.
@@ -101,8 +135,6 @@ class MaterializedEquation:
         c: Optional[np.ndarray] = None,
         params: Optional[dict] = None,
     ):
-        from ..count_panel._core import CountPanelFE
-
         self.X = np.ascontiguousarray(X, dtype=np.float64)
         self.filt = filt
         self.fe = CountPanelFE() if fe is None else fe
@@ -310,3 +342,31 @@ class MaterializedEquation:
             if self.fe.groups.sigma_scale is not None:
                 out["group_effect_sd"] = self.fe.groups.sigma
         return out
+
+
+def panel_equation(X, filt, mu, cov, fe, *, theta, c, rho=None) -> MaterializedEquation:
+    """The equation of design ``X`` under the prior ``N(mu, cov)`` on ``θ``."""
+    mu, precision, _ = beta_prior_precision(mu, None, cov, X.shape[1] + fe.n_tau)
+    return MaterializedEquation(
+        X, filt, mu, precision, fe, theta=theta, c=c, params=rho
+    )
+
+
+def count_equation(y, X, filt, fe, priors, rng, offset=None) -> MaterializedEquation:
+    """The log-mean equation of ``y``, started at least squares on ``log(y + ½)``.
+
+    ``priors.beta_*`` cover the coefficients and then the period effects.
+    """
+    rho = filt.init(rng)
+    every = np.ones(len(y), bool)
+    theta, c = init_from_counts(y, X, fe, every, rng, offset=offset)
+    return panel_equation(
+        X, filt, priors.beta_mu, priors.beta_cov, fe, theta=theta, c=c, rho=rho
+    )
+
+
+def like_eta(values, eta) -> np.ndarray:
+    """``values``, stacked like the counts, in the shape of ``eta``; zeros for ``None``."""
+    if values is None:
+        return np.zeros(eta.shape)
+    return np.asarray(values, dtype=np.float64).reshape(eta.shape)

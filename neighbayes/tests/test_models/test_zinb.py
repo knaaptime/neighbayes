@@ -3,7 +3,7 @@
 Fast tests pin construction, prior keys, the simulators' selection equation,
 ``alpha_fixed`` on every sampler, and the API of every class on short chains.
 The ``slow`` tests check the Gibbs samplers against NUTS and against each
-other.  ``test_latent_two_part.py`` has the latent model's own tests.
+other.  ``test_spatial_two_part.py`` has the SAR model's own tests.
 """
 
 from __future__ import annotations
@@ -82,7 +82,7 @@ class TestFixes:
             W=d["W_graph"],
             priors=priors,
         )
-        count, zero = m._latent_two_part_priors()
+        count, zero = m._two_part_priors()
         assert (count.rho_lower, zero.rho_lower, zero.rho_upper) == (-0.5, -0.5, 0.9)
         assert (count.alpha_sigma, count.alpha_nu, count.alpha_fixed) == (1.5, 4.0, A)
         assert np.allclose(zero.beta_sigma, 2.0)
