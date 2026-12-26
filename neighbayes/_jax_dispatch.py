@@ -269,7 +269,7 @@ def register_jax_dispatch() -> bool:
         return M.T.reshape(-1)
 
     def _kron_sparsax_ctx(op):
-        """sparsax LU context for the separable-Kronecker regional solves.
+        """sparsax LU context for the separable-Kronecker ``n × n`` solves.
 
         ``Ld = I − ρ_d W`` and ``Lo = I − ρ_o W`` are sparse (``W`` is sparse),
         so we solve them with sparsax's asymmetric sparse LU (KLU or UMFPACK,

@@ -160,7 +160,7 @@ class _FlowSetting:
     def design(self, Xd, Xo, col_names=None, intercept=0.0):
         """The O–D design of one period's attributes, and ``Xβ``.
 
-        The intra-zonal coefficients are zero in every simulator.
+        The intraunit coefficients are zero in every simulator.
         """
         design = flow_design_matrix(Xd, Xo, col_names=col_names, dist=self.dist)
         beta = np.zeros(design.combined.shape[1])
@@ -279,9 +279,9 @@ def _gaussian_flow(
         "y_mat": y.reshape(n, n),
         "eta_vec": eta,
         "eta_mat": eta.reshape(n, n),
-        "X_regional": Xd,
-        "X_regional_d": Xd,
-        "X_regional_o": Xo,
+        "X_units": Xd,
+        "X_units_d": Xd,
+        "X_units_o": Xo,
         "design": design,
     }
 
@@ -376,8 +376,8 @@ def simulate_sar_flow(
 
         A cross-section adds ``y_vec``, ``y_mat``, ``eta_vec``, ``eta_mat``, the
         ``design`` (:class:`~neighbayes.graph.FlowDesignMatrix`), and the
-        regional attributes ``X_regional_d`` (also ``X_regional``) and
-        ``X_regional_o``.  A panel adds ``y`` and ``eta``, stacked by period.
+        units' attributes ``X_units_d`` (also ``X_units``) and
+        ``X_units_o``.  A panel adds ``y`` and ``eta``, stacked by period.
 
     Raises
     ------
@@ -542,7 +542,7 @@ def simulate_sar_negbin_flow(
 
         A cross-section adds the counts ``y_vec`` and ``y_mat``, ``eta_vec``
         (without the offset), the means ``lambda_vec``, the ``design``
-        (:class:`~neighbayes.graph.FlowDesignMatrix`), and the regional
+        (:class:`~neighbayes.graph.FlowDesignMatrix`), and the units'
         attributes ``Xd`` and ``Xo``.  A panel adds ``y`` and ``lambda``, stacked
         by period, ``pair_effect`` and ``time_effect``.
 

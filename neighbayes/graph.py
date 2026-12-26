@@ -51,7 +51,7 @@ def _graph_to_csr(G: Graph) -> sp.csr_matrix:
 def _weights_to_csr(W) -> sp.csr_matrix:
     """Coerce spatial weights to a CSR matrix, accepting a Graph or a matrix.
 
-    Flow models take their ``n×n`` regional weights as ``W`` (mirroring the
+    Flow models take their ``n×n`` weights as ``W`` (mirroring the
     other spatial models); this helper accepts a :class:`libpysal.graph.Graph`
     (row-standardized) or a scipy-sparse / dense array and never densifies a
     sparse input.
@@ -214,13 +214,13 @@ class FlowDesignMatrix:
     X_orig : np.ndarray, shape (N, k_o)
         Origin-side characteristics: :math:`X_o \\otimes \\iota_n`.
     X_intra : np.ndarray, shape (N, k_d)
-        Intra-zonal characteristics (non-zero only on the diagonal of the
+        Intraunit characteristics (non-zero only on the diagonal of the
         flow matrix): rows of *X_d* selected by ``vec(I_n)``.
         Uses destination-side columns because
         :func:`flow_design_matrix` constructs
         ``X_intra = intra_indicator * X_dest``.
     intra_indicator : np.ndarray, shape (N,)
-        Binary indicator for diagonal (intra-zonal) O-D pairs.
+        Binary indicator for diagonal (intraunit) O-D pairs.
     dist_vec : np.ndarray or None, shape (N,)
         Vectorized distance/cost matrix ``vec(dist)`` if provided.
     combined : np.ndarray, shape (N, p)
@@ -258,9 +258,9 @@ def flow_design_matrix(
     dist: np.ndarray | None = None,
     log_distance: bool = True,
 ) -> FlowDesignMatrix:
-    """Build an O-D design matrix from regional attributes.
+    """Build an O-D design matrix from the units' attributes.
 
-    Destination, origin and intra-zonal blocks, plus an optional distance
+    Destination, origin and intraunit blocks, plus an optional distance
     column, following :cite:t:`lesage2008SpatialEconometric` (Section 4.2).
 
     Parameters
@@ -298,7 +298,7 @@ def flow_design_matrix(
                  [,\\; \\gamma]]
 
     in the order of ``f2_sarfm.m`` in the LeSage spatial flows toolbox.  The
-    intra-zonal block repeats the destination attributes on the diagonal flows.
+    intraunit block repeats the destination attributes on the diagonal flows.
 
     The intercept column is always added, because flow models are typically
     estimated on log flows, whose mean is informative.
@@ -306,9 +306,9 @@ def flow_design_matrix(
     Examples
     --------
     >>> import numpy as np
-    >>> X = np.array([[100.0, 50.0],     # region 0: pop=100, inc=50
-    ...               [200.0, 75.0],     # region 1: pop=200, inc=75
-    ...               [150.0, 60.0]])    # region 2: pop=150, inc=60
+    >>> X = np.array([[100.0, 50.0],     # unit 0: pop=100, inc=50
+    ...               [200.0, 75.0],     # unit 1: pop=200, inc=75
+    ...               [150.0, 60.0]])    # unit 2: pop=150, inc=60
     >>> design = flow_design_matrix(X, col_names=["pop", "inc"])
     >>> design.combined.shape  # 3*3 = 9 OD pairs, 1+1+2+2+2 = 8 cols
     (9, 8)

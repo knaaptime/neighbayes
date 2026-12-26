@@ -797,8 +797,8 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
 
         ``cell_mask`` (Gibbs only) removes cells from the count likelihood: a
         bool array of live cells shaped ``(T, n, n)``, ``(T·n·n,)`` or
-        ``(n, n)`` (broadcast over periods), such as all but the intraregional
-        diagonal.  A fixed level with no live count is dropped (NaN).  The
+        ``(n, n)`` (broadcast over periods), such as all but the intraunit
+        pairs.  A fixed level with no live count is dropped (NaN).  The
         data-derived default priors read the live cells only (explicit
         ``beta_mu``, ``*_effect_mu`` overrides pass through), so the masked
         counts do not reach the posterior.

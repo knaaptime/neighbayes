@@ -31,7 +31,7 @@ class TestFlowModelConstruction:
             seed=10,
         )
         self.G = out["G"]
-        self.X_regional = out["X_regional"]
+        self.X_units = out["X_units"]
         self.design = out["design"]
         self.X = out["X"]
         self.col_names = out["col_names"]
@@ -133,7 +133,7 @@ class TestGenerateFlowData:
             "y_vec",
             "y_mat",
             "X",
-            "X_regional",
+            "X_units",
             "col_names",
             "design",
             "W",
@@ -1090,13 +1090,13 @@ class TestFlowEffectsAsymmetricAndIntra:
         )
         res_with = _compute_flow_effects(sums, beta_d, beta_o, beta_intra)
         res_without = _compute_flow_effects(sums, beta_d, beta_o, None)
-        # Intra increases by β_intra/n (single perturbed region averaged).
+        # Intra increases by β_intra/n (single perturbed unit averaged).
         assert np.isclose(
             res_with["intraunit"][0, 0] - res_without["intraunit"][0, 0], 2.0 / n
         )
         # Total increases by β_intra/n as well.
         assert np.isclose(res_with["total"][0, 0] - res_without["total"][0, 0], 2.0 / n)
-        # Network unchanged (intra is part of the "owner" region's column).
+        # Network unchanged (intra is part of the "owner" unit's column).
         assert np.isclose(res_with["network"][0, 0], res_without["network"][0, 0])
 
     def test_per_side_keys_decompose_combined(self):

@@ -86,7 +86,7 @@ class _FlowEffectMoments:
         A^{-1}(Y) = \sum_{p,q} C_{pq}\, W^p Y (W^\top)^q, \qquad
         \sum_{p,q} C_{pq} a^p b^q = \frac{1}{1 - \rho_o a - \rho_d b - \rho_w ab}.
 
-    Applied to the region-``j`` shocks (column ``j``, row ``j`` and cell
+    Applied to the unit-``j`` shocks (column ``j``, row ``j`` and cell
     ``(j, j)``) and summed over ``j``, every masked response sum the effects
     need reduces to inner products of three vector sequences that depend on
     ``W`` alone: row sums ``R_p = W^p 1``, column sums ``c_p = (Wᵀ)^p 1`` and
@@ -238,7 +238,7 @@ def _compute_flow_effects(
 
     Implements the decomposition of Thomas-Agnan & LeSage (2014, §83.5).  The
     destination shock for predictor p places ``β_d`` on every flow whose
-    destination is region ``j`` and ``β_d + β_intra`` on the intra flow
+    destination is unit ``j`` and ``β_d + β_intra`` on the intraunit flow
     ``(j, j)`` (``X_intra`` is built from ``X_dest``); the origin shock places
     ``β_o`` on every flow whose origin is ``j``.  Both are linear in β, so the
     response sums are ``β_d·S_{D+I} + β_intra·S_I`` and ``β_o·S_{O+I}`` with the
@@ -307,7 +307,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         Full origin-destination design matrix, periods stacked time-first.
         If a DataFrame, column names are inferred automatically.
     W : libpysal.graph.Graph or scipy.sparse / dense (n×n) matrix
-        Row-standardized regional weights on *n* units (Graph or matrix).
+        Row-standardized weights on *n* units (Graph or matrix).
         Validated by :func:`~neighbayes.graph._graph_to_csr`.
     T : int, default 1
         Number of periods; ``1`` is the cross-section.
@@ -315,7 +315,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         Column labels for *X*.  If *X* is a DataFrame, column names are
         inferred automatically.  Defaults to ``["x0", "x1", ...]``.
     k : int, optional
-        Number of regional attribute columns in the design matrix (i.e.,
+        Number of unit attribute columns in the design matrix (i.e.,
         the number of destination/origin variable pairs).  When the design
         matrix follows the standard LeSage layout
         ``[intercept, intra_indicator, dest_*, orig_*, intra_*, (dist)]``,
@@ -427,7 +427,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         else:
             self._feature_names = [f"x{i}" for i in range(X_arr.shape[1])]
 
-        # Infer k_d and k_o (number of regional attribute columns) for effects computation.
+        # Infer k_d and k_o (number of unit attribute columns) for effects computation.
         # Standard LeSage layout: [intercept, intra_indicator, dest_*, orig_*, intra_*, (dist)]
         if k is not None:
             self._k_d = self._k_o = int(k)
@@ -436,7 +436,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
             self._k_o = sum(n.startswith("orig_") for n in self._feature_names)
 
         # Locate β_intra slice (Thomas-Agnan & LeSage 2014, §83.4): coefficients
-        # on the `intra_*` block contribute to the intraregional shock.  When
+        # on the `intra_*` block contribute to the intraunit shock.  When
         # the design lacks these columns the intra contribution is zero.
         if self._k_d > 0:
             intra_cols = [

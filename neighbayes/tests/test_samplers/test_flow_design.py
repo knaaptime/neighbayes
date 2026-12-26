@@ -15,7 +15,7 @@ from neighbayes.graph import flow_design_matrix
 from neighbayes.samplers.flow._design import classify_flow_design
 from neighbayes.tests.helpers import make_rook_W
 
-N_SIDE = 3  # n = 9 regions, N = 81 flows
+N_SIDE = 3  # n = 9 units, N = 81 flows
 
 
 def _design(T=1, seed=0):

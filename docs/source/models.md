@@ -721,7 +721,7 @@ $\rho_o$; with both, $\rho$ is weakly identified.
 first period is the baseline; alone, every period has one and the intercept is
 absorbed. All of these run on the exact-likelihood Gibbs sampler, which moves
 the levels with the coefficients and with $\rho$ (otherwise they crawl
-against each other); `cell_mask` removes cells (the intraregional diagonal)
+against each other); `cell_mask` removes cells (the intraunit pairs)
 from the likelihood. NUTS takes the random levels and the period effects only.
 The SAR NB flow takes no random pair effects: random pair effects inside the
 filter tie $\rho$ to the spatial pattern of the pair levels, and in

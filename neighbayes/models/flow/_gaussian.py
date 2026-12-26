@@ -171,7 +171,7 @@ _COMMON_PARAMS = """
         :func:`~neighbayes.graph.flow_design_matrix`; DataFrame columns are
         kept as feature names.
     W : libpysal.graph.Graph or scipy.sparse / dense (n×n) matrix
-        Row-standardized regional weights on *n* units.
+        Row-standardized weights on *n* units.
     T : int, default 1
         Number of periods; ``1`` is the cross-section.
     pair_effects : {None, "fixed"}, default None

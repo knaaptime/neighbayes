@@ -108,8 +108,8 @@ class TestDGPAsymmetric:
         assert data["design"].k_o == 1
         assert data["beta_d"].shape == (2,)
         assert data["beta_o"].shape == (1,)
-        assert data["X_regional_d"].shape == (n, 2)
-        assert data["X_regional_o"].shape == (n, 1)
+        assert data["X_units_d"].shape == (n, 2)
+        assert data["X_units_o"].shape == (n, 1)
         # Combined design: intercept(1) + ia(1) + dest(2) + orig(1) + intra(2) + dist(1)
         assert data["X"].shape[1] == 8
 

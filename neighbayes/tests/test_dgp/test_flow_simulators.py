@@ -26,16 +26,16 @@ def test_origin_attributes_enter_the_design(simulate, beta_o, given):
     k_o = len(beta_o)
     X = np.random.default_rng(1).standard_normal((N_UNITS, 2 + k_o)) if given else None
     d = simulate(n=N_UNITS, beta_d=[1.0, 0.5], beta_o=beta_o, X=X, seed=0)
-    np.testing.assert_array_equal(_block(d, "dest_"), d["X_regional_d"][DESTINATION])
-    np.testing.assert_array_equal(_block(d, "orig_"), d["X_regional_o"][ORIGIN])
+    np.testing.assert_array_equal(_block(d, "dest_"), d["X_units_d"][DESTINATION])
+    np.testing.assert_array_equal(_block(d, "orig_"), d["X_units_o"][ORIGIN])
     if given:
-        np.testing.assert_array_equal(d["X_regional_o"], X[:, 2:])
+        np.testing.assert_array_equal(d["X_units_o"], X[:, 2:])
 
 
 def test_one_attribute_set_serves_both_sides():
     X = np.random.default_rng(1).standard_normal((N_UNITS, 2))
     d = dgp.simulate_sar_flow(n=N_UNITS, beta_d=[1.0, 0.5], beta_o=[0.3, 0.2], X=X)
-    np.testing.assert_array_equal(d["X_regional_o"], X)
+    np.testing.assert_array_equal(d["X_units_o"], X)
 
 
 @pytest.mark.parametrize("simulate", [dgp.simulate_ols_flow, dgp.simulate_sem_flow])
@@ -48,8 +48,8 @@ def test_hetero_disturbance_scale(simulate):
     Xb = even["X"] @ np.array([0.0, 0.0, 1.0, 1.0, 0.0, -0.5])
     sd = np.sqrt(
         1.0
-        + np.sum(even["X_regional_d"][DESTINATION] ** 2, axis=1)
-        + np.sum(even["X_regional_o"][ORIGIN] ** 2, axis=1)
+        + np.sum(even["X_units_d"][DESTINATION] ** 2, axis=1)
+        + np.sum(even["X_units_o"][ORIGIN] ** 2, axis=1)
     )
     np.testing.assert_allclose(uneven["y_vec"] - Xb, sd * (even["y_vec"] - Xb))
 

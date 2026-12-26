@@ -606,7 +606,7 @@ class _BoxNormal:
 #: The independence proposal a chain may switch to at the half-tuning metric
 #: refresh: a multivariate t with these degrees of freedom, on trial for
 #: ``_LAPLACE_T_TRIAL`` iterations, kept when its acceptance there reaches
-#: ``_LAPLACE_T_KEEP``.  On rook flows of 49 and 144 regions with no bound
+#: ``_LAPLACE_T_KEEP``.  On rook flows of 49 and 144 units with no bound
 #: binding (2026-12-25) it accepts 0.71–0.80 over most of the stable region, for
 #: about 12% more effective draws per log-determinant call than MALA, and
 #: 0.58–0.69 near its edges, for 0.35 to 1.3 times as many.  Within a few

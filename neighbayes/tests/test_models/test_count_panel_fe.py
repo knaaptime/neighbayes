@@ -340,8 +340,8 @@ def test_log_likelihood_storage():
 
 
 def _masked_diag_fit(y, backend):
-    """Fixed pair and period effects fitted to ``y`` with the intraregional
-    diagonal masked out."""
+    """Fixed pair and period effects fitted to ``y`` with the intraunit
+    pairs masked out."""
     data = _flow(n=5, T=3, seed=7)
     n = 5
     eye = np.eye(n, dtype=bool)

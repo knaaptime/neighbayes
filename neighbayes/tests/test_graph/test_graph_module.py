@@ -242,7 +242,7 @@ class TestFlowDesignMatrix:
         assert set(np.unique(dm.combined[:, 1]).tolist()).issubset({0.0, 1.0})
 
     def test_intra_indicator_count(self):
-        """Number of intra-zonal cells should be n."""
+        """Number of intraunit cells should be n."""
         from neighbayes.graph import flow_design_matrix
 
         dm = flow_design_matrix(self.X)
@@ -276,7 +276,7 @@ class TestFlowDesignMatrix:
                 np.testing.assert_allclose(dm.X_orig[i * n + j], self.X[i], atol=1e-12)
 
     def test_intra_block_zero_off_diagonal(self):
-        """X_intra should be zero for non-intra-zonal O-D pairs."""
+        """X_intra should be zero for interunit O-D pairs."""
         from neighbayes.graph import flow_design_matrix
 
         n = self.n

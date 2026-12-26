@@ -18,14 +18,14 @@ import pytest
 from neighbayes.dgp import simulate_sar_negbin_flow
 from neighbayes.models import SARNegBinFlow
 
-N_REGIONS = 25
+N_UNITS = 25
 DRAWS, TUNE, CHAINS = 4000, 800, 4
 
 
 @pytest.fixture(scope="module")
 def data():
     return simulate_sar_negbin_flow(
-        n=N_REGIONS, rho_d=0.35, rho_o=0.25, seed=3, separable=True
+        n=N_UNITS, rho_d=0.35, rho_o=0.25, seed=3, separable=True
     )
 
 
