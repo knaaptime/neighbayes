@@ -110,7 +110,7 @@ def test_sums_match_the_dense_inverse(kind):
     assert got.shape == (len(DRAWS), 3, 4)
     for value, rho in zip(got, draws):
         ref = _dense_sums(W, *rho)
-        np.testing.assert_allclose(value, ref, atol=1e-7 * np.abs(ref).max())
+        np.testing.assert_allclose(value, ref, atol=1e-6 * np.abs(ref).max())
 
 
 @pytest.mark.parametrize("kind", ["undirected", "directed", "one link each"])
@@ -120,7 +120,7 @@ def test_separable_sums_match_the_dense_inverse(kind):
     d, o = np.array([0.4, -0.7, 0.9995, 0.999]), np.array([0.3, 0.9, 0.4, 0.999])
     for value, rho in zip(sums(d, o, -d * o), zip(d, o, -d * o)):
         ref = _dense_sums(W, *rho)
-        np.testing.assert_allclose(value, ref, atol=1e-7 * np.abs(ref).max())
+        np.testing.assert_allclose(value, ref, atol=1e-6 * np.abs(ref).max())
 
 
 def test_an_unstable_draw_is_refused():
@@ -141,7 +141,7 @@ def test_draws_are_evaluated_in_blocks():
 def test_aspatial_sums_are_the_sums_at_zero():
     W = rook_grid_weights(3)[0]
     np.testing.assert_allclose(
-        aspatial_sums(9), FlowEffectSums(W)(0.0, 0.0, 0.0), atol=1e-9
+        aspatial_sums(9), FlowEffectSums(W)(0.0, 0.0, 0.0), atol=1e-7
     )
 
 

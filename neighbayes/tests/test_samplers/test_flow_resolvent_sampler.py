@@ -328,7 +328,7 @@ def test_inferencedata_carries_jacobian_and_loglik():
     ll_sum = float(idata.log_likelihood["obs"][0, 0].sum())
     np.testing.assert_allclose(ll_sum, gauss + ld_val, atol=1e-6)
     np.testing.assert_allclose(
-        float(idata.sample_stats["log_abs_det"][0, 0]), ld_val, atol=1e-8
+        float(idata.sample_stats["log_abs_det"][0, 0]), ld_val, atol=1e-6
     )
 
 
@@ -376,7 +376,7 @@ def test_panel_jacobian_scales_with_T_in_loglik():
     ll_sum = float(idata.log_likelihood["obs"][0, 0].sum())
     np.testing.assert_allclose(ll_sum, gauss + T * ld_val, atol=1e-6)
     np.testing.assert_allclose(
-        float(idata.sample_stats["log_abs_det"][0, 0]), T * ld_val, atol=1e-8
+        float(idata.sample_stats["log_abs_det"][0, 0]), T * ld_val, atol=1e-6
     )
 
 

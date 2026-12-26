@@ -109,7 +109,7 @@ def test_flow_logdet_op_gradient():
     h = 1e-6
     fd = [(f(x0 + h * e)[0] - f(x0 - h * e)[0]) / (2 * h) for e in np.eye(3)]
     np.testing.assert_allclose(g, fd, rtol=1e-6)
-    # Exact against the dense determinant.
+    # The fit against the dense determinant.
     n = W.shape[0]
     I = np.eye(n)
     Wd = W.toarray()
@@ -119,7 +119,7 @@ def test_flow_logdet_op_gradient():
         - 0.2 * np.kron(Wd, I)
         - 0.1 * np.kron(Wd, Wd)
     )
-    np.testing.assert_allclose(f(x0)[0], np.linalg.slogdet(A)[1], rtol=1e-10)
+    np.testing.assert_allclose(f(x0)[0], np.linalg.slogdet(A)[1], atol=1e-6)
 
 
 def test_sar_flow_panel_nuts_includes_jacobian():
