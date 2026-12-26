@@ -332,12 +332,12 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
     separable : bool, default False
         Pin ``ρ_w = -ρ_d ρ_o``.
     logdet_method : str, optional
-        The unrestricted filter takes ``"trace_series"`` (exact, from trace
-        moments of ``W``) or ``"resolvent"`` (the stochastic resolvent
-        estimator, run on ``fit(backend=...)``); ``None`` takes the first for
-        an undirected ``W`` and the second for a directed one.  The separable
-        filter takes the single-``W`` methods (``"eigenvalue"``, ``"cheb"``,
-        ``"aaa"``, ``"spline"``, ``"stochastic"``) with ``logdet_decomp``.
+        The unrestricted filter takes ``"trace_series"`` (the default: exact,
+        from trace moments of ``W``, or its eigenvalues where a directed ``W``'s
+        series is slow) or ``"resolvent"`` (the stochastic resolvent estimator,
+        run on ``fit(backend=...)``).  The separable filter takes the
+        single-``W`` methods (``"eigenvalue"``, ``"cheb"``, ``"aaa"``,
+        ``"spline"``, ``"stochastic"``) with ``logdet_decomp``.
     logdet_decomp : {"auto", "chol", "lu"}, default "auto"
         What supplies the separable filter's exact log-determinant values.
     nonnegative_dependence : bool, default True

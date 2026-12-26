@@ -1149,11 +1149,11 @@ interpolant is refit on that ρ range (recorded in
 singularity, and `stochastic` grows its probe pool until the bias it leaves is
 small against the posterior sd.
 
-**Flows.** The unrestricted three-ρ flow models take `"trace_series"` (exact,
-from trace moments of the $n \times n$ $W$) or `"resolvent"` (a stochastic
-resolvent estimator whose accuracy improves with the flow sample size, run on
-`fit(backend=...)`); `None` takes the trace series for an undirected $W$ and
-the resolvent for a directed one. The separable flows factor the
+**Flows.** The unrestricted three-ρ flow models take `"trace_series"` (the
+default: exact, from trace moments of the $n \times n$ $W$, or from its
+eigenvalues where a directed $W$'s series is slow or diverges) or `"resolvent"`
+(a stochastic resolvent estimator whose accuracy improves with the flow sample
+size, run on `fit(backend=...)`). The separable flows factor the
 log-determinant into $n \times n$ terms and take the single-$W$ methods above.
 
 Cutoffs are configurable through the environment:

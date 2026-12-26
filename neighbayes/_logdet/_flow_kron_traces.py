@@ -30,7 +30,9 @@ Two bases:
   stochastic-Chebyshev idea (:mod:`._cheb_stochastic`) with exact moments.
 * ``"taylor"`` (any W, including directed with a complex spectrum inside the
   disc of radius ``w``).  ``t_p = tr W^p`` and ``a_pq`` from the power series of
-  ``log(1 − u)``; the error decays only like ``r^P``, so it is slow near the wall.
+  ``log(1 − u)``; the error decays only like ``r^P``, so it is slow near ``r = 1``
+  and diverges past it, where ``A`` may still be stable.  There the sum over
+  ``(λ_i, λ_j)`` is taken as it stands, on the eigenvalues of ``W``.
 
 The moments are computed with a column-block recursion, ``O(P · nnz(W) · n)``
 work and ``O(n · block)`` memory; they are extended on demand.
@@ -51,6 +53,16 @@ _BLOCK_BYTES = 256 * 1024 * 1024
 #: The Chebyshev order ladder's first rung.
 _CHEB_MIN_ORDER = 16
 
+#: The most terms a Taylor evaluation takes, however many regions there are.
+_TAYLOR_MAX_ORDER = 1024
+
+
+def _least(rd, ro, rw, lo, hi) -> float:
+    """The least eigenvalue of ``A`` over a spectrum of ``W`` in ``[lo, hi]``: ``f``'s
+    argument is bilinear, so it is at a corner."""
+    ends = (lo, hi)
+    return min(1.0 - ro * x - rd * y - rw * x * y for x in ends for y in ends)
+
 
 class FlowKronTraceLogdet:
     """``log|A(ρ)|`` and its gradient for the unrestricted flow filter, exactly.
@@ -65,7 +77,7 @@ class FlowKronTraceLogdet:
     tol : float, default 1e-13
         Relative size of the neglected coefficient tail.
     max_order : int, default 4096
-        Largest polynomial order used; beyond it an evaluation raises.
+        Largest Chebyshev order used; beyond it an evaluation raises.
     init_order : int, default 64
         Moments computed up front (extended on demand).
 
@@ -101,6 +113,7 @@ class FlowKronTraceLogdet:
             self.c, self.h = 0.0, self.w
         self.tol = float(tol)
         self.max_order = int(max_order)
+        self._eigenvalues = None
         self._moments = np.empty(0)
         self._ensure_moments(int(init_order) + 1)
 
@@ -219,6 +232,22 @@ class FlowKronTraceLogdet:
         Gw[1:, 1:] = -w * w * C[:P, :P]
         return np.stack([D, Gd, Go, Gw])
 
+    def _from_eigenvalues(self, rd, ro, rw):
+        """The value and gradient as sums over pairs of ``W``'s eigenvalues.
+
+        They are computed once, on first need; an evaluation then costs ``n²``.
+        """
+        if self._eigenvalues is None:
+            self._eigenvalues = np.linalg.eigvals(self.W.toarray())
+        lam = self._eigenvalues
+        if _least(rd, ro, rw, lam.real.min(), lam.real.max()) <= 0.0:
+            raise ValueError("flow parameters outside the stability region of W")
+        g = 1.0 - ro * lam[:, None] - (rd + rw * lam[:, None]) * lam
+        R = 1.0 / g
+        R_lam = R @ lam
+        grad = -np.array([R_lam.sum(), lam @ R.sum(axis=1), lam @ R_lam]).real
+        return float(np.log(np.abs(g)).sum()), grad
+
     # -- evaluation --------------------------------------------------------
     def taylor_order(self, rho_d, rho_o, rho_w) -> float:
         """The Taylor order an evaluation at ``ρ`` needs, ``inf`` outside its region."""
@@ -242,11 +271,7 @@ class FlowKronTraceLogdet:
         """
         c, h = self.c, self.h
         g0 = 1.0 - ro * c - rd * c - rw * c * c
-        g_min = min(
-            1.0 - ro * lx - rd * ly - rw * lx * ly
-            for lx in (c - h, c + h)
-            for ly in (c - h, c + h)
-        )
+        g_min = _least(rd, ro, rw, c - h, c + h)
         P = _CHEB_MIN_ORDER
         if g_min <= 0.0 or g0 <= g_min:
             return P
@@ -271,15 +296,10 @@ class FlowKronTraceLogdet:
         rd, ro, rw = float(rho_d), float(rho_o), float(rho_w)
         if self.basis == "taylor":
             P = self.taylor_order(rd, ro, rw)
-            if not np.isfinite(P):
-                raise ValueError(
-                    "flow parameters outside the Taylor convergence region"
-                )
-            if P > self.max_order:
-                raise ValueError(
-                    f"Taylor flow log-determinant needs order {P} > max_order; use "
-                    "the Chebyshev basis (undirected W) or the resolvent estimator."
-                )
+            # The eigenvalues cost as much as a series of n/4 terms at n = 1000,
+            # and of fewer below.
+            if P > min(self.n // 4, _TAYLOR_MAX_ORDER):
+                return self._from_eigenvalues(rd, ro, rw)
             coeffs = self._taylor_coeffs(rd, ro, rw, P)
         else:
             P = self._start_order(rd, ro, rw)

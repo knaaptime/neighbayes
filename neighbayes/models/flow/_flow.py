@@ -325,12 +325,10 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         Override default priors.  Supported keys vary by subclass.
     logdet_method : str, optional
         The flow log-determinant; ``None`` (default) auto-selects.  The
-        unrestricted classes take ``"trace_series"`` (the default: exact, a
-        directed ``W``'s falling back on the resolvent estimator near the
-        stability wall) or ``"resolvent"``; the
-        separable classes factor it into ``n x n`` terms and take the
-        single-``W`` methods with ``logdet_decomp``; the aspatial classes have
-        none.
+        unrestricted classes take ``"trace_series"`` (the default: exact) or
+        ``"resolvent"`` (a stochastic estimator); the separable classes factor
+        it into ``n x n`` terms and take the single-``W`` methods with
+        ``logdet_decomp``; the aspatial classes have none.
     nonnegative_dependence : bool, default True
         If True, use a ``pm.Dirichlet`` prior that restricts :math:`\\rho_d,
         \\rho_o, \\rho_w \\geq 0` with :math:`\\rho_d + \\rho_o + \\rho_w \\leq 1`.

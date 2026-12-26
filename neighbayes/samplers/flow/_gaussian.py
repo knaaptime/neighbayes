@@ -47,21 +47,12 @@ from ..._logdet._flow_resolvent import (
 )
 from .._utils._beta_prior import beta_prior_moments, beta_prior_precision
 
-#: Taylor order beyond which a directed ``W``'s exact flow log-determinant gives
-#: way to the resolvent estimator: ``|ρ|`` sums near 0.97 for row-standardized W.
-_TAYLOR_FALLBACK_ORDER = 1024
-
 
 def resolve_flow_logdet(W, method: str = "auto"):
     """Pick the unrestricted flow log-determinant backend.
 
     ``"auto"`` and ``"kron_traces"`` use the exact trace-moment method
-    (:class:`~neighbayes._logdet._flow_kron_traces.FlowKronTraceLogdet`): the
-    Chebyshev basis for an undirected ``W`` (real spectrum; it converges up to
-    the stability wall), the Taylor basis for a directed one, which slows near
-    the wall, so each target falls back there on its resolvent estimator
-    (:func:`_target_logdet`).  On a directed ``W`` the Taylor series ran the
-    same chains 29 times faster than the resolvent estimator, and exactly.
+    (:class:`~neighbayes._logdet._flow_kron_traces.FlowKronTraceLogdet`).
 
     Returns ``(logdet_value_and_grad or None, resolved_method)``; ``None`` means
     each chain's target builds its own resolvent estimator.
@@ -83,37 +74,19 @@ def _target_logdet(target):
     """A target's ``log|A|`` value and gradient: the given one, or its resolvent.
 
     The resolvent estimator runs on frozen probes from the target's ``seed``
-    (JAX unless ``logdet_method="numpy"`` or JAX is missing).  A Taylor-basis
-    trace series is used wherever its order stays within
-    ``_TAYLOR_FALLBACK_ORDER`` and the resolvent, built on first need, beyond.
+    (JAX unless ``logdet_method="numpy"`` or JAX is missing).
     """
     from ..._backends.sampler_helpers import jax_available
-    from ..._logdet._flow_kron_traces import FlowKronTraceLogdet
 
-    def resolvent():
-        rng = np.random.default_rng(target.seed)
-        probes = rng.choice([-1.0, 1.0], size=(target.Nf, target.n_probes)).astype(
-            np.float64
-        )
-        if target.logdet_method != "numpy" and jax_available():
-            return _jax_logdet_value_and_grad(target.kron, probes, n_quad=target.n_quad)
-        return _default_logdet_value_and_grad(target.kron, probes)
-
-    given = target.logdet_value_and_grad
-    if given is None:
-        return resolvent()
-    if not (isinstance(given, FlowKronTraceLogdet) and given.basis == "taylor"):
-        return given
-    fallback = []
-
-    def taylor_or_resolvent(rho_d, rho_o, rho_w):
-        if given.taylor_order(rho_d, rho_o, rho_w) <= _TAYLOR_FALLBACK_ORDER:
-            return given(rho_d, rho_o, rho_w)
-        if not fallback:
-            fallback.append(resolvent())
-        return fallback[0](rho_d, rho_o, rho_w)
-
-    return taylor_or_resolvent
+    if target.logdet_value_and_grad is not None:
+        return target.logdet_value_and_grad
+    rng = np.random.default_rng(target.seed)
+    probes = rng.choice([-1.0, 1.0], size=(target.Nf, target.n_probes)).astype(
+        np.float64
+    )
+    if target.logdet_method != "numpy" and jax_available():
+        return _jax_logdet_value_and_grad(target.kron, probes, n_quad=target.n_quad)
+    return _default_logdet_value_and_grad(target.kron, probes)
 
 
 def _default_logdet_value_and_grad(kron, probes):

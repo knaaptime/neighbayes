@@ -79,10 +79,35 @@ def test_near_the_wall_matches_eigen_double_sum(params):
     np.testing.assert_allclose(grad, g0, rtol=1e-11)
 
 
-def test_unstable_parameters_raise():
-    W, _ = rook_grid_weights(5)
+@pytest.mark.parametrize("kind", ["undirected", "directed"])
+def test_unstable_parameters_raise(kind):
     with pytest.raises(ValueError, match="stability"):
-        FlowKronTraceLogdet(W)(0.6, 0.5, 0.0)
+        FlowKronTraceLogdet(_graphs()[kind])(0.6, 0.5, 0.0)
+
+
+@pytest.mark.parametrize("params", [(0.55, 0.4, 0.045), (0.6, 0.5, -0.35)])
+def test_a_directed_w_is_exact_where_its_series_is_slow_or_diverges(params):
+    W = _graphs()["directed"]
+    ld = FlowKronTraceLogdet(W)
+    assert ld.taylor_order(*params) > 1024
+    value, grad = ld(*params)
+    v0, g0 = _dense(W, *params)
+    np.testing.assert_allclose(value, v0, atol=1e-10)
+    np.testing.assert_allclose(grad, g0, atol=1e-8)
+
+
+@pytest.mark.parametrize("params", [(0.2, 0.15, 0.05), (0.25, -0.1, -0.05)])
+def test_the_directed_series_agrees_with_the_eigenvalues(params):
+    """A chain crosses between them, so a disagreement would put a step in ``log|A|``."""
+    n = 200
+    W = np.random.default_rng(0).random((n, n)) < 0.03
+    W = W + np.roll(np.eye(n), 1, axis=1)
+    ld = FlowKronTraceLogdet(W / W.sum(axis=1, keepdims=True))
+    series = ld(*params)
+    assert ld._eigenvalues is None
+    pairs = ld._from_eigenvalues(*params)
+    np.testing.assert_allclose(series[0], pairs[0], rtol=1e-11)
+    np.testing.assert_allclose(series[1], pairs[1], rtol=1e-11)
 
 
 @pytest.mark.parametrize("kind", ["undirected", "directed", "raw"])

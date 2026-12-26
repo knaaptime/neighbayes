@@ -126,35 +126,6 @@ def test_collapsed_target_is_the_beta_marginal():
         np.testing.assert_allclose(got[0] - got[1], want[0] - want[1], rtol=1e-9)
 
 
-def test_directed_w_takes_the_taylor_series_and_falls_back_near_the_wall(
-    monkeypatch,
-):
-    """Auto routing gives a directed W the exact Taylor series; beyond its order
-    cap the target evaluates its resolvent estimator instead."""
-    import neighbayes.samplers.flow._gaussian as fr
-
-    def sentinel(kron, probes):
-        return lambda rd, ro, rw: (123.0, np.zeros(3))
-
-    monkeypatch.setattr(fr, "_default_logdet_value_and_grad", sentinel)
-    _TAYLOR_FALLBACK_ORDER, resolve_flow_logdet = (
-        fr._TAYLOR_FALLBACK_ORDER,
-        fr.resolve_flow_logdet,
-    )
-    W, y, X = _directed_flow_data(n=10, seed=5)
-    ld, method = resolve_flow_logdet(W)
-    assert method == "kron_traces" and ld.basis == "taylor"
-    tgt = FlowResolventTarget(W, y, X, logdet_value_and_grad=ld, logdet_method="numpy")
-    exact = _exact_value_and_grad(W)
-    far, near = (0.3, 0.2, -0.05), (0.6, 0.35, 0.02)
-    assert ld.taylor_order(*far) <= _TAYLOR_FALLBACK_ORDER < ld.taylor_order(*near)
-    v, g = tgt.logdet_value_and_grad(*far)
-    ve, ge = exact(*far)
-    np.testing.assert_allclose(v, ve, rtol=1e-10)
-    np.testing.assert_allclose(g, ge, rtol=1e-8)
-    assert tgt.logdet_value_and_grad(*near)[0] == 123.0
-
-
 def test_Ay_is_linear_in_rho():
     """A(ρ)y = y - Lρ uses the precomputed lags and is exactly linear in ρ."""
     W, y, X = _directed_flow_data(n=12, seed=1)
