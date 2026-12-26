@@ -160,10 +160,17 @@ class FlowAAALogdet:
         self._constant = (self._residues / p).sum()
 
     def __call__(self, rho_d, rho_o, rho_w):
-        d, o, w = float(rho_d), float(rho_o), float(rho_w)
-        ends = (self.lo, self.hi)
-        if min(1.0 - o * a - (d + w * a) * b for a in ends for b in ends) <= 0.0:
+        value, grad, stable = self.evaluate(float(rho_d), float(rho_o), float(rho_w))
+        if not stable:
             raise ValueError("flow parameters outside the stability region of W")
+        return float(value), grad
+
+    def evaluate(self, d, o, w, xp=np):
+        """``(value, grad, stable)`` at ``ρ = (d, o, w)``, the first two meaningless
+        where ``stable`` is false (``xp`` is ``numpy`` or ``jax.numpy``)."""
+        ends = (self.lo, self.hi)
+        margins = [1.0 - o * a - (d + w * a) * b for a in ends for b in ends]
+        stable = xp.array(margins).min() > 0.0
         p, c = self._poles, self._residues
         at_d, at_o = c / (d - p), c / (o - p)
         slope_d, slope_o = -(at_d / (d - p)).sum(), -(at_o / (o - p)).sum()
@@ -177,11 +184,11 @@ class FlowAAALogdet:
         S_w = c @ R3 @ c
         kappa = w + d * o
         value = 2.0 * self._constant + at_d.sum() + at_o.sum() - kappa * S
-        grad = np.array(
+        grad = xp.array(
             [
                 slope_d - o * S - 2.0 * kappa * S_d,
                 slope_o - d * S - 2.0 * kappa * S_o,
                 -S - 2.0 * kappa * S_w,
             ]
         )
-        return float(self.n**2 * value.real), self.n**2 * grad.real
+        return self.n**2 * value.real, self.n**2 * grad.real, stable

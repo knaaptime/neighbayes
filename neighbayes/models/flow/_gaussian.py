@@ -65,8 +65,8 @@ class _GibbsFit:
         sampler : {"gibbs", "nuts", None}, default None
             ``"gibbs"`` (the default) runs MALA with a Laplace metric on the
             spatial parameters given ``σ²``, ``β`` integrated out, then
-            conjugate Gibbs for ``β, σ²``; ``"nuts"`` runs PyMC.
-            ``robust=True`` takes NUTS.
+            conjugate Gibbs for ``β, σ²``; ``"nuts"`` runs PyMC, for
+            :class:`SARFlow` only.  ``robust=True`` takes NUTS.
         backend : str, optional
             The Gibbs sampler runs on ``"numpy"``.  NUTS takes ``"pymc"`` (the
             default), ``"nutpie"``, ``"numpyro"`` or ``"blackjax"``.

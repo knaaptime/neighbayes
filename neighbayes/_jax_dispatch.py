@@ -230,6 +230,7 @@ def register_jax_dispatch() -> bool:
     sar_solver = _select_jax_sar_solver()
 
     from ._ops import (
+        FlowLogdetOp,
         KroneckerFlowSolveMatrixOp,
         KroneckerFlowSolveOp,
         SparseFlowSolveOp,
@@ -307,6 +308,18 @@ def register_jax_dispatch() -> bool:
             return lu_solve(Aj, Ai, Ax, rhs)
 
         return n, eye_vals, w_vals, solve, tsolve, W_bcoo
+
+    # ------------------------------------------------------------------
+    # Unrestricted flow log-determinant — pure JAX
+    # ------------------------------------------------------------------
+
+    @jax_funcify.register(FlowLogdetOp)
+    def _funcify_flow_logdet(op, **kwargs):
+        def flow_logdet(rho_d, rho_o, rho_w):
+            value, grad, stable = op._logdet.evaluate(rho_d, rho_o, rho_w, xp=jnp)
+            return jnp.where(stable, value, -jnp.inf), jnp.where(stable, grad, 0.0)
+
+        return flow_logdet
 
     # ------------------------------------------------------------------
     # Kronecker forward — pure JAX
