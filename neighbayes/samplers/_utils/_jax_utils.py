@@ -10,7 +10,7 @@ Not part of the public API.
 from __future__ import annotations
 
 import functools
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from typing import Callable, Optional
 
 
@@ -482,16 +482,31 @@ def run_chains_chunked(
 _SWEEPS: dict = {}
 
 
+def _stable_name(obj) -> str:
+    """``repr(obj)``, except that a module-level function is named by its import path.
+
+    A function's own ``repr`` gives its address, which differs between processes.
+    """
+    if isinstance(obj, tuple):
+        return f"({', '.join(map(_stable_name, obj))})"
+    if is_dataclass(obj):
+        values = tuple(getattr(obj, f.name) for f in fields(obj))
+        return type(obj).__qualname__ + _stable_name(values)
+    if "<locals>" not in getattr(obj, "__qualname__", "<locals>"):
+        return f"{obj.__module__}.{obj.__qualname__}"
+    return repr(obj)
+
+
 def _sweep_key(sweep) -> str:
     """A name for ``sweep`` that is the same in every process.
 
     Its :func:`cached_sweep` key, which fixes everything it closes over, or
-    else its qualified name.  A key holding an object identity differs between
-    processes, so a checkpointed run of that sweep starts afresh.
+    else its qualified name.  A key holding any other object identity differs
+    between processes, so a checkpointed run of that sweep would start afresh.
     """
     for key, value in _SWEEPS.items():
         if value is sweep:
-            return repr(key)
+            return _stable_name(key)
     return f"{sweep.__module__}.{sweep.__qualname__}"
 
 

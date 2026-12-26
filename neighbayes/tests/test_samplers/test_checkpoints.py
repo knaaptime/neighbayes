@@ -187,14 +187,24 @@ def test_a_fit_resumes_with_its_probe_check(tmp_path, monkeypatch):
     assert resumed.attrs["logdet_probes"] == plain.attrs["logdet_probes"] > 50
 
 
-@pytest.mark.parametrize("kind", ["SAR", "SEM"])
-def test_a_gaussian_fit_has_the_same_name_in_every_process(kind):
-    """Its sweep's key holds no object whose repr is an address."""
+def _models():
     from neighbayes import dgp, models
+
+    d = dgp.simulate_sar(n_side=5, seed=1)
+    yield models.SAR(y=d["y"], X=d["X"], W=d["W_sparse"])
+    d = dgp.simulate_sar_logit(n_side=5, seed=1)
+    yield models.SARLogit(y=d["y"], X=d["X"], W=d["W_sparse"])
+    d = dgp.simulate_sar_negbin(n_side=5, seed=1)
+    yield models.SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"])
+    d = dgp.simulate_sar_negbin_flow(n=5, seed=1)
+    yield models.SARNegBinFlow(d["y_vec"], d["X"], d["G"], col_names=d["col_names"])
+
+
+def test_a_fit_has_the_same_name_in_every_process():
+    """No sampler's key holds an object known only by its address."""
     from neighbayes.samplers._utils import _jax_utils
 
-    d = getattr(dgp, f"simulate_{kind.lower()}")(n_side=5, seed=1)
-    model = getattr(models, kind)(y=d["y"], X=d["X"], W=d["W_sparse"])
-    model.fit(backend="jax", draws=2, tune=2, chains=1, progressbar=False)
-    keys = [repr(k) for k in _jax_utils._SWEEPS if k[0] == "gaussian"]
-    assert keys and not any(" at 0x" in k for k in keys)
+    for model in _models():
+        model.fit(backend="jax", draws=2, tune=2, chains=1, progressbar=False)
+    names = [_jax_utils._sweep_key(sweep) for sweep in _jax_utils._SWEEPS.values()]
+    assert len(names) >= 4 and not [name for name in names if " at 0x" in name]
