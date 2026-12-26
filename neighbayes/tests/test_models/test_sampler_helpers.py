@@ -131,12 +131,33 @@ def test_explicit_jax_names_the_missing_modules(monkeypatch):
         resolve_backend_for("jax", {"jax", "numpy"}, jax_ok=jax_ok)
 
 
-def test_no_fork_once_jax_is_loaded(monkeypatch):
-    """Forking a process that holds JAX's threads can deadlock the workers."""
-    import multiprocessing
+@pytest.mark.parametrize("jax_loaded", [False, True])
+@pytest.mark.parametrize("processor, start", [("arm", "spawn"), ("i386", None)])
+def test_macos_starts_workers_as_pymc_does(monkeypatch, processor, start, jax_loaded):
+    """Forked workers crash in Accelerate; Intel Macs are PyMC's to decide."""
+    import platform
     import sys
 
     prepare = _sampler.prepare_mp_context
+    monkeypatch.setattr(platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(platform, "processor", lambda: processor)
+    if jax_loaded:
+        monkeypatch.setitem(sys.modules, "jax", object())
+    else:
+        monkeypatch.delitem(sys.modules, "jax", raising=False)
+    assert prepare({}, "pymc").get("mp_ctx") == start
+    assert prepare({"mp_ctx": "fork"}, "pymc") == {"mp_ctx": "fork"}
+    assert prepare({}, "nutpie") == {}
+
+
+def test_no_fork_once_jax_is_loaded(monkeypatch):
+    """Forking a process that holds JAX's threads can deadlock the workers."""
+    import multiprocessing
+    import platform
+    import sys
+
+    prepare = _sampler.prepare_mp_context
+    monkeypatch.setattr(platform, "system", lambda: "Linux")
     monkeypatch.setattr(
         multiprocessing, "get_all_start_methods", lambda: ["fork", "forkserver"]
     )

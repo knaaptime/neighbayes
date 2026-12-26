@@ -1016,6 +1016,11 @@ With `sampler="nuts"`, `backend` names the NUTS implementation instead:
 `"pymc"` (the default), `"nutpie"`, `"numpyro"` or `"blackjax"`. A backend
 that belongs to the other sampler raises.
 
+On Apple silicon `"pymc"` spawns a process for each chain, as PyMC does from
+6.5, and each one imports your script. A script therefore needs its `fit()`
+calls under `if __name__ == "__main__":`, or `cores=1`. A notebook needs
+neither.
+
 A JAX sweep is compiled once per model structure (its dimensions and its
 process, effect and prior options) and reused for the rest of the session. The
 first fit pays for compilation, from under a second to a few seconds; a refit,
