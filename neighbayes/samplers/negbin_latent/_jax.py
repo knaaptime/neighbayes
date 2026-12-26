@@ -37,6 +37,7 @@ from ..._jax_dispatch import ensure_x64
 from ..._logdet import ChebyshevLogdet, jax_evaluator
 from ..._logdet._chebyshev import chebyshev_coeffs_dct1, chebyshev_gauss_nodes
 from .._utils._beta_prior import priors_precision
+from .._utils._jax_draws import effects_sd_draw
 from .._utils._jax_slice import (
     adapt_slice_width,
     jax_slice_along,
@@ -50,7 +51,6 @@ from ..binary_latent._jax import (
     class_table,
     color_classes,
     column_table,
-    unit_sd_draw,
 )
 from ._core import (
     _BETA_DF,
@@ -844,7 +844,9 @@ def _make_sweep(spec: Spec):
         if spec.effects:
             st, eps = _unit_effects_step(spec, d, st, eps, keys[7])
             ss = jnp.sum((st["c"] - d["c_mu"]) ** 2)
-            sd = unit_sd_draw(st["sigma_c"], ss, spec.n_groups, d["c_scale"], keys[8])
+            sd = effects_sd_draw(
+                st["sigma_c"], ss, spec.n_groups, d["c_scale"], keys[8]
+            )
             st = st | {"sigma_c": sd}
         if not spec.alpha_fixed:
             st = _alpha_step(spec, d, st, eps, keys[3])
@@ -853,11 +855,15 @@ def _make_sweep(spec: Spec):
         st = _joint_step(spec, d, st, keys[9], tuning)
         st = st | {"it": st["it"] + 1.0}
 
-        draws = (st["par"], st["beta"], st["alpha"])
+        draws = {
+            "rho" if spec.sar else "lam": st["par"],
+            "beta": st["beta"],
+            "alpha": st["alpha"],
+        }
         if spec.effects:
-            draws += (st["c"], st["sigma_c"])
+            draws |= {"unit_effect": st["c"], "unit_effect_sd": st["sigma_c"]}
         if spec.store_latent:
-            draws += (st["eta"].ravel(),)
+            draws["latent"] = st["eta"].ravel()
         return st, draws
 
     return sweep
@@ -977,28 +983,19 @@ def run_chains_jax_latent_negbin(
     )
     start = start_state(y, X, T, priors, slice_width, unit_effects, spec.axes, offset)
     states = [dict(start) for _ in seeds]
-    warm = [jax.random.PRNGKey(int(s)) for s in seeds]
-    draw = [jax.random.fold_in(jax.random.PRNGKey(int(s)), 1) for s in seeds]
-    _, kept = run_chains_chunked(
+    name = "rho" if process == "sar" else "lam"
+    _, traces = run_chains_chunked(
         sweep,
         states,
-        warm,
-        draw,
+        seeds,
         tune=tune,
         draws=draws,
+        thin=thin,
         progressbar=progressbar,
         model_type="latent_negbin",
         on_warmup_midpoint=None
         if probes is None
-        else probe_midpoint([(probes, lambda t: t[0], lambda c: c["logdet"])]),
+        else probe_midpoint([(probes, lambda t: t[name], lambda c: c["logdet"])]),
         consts=data,
     )
-    name = "rho" if process == "sar" else "lam"
-    sl = slice(None, None, thin) if thin > 1 else slice(None)
-    keys = (name, "beta", "alpha")
-    if n_groups:
-        keys = keys + ("unit_effect", "unit_effect_sd")
-    keys = keys + ("latent",)
-    return [
-        {key: arr[c, sl] for key, arr in zip(keys, kept)} for c in range(len(seeds))
-    ]
+    return traces

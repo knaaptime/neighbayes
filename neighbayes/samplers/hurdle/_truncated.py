@@ -26,8 +26,6 @@ is redrawn before its next use (the partially collapsed ordering).
 
 from __future__ import annotations
 
-import functools
-
 import numpy as np
 from scipy.special import gammaln
 
@@ -251,88 +249,3 @@ class LevelAlphaMove:
             level = float(np.mean(eta)) / vbar if vbar else 0.0
             self.history.append((level + t, la))
         return float(t), float(np.exp(la))
-
-
-# ---------------------------------------------------------------------------
-# JAX
-# ---------------------------------------------------------------------------
-
-
-@functools.lru_cache(maxsize=None)
-def make_truncated_jax():
-    """JAX twins: ``(working_data, alpha_update, loglik_pointwise)``.
-
-    ``working_data(y, eta, pos, alpha, key, draw_pg) -> (ω, z)`` with ``ω = 0``
-    and ``z = 0`` off the positive cells; ``alpha_update(alpha, y, eta, pos,
-    key, a_sigma, a_nu)`` slices ``log α`` on the truncated likelihood of the
-    positive cells under a half-t(``a_nu``, ``a_sigma``) prior.  The prior's
-    values are arguments, so one set of functions serves every model.
-    """
-    import jax
-    import jax.numpy as jnp
-    from jax.scipy.special import gammaln as jgammaln
-
-    from .._utils._jax_slice import jax_slice_sample_1d
-
-    def log1mexp(x):
-        return jnp.where(
-            x > -0.6931471805599453, jnp.log(-jnp.expm1(x)), jnp.log1p(-jnp.exp(x))
-        )
-
-    def working_data(y, eta, pos, alpha, key, draw_pg):
-        k_m, k_pg = jax.random.split(key)
-        la = jnp.log(alpha)
-        log_p0 = jnp.minimum(alpha * (la - jnp.logaddexp(eta, la)), -1e-300)
-        u = jax.random.uniform(k_m, eta.shape, minval=1e-300, maxval=1.0)
-        m = jnp.minimum(jnp.floor(jnp.log(u) / log_p0), _M_MAX)
-        h = jnp.where(pos, y + alpha * (1.0 + m), 1.0)
-        om = draw_pg(h, jnp.clip(eta - la, -20.0, 20.0), k_pg)
-        om = jnp.where(pos, om, 0.0)
-        safe = jnp.where(pos, om, 1.0)
-        z = jnp.where(pos, 0.5 * (y - alpha * (1.0 + m)) / safe + la, 0.0)
-        return om, z
-
-    def log_density(log_a, y, eta, pos, a_sigma, a_nu):
-        a = jnp.exp(log_a)
-        log_mu_a = jnp.logaddexp(eta, log_a)
-        log_p0 = jnp.minimum(a * (log_a - log_mu_a), -1e-300)
-        ll = (
-            jgammaln(y + a)
-            - jgammaln(a)
-            + y * (eta - log_mu_a)
-            + log_p0
-            - log1mexp(log_p0)
-        )
-        prior = -0.5 * (a_nu + 1.0) * jnp.log1p(a * a / (a_nu * a_sigma**2))
-        return log_a + jnp.sum(jnp.where(pos, ll, 0.0)) + prior
-
-    def alpha_update(alpha, y, eta, pos, key, a_sigma, a_nu):
-        new, _ = jax_slice_sample_1d(
-            lambda la: log_density(la, y, eta, pos, a_sigma, a_nu),
-            jnp.log(alpha),
-            -10.0,
-            10.0,
-            key=key,
-            w=0.5,
-        )
-        return jnp.exp(new)
-
-    def loglik_pointwise(y, eta_bin, eta_cnt, alpha):
-        pos = y > 0
-        yy = jnp.where(pos, y, 1.0)
-        la = jnp.log(alpha)
-        log_mu_a = jnp.logaddexp(eta_cnt, la)
-        log_p0 = jnp.minimum(alpha * (la - log_mu_a), -1e-300)
-        tnb = (
-            jgammaln(yy + alpha)
-            - jgammaln(alpha)
-            - jgammaln(yy + 1.0)
-            + yy * (eta_cnt - log_mu_a)
-            + log_p0
-            - log1mexp(log_p0)
-        )
-        return jnp.where(
-            pos, -jnp.logaddexp(0.0, -eta_bin) + tnb, -jnp.logaddexp(0.0, eta_bin)
-        )
-
-    return working_data, alpha_update, loglik_pointwise

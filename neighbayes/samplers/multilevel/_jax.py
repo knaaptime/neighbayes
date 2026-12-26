@@ -679,13 +679,12 @@ def _make_sweep(
                 st = _noncentered_step(spec, c, st, ell, keys, tuning)
 
         z = st["z"]
-        trace = {
-            "rho": st["rho"],
-            "sigma": jnp.sqrt(st["sig2"]),
-            "beta": tuple(spec.beta(z, ell) for ell in range(spec.L + 1)),
-        }
+        trace = {"rho": st["rho"], "sigma": jnp.sqrt(st["sig2"])}
+        for ell in range(spec.L + 1):
+            if spec.k[ell]:
+                trace[f"beta_{ell}"] = spec.beta(z, ell)
         if store_theta:
-            trace["theta"] = tuple(spec.theta(z, ell) for ell in levels)
+            trace |= {f"theta_{ell}": spec.theta(z, ell) for ell in levels}
         if store_log_lik:
             trace["log_lik"], trace["log_joint"] = _unit_loglik(spec, c, st)
         return st, trace
@@ -728,7 +727,7 @@ def run_multilevel_jax(
     )
 
     L = spec.L
-    states, warm_keys, draw_keys = [], [], []
+    states, keys = [], []
     for seed in seeds:
         rng = np.random.default_rng(seed)
         init = initialize(st, priors, rng)
@@ -747,17 +746,15 @@ def run_multilevel_jax(
                 "w_snc": jnp.full(L + 1, 0.5),
             }
         )
-        k_int = int(rng.integers(0, 2**31 - 1))
-        warm_keys.append(jax.random.PRNGKey(k_int))
-        draw_keys.append(jax.random.fold_in(jax.random.PRNGKey(k_int), 1))
+        keys.append(int(rng.integers(0, 2**31 - 1)))
 
     _, traces = run_chains_chunked(
         sweep,
         states,
-        warm_keys,
-        draw_keys,
+        keys,
         tune=tune,
         draws=draws,
+        thin=thin,
         progressbar=progressbar,
         model_type="multilevel",
         consts=consts,
@@ -774,24 +771,4 @@ def run_multilevel_jax(
         if probes
         else None,
     )
-
-    n_keep = draws // thin
-    sl = slice(None, None, thin)
-    out = []
-    for ch in range(chains):
-        res = {
-            "rho": np.asarray(traces["rho"][ch])[sl][:n_keep],
-            "sigma": np.asarray(traces["sigma"][ch])[sl][:n_keep],
-        }
-        for ell in range(L + 1):
-            if spec.k[ell]:
-                res[f"beta_{ell}"] = np.asarray(traces["beta"][ell][ch])[sl][:n_keep]
-            if ell >= 1 and store_theta:
-                res[f"theta_{ell}"] = np.asarray(traces["theta"][ell - 1][ch])[sl][
-                    :n_keep
-                ]
-        if store_log_lik:
-            res["log_lik"] = np.asarray(traces["log_lik"][ch])[sl][:n_keep]
-            res["log_joint"] = np.asarray(traces["log_joint"][ch])[sl][:n_keep]
-        out.append(res)
-    return out
+    return traces

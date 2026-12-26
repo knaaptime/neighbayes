@@ -242,11 +242,11 @@ def _substitute(update: MidpointUpdate, states: list, consts):
 def run_chains_chunked(
     sweep,
     states,
-    warm_keys,
-    draw_keys,
+    seeds,
     *,
     tune,
     draws,
+    thin=1,
     consts=None,
     progressbar=False,
     model_type="gibbs",
@@ -275,13 +275,16 @@ def run_chains_chunked(
         ``sweep(state, key, tuning) -> (state, trace)``: one Gibbs sweep of one
         chain.  ``tuning`` is a traced boolean, true during warmup, so a sweep
         can adapt tuning parameters it carries in ``state``.  ``trace`` is a
-        pytree of arrays, recorded for post-warmup sweeps.
+        pytree of arrays, by convention a dict of draws by name, recorded for
+        post-warmup sweeps.
     states : list of pytree
         Initial state of each chain.
-    warm_keys, draw_keys : sequence of PRNG keys
-        Each chain's key for the warmup phase and for the draw phase.
+    seeds : sequence of int
+        One seed per chain; the warmup and the draws each get a key from it.
     tune, draws : int
         Warmup and post-warmup sweeps per chain.
+    thin : int, default 1
+        Keep every ``thin``-th draw, ``draws // thin`` in all.
     consts : pytree, optional
         Read-only arrays shared by every chain (the data), passed to the
         compiled chunk as an argument and to the sweep as a fourth argument,
@@ -308,14 +311,16 @@ def run_chains_chunked(
     -------
     states : list of pytree
         Final state of each chain.
-    traces : pytree of numpy.ndarray
-        ``trace`` stacked with leading axes ``(chains, draws)``.
+    traces : list of pytree of numpy.ndarray
+        Each chain's ``trace``, stacked over its kept draws.
     """
     import jax
     import numpy as np
 
     states = list(states)
     chains = len(states)
+    warm_keys = [jax.random.PRNGKey(int(s)) for s in seeds]
+    draw_keys = [jax.random.fold_in(k, 1) for k in warm_keys]
     chunk_len = _chunk_length(tune, draws)
 
     owner = sweep
@@ -352,9 +357,9 @@ def run_chains_chunked(
     ckpt = RunCheckpoint.for_run(
         sweep_key=_sweep_key(owner),
         lengths=(chains, tune, draws, chunk_len, midpoint is not None),
-        trees=(states, list(warm_keys), list(draw_keys), consts),
+        trees=(states, warm_keys, draw_keys, consts),
     )
-    phase, done, keys = "warmup", 0, list(warm_keys)
+    phase, done, keys = "warmup", 0, warm_keys
     kept = []  # per chunk, per chain: the kept trace leaves, cut to n_active
     parts = []  # per chunk, per chain: the trace pytree cut to n_active sweeps
     midpoint_input = None  # what the hook was given, once it has run
@@ -437,7 +442,7 @@ def run_chains_chunked(
                     if update is not None:
                         states[:], consts = _substitute(update, states, consts)
                 checkpoint()
-            phase, done, keys = "draws", 0, list(draw_keys)
+            phase, done, keys = "draws", 0, draw_keys
 
         while done < draws:
             n_active = min(chunk_len, draws - done)
@@ -456,14 +461,18 @@ def run_chains_chunked(
     if ckpt is not None:
         ckpt.finish()
     if not parts:
-        return states, jax.tree_util.tree_map(
-            lambda a: np.zeros((chains, 0) + a.shape, a.dtype), trace_avals
+        empty = jax.tree_util.tree_map(
+            lambda a: np.zeros((0,) + a.shape, a.dtype), trace_avals
         )
-    per_chain = [
-        jax.tree_util.tree_map(lambda *xs: np.concatenate(xs), *[p[c] for p in parts])
+        return states, [empty] * chains
+
+    def kept_draws(*chunks):
+        return np.concatenate(chunks)[::thin][: draws // thin]
+
+    return states, [
+        jax.tree_util.tree_map(kept_draws, *[part[c] for part in parts])
         for c in range(chains)
     ]
-    return states, jax.tree_util.tree_map(lambda *xs: np.stack(xs), *per_chain)
 
 
 #: One sweep per structure key, shared by every fit of that structure; each

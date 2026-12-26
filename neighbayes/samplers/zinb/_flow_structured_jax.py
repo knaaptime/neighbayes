@@ -4,64 +4,172 @@ The same sweep as :mod:`._flow_structured` — selection equation, zero
 allocation, count equation on the active cells, α — compiled into one XLA
 program per chunk of sweeps and run thread-per-chain through
 :func:`~neighbayes.samplers._utils._jax_utils.run_chains_chunked`.  Each
-equation is a
-:func:`~neighbayes.samplers.negbin_reduced._flow_structured_fe_jax.make_structured_equation`.
+equation is a :func:`~..negbin_reduced._flow_structured_fe_jax.flow_equation`.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
+import jax
+import jax.numpy as jnp
 import numpy as np
+from jax.scipy.special import gammaln
 
+from ..._jax_dispatch import ensure_x64
+from .._utils._jax_draws import dispersion_draw
+from .._utils._jax_utils import cached_sweep, make_pg_draw, run_chains_chunked
+from .._utils._sparsax_lu import set_sparsax_lu_cache_size
+from ..negbin_reduced import _flow_structured_fe_jax as equation
 from ..negbin_reduced._flow_structured import classify_flow_design
-from ..negbin_reduced._flow_structured_fe_jax import (
-    make_structured_equation,
-    pair_state,
-    warn_unconverged_cg,
-    welford_update,
-)
+from ._core import _zinb_loglik_pointwise
 
 
-def make_zinb_flow_sweep(
-    y,
-    X,
-    Z,
-    W_csc,
-    W_zero_csc,
-    n: int,
-    T: int,
-    priors,
-    *,
-    pair_effects=None,
-    period_effects=None,
-    keep_group_draws: bool = True,
-    store_eta: bool = False,
-    offset=None,
-):
-    """Build ``sweep(state, key, tuning, data) -> (state, trace)`` for one chain.
+@dataclass(frozen=True)
+class Spec:
+    """What a compiled sweep is specialized to; the arrays it reads are ``data``."""
 
-    ``offset`` (stacked like ``y``) adds to the count part's log mean after its
-    filter; the traced ``eta_cnt`` carries it.
+    sel: equation.EquationSpec
+    cnt: equation.EquationSpec
+    alpha_fixed: bool
+    keep_group_draws: bool
+    store_eta: bool
 
-    ``trace`` is ``(lam_d, lam_o, gamma, rho_d, rho_o, beta, tau, alpha[, C]
-    [, eta_sel, eta_cnt])``.  Returns ``(sweep, sel, cnt, data)`` with the two
-    equation namespaces.  The sweep closes over the structure only and is
-    shared by every model of the same structure, so it compiles once per
-    structure.
-    """
-    import jax.numpy as jnp
+    @property
+    def shape(self) -> tuple[int, int, int]:
+        return self.cnt.T, self.cnt.n, self.cnt.n
 
-    from .._utils._jax_utils import cached_sweep
 
-    sel = make_structured_equation(
+def _selection_step(spec, d, st, k_omega, k_eq, tuning):
+    """The selection equation: Pólya–Gamma logit on the latent allocation."""
+    eta = jnp.clip(st["sel"]["eta"], -30.0, 30.0)
+    omega = make_pg_draw()(jnp.ones(d["y"].size), eta.ravel(), k_omega)
+    omega = omega.reshape(spec.shape)
+    response = (st["z"] - 0.5) / omega
+    sel = equation.update(spec.sel, d["sel"], st["sel"], omega, response, k_eq, tuning)
+    return st | {"sel": sel}
+
+
+def _allocation_step(d, st, key):
+    """Which zeros are the count's: ``z = 1`` for an active cell."""
+    alpha = st["alpha"]
+    mu = jnp.exp(jnp.clip(st["cnt"]["eta"] + d["off"], -30.0, 30.0))
+    pi = jax.nn.sigmoid(st["sel"]["eta"])
+    log_p0 = alpha * jnp.log(alpha / (mu + alpha))
+    active_zero = pi * jnp.exp(jnp.clip(log_p0, -700.0, 0.0))
+    total = active_zero + (1.0 - pi)
+    p = jnp.where(total > 0, active_zero / total, 0.0)
+    draw = jax.random.bernoulli(key, p).astype(jnp.float64)
+    return st | {"z": jnp.where(d["y"] > 0, 1.0, draw)}
+
+
+def _count_step(spec, d, st, k_omega, k_eq, k_sd, tuning):
+    """The count equation on the active cells; ``Ω = 0`` on the structural zeros."""
+    y, off, z, alpha = d["y"], d["off"], st["z"], st["alpha"]
+    psi = jnp.clip(st["cnt"]["eta"] + off - jnp.log(alpha), -30.0, 30.0)
+    h = jnp.maximum(y + alpha, 1e-3)
+    omega = make_pg_draw()(h.ravel(), psi.ravel(), k_omega).reshape(spec.shape)
+    safe = jnp.where(z > 0, omega, 1.0)
+    response = 0.5 * (y - alpha) / safe + jnp.log(alpha) - off
+    cnt = equation.update(
+        spec.cnt,
+        d["cnt"],
+        st["cnt"],
+        omega * z,
+        jnp.where(z > 0, response, 0.0),
+        k_eq,
+        tuning,
+    )
+    if spec.cnt.learn_sd:
+
+        def loglik(eta):
+            return _loglik(y, st["sel"]["eta"], eta + off, alpha)
+
+        cnt = equation.exact_sd_move(spec.cnt, d["cnt"], cnt, loglik, k_sd)
+    return st | {"cnt": cnt}
+
+
+def _loglik(y, eta_sel, eta_cnt, alpha):
+    """The ZINB log-likelihood, up to terms in ``y`` and ``alpha`` alone."""
+    log_pi, log_1m_pi = -jnp.logaddexp(0.0, -eta_sel), -jnp.logaddexp(0.0, eta_sel)
+    la = jnp.log(alpha)
+    log_mu_a = jnp.logaddexp(eta_cnt, la)
+    log_p0 = alpha * (la - log_mu_a)
+    zero = jnp.logaddexp(log_1m_pi, log_pi + log_p0)
+    return jnp.sum(jnp.where(y > 0, y * (eta_cnt - log_mu_a) + log_p0, zero))
+
+
+def _alpha_step(d, st, key):
+    """``α`` from the active cells' NB2 likelihood."""
+    y = d["y"]
+    mu = jnp.exp(jnp.clip(st["cnt"]["eta"] + d["off"], -30.0, 30.0))
+
+    def loglik(log_a):
+        a = jnp.exp(log_a)
+        ll = (
+            gammaln(y + a)
+            - gammaln(a)
+            + y * jnp.log(jnp.maximum(mu / (mu + a), 1e-300))
+            + a * jnp.log(jnp.maximum(a / (mu + a), 1e-300))
+        )
+        return jnp.sum(st["z"] * ll)
+
+    alpha = dispersion_draw(loglik, st["alpha"], d["alpha_sigma"], d["alpha_nu"], key)
+    return st | {"alpha": alpha}
+
+
+def _make_sweep(spec: Spec):
+    """The compiled sweep, ``(state, key, tuning, data) -> (state, draws)``."""
+
+    def sweep(st, key, tuning, d):
+        k_ps, k_s, k_z, k_pc, k_c, k_a, k_sd = jax.random.split(key, 7)
+        st = _selection_step(spec, d, st, k_ps, k_s, tuning)
+        st = _allocation_step(d, st, k_z)
+        st = _count_step(spec, d, st, k_pc, k_c, k_sd, tuning)
+        if not spec.alpha_fixed:
+            st = _alpha_step(d, st, k_a)
+
+        sel, cnt = st["sel"], st["cnt"]
+        draws = {
+            "rho_d_zero": sel["rho_d"],
+            "rho_o_zero": sel["rho_o"],
+            "beta_zero": sel["beta"],
+            "rho_d": cnt["rho_d"],
+            "rho_o": cnt["rho_o"],
+            "beta": cnt["beta"],
+            "time_effect": cnt["tau"],
+            "alpha": st["alpha"],
+        }
+        if spec.cnt.learn_sd:
+            draws["group_sd"] = cnt["s_pair"]
+        if spec.cnt.has_pairs:
+            effects = equation.effects_of(d["cnt"], cnt)
+            if spec.keep_group_draws:
+                draws["group_effect"] = effects.ravel()
+            else:
+                moments = equation.add_to_moments(st["moments"], effects, tuning)
+                st = st | {"moments": moments}
+        if spec.store_eta:
+            draws |= {"eta_sel": sel["eta"], "eta_cnt": cnt["eta"] + d["off"]}
+        return st, draws
+
+    return sweep
+
+
+def _spec_and_data(
+    y, X, Z, W_csc, W_zero_csc, n, T, priors, *, pair_effects, period_effects,
+    keep_group_draws, store_eta, offset,
+) -> tuple[Spec, dict]:  # fmt: skip
+    """The sweep's static settings and the arrays it reads."""
+    sel, sel_data = equation.flow_equation(
         W_zero_csc,
         classify_flow_design(Z, n, T),
         priors.gamma_mu,
         priors.gamma_sigma,
         rho_bounds=priors.lam_bounds,
-        prefix="s_",
         beta_cov=getattr(priors, "gamma_cov", None),
     )
-    cnt = make_structured_equation(
+    cnt, cnt_data = equation.flow_equation(
         W_csc,
         classify_flow_design(X, n, T),
         priors.beta_mu,
@@ -69,155 +177,67 @@ def make_zinb_flow_sweep(
         rho_bounds=priors.rho_bounds,
         pair_effects=pair_effects,
         period_effects=period_effects,
-        prefix="c_",
         beta_cov=getattr(priors, "beta_cov", None),
     )
-    alpha_fixed = getattr(priors, "alpha_fixed", None)
+    shape = (T, n, n)
     data = {
-        "y": jnp.asarray(np.asarray(y, dtype=np.float64)),
+        "y": jnp.asarray(np.reshape(y, shape), dtype=jnp.float64),
+        # Adds to the count's log mean after its filter.
         "off": jnp.asarray(
-            np.zeros(np.size(y)) if offset is None else np.ravel(offset),
+            np.zeros(shape) if offset is None else np.reshape(offset, shape),
             dtype=jnp.float64,
         ),
         "alpha_sigma": jnp.float64(priors.alpha_sigma),
         "alpha_nu": jnp.float64(priors.alpha_nu),
-        "alpha_fixed": jnp.float64(alpha_fixed if alpha_fixed is not None else 1.0),
-        **sel.data,
-        **cnt.data,
+        "sel": sel_data,
+        "cnt": cnt_data,
     }
-    static = (
-        sel.static, cnt.static, alpha_fixed is not None, bool(keep_group_draws),
-        bool(store_eta),
-    )  # fmt: skip
-    sweep = cached_sweep(("zinb_flow", *static), lambda: _zinb_sweep(*static))
-    return sweep, sel, cnt, data
+    spec = Spec(
+        sel=sel,
+        cnt=cnt,
+        alpha_fixed=priors.alpha_fixed is not None,
+        keep_group_draws=bool(keep_group_draws),
+        store_eta=bool(store_eta),
+    )
+    return spec, data
 
 
-def _zinb_sweep(s_static, c_static, has_alpha_fixed, keep_group_draws, store_eta):
-    """The structured ZINB flow sweep for one structure, taking ``data``."""
-    import jax
-    import jax.numpy as jnp
-    from jax.scipy.special import gammaln
+def _start_states(spec, d, y, X, Z, offset, alpha_fixed, seeds, slice_width) -> list:
+    """Jittered starts: the count's log-linear fit, the selection's observed share."""
+    shape = spec.shape
+    positive = y > 0
+    share = float(np.clip(positive.mean() * 1.5, 0.05, 0.95))
+    rows = positive if positive.sum() > X.shape[1] else np.ones(y.size, bool)
+    target = np.log(y + 0.5) - (0.0 if offset is None else np.ravel(offset))
+    b0 = np.linalg.lstsq(X[rows], target[rows], rcond=None)[0]
+    const = np.flatnonzero(np.all(Z == Z[:1], axis=0) & (Z[0] != 0))
+    C0 = np.zeros(shape[1:])
+    if spec.cnt.has_pairs:
+        C0 = np.log(y.reshape(shape).mean(axis=0) + 0.5) - np.log(y.mean() + 0.5)
 
-    from .._utils._jax_slice import jax_slice_sample_1d
-    from .._utils._jax_utils import cached_sweep, make_pg_draw
-    from ..negbin_reduced._flow_structured_fe_jax import _equation_fns
+    def start(seed):
+        rng = np.random.default_rng(int(seed))
+        g0 = rng.normal(0.0, 0.1, size=Z.shape[1])
+        if const.size:
+            g0[const[0]] += np.log(share / (1.0 - share)) / Z[0, const[0]]
+        b = b0 + rng.normal(0.0, 0.1, size=b0.size)
+        rho = rng.uniform(-0.1, 0.1, size=4)
+        z = np.where(positive, 1.0, rng.binomial(1, 0.5, size=y.size))
+        st = {
+            "sel": equation.start_state(
+                spec.sel, d["sel"], g0, np.zeros(shape[1:]), *rho[:2], slice_width
+            ),
+            "cnt": equation.start_state(
+                spec.cnt, d["cnt"], b, C0, *rho[2:], slice_width
+            ),
+            "alpha": jnp.float64(1.0 if alpha_fixed is None else alpha_fixed),
+            "z": jnp.asarray(z.reshape(shape)),
+        }
+        if spec.cnt.has_pairs and not spec.keep_group_draws:
+            st["moments"] = equation.no_moments(spec.cnt.n)
+        return st
 
-    sel = cached_sweep(("flow_equation", *s_static), lambda: _equation_fns(*s_static))
-    cnt = cached_sweep(("flow_equation", *c_static), lambda: _equation_fns(*c_static))
-    n, T = c_static[0], c_static[1]
-    c_pairs, c_learn = c_static[5], c_static[6]
-    shape = (T, n, n)
-    draw_pg = make_pg_draw()
-
-    def alpha_log_density(log_a, y_j, act, mu, data):
-        alpha_sigma, alpha_nu = data["alpha_sigma"], data["alpha_nu"]
-        a = jnp.exp(log_a)
-        ll = (
-            gammaln(y_j + a)
-            - gammaln(a)
-            + y_j * jnp.log(jnp.maximum(mu / (mu + a), 1e-300))
-            + a * jnp.log(jnp.maximum(a / (mu + a), 1e-300))
-        )
-        prior = -0.5 * (alpha_nu + 1.0) * jnp.log1p(a * a / (alpha_nu * alpha_sigma**2))
-        return log_a + jnp.sum(act * ll) + prior
-
-    def sweep(state, key, tuning, data):
-        y_j, off = data["y"], data["off"]
-        alpha, z = state["alpha"], state["z"]
-        k_ps, k_s, k_z, k_pc, k_c, k_a, k_sd = jax.random.split(key, 7)
-
-        # selection: PG-logit on the latent allocation
-        eta_s = state["sel"]["eta"].ravel()
-        om_s = draw_pg(jnp.ones_like(y_j), jnp.clip(eta_s, -30.0, 30.0), k_ps)
-        sel_new = sel.update(
-            state["sel"],
-            om_s.reshape(shape),
-            ((z - 0.5) / om_s).reshape(shape),
-            k_s,
-            tuning,
-            data,
-        )
-
-        # zero allocation
-        eta_s = sel_new["eta"].ravel()
-        eta_c = state["cnt"]["eta"].ravel() + off  # the count's log mean
-        mu = jnp.exp(jnp.clip(eta_c, -30.0, 30.0))
-        pi = jax.nn.sigmoid(eta_s)
-        nb0 = jnp.exp(jnp.clip(alpha * jnp.log(alpha / (mu + alpha)), -700.0, 0.0))
-        num = pi * nb0
-        p_z1 = jnp.where(num + (1.0 - pi) > 0, num / (num + (1.0 - pi)), 0.0)
-        z = jnp.where(y_j > 0, 1.0, jax.random.bernoulli(k_z, p_z1).astype(jnp.float64))
-
-        # count: active cells only (Ω = 0 on the structural zeros)
-        om_raw = draw_pg(
-            jnp.maximum(y_j + alpha, 1e-3),
-            jnp.clip(eta_c - jnp.log(alpha), -30.0, 30.0),
-            k_pc,
-        )
-        om_c = om_raw * z
-        safe = jnp.where(z > 0, om_raw, 1.0)
-        zc = jnp.where(z > 0, 0.5 * (y_j - alpha) / safe + jnp.log(alpha) - off, 0.0)
-        cnt_new = cnt.update(
-            state["cnt"], om_c.reshape(shape), zc.reshape(shape), k_c, tuning, data
-        )
-        if c_learn:
-            y3 = y_j.reshape(shape)
-            es = sel_new["eta"]
-            log_pi, log_1m = -jnp.logaddexp(0.0, -es), -jnp.logaddexp(0.0, es)
-            la_ = jnp.log(alpha)
-
-            def zinb_ll(e):
-                e = e + off.reshape(shape)
-                lma = jnp.logaddexp(e, la_)
-                lp0 = alpha * (la_ - lma)
-                ll = jnp.where(
-                    y3 > 0,
-                    y3 * (e - lma) + lp0,
-                    jnp.logaddexp(log_1m, log_pi + lp0),
-                )
-                return jnp.sum(ll)
-
-            cnt_new = cnt.exact_sd_move(cnt_new, zinb_ll, k_sd, data)
-
-        eta_c = cnt_new["eta"].ravel() + off
-        mu = jnp.exp(jnp.clip(eta_c, -30.0, 30.0))
-        if not has_alpha_fixed:
-            log_alpha, _ = jax_slice_sample_1d(
-                lambda la: alpha_log_density(la, y_j, z, mu, data),
-                jnp.log(alpha),
-                -10.0,
-                10.0,
-                key=k_a,
-                w=0.5,
-            )
-            alpha = jnp.exp(log_alpha)
-        else:
-            alpha = data["alpha_fixed"]
-
-        new = {"sel": sel_new, "cnt": cnt_new, "alpha": alpha, "z": z}
-        c_effects = cnt.effects(cnt_new, data) if c_pairs else None
-        if c_pairs and not keep_group_draws:
-            new.update(welford_update(state, c_effects, tuning))
-        trace = (
-            sel_new["rho_d"],
-            sel_new["rho_o"],
-            sel_new["beta"],
-            cnt_new["rho_d"],
-            cnt_new["rho_o"],
-            cnt_new["beta"],
-            cnt_new["tau"],
-            alpha,
-        )
-        if c_learn:
-            trace = trace + (cnt_new["s_pair"],)
-        if c_pairs and keep_group_draws:
-            trace = trace + (c_effects,)
-        if store_eta:
-            trace = trace + (sel_new["eta"], cnt_new["eta"] + off.reshape(shape))
-        return new, trace
-
-    return sweep
+    return [start(seed) for seed in seeds]
 
 
 def run_chains_jax_zinb_flow_structured(
@@ -235,7 +255,7 @@ def run_chains_jax_zinb_flow_structured(
     pair_effects=None,
     period_effects=None,
     keep_group_draws: bool = True,
-    jax_seeds=None,
+    jax_seeds,
     slice_width: float = 0.4,
     store_log_lik: bool = False,
     progressbar=False,
@@ -243,154 +263,44 @@ def run_chains_jax_zinb_flow_structured(
 ):
     """Run the structured separable ZINB flow sampler on JAX, one dict per chain.
 
-    The keys are those of
+    ``offset`` (stacked like ``y``) adds to the count part's log mean after its
+    filter.  The keys are those of
     :func:`~neighbayes.samplers.zinb._flow_structured.run_chain_zinb_flow_structured`.
     """
-    import jax
-    import jax.numpy as jnp
-
-    from ..._jax_dispatch import ensure_x64
-    from .._utils._jax_utils import run_chains_chunked
-    from .._utils._sparsax_lu import set_sparsax_lu_cache_size
-    from ._core import _zinb_loglik_pointwise
-
     ensure_x64()
-    chains = len(jax_seeds)
-    set_sparsax_lu_cache_size(max(32, 16 * chains))
-    sweep, sel, cnt, data = make_zinb_flow_sweep(
-        y,
-        X,
-        Z,
-        W_csc,
-        W_zero_csc,
-        n,
-        T,
-        priors,
-        pair_effects=pair_effects,
-        period_effects=period_effects,
-        keep_group_draws=keep_group_draws,
-        store_eta=store_log_lik,
-        offset=offset,
-    )
-    init_sel, init_cnt = sel.initial_eta, cnt.initial_eta
-    y_np = np.asarray(y, dtype=np.float64)
+    set_sparsax_lu_cache_size(max(32, 16 * len(jax_seeds)))
+    y = np.asarray(y, dtype=np.float64)
     X, Z = np.asarray(X, dtype=np.float64), np.asarray(Z, dtype=np.float64)
-    positive = y_np > 0
-    share = float(np.clip(positive.mean() * 1.5, 0.05, 0.95))
-    rows = positive if positive.sum() > X.shape[1] else np.ones(y_np.size, bool)
-    off_np = np.zeros(y_np.size) if offset is None else np.ravel(offset)
-    b0 = np.linalg.lstsq(X[rows], np.log(y_np[rows] + 0.5) - off_np[rows], rcond=None)[
-        0
-    ]
-    const = np.flatnonzero(np.all(Z == Z[:1], axis=0) & (Z[0] != 0))
-    C0 = np.zeros((n, n))
-    if cnt.has_pairs:
-        Y = y_np.reshape(T, n, n)
-        C0 = np.log(Y.mean(axis=0) + 0.5) - np.log(Y.mean() + 0.5)
-    w0 = (jnp.float64(slice_width),) * 4
-
-    states = []
-    for s in jax_seeds:
-        rng = np.random.default_rng(int(s))
-        g0 = rng.normal(0.0, 0.1, size=Z.shape[1])
-        if const.size:
-            g0[const[0]] += np.log(share / (1.0 - share)) / Z[0, const[0]]
-        beta0 = b0 + rng.normal(0.0, 0.1, size=b0.size)
-        eq_s = {
-            "beta": jnp.asarray(g0),
-            "tau": jnp.zeros(0),
-            "C": jnp.zeros((n, n)),
-            "rho_d": jnp.float64(rng.uniform(-0.1, 0.1)),
-            "rho_o": jnp.float64(rng.uniform(-0.1, 0.1)),
-            "slice_widths": w0,
-        }
-        eq_s["eta"] = init_sel(
-            eq_s["beta"], eq_s["tau"], eq_s["C"], eq_s["rho_d"], eq_s["rho_o"], data
-        )
-        eq_c = {
-            "beta": jnp.asarray(beta0),
-            "tau": jnp.full(cnt.n_tau, cnt.mu_tau),
-            "C": jnp.asarray(C0),
-            "rho_d": jnp.float64(rng.uniform(-0.1, 0.1)),
-            "rho_o": jnp.float64(rng.uniform(-0.1, 0.1)),
-            "slice_widths": w0,
-        }
-        if cnt.learn_sd:
-            eq_c["s_pair"] = jnp.float64(float(pair_effects[1]))
-        eq_c.update(pair_state(cnt.has_pairs))
-        eq_c["eta"] = init_cnt(
-            eq_c["beta"], eq_c["tau"], eq_c["C"], eq_c["rho_d"], eq_c["rho_o"], data
-        )
-        z0 = np.where(positive, 1.0, rng.binomial(1, 0.5, size=y_np.size))
-        alpha0 = 1.0 if priors.alpha_fixed is None else float(priors.alpha_fixed)
-        st = {
-            "sel": eq_s,
-            "cnt": eq_c,
-            "alpha": jnp.float64(alpha0),
-            "z": jnp.asarray(z0, dtype=jnp.float64),
-        }
-        if cnt.has_pairs and not keep_group_draws:
-            st.update(
-                c_count=jnp.float64(0.0),
-                c_mean=jnp.zeros((n, n)),
-                c_m2=jnp.zeros((n, n)),
-            )
-        states.append(st)
-
-    warm_keys = [jax.random.PRNGKey(int(s)) for s in jax_seeds]
-    draw_keys = [jax.random.fold_in(jax.random.PRNGKey(int(s)), 1) for s in jax_seeds]
+    spec, data = _spec_and_data(
+        y, X, Z, W_csc, W_zero_csc, n, T, priors, pair_effects=pair_effects,
+        period_effects=period_effects, keep_group_draws=keep_group_draws,
+        store_eta=store_log_lik, offset=offset,
+    )  # fmt: skip
     final, traces = run_chains_chunked(
-        sweep,
-        states,
-        warm_keys,
-        draw_keys,
+        cached_sweep(("zinb_flow", spec), lambda: _make_sweep(spec)),
+        _start_states(
+            spec, data, y, X, Z, offset, priors.alpha_fixed, jax_seeds, slice_width
+        ),
+        jax_seeds,
         tune=tune,
         draws=draws,
         progressbar=progressbar,
         model_type="zinb_flow",
         consts=data,
     )
-    if cnt.has_pairs:
-        warn_unconverged_cg(f["cnt"]["cg_resid"] for f in final)
-    ld, lo, gam, rd, ro, beta, tau, alpha = traces[:8]
-    nxt = 8
-    sd_all = None
-    if cnt.learn_sd:
-        sd_all, nxt = traces[nxt], nxt + 1
-    C_all = None
-    if cnt.has_pairs and keep_group_draws:
-        C_all = traces[nxt]
-        nxt += 1
-    results = []
-    for c in range(chains):
-        out = {
-            "rho_d_zero": ld[c],
-            "rho_o_zero": lo[c],
-            "rho_w_zero": -ld[c] * lo[c],
-            "beta_zero": gam[c],
-            "rho_d": rd[c],
-            "rho_o": ro[c],
-            "rho_w": -rd[c] * ro[c],
-            "beta": beta[c],
-            "time_effect": tau[c],
-            "alpha": alpha[c],
-            "log_lik": None,
-        }
-        if sd_all is not None:
-            out["group_sd"] = sd_all[c]
-        if C_all is not None:
-            out["group_effect"] = C_all[c].reshape(draws, n * n)
-        elif cnt.has_pairs:
-            cnt_ = float(final[c]["c_count"])
-            out["group_effect_mean"] = np.asarray(final[c]["c_mean"]).ravel()
-            out["group_effect_sd"] = np.sqrt(
-                np.asarray(final[c]["c_m2"]).ravel() / max(cnt_ - 1.0, 1.0)
-            )
+    equation.warn_unconverged_cg(st["cnt"]["cg_resid"] for st in final)
+    for st, trace in zip(final, traces):
+        trace["rho_w_zero"] = -trace["rho_d_zero"] * trace["rho_o_zero"]
+        trace["rho_w"] = -trace["rho_d"] * trace["rho_o"]
+        if "moments" in st:
+            mean, sd = equation.mean_and_sd(st["moments"])
+            trace["group_effect_mean"] = mean.ravel()
+            trace["group_effect_sd"] = sd.ravel()
+        trace["log_lik"] = None
         if store_log_lik:
-            es = traces[nxt][c].reshape(draws, -1)
-            ec = traces[nxt + 1][c].reshape(draws, -1)
-            out["log_lik"] = _zinb_loglik_pointwise(
-                y_np[None, :], es, ec, alpha[c][:, None]
+            eta_sel = trace.pop("eta_sel").reshape(draws, -1)
+            eta_cnt = trace.pop("eta_cnt").reshape(draws, -1)
+            trace["log_lik"] = _zinb_loglik_pointwise(
+                y[None, :], eta_sel, eta_cnt, trace["alpha"][:, None]
             )
-        results.append(out)
-    return results
+    return traces

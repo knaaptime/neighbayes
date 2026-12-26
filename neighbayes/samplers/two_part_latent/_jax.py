@@ -168,7 +168,8 @@ def run_chains_jax_latent_two_part(
                 new["n_kept"] = st["n_kept"] + keep
             st_c, draws_c = sweep_c(st["count"], k_c, tuning, dc)
             new["count"] = st_c
-            return new, tuple(draws_z) + tuple(draws_c)
+            zero = {f"{name}_zero": value for name, value in draws_z.items()}
+            return new, zero | draws_c
 
         return sweep
 
@@ -198,47 +199,32 @@ def run_chains_jax_latent_two_part(
             n_kept=jnp.float64(0),
         )
     consts = {"zero": data_z, "count": data_c, "zeros": zeros}
-    keys = ("rho_zero", "beta_zero")
-    if n_groups_z:
-        keys = keys + ("unit_effect_zero", "unit_effect_sd_zero")
-    keys = keys + (("latent_zero",) if store_latent else ()) + ("rho", "beta", "alpha")
-    if n_groups:
-        keys = keys + ("unit_effect", "unit_effect_sd")
-    keys = keys + (("latent",) if store_latent else ())
     midpoint = None
     if probes is not None:
-        i_rho = keys.index("rho")
         midpoint = probe_midpoint(
             [
-                (probes_zero, lambda t: t[0], lambda c: c["zero"]["logdet"]),
-                (probes, lambda t: t[i_rho], lambda c: c["count"]["logdet"]),
+                (probes_zero, lambda t: t["rho_zero"], lambda c: c["zero"]["logdet"]),
+                (probes, lambda t: t["rho"], lambda c: c["count"]["logdet"]),
             ]
         )
     states = [dict(start) for _ in seeds]
-    warm = [jax.random.PRNGKey(int(s)) for s in seeds]
-    draw = [jax.random.fold_in(jax.random.PRNGKey(int(s)), 1) for s in seeds]
-    final, kept = run_chains_chunked(
+    final, traces = run_chains_chunked(
         sweep,
         states,
-        warm,
-        draw,
+        seeds,
         tune=tune,
         draws=draws,
+        thin=thin,
         progressbar=progressbar,
         model_type=f"latent_{model}",
         on_warmup_midpoint=midpoint,
         consts=consts,
     )
-    sl = slice(None, None, thin) if thin > 1 else slice(None)
-    out = []
-    for c in range(len(seeds)):
-        r = {key: np.asarray(arr[c, sl]) for key, arr in zip(keys, kept)}
-        if zinb:
-            st = final[c]
-            k_ = max(float(st["n_kept"]), 1.0)
-            mean = np.asarray(st["structural"])[~pos] / k_
-            second = np.asarray(st["structural_sq"])[~pos] / k_
-            r["structural_prob"] = mean
-            r["structural_prob_sd"] = np.sqrt(np.maximum(second - mean**2, 0.0))
-        out.append(r)
-    return out
+    if zinb:
+        for st, trace in zip(final, traces):
+            m = max(float(st["n_kept"]), 1.0)
+            mean = np.asarray(st["structural"])[~pos] / m
+            second = np.asarray(st["structural_sq"])[~pos] / m
+            trace["structural_prob"] = mean
+            trace["structural_prob_sd"] = np.sqrt(np.maximum(second - mean**2, 0.0))
+    return traces

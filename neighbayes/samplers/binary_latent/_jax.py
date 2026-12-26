@@ -38,6 +38,7 @@ from jax.scipy.special import log_ndtr, ndtr, ndtri
 from ..._jax_dispatch import ensure_x64
 from ..._logdet import jax_evaluator
 from .._utils._beta_prior import priors_precision
+from .._utils._jax_draws import effects_sd_draw
 from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
 from ..negbin_latent._core import filter_columns
@@ -476,7 +477,7 @@ def _unit_effects_step(spec, d, st, z, key, tuning):
         c = (pe + mu / sig**2) / prec + noise
         st = st | {"c": c}
         ss = jnp.sum((c - mu) ** 2)
-    sd = unit_sd_draw(sig, ss, G, d["c_scale"], jax.random.fold_in(key, 2))
+    sd = effects_sd_draw(sig, ss, G, d["c_scale"], jax.random.fold_in(key, 2))
     return st | {"sigma_c": sd}
 
 
@@ -503,24 +504,6 @@ def _effects_lam_step(spec, d, st, key, tuning):
     width = adapt_slice_width(st["width_c"], left, right, tuning)
     u = dc - lam * wd
     return st | {"lam_c": lam, "width_c": width}, u @ u
-
-
-def unit_sd_draw(sigma, ss, n_groups, scale, key):
-    """The sd of ``n_groups`` effects with sum of squares ``ss``, under a half-*t*(3).
-
-    A slice on its log.
-    """
-
-    def log_density(ls):
-        s2 = jnp.exp(2.0 * ls)
-        return (
-            -n_groups * ls - 0.5 * ss / s2 - 2.0 * jnp.log1p(s2 / (3.0 * scale**2)) + ls
-        )
-
-    ls, _ = jax_slice_sample_1d(
-        log_density, jnp.log(sigma), -10.0, 10.0, key=key, w=0.5
-    )
-    return jnp.exp(ls)
 
 
 def _scale_step(spec, d, st, z, key):
@@ -580,13 +563,13 @@ def _make_sweep(spec: Spec):
             st = _unit_effects_step(spec, d, st, z, k_beta, tuning)
         st = _scale_step(spec, d, st, z, jax.random.fold_in(k_beta, 3))
 
-        draws = (st["par"], st["beta"])
+        draws = {"rho" if spec.sar else "lam": st["par"], "beta": st["beta"]}
         if spec.effects:
-            draws += (st["c"], st["sigma_c"])
+            draws |= {"unit_effect": st["c"], "unit_effect_sd": st["sigma_c"]}
         if spec.spatial:
-            draws += (st["lam_c"],)
+            draws["unit_effect_lam"] = st["lam_c"]
         if spec.store_latent:
-            draws += (st["ystar"],)
+            draws["latent"] = st["ystar"]
         return st, draws
 
     return sweep
@@ -684,31 +667,19 @@ def run_chains_jax_latent_binary(
         }
         for _ in seeds
     ]
-    warm = [jax.random.PRNGKey(int(s)) for s in seeds]
-    draw = [jax.random.fold_in(jax.random.PRNGKey(int(s)), 1) for s in seeds]
-    _, kept = run_chains_chunked(
+    name = "rho" if process == "sar" else "lam"
+    _, traces = run_chains_chunked(
         sweep,
         states,
-        warm,
-        draw,
+        seeds,
         tune=tune,
         draws=draws,
+        thin=thin,
         progressbar=progressbar,
         model_type=f"latent_{link}",
         on_warmup_midpoint=None
         if probes is None
-        else probe_midpoint([(probes, lambda t: t[0], lambda c: c["logdet"])]),
+        else probe_midpoint([(probes, lambda t: t[name], lambda c: c["logdet"])]),
         consts=data,
     )
-    name = "rho" if process == "sar" else "lam"
-    sl = slice(None, None, thin) if thin > 1 else slice(None)
-    keys = (name, "beta")
-    if fx is not None:
-        keys += ("unit_effect", "unit_effect_sd")
-        if spatial:
-            keys += ("unit_effect_lam",)
-    if store_latent:
-        keys += ("latent",)
-    return [
-        {key: arr[c, sl] for key, arr in zip(keys, kept)} for c in range(len(seeds))
-    ]
+    return traces

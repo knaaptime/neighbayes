@@ -14,9 +14,22 @@ steps to each mode.
 
 from __future__ import annotations
 
-import numpy as np
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import NamedTuple
 
+import jax
+import jax.numpy as jnp
+import numpy as np
+from jax.scipy.special import gammaln, logsumexp
+
+from ..._jax_dispatch import ensure_x64
 from .._utils._beta_prior import priors_precision
+from .._utils._jax_draws import dispersion_draw, effects_sd_draw
+from .._utils._jax_slice import jax_slice_along
+from .._utils._jax_utils import cached_sweep, padded_value_counts, run_chains_chunked
+from .._utils._sparsax_lu import bind_sar_solve, sar_lu, set_sparsax_lu_cache_size
+from ..negbin._core import _nb_loglik_pointwise
 from ._flow_exact import (
     _AB_MIN_DRAWS,
     _AB_REFRESH,
@@ -24,6 +37,7 @@ from ._flow_exact import (
     _AB_WIDTH,
     _FISHER_EVERY,
     _FISHER_FIRST,
+    _LEVEL_AXES,
     _LEVEL_DF,
     _LEVEL_MAX_STEP,
     _LEVEL_NEWTON,
@@ -31,41 +45,77 @@ from ._flow_exact import (
     FlowLevels,
     live_cells,
 )
-from ._flow_structured import FlowDesignStructure, classify_flow_design
+from ._flow_structured import FlowDesignStructure
+from ._flow_structured_fe_jax import (
+    add_to_moments,
+    filter_design,
+    mean_and_sd,
+    no_moments,
+)
 
 
-def _exact_parts(
+class LevelSet(NamedTuple):
+    """One set of levels as the sweep sees it (:class:`._flow_exact.FlowLevels`)."""
+
+    kind: str
+    random: bool
+    flat: bool
+    baseline: bool
+
+    @property
+    def axes(self):
+        """The axes of ``(T, n, n)`` the set's levels are constant over."""
+        return _LEVEL_AXES[self.kind]
+
+    @property
+    def ndim(self) -> int:
+        return 2 if self.kind == "pair" else 1
+
+    def spread(self, v):
+        """Levels, one per member, broadcast against the stack."""
+        return jnp.expand_dims(v, self.axes)
+
+
+@dataclass(frozen=True)
+class Spec:
+    """What a compiled sweep is specialized to; the arrays it reads are ``data``."""
+
+    n: int
+    T: int
+    k: int
+    cheap: tuple[int, ...]  # the rank-one columns
+    full: tuple[int, ...]  # the full-rank columns
+    n_keys: int
+    lu_solve: Callable
+    alpha_fixed: bool
+    levels: tuple[LevelSet, ...]
+    keep_pair_draws: bool
+    store_eta: bool
+
+
+def _spec_and_data(
     y,
     W_csc,
     struct: FlowDesignStructure,
     priors,
     tune,
-    levels=None,
+    levels: FlowLevels,
     cell_mask=None,
     keep_pair_draws=True,
     offset=None,
-):
-    """Host side of the sweep: ``(static, data)``.
+    store_eta=False,
+) -> tuple[Spec, dict]:
+    """The sweep's static settings and the arrays it reads.
 
-    ``static`` is what the compiled sweep closes over and keys its cache on;
-    ``data`` every data-dependent array, passed as an argument (an array of
-    data size closed over is embedded and constant-folded by XLA).  ``levels``
-    and ``cell_mask`` as :class:`._flow_exact.ExactFlowChain`; without
-    ``keep_pair_draws`` the sweep keeps the pair levels' running moments in
-    its state instead of tracing them.
+    ``levels`` and ``cell_mask`` as :class:`._flow_exact.ExactFlowChain`;
+    without ``keep_pair_draws`` the sweep keeps the pair levels' running
+    moments in its state instead of tracing them.
     """
-    import jax.numpy as jnp
-
-    from .._utils._jax_utils import padded_value_counts
-    from .._utils._sparsax_lu import sar_lu
-
     n, T, k = struct.n, struct.T, struct.k
     k_e = len(struct.full_cols)
     # The prior precision: the full covariance when the priors carry one.
     mu0, P0, _ = priors_precision(priors, k)
-    alpha_fixed = getattr(priors, "alpha_fixed", None)
     y_np = np.asarray(y, dtype=np.float64)
-    levels = levels if levels is not None else FlowLevels(())
     live = live_cells(y_np, T, n, levels, cell_mask)
     y_vals, y_counts = padded_value_counts(y_np[live.ravel() > 0])
     keys = sorted({tuple(int(i) for i in struct.f_idx[t]) for t in range(T)})
@@ -94,7 +144,6 @@ def _exact_parts(
         "ab_hi": jnp.float64(-np.log1p(-priors.rho_upper)),
         "alpha_sigma": jnp.float64(priors.alpha_sigma),
         "alpha_nu": jnp.float64(priors.alpha_nu),
-        "alpha_fixed": jnp.float64(alpha_fixed if alpha_fixed is not None else 1.0),
         "y_vals": jnp.asarray(y_vals),
         "y_counts": jnp.asarray(y_counts),
         "ui": jnp.asarray(struct.u_idx, dtype=jnp.int32),  # (T, k_c)
@@ -110,497 +159,456 @@ def _exact_parts(
         "tune": jnp.int32(tune),
         "sar": sar,
     }
-    spec = tuple(
-        (st.kind, st.random, st.flat, levels.baseline(i)) for i, st in enumerate(sets)
+    spec = Spec(
+        n=n,
+        T=T,
+        k=k,
+        cheap=tuple(int(c) for c in struct.cheap_cols),
+        full=tuple(int(c) for c in struct.full_cols),
+        n_keys=len(keys),
+        lu_solve=lu_solve,
+        alpha_fixed=getattr(priors, "alpha_fixed", None) is not None,
+        levels=tuple(
+            LevelSet(st.kind, st.random, st.flat, levels.baseline(i))
+            for i, st in enumerate(sets)
+        ),
+        keep_pair_draws=bool(keep_pair_draws),
+        store_eta=bool(store_eta),
     )
-    static = (
-        n,
-        T,
-        k,
-        tuple(int(c) for c in struct.cheap_cols),
-        tuple(int(c) for c in struct.full_cols),
-        len(keys),
-        lu_solve,
-        alpha_fixed is not None,
-        spec,
-        bool(keep_pair_draws),
+    return spec, data
+
+
+# ---------------------------------------------------------------------------
+# The filtered design.  ``d`` is :func:`_spec_and_data`'s data.
+# ---------------------------------------------------------------------------
+
+
+def _filtered(spec, d, a, b, stack):
+    """``(L_o⁻¹ S_i L_d⁻ᵀ, L_o⁻¹U, L_d⁻¹V)`` at ``(a, b)`` for each slice of ``stack``."""
+    solve = bind_sar_solve(spec.lu_solve, d["sar"])
+    rho_d, rho_o = -jnp.expm1(-a), -jnp.expm1(-b)
+    return filter_design(solve, rho_d, rho_o, stack, d["U"], d["V"])
+
+
+def _columns(spec, d, a, b):
+    """``U = A⁻¹X/m`` at ``(a, b)``, one coefficient a slice: ``(k, T, n, n)``."""
+    full, A, B = _filtered(spec, d, a, b, d["F"])
+    cols = jnp.zeros((spec.k, spec.T, spec.n, spec.n))
+    if spec.cheap:
+        cheap = jnp.einsum("otj,dtj->jtod", A[:, d["ui"]], B[:, d["vi"]])
+        cols = cols.at[np.array(spec.cheap)].set(cheap)
+    if spec.full:
+        by_column = full[d["f_idx"]].transpose(1, 0, 2, 3)
+        cols = cols.at[np.array(spec.full)].set(by_column)
+    return cols * jnp.exp(-(a + b))
+
+
+def _filtered_mean(spec, d, a, b, theta):
+    """``A⁻¹Xθ/m`` at ``(a, b)``, ``(T, n, n)``: one two-sided solve per key."""
+    rows = jnp.repeat(jnp.arange(spec.n_keys), len(spec.full))
+    C = (
+        jnp.zeros((spec.n_keys, d["F"].shape[0]))
+        .at[rows, d["key_idx"].ravel()]
+        .add(jnp.tile(theta[np.array(spec.full, int)], spec.n_keys))
     )
-    return static, data
+    full, A, B = _filtered(spec, d, a, b, jnp.tensordot(C, d["F"], axes=1))
+
+    def period(t):
+        e = full[d["key_of_t"][t]]
+        if spec.cheap:
+            coef = theta[np.array(spec.cheap)]
+            e = e + (A[:, d["ui"][t]] * coef) @ B[:, d["vi"][t]].T
+        return e
+
+    return jax.lax.map(period, np.arange(spec.T)) * jnp.exp(-(a + b))
 
 
-def _exact_fns(
-    n, T, k, cc_t, fc_t, n_keys, lu_solve, has_alpha_fixed, spec, keep_pair=True
-):
-    """``sweep(state, key, tuning, data) -> (state, trace)`` for one structure."""
-    import jax
-    import jax.numpy as jnp
-    from jax.scipy.special import gammaln
+# ---------------------------------------------------------------------------
+# Densities
+# ---------------------------------------------------------------------------
 
-    from .._utils._jax_slice import jax_slice_along, jax_slice_sample_1d
-    from .._utils._sparsax_lu import bind_sar_solve
-    from ._flow_exact import _LEVEL_AXES
-    from ._flow_structured_fe_jax import welford_update
 
-    cc = np.asarray(cc_t, dtype=np.int32)
-    fc = np.asarray(fc_t, dtype=np.int32)
-    k_c, k_e = len(cc), len(fc)
-    period_idx = np.arange(T)
-    axes = [_LEVEL_AXES[kind] for kind, *_ in spec]
-    ndims = [2 if kind == "pair" else 1 for kind, *_ in spec]
+def _nb_loglik(d, eta, alpha):
+    """The live cells' NB2 log-likelihood, up to terms in ``alpha`` alone."""
+    y = d["y"]
+    return jnp.sum(
+        d["live"].ravel() * (y * eta - (y + alpha) * jnp.logaddexp(eta, jnp.log(alpha)))
+    )
 
-    def grow(v, ax):
-        return jnp.expand_dims(v, ax)
 
-    def bind(data):
-        y, off = data["y"], data["off"]
-        F, U, V = data["F"], data["U"], data["V"]
-        mu0, P0 = data["mu0"], data["P0"]
-        ui, vi, f_idx = data["ui"], data["vi"], data["f_idx"]
-        key_of_t, key_idx = data["key_of_t"], data["key_idx"]
-        M = data["live"]
-        Mf = M.ravel()
-        Y = y.reshape(T, n, n)
-        n_obs = data["n_obs"]
-        solve = bind_sar_solve(lu_solve, data["sar"])
+def _theta_log_prior(d, theta, s):
+    """The prior of ``β = θ e^{-s}``, ``s = a + b``, as a function of ``θ``."""
+    dev = theta * jnp.exp(-s) - d["mu0"]
+    return -0.5 * dev @ d["P0"] @ dev
 
-        def solve_left(rho, stack, extra):
-            """``L⁻¹ S_i`` for every ``n × n`` slice of ``stack`` plus ``L⁻¹ extra``."""
-            m = stack.shape[0]
-            rhs = jnp.concatenate(
-                [stack.transpose(1, 0, 2).reshape(n, m * n), extra], axis=1
+
+# ---------------------------------------------------------------------------
+# The levels: origin, destination, pair and period sets added after the filter
+# ---------------------------------------------------------------------------
+
+
+def _level_sum(spec, lev):
+    """Every set's levels on the stack, ``(T, n, n)``."""
+    out = jnp.zeros((spec.T, spec.n, spec.n))
+    for group, v in zip(spec.levels, lev):
+        out = out + group.spread(v)
+    return out
+
+
+def _level_parts(spec, d, stack):
+    """The parts of ``stack`` each set absorbs (see :mod:`._flow_exact`)."""
+    M = d["live"]
+    parts, rest = [], stack
+    for group in spec.levels:
+        live = jnp.maximum(jnp.sum(M, axis=group.axes), 1.0)
+        part = jnp.sum(rest * M, axis=group.axes) / live
+        parts.append(part)
+        rest = rest - group.spread(part)
+    for i, group in enumerate(spec.levels):
+        if group.baseline:
+            # The first member is held at the prior mean; the first set takes
+            # up what it would have absorbed.
+            lead = parts[i].shape[: parts[i].ndim - group.ndim]
+            c = parts[i].reshape(lead + (-1,))[..., 0]
+            first = spec.levels[0].ndim
+            parts[i] = parts[i] - jnp.expand_dims(c, tuple(range(-group.ndim, 0)))
+            parts[0] = parts[0] + jnp.expand_dims(c, tuple(range(-first, 0)))
+    return parts
+
+
+def _level_precisions(spec, d, tau):
+    """Each set's prior precision, 0 for a flat one."""
+    return [
+        1.0 / tau[i] ** 2
+        if group.random
+        else (0.0 if group.flat else 1.0 / d["lev_scale"][i] ** 2)
+        for i, group in enumerate(spec.levels)
+    ]
+
+
+def _level_log_prior(spec, d, lev, tau):
+    out = 0.0
+    for i, prec in enumerate(_level_precisions(spec, d, tau)):
+        if not spec.levels[i].flat:
+            out = out - 0.5 * prec * jnp.sum((lev[i] - d["lev_mu"][i]) ** 2)
+    return out
+
+
+def _level_draw(spec, d, group, base, alpha, current, mu, prec, key):
+    """Every level of a set at once, by independence MH from a *t* at each mode.
+
+    ``base`` is ``η`` without the set (see :func:`._flow_exact._level_draw`).
+    """
+    M, Y = d["live"], d["y"].reshape(spec.T, spec.n, spec.n)
+    ax, la = group.axes, jnp.log(alpha)
+    yM, aM = Y * M, (Y + alpha) * M
+    sy = yM.sum(axis=ax)
+    live = M.sum(axis=ax) > 0
+
+    def logp(v):
+        e = base + group.spread(v)
+        ll = (yM * e - aM * jnp.logaddexp(e, la)).sum(axis=ax)
+        return ll - 0.5 * prec * (v - mu) ** 2
+
+    def success(x):
+        return jax.nn.sigmoid(base + group.spread(x) - la)
+
+    def newton(_, x):
+        p = success(x)
+        grad = sy - (aM * p).sum(axis=ax) - prec * (x - mu)
+        hess = (aM * p * (1.0 - p)).sum(axis=ax) + prec
+        step = jnp.clip(
+            grad / jnp.where(live, hess, 1.0), -_LEVEL_MAX_STEP, _LEVEL_MAX_STEP
+        )
+        return x + jnp.where(live, step, 0.0)
+
+    lse = logsumexp(jnp.where(M > 0, base, -jnp.inf), axis=ax)
+    start = jnp.where(live, jnp.log(sy + 0.5) - jnp.where(live, lse, 0.0), mu)
+    mode = jax.lax.fori_loop(0, _LEVEL_NEWTON, newton, start)
+    p = success(mode)
+    info = (aM * p * (1.0 - p)).sum(axis=ax) + prec
+    sd = 1.0 / jnp.sqrt(jnp.where(live, info, 1.0))
+
+    def logq(v):
+        z = (v - mode) / sd
+        return -0.5 * (_LEVEL_DF + 1.0) * jnp.log1p(z * z / _LEVEL_DF)
+
+    k_t, k_u = jax.random.split(key)
+    prop = mode + sd * jax.random.t(k_t, _LEVEL_DF, mode.shape)
+    ratio = logp(prop) - logp(current) + logq(current) - logq(prop)
+    accept = live & (jnp.log(jax.random.uniform(k_u, mode.shape)) < ratio)
+    return jnp.where(accept, prop, current)
+
+
+# ---------------------------------------------------------------------------
+# The steps, numbered as in :mod:`._flow_exact`.  Each takes the chain's state
+# ``st`` and ``eta``, the stacked log means, and returns both.
+# ---------------------------------------------------------------------------
+
+
+def _theta_step(spec, d, st, k_slice, k_order, tuning):
+    """1. ``θ | a, b, α`` along the Fisher information's eigenvectors.
+
+    The levels follow the parts of the moved column they absorb.
+    """
+    a, b, alpha, tau, lev, it = (st[v] for v in ("a", "b", "alpha", "tau", "lev", "it"))
+    k, s = spec.k, a + b
+    cols = _columns(spec, d, a, b)
+    eta = jnp.tensordot(st["theta"], cols, axes=1) + _level_sum(spec, lev)
+    eta = eta.ravel() + d["off"]
+    parts = _level_parts(spec, d, cols)
+    for group, part in zip(spec.levels, parts):
+        cols = cols - group.spread(part)
+    cols = cols.reshape(k, -1)
+    parts = [part.reshape(k, -1) for part in parts]
+
+    def fisher(_):
+        w = alpha * jax.nn.sigmoid(eta - jnp.log(alpha)) * d["live"].ravel()
+        H = (cols * w) @ cols.T + d["P0"] * jnp.exp(-2.0 * s)
+        for part, prec in zip(parts, _level_precisions(spec, d, tau)):
+            H = H + prec * (part @ part.T)
+        lam, vectors = jnp.linalg.eigh(H)
+        return vectors, 2.0 / jnp.sqrt(jnp.maximum(lam, 1e-12))
+
+    refresh = tuning & ((it < _FISHER_FIRST) | (it % _FISHER_EVERY == 0))
+    dirs, widths = jax.lax.cond(
+        refresh, fisher, lambda _: (st["th_dirs"], st["th_w"]), None
+    )
+    moved_cols = dirs.T @ cols
+    moved_levels = [-(dirs.T @ part) for part in parts]
+    order = jax.random.permutation(k_order, k)
+
+    def log_density(theta, eta, lev):
+        return (
+            _nb_loglik(d, eta, alpha)
+            + _theta_log_prior(d, theta, s)
+            + _level_log_prior(spec, d, lev, tau)
+        )
+
+    def along(i, carry):
+        theta, eta, f, lev = carry
+        j = order[i]
+        v, dv = dirs[:, j], moved_cols[j]
+        dlev = [D[j].reshape(x.shape) for D, x in zip(moved_levels, lev)]
+
+        def at(t):
+            new = tuple(x + t * dx for x, dx in zip(lev, dlev))
+            return theta + t * v, eta + t * dv, new
+
+        t, f, _, _ = jax_slice_along(
+            lambda t, c: (log_density(*at(t)), None, c),
+            f,
+            None,
+            None,
+            widths[j],
+            jax.random.fold_in(k_slice, i),
+        )
+        theta, eta, lev = at(t)
+        return theta, eta, f, lev
+
+    f = log_density(st["theta"], eta, lev)
+    theta, eta, _, lev = jax.lax.fori_loop(
+        0, k, along, (st["theta"], eta, f, tuple(lev))
+    )
+    st = st | {"theta": theta, "lev": lev, "th_dirs": dirs, "th_w": widths}
+    return st, eta
+
+
+def _levels_step(spec, d, st, eta, key):
+    """The levels, the shifts between random sets, and the random sets' sds."""
+    sets, alpha, mu = spec.levels, st["alpha"], d["lev_mu"]
+    lev, tau = list(st["lev"]), list(st["tau"])
+    precs = _level_precisions(spec, d, tau)
+    m = len(sets)
+    keys = jax.random.split(key, 3 * m + 1)
+    E = eta.reshape(spec.T, spec.n, spec.n)
+    for i, group in enumerate(sets):
+        base = E - group.spread(lev[i])
+        new = _level_draw(spec, d, group, base, alpha, lev[i], mu[i], precs[i], keys[i])
+        if group.baseline:
+            new = new.reshape(-1).at[0].set(mu[i]).reshape(new.shape)
+        lev[i] = new
+        E = base + group.spread(new)
+    for i in range(m - 1):
+        if not (sets[i].random and sets[i + 1].random):
+            continue
+        # c in (l_i + c, l_j − c), η unchanged: a Gaussian conditional.
+        pi, pj = precs[i], precs[i + 1]
+        prec = lev[i].size * pi + lev[i + 1].size * pj
+        mean = (
+            pi * jnp.sum(mu[i] - lev[i]) + pj * jnp.sum(lev[i + 1] - mu[i + 1])
+        ) / prec
+        c = mean + jax.random.normal(keys[m + i]) / jnp.sqrt(prec)
+        lev[i], lev[i + 1] = lev[i] + c, lev[i + 1] - c
+    for i, group in enumerate(sets):
+        if group.random:
+            ss = jnp.sum((lev[i] - mu[i]) ** 2)
+            tau[i] = effects_sd_draw(
+                tau[i], ss, lev[i].size, d["lev_scale"][i], keys[2 * m + i]
             )
-            out = solve(rho, rhs)
-            return out[:, : m * n].reshape(n, m, n).transpose(1, 0, 2), out[:, m * n :]
+    return st | {"lev": tuple(lev), "tau": tuple(tau)}, E.ravel()
 
-        def solve_right(rho, stack, extra):
-            """``S_i L⁻ᵀ`` for every slice of ``stack`` plus ``L⁻¹ extra``."""
-            m = stack.shape[0]
-            rhs = jnp.concatenate(
-                [stack.transpose(2, 0, 1).reshape(n, m * n), extra], axis=1
-            )
-            out = solve(rho, rhs)
-            return out[:, : m * n].reshape(n, m, n).transpose(1, 2, 0), out[:, m * n :]
 
-        def filtered(a, b, stack):
-            """``(L_o⁻¹ S_i L_d⁻ᵀ, L_o⁻¹U, L_d⁻¹V)`` at ``(a, b)``."""
-            half, A = solve_left(-jnp.expm1(-b), stack, U)
-            full, B = solve_right(-jnp.expm1(-a), half, V)
-            return full, A, B
+def _ab_step(spec, d, st, eta, k_slice, k_order):
+    """2. ``(a, b)`` with ``θ`` sheared along its regression on them.
 
-        def columns(a, b):
-            """``U = A⁻¹X/m`` at ``(a, b)``, one coefficient a slice: ``(k, T, n, n)``."""
-            Ufull, A, B = filtered(a, b, F)
-            cols = jnp.zeros((k, T, n, n))
-            if k_c:
-                cheap = jnp.einsum("otj,dtj->jtod", A[:, ui], B[:, vi])
-                cols = cols.at[cc].set(cheap)
-            if k_e:
-                cols = cols.at[fc].set(Ufull[f_idx].transpose(1, 0, 2, 3))
-            return cols * jnp.exp(-(a + b))
+    The Jacobian is ``e^{-(k+1)(a+b)}``; each level's total is held.
+    """
+    alpha, tau, lev = st["alpha"], st["tau"], st["lev"]
+    dirs, widths, shear = st["ab_dirs"], st["ab_w"], st["ab_shear"]
+    k1 = spec.k + 1.0
+    here = jnp.concatenate([jnp.stack([st["a"], st["b"]]), st["theta"]])
+    F = (eta - d["off"]).reshape(spec.T, spec.n, spec.n) - _level_sum(spec, lev)
+    hold = [v + part for v, part in zip(lev, _level_parts(spec, d, F))]
 
-        def filtered_at(a, b, theta):
-            """``A⁻¹Xθ/m`` at ``(a, b)``, ``(T, n, n)``."""
-            rows = jnp.repeat(jnp.arange(n_keys), k_e)
-            C = (
-                jnp.zeros((n_keys, F.shape[0]))
-                .at[rows, key_idx.ravel()]
-                .add(jnp.tile(theta[fc], n_keys))
-            )
-            full, A, B = filtered(a, b, jnp.tensordot(C, F, axes=1))
+    def log_density(z, eta, lev):
+        s = z[0] + z[1]
+        val = _nb_loglik(d, eta, alpha) + _theta_log_prior(d, z[2:], s) - k1 * s
+        return val + _level_log_prior(spec, d, lev, tau)
 
-            def period(t):
-                e = full[key_of_t[t]]
-                if k_c:
-                    e = e + (A[:, ui[t]] * theta[cc]) @ B[:, vi[t]].T
-                return e
+    def evaluate(z, carry):
+        inside = jnp.all((z[:2] > d["ab_lo"]) & (z[:2] < d["ab_hi"]))
+        z = jnp.where(inside, z, here)
+        F = _filtered_mean(spec, d, z[0], z[1], z[2:])
+        lev = tuple(h - part for h, part in zip(hold, _level_parts(spec, d, F)))
+        eta = (F + _level_sum(spec, lev)).ravel() + d["off"]
+        val = log_density(z, eta, lev)
+        ok = inside & jnp.isfinite(val)
+        return jnp.where(ok, val, -jnp.inf), (eta, lev), carry
 
-            return jax.lax.map(period, period_idx) * jnp.exp(-(a + b))
+    order = jax.random.permutation(k_order, 2)
 
-        def nb_ll(eta, alpha):
-            return jnp.sum(
-                Mf * (y * eta - (y + alpha) * jnp.logaddexp(eta, jnp.log(alpha)))
-            )
+    def along(i, carry):
+        z, f, aux = carry
+        v = dirs[:, order[i]]
+        v = jnp.concatenate([v, shear @ v])
+        t, f, aux, _ = jax_slice_along(
+            lambda t, c: evaluate(z + t * v, c),
+            f,
+            aux,
+            None,
+            widths[order[i]],
+            jax.random.fold_in(k_slice, i),
+        )
+        return z + t * v, f, aux
 
-        def log_prior(theta, s):
-            d = theta * jnp.exp(-s) - mu0
-            return -0.5 * d @ P0 @ d
+    start = (here, log_density(here, eta, lev), (eta, tuple(lev)))
+    z, _, (eta, lev) = jax.lax.fori_loop(0, 2, along, start)
+    return st | {"a": z[0], "b": z[1], "theta": z[2:], "lev": lev}, eta
 
-        def alpha_log_density(log_a, y_dot_eta, mu):
-            a = jnp.exp(log_a)
-            log_mu_a = jnp.log(mu + a)
-            ll = (
-                data["y_counts"] @ gammaln(data["y_vals"] + a)
-                - n_obs * gammaln(a)
-                + y_dot_eta
-                - (Mf * y) @ log_mu_a
-                - a * (Mf @ log_mu_a)
-                + n_obs * a * log_a
-            )
-            nu, sig = data["alpha_nu"], data["alpha_sigma"]
-            return log_a + ll - 0.5 * (nu + 1.0) * jnp.log1p(a * a / (nu * sig**2))
 
-        # --- the levels ------------------------------------------------------
-        def live_mean(Fx, ax):
-            return jnp.sum(Fx * M, axis=ax) / jnp.maximum(jnp.sum(M, axis=ax), 1.0)
+def _adapt_ab(d, st, tuning):
+    """Warmup: the ``(a, b, θ)`` covariance (Welford) and step 2's directions from it."""
+    it, tune = st["it"], d["tune"]
+    z = jnp.concatenate([jnp.stack([st["a"], st["b"]]), st["theta"]])
+    accumulate = tuning & (it >= _AB_START * tune // 5)
+    count, mean, M2 = st["w_cnt"], st["w_mean"], st["w_M2"]
+    count = count + accumulate.astype(jnp.int32)
+    delta = z - mean
+    mean = jnp.where(accumulate, mean + delta / jnp.maximum(count, 1), mean)
+    M2 = jnp.where(accumulate, M2 + jnp.outer(delta, z - mean), M2)
+    due = jnp.zeros((), bool)
+    for q in _AB_REFRESH:
+        due = due | (it == q * tune // 5)
 
-        def level_sum(lev):
-            out = jnp.zeros((T, n, n))
-            for v, ax in zip(lev, axes):
-                out = out + grow(v, ax)
-            return out
+    def directions(_):
+        C = M2 / (count - 1)
+        C_ab = C[:2, :2] + 1e-10 * jnp.eye(2)
+        lam, vectors = jnp.linalg.eigh(C_ab)
+        shear = jnp.linalg.solve(C_ab, C[:2, 2:]).T
+        return vectors, 2.0 * jnp.sqrt(jnp.maximum(lam, 1e-12)), shear
 
-        def level_parts(Fx):
-            """The parts of ``Fx`` each set absorbs (see ``_flow_exact``)."""
-            parts, rest = [], Fx
-            for ax in axes:
-                part = live_mean(rest, ax)
-                parts.append(part)
-                rest = rest - grow(part, ax)
-            for i, (_, _, _, baseline) in enumerate(spec):
-                if baseline:
-                    lead = parts[i].shape[: parts[i].ndim - ndims[i]]
-                    c = parts[i].reshape(lead + (-1,))[..., 0]
-                    parts[i] = parts[i] - jnp.expand_dims(c, tuple(range(-ndims[i], 0)))
-                    parts[0] = parts[0] + jnp.expand_dims(c, tuple(range(-ndims[0], 0)))
-            return parts
+    dirs, widths, shear = jax.lax.cond(
+        accumulate & due & (count > _AB_MIN_DRAWS),
+        directions,
+        lambda _: (st["ab_dirs"], st["ab_w"], st["ab_shear"]),
+        None,
+    )
+    return st | {
+        "w_cnt": count,
+        "w_mean": mean,
+        "w_M2": M2,
+        "ab_dirs": dirs,
+        "ab_w": widths,
+        "ab_shear": shear,
+    }
 
-        def precisions(tau):
-            return [
-                1.0 / tau[i] ** 2
-                if random
-                else (0.0 if flat else 1.0 / data["lev_scale"][i] ** 2)
-                for i, (_, random, flat, _) in enumerate(spec)
-            ]
 
-        def level_log_prior(lev, tau):
-            out = 0.0
-            for i, (v, prec) in enumerate(zip(lev, precisions(tau))):
-                if not spec[i][2]:
-                    out = out - 0.5 * prec * jnp.sum((v - data["lev_mu"][i]) ** 2)
-            return out
+def _alpha_step(spec, d, st, eta, key):
+    """3. ``α | η``, over the live cells."""
+    if spec.alpha_fixed:
+        return st
+    y, live, n_obs = d["y"], d["live"].ravel(), d["n_obs"]
+    y_dot_eta, mu = (live * y) @ eta, jnp.exp(eta)
 
-        def level_draw(base, alpha, current, mu, prec, ax, key):
-            """Every level of a set at once (see ``_flow_exact._level_draw``)."""
-            la = jnp.log(alpha)
-            yM, aM = Y * M, (Y + alpha) * M
-            sy = yM.sum(axis=ax)
-            live = M.sum(axis=ax) > 0
+    def loglik(log_a):
+        a = jnp.exp(log_a)
+        log_mu_a = jnp.log(mu + a)
+        return (
+            d["y_counts"] @ gammaln(d["y_vals"] + a)
+            - n_obs * gammaln(a)
+            + y_dot_eta
+            - (live * y) @ log_mu_a
+            - a * (live @ log_mu_a)
+            + n_obs * a * log_a
+        )
 
-            def logp(v):
-                e = base + grow(v, ax)
-                ll = (yM * e - aM * jnp.logaddexp(e, la)).sum(axis=ax)
-                return ll - 0.5 * prec * (v - mu) ** 2
+    alpha = dispersion_draw(loglik, st["alpha"], d["alpha_sigma"], d["alpha_nu"], key)
+    return st | {"alpha": alpha}
 
-            def newton(_, x):
-                p = jax.nn.sigmoid(base + grow(x, ax) - la)
-                grad = sy - (aM * p).sum(axis=ax) - prec * (x - mu)
-                hess = (aM * p * (1.0 - p)).sum(axis=ax) + prec
-                step = jnp.clip(
-                    grad / jnp.where(live, hess, 1.0), -_LEVEL_MAX_STEP, _LEVEL_MAX_STEP
-                )
-                return x + jnp.where(live, step, 0.0)
 
-            lse = jax.scipy.special.logsumexp(jnp.where(M > 0, base, -jnp.inf), axis=ax)
-            start = jnp.where(live, jnp.log(sy + 0.5) - jnp.where(live, lse, 0.0), mu)
-            x = jax.lax.fori_loop(0, _LEVEL_NEWTON, newton, start)
-            p = jax.nn.sigmoid(base + grow(x, ax) - la)
-            info = (aM * p * (1.0 - p)).sum(axis=ax) + prec
-            sd = 1.0 / jnp.sqrt(jnp.where(live, info, 1.0))
+def _draws(spec, d, st):
+    """The kept draws; ``{kind}_effect`` is NaN for the units with no live cell."""
+    a, b = st["a"], st["b"]
+    draws = {
+        "rho_d": -jnp.expm1(-a),
+        "rho_o": -jnp.expm1(-b),
+        "beta": st["theta"] * jnp.exp(-(a + b)),
+        "alpha": st["alpha"],
+    }
+    for group, v, tau in zip(spec.levels, st["lev"], st["tau"]):
+        if spec.keep_pair_draws or group.kind != "pair":
+            live = d["live"].sum(axis=group.axes) > 0
+            draws[f"{group.kind}_effect"] = jnp.where(live, v, jnp.nan)
+        if group.random:
+            draws[f"{group.kind}_effect_sd"] = tau
+    return draws
 
-            def logq(v):
-                z = (v - x) / sd
-                return -0.5 * (_LEVEL_DF + 1.0) * jnp.log1p(z * z / _LEVEL_DF)
 
-            k_t, k_u = jax.random.split(key)
-            prop = x + sd * jax.random.t(k_t, _LEVEL_DF, x.shape)
-            ratio = logp(prop) - logp(current) + logq(current) - logq(prop)
-            accept = live & (jnp.log(jax.random.uniform(k_u, x.shape)) < ratio)
-            return jnp.where(accept, prop, current)
+def _make_sweep(spec: Spec):
+    """The compiled sweep, ``(state, key, tuning, data) -> (state, draws)``."""
 
-        def sd_draw(sigma, x, mu, scale, key):
-            """The sd of ``x ~ N(mu, sigma²)`` under half-t(3, scale), on ``log sigma``."""
-            ss, G = jnp.sum((x - mu) ** 2), x.size
-
-            def logp(ls):
-                s2 = jnp.exp(2.0 * ls)
-                return (
-                    -G * ls
-                    - 0.5 * ss / s2
-                    - 2.0 * jnp.log1p(s2 / (3.0 * scale**2))
-                    + ls
-                )
-
-            ls, _ = jax_slice_sample_1d(
-                logp, jnp.log(sigma), -10.0, 10.0, key=key, w=0.5
-            )
-            return jnp.exp(ls)
-
-        def level_moves(eta, lev, tau, alpha, key):
-            """The levels, the shifts between random sets and their sds."""
-            E = eta.reshape(T, n, n)
-            lev, tau = list(lev), list(tau)
-            precs = precisions(tau)
-            keys = jax.random.split(key, 3 * len(spec) + 1)
-            for i, (_, _, _, baseline) in enumerate(spec):
-                mu = data["lev_mu"][i]
-                base = E - grow(lev[i], axes[i])
-                new = level_draw(base, alpha, lev[i], mu, precs[i], axes[i], keys[i])
-                if baseline:
-                    new = new.reshape(-1).at[0].set(mu).reshape(new.shape)
-                lev[i] = new
-                E = base + grow(new, axes[i])
-            for i in range(len(spec) - 1):
-                if not (spec[i][1] and spec[i + 1][1]):
-                    continue
-                # c in (l_i + c, l_j − c), η unchanged: a Gaussian conditional.
-                pi, pj = precs[i], precs[i + 1]
-                prec = lev[i].size * pi + lev[i + 1].size * pj
-                mean = (
-                    pi * jnp.sum(data["lev_mu"][i] - lev[i])
-                    + pj * jnp.sum(lev[i + 1] - data["lev_mu"][i + 1])
-                ) / prec
-                c = mean + jax.random.normal(keys[len(spec) + i]) / jnp.sqrt(prec)
-                lev[i], lev[i + 1] = lev[i] + c, lev[i + 1] - c
-            for i, (_, random, _, _) in enumerate(spec):
-                if random:
-                    tau[i] = sd_draw(
-                        tau[i],
-                        lev[i],
-                        data["lev_mu"][i],
-                        data["lev_scale"][i],
-                        keys[2 * len(spec) + i],
-                    )
-            return E.ravel(), tuple(lev), tuple(tau)
-
-        def sweep(state, key, tuning):
-            theta, a, b, alpha, it = (
-                state["theta"],
-                state["a"],
-                state["b"],
-                state["alpha"],
-                state["it"],
-            )
-            lev, tau = state["lev"], state["tau"]
-            k_th, k_thp, k_ab, k_abp, k_al, k_lev = jax.random.split(key, 6)
-            s = a + b
-
-            # 1. θ | a, b, α along the Fisher information's eigenvectors, the
-            # levels following the parts of the moved column they absorb.
-            cols = columns(a, b)
-            eta = (jnp.tensordot(theta, cols, axes=1) + level_sum(lev)).ravel() + off
-            parts = level_parts(cols)
-            for part, ax in zip(parts, axes):
-                cols = cols - grow(part, ax)
-            cols = cols.reshape(k, -1)
-            parts = [part.reshape(k, -1) for part in parts]
-
-            def fisher(_):
-                w = alpha * jax.nn.sigmoid(eta - jnp.log(alpha)) * Mf
-                H = (cols * w) @ cols.T + P0 * jnp.exp(-2.0 * s)
-                for part, prec in zip(parts, precisions(tau)):
-                    H = H + prec * (part @ part.T)
-                lam, V_ = jnp.linalg.eigh(H)
-                return V_, 2.0 / jnp.sqrt(jnp.maximum(lam, 1e-12))
-
-            refresh = tuning & ((it < _FISHER_FIRST) | (it % _FISHER_EVERY == 0))
-            dirs, widths = jax.lax.cond(
-                refresh, fisher, lambda _: (state["th_dirs"], state["th_w"]), None
-            )
-            UD = dirs.T @ cols
-            LD = [-(dirs.T @ part) for part in parts]
-            order = jax.random.permutation(k_thp, k)
-            shapes = [v.shape for v in lev]
-
-            def th_step(i, carry):
-                th, e, f, lv = carry
-                j = order[i]
-                d, ud = dirs[:, j], UD[j]
-                ld = [D[j].reshape(sh) for D, sh in zip(LD, shapes)]
-
-                def fx(t, c):
-                    moved = [v + t * dv for v, dv in zip(lv, ld)]
-                    val = (
-                        nb_ll(e + t * ud, alpha)
-                        + log_prior(th + t * d, s)
-                        + level_log_prior(moved, tau)
-                    )
-                    return val, None, c
-
-                t, f, _, _ = jax_slice_along(
-                    fx, f, None, None, widths[j], jax.random.fold_in(k_th, i)
-                )
-                return (
-                    th + t * d,
-                    e + t * ud,
-                    f,
-                    tuple(v + t * dv for v, dv in zip(lv, ld)),
-                )
-
-            f = nb_ll(eta, alpha) + log_prior(theta, s) + level_log_prior(lev, tau)
-            theta, eta, f, lev = jax.lax.fori_loop(
-                0, k, th_step, (theta, eta, f, tuple(lev))
-            )
-            if spec:
-                eta, lev, tau = level_moves(eta, lev, tau, alpha, k_lev)
-
-            # 2. (a, b) with θ sheared along G, the Jacobian e^{-(k+1)(a+b)},
-            # each level's total held.
-            k1 = k + 1.0
-            here = jnp.concatenate([jnp.stack([a, b]), theta])
-            F0 = (eta - off).reshape(T, n, n) - level_sum(lev)
-            hold = [v + part for v, part in zip(lev, level_parts(F0))]
-
-            def g(z, carry):
-                inside = jnp.all((z[:2] > data["ab_lo"]) & (z[:2] < data["ab_hi"]))
-                z = jnp.where(inside, z, here)
-                Fz = filtered_at(z[0], z[1], z[2:])
-                lz = tuple(h - part for h, part in zip(hold, level_parts(Fz)))
-                e = (Fz + level_sum(lz)).ravel() + off
-                s_ = z[0] + z[1]
-                val = nb_ll(e, alpha) + log_prior(z[2:], s_) - k1 * s_
-                val = val + level_log_prior(lz, tau)
-                ok = inside & jnp.isfinite(val)
-                return jnp.where(ok, val, -jnp.inf), (e, lz), carry
-
-            ab_dirs, ab_w, shear = state["ab_dirs"], state["ab_w"], state["ab_shear"]
-            order2 = jax.random.permutation(k_abp, 2)
-
-            def ab_step(i, carry):
-                z, gz, aux = carry
-                d = ab_dirs[:, order2[i]]
-                v = jnp.concatenate([d, shear @ d])
-                t, gz, aux, _ = jax_slice_along(
-                    lambda t, c: g(z + t * v, c),
-                    gz,
-                    aux,
-                    None,
-                    ab_w[order2[i]],
-                    jax.random.fold_in(k_ab, i),
-                )
-                return z + t * v, gz, aux
-
-            g0 = nb_ll(eta, alpha) + log_prior(theta, s) - k1 * s
-            g0 = g0 + level_log_prior(lev, tau)
-            z, _, (eta, lev) = jax.lax.fori_loop(
-                0, 2, ab_step, (here, g0, (eta, tuple(lev)))
-            )
-            a, b, theta = z[0], z[1], z[2:]
-
-            # The (a, b, θ) covariance (Welford) and block 2's directions, in
-            # warmup.
-            tune = data["tune"]
-            acc = tuning & (it >= _AB_START * tune // 5)
-            cnt, mean, M2 = state["w_cnt"], state["w_mean"], state["w_M2"]
-            cnt = cnt + acc.astype(jnp.int32)
-            delta = z - mean
-            mean = jnp.where(acc, mean + delta / jnp.maximum(cnt, 1), mean)
-            M2 = jnp.where(acc, M2 + jnp.outer(delta, z - mean), M2)
-            at = jnp.zeros((), bool)
-            for q in _AB_REFRESH:
-                at = at | (it == q * tune // 5)
-
-            def ab_directions(_):
-                C = M2 / (cnt - 1)
-                C_ab = C[:2, :2] + 1e-10 * jnp.eye(2)
-                lam, V_ = jnp.linalg.eigh(C_ab)
-                G = jnp.linalg.solve(C_ab, C[:2, 2:]).T
-                return V_, 2.0 * jnp.sqrt(jnp.maximum(lam, 1e-12)), G
-
-            ab_dirs, ab_w, shear = jax.lax.cond(
-                acc & at & (cnt > _AB_MIN_DRAWS),
-                ab_directions,
-                lambda _: (ab_dirs, ab_w, shear),
-                None,
-            )
-
-            # 3. α | η, over the live cells.
-            if has_alpha_fixed:
-                alpha = data["alpha_fixed"]
-            else:
-                y_dot_eta, mu = (Mf * y) @ eta, jnp.exp(eta)
-                log_alpha, _ = jax_slice_sample_1d(
-                    lambda la: alpha_log_density(la, y_dot_eta, mu),
-                    jnp.log(alpha),
-                    -10.0,
-                    10.0,
-                    key=k_al,
-                    w=0.5,
-                )
-                alpha = jnp.exp(log_alpha)
-
-            new = {
-                "theta": theta,
-                "a": a,
-                "b": b,
-                "alpha": alpha,
-                "it": it + 1,
-                "th_dirs": dirs,
-                "th_w": widths,
-                "ab_dirs": ab_dirs,
-                "ab_w": ab_w,
-                "ab_shear": shear,
-                "w_cnt": cnt,
-                "w_mean": mean,
-                "w_M2": M2,
-                "lev": tuple(lev),
-                "tau": tuple(tau),
-            }
-            rho_d, rho_o = -jnp.expm1(-a), -jnp.expm1(-b)
-            trace = (rho_d, rho_o, theta * jnp.exp(-(a + b)), alpha)
-            for i, (kind, random, _, _) in enumerate(spec):
-                if kind == "pair" and not keep_pair:
-                    new.update(welford_update(state, lev[i], tuning))
-                else:
-                    unit_live = M.sum(axis=axes[i]) > 0
-                    trace = trace + (jnp.where(unit_live, lev[i], jnp.nan),)
-                if random:
-                    trace = trace + (tau[i],)
-            return new, trace + (eta,)
-
-        return sweep
-
-    def sweep(state, key, tuning, data):
-        return bind(data)(state, key, tuning)
+    def sweep(st, key, tuning, d):
+        k_th, k_thp, k_ab, k_abp, k_al, k_lev = jax.random.split(key, 6)
+        st, eta = _theta_step(spec, d, st, k_th, k_thp, tuning)
+        if spec.levels:
+            st, eta = _levels_step(spec, d, st, eta, k_lev)
+        st, eta = _ab_step(spec, d, st, eta, k_ab, k_abp)
+        st = _adapt_ab(d, st, tuning)
+        st = _alpha_step(spec, d, st, eta, k_al)
+        st = st | {"it": st["it"] + 1}
+        if not spec.keep_pair_draws:
+            for group, v in zip(spec.levels, st["lev"]):
+                if group.kind == "pair":
+                    moments = add_to_moments(st["moments"], v, tuning)
+                    st = st | {"moments": moments}
+        draws = _draws(spec, d, st)
+        if spec.store_eta:
+            draws["eta"] = eta
+        return st, draws
 
     return sweep
 
 
-def trace_names(
-    levels: FlowLevels | None, keep_pair_draws: bool = True
-) -> tuple[str, ...]:
-    """The names of a sweep's trace after ``rho_d, rho_o, beta, alpha``."""
-    names = ()
-    for st in levels.sets if levels is not None else ():
-        if keep_pair_draws or st.kind != "pair":
-            names += (f"{st.kind}_effect",)
-        if st.random:
-            names += (f"{st.kind}_effect_sd",)
-    return names
-
-
-def start_state(
-    struct: FlowDesignStructure,
-    init,
-    levels: FlowLevels | None,
-    keep_pair_draws: bool = True,
-):
+def start_state(spec: Spec, init, levels: FlowLevels):
     """A chain's starting state from ``init`` (``beta``, ``rho_d``, ``rho_o``, ``alpha``)."""
-    import jax.numpy as jnp
-
-    n, T, k = struct.n, struct.T, struct.k
+    n, T, k = spec.n, spec.T, spec.k
     shapes = {"origin": (n,), "destination": (n,), "pair": (n, n), "period": (T,)}
-    sets = levels.sets if levels is not None else ()
-    a0, b0 = -np.log1p(-float(init.rho_d)), -np.log1p(-float(init.rho_o))
-    summary = (
-        {"c_count": jnp.float64(0.0), "c_mean": jnp.zeros((n, n)),
-         "c_m2": jnp.zeros((n, n))}
-        if not keep_pair_draws and any(st.kind == "pair" for st in sets)
-        else {}
-    )  # fmt: skip
-    return summary | {
-        "theta": jnp.asarray(np.asarray(init.beta, float) * np.exp(a0 + b0)),
-        "a": jnp.float64(a0),
-        "b": jnp.float64(b0),
+    a, b = -np.log1p(-float(init.rho_d)), -np.log1p(-float(init.rho_o))
+    st = {
+        "theta": jnp.asarray(np.asarray(init.beta, float) * np.exp(a + b)),
+        "a": jnp.float64(a),
+        "b": jnp.float64(b),
         "alpha": jnp.float64(float(init.alpha)),
         "it": jnp.int32(0),
         "th_dirs": jnp.eye(k),
@@ -611,25 +619,24 @@ def start_state(
         "w_cnt": jnp.int32(0),
         "w_mean": jnp.zeros(k + 2),
         "w_M2": jnp.zeros((k + 2, k + 2)),
-        "lev": tuple(jnp.full(shapes[st.kind], st.mu) for st in sets),
-        "tau": tuple(jnp.float64(st.scale if st.random else 1.0) for st in sets),
+        "lev": tuple(jnp.full(shapes[g.kind], g.mu) for g in levels.sets),
+        "tau": tuple(jnp.float64(g.scale if g.random else 1.0) for g in levels.sets),
     }
+    if not spec.keep_pair_draws and "pair" in (g.kind for g in levels.sets):
+        st["moments"] = no_moments(n)
+    return st
 
 
 def run_chains_jax_flow_exact(
     y,
     W_csc,
-    n,
+    struct: FlowDesignStructure,
     priors,
     inits,
     draws,
     tune,
     *,
-    X=None,
-    T=1,
-    struct: FlowDesignStructure | None = None,
-    thin=1,
-    jax_seeds=None,
+    jax_seeds,
     store_log_lik=False,
     progressbar=False,
     levels: FlowLevels | None = None,
@@ -639,97 +646,41 @@ def run_chains_jax_flow_exact(
 ):
     """Run the exact separable NB flow sampler on the JAX backend.
 
-    ``y`` (and ``X``, unless ``struct`` is given) are stacked time-first over
-    ``T`` periods of ``n²`` flows.  Returns one dict per chain with keys
-    ``rho_d, rho_o, rho_w, beta, alpha, log_lik`` and each level set's draws
-    (:func:`trace_names`).  Without ``keep_pair_draws`` the pair levels come
-    back as ``pair_effect_summary``, their posterior ``{"mean", "sd"}`` over
-    every post-warmup sweep.
+    ``y`` is stacked time-first over the periods of ``n²`` flows of ``struct``,
+    the classified design.  Returns one dict per chain, whose keys are those of
+    :func:`._flow_exact.run_chain_separable_exact`.
     """
-    import jax
-    from scipy.special import gammaln
-
-    from ..._jax_dispatch import ensure_x64
-    from .._utils._jax_utils import cached_sweep, run_chains_chunked
-    from .._utils._sparsax_lu import set_sparsax_lu_cache_size
-
     ensure_x64()
-    struct = classify_flow_design(X, n, T) if struct is None else struct
-    chains = len(inits)
-    if jax_seeds is None:
-        jax_seeds = list(range(chains))
-    set_sparsax_lu_cache_size(max(32, 8 * chains))
-    static, data = _exact_parts(
-        y, W_csc, struct, priors, tune, levels, cell_mask, keep_pair_draws, offset
-    )
-
-    def build():
-        core = _exact_fns(*static)
-        if store_log_lik:
-            return core
-
-        def without_eta(state, key, tuning, data):  # η is traced for log_lik only
-            new, trace = core(state, key, tuning, data)
-            return new, trace[:-1]
-
-        return without_eta
-
-    sweep = cached_sweep(("nb_flow_exact", *static, store_log_lik), build)
-    states = [start_state(struct, i, levels, keep_pair_draws) for i in inits]
-    warm_keys = [jax.random.PRNGKey(int(s)) for s in jax_seeds]
-    draw_keys = [jax.random.fold_in(jax.random.PRNGKey(int(s)), 1) for s in jax_seeds]
+    set_sparsax_lu_cache_size(max(32, 8 * len(inits)))
+    levels = FlowLevels(()) if levels is None else levels
+    spec, data = _spec_and_data(
+        y, W_csc, struct, priors, tune, levels, cell_mask, keep_pair_draws, offset,
+        store_log_lik,
+    )  # fmt: skip
     final, traces = run_chains_chunked(
-        sweep,
-        states,
-        warm_keys,
-        draw_keys,
+        cached_sweep(("nb_flow_exact", spec), lambda: _make_sweep(spec)),
+        [start_state(spec, init, levels) for init in inits],
+        jax_seeds,
         tune=tune,
         draws=draws,
         progressbar=progressbar,
         model_type="nb_flow",
         consts=data,
     )
-
-    sl = slice(None, None, thin) if thin > 1 else slice(None)
-    rd_all, ro_all, beta_all, alpha_all = (np.asarray(t)[:, sl] for t in traces[:4])
-    names = trace_names(levels, keep_pair_draws)
-    level_draws = {
-        name: np.asarray(t)[:, sl] for name, t in zip(names, traces[4 : 4 + len(names)])
-    }
-    y_np = np.asarray(y, dtype=np.float64)
-    live = np.asarray(data["live"]).ravel() > 0
-    results = []
-    for c in range(chains):
-        log_lik = None
+    y = np.asarray(y, dtype=np.float64)
+    live = np.asarray(data["live"])
+    for st, trace in zip(final, traces):
+        trace["rho_w"] = -trace["rho_d"] * trace["rho_o"]
+        trace["log_lik"] = None
         if store_log_lik:
-            eta = np.asarray(traces[-1])[c, sl].reshape(len(alpha_all[c]), -1)
-            mu = np.exp(np.clip(eta, -30.0, 30.0))
-            a = alpha_all[c][:, None]
-            log_lik = np.where(
-                live,
-                gammaln(y_np + a)
-                - gammaln(a)
-                - gammaln(y_np + 1.0)
-                + y_np * np.log(np.maximum(mu / (mu + a), 1e-300))
-                + a * np.log(np.maximum(a / (mu + a), 1e-300)),
-                0.0,
-            )
-        results.append(
-            {
-                "rho_d": rd_all[c],
-                "rho_o": ro_all[c],
-                "rho_w": -rd_all[c] * ro_all[c],
-                "beta": beta_all[c],
-                "alpha": alpha_all[c],
-                "log_lik": log_lik,
-                **{name: v[c] for name, v in level_draws.items()},
+            eta = np.clip(trace.pop("eta"), -30.0, 30.0)
+            ll = _nb_loglik_pointwise(y, eta, trace["alpha"][:, None])
+            trace["log_lik"] = np.where(live.ravel() > 0, ll, 0.0)
+        if "moments" in st:
+            seen = live.sum(axis=0) > 0
+            mean, sd = mean_and_sd(st["moments"])
+            trace["pair_effect_summary"] = {
+                "mean": np.where(seen, mean, np.nan),
+                "sd": np.where(seen, sd, np.nan),
             }
-        )
-        if "c_mean" in final[c]:
-            dead = np.asarray(data["live"]).sum(axis=0) == 0
-            m2 = np.asarray(final[c]["c_m2"]) / max(float(final[c]["c_count"]) - 1, 1)
-            results[-1]["pair_effect_summary"] = {
-                "mean": np.where(dead, np.nan, np.asarray(final[c]["c_mean"])),
-                "sd": np.where(dead, np.nan, np.sqrt(m2)),
-            }
-    return results
+    return traces

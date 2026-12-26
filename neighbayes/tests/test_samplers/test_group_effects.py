@@ -170,7 +170,8 @@ def test_structured_jax_moments_match_numpy(pairs, n_tau_full):
     )
     from neighbayes.samplers.negbin_reduced._flow_structured_fe import _gram_block
     from neighbayes.samplers.negbin_reduced._flow_structured_fe_jax import (
-        make_structured_equation,
+        _moments,
+        flow_equation,
     )
 
     ensure_x64()
@@ -180,11 +181,12 @@ def test_structured_jax_moments_match_numpy(pairs, n_tau_full):
     struct = classify_flow_design(X, n, T)
     W = sp.random(n, n, density=0.5, random_state=0, format="csc")
     n_tau = T if n_tau_full else T - 1
-    eq = make_structured_equation(
+    prec = np.array([0.4, 0.9])
+    spec, d = flow_equation(
         W,
         struct,
         np.zeros(k),
-        np.ones(k),
+        1.0 / np.sqrt(prec),
         rho_bounds=(-0.9, 0.9),
         pair_effects=(0.0, 1.3) if pairs else None,
         period_effects=(0.0, 2.0, n_tau),
@@ -192,16 +194,11 @@ def test_structured_jax_moments_match_numpy(pairs, n_tau_full):
     Oms = rng.gamma(2.0, 0.5, size=(T, n, n))
     Rs = rng.normal(size=(T, n, n))
     cols = rng.normal(size=(T, k, n, n))
-    prec = np.array([0.4, 0.9])
     ref = _gram_block(
         list(Oms), list(Rs), lambda t: cols[t], prec, np.full(n_tau, 0.25)
     )
-    got = eq.moments(
-        lambda t: jnp.asarray(cols)[t],
-        lambda t: jnp.asarray(Rs)[t],
-        k,
-        jnp.asarray(prec),
-        jnp.asarray(Oms),
+    got = _moments(
+        spec, d, lambda t: jnp.asarray(cols)[t], jnp.asarray(Rs), jnp.asarray(Oms)
     )
     for a, b in zip(got, ref):
         np.testing.assert_allclose(np.asarray(a), b, atol=1e-10)

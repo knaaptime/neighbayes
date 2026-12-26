@@ -25,24 +25,6 @@ def _exact_U(rho, W, X):
     return sp.linalg.spsolve((sp.eye(n) - rho * W).tocsc(), X)
 
 
-def test_flow_jax_slice_builds_its_basis_at_the_current_rho():
-    """The JAX flow sweep carries no basis between slices.
-
-    A ρ_k basis depends on the other two ρ's, which move every slice; reusing
-    one evaluated the density at stale values of them and biased the
-    posterior.  Each slice therefore builds its basis at the state it slices
-    from, so the Horner origin is the current ρ_k.  Assert on the source that
-    no basis or basis center rides in the sweep state.
-    """
-    import inspect
-
-    from neighbayes.samplers.negbin_reduced import _flow_jax
-
-    src = inspect.getsource(_flow_jax._flow_sweep)
-    for stale in ("V_stack_prev", "rd_basis", "ro_basis", "rw_basis"):
-        assert stale not in src, f"the flow sweep carries {stale} between slices"
-
-
 @pytest.mark.requires_jax
 def test_the_jax_series_matches_a_direct_solve():
     """The flow sweep's basis and its Horner evaluation, against ``(I − ρW)⁻¹X``."""

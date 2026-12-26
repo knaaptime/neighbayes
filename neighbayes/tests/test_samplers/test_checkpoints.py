@@ -29,7 +29,7 @@ def _sweep(st, key, tuning, consts):
     import jax.numpy as jnp
 
     x = st["x"] + consts["scale"] * jax.random.normal(key) + jnp.sum(st["params"])
-    return dict(st, x=x), (x, st["params"][0])
+    return dict(st, x=x), {"x": x, "param": st["params"][0]}
 
 
 def _hook(calls):
@@ -49,11 +49,10 @@ def _hook(calls):
             consts=(lambda c: c["scale"], jnp.float64(1.0 / (1.0 + level))),
         )
 
-    return WarmupMidpoint(keep=lambda trace: trace[0], adapt=adapt)
+    return WarmupMidpoint(keep=lambda trace: trace["x"], adapt=adapt)
 
 
 def _run(hook=None, scale=1.0):
-    import jax
     import jax.numpy as jnp
 
     from neighbayes._jax_dispatch import ensure_x64
@@ -61,13 +60,10 @@ def _run(hook=None, scale=1.0):
 
     ensure_x64()
     states = [{"x": jnp.float64(0.0), "params": jnp.zeros(4)} for _ in range(CHAINS)]
-    warm = [jax.random.PRNGKey(c) for c in range(CHAINS)]
-    draw = [jax.random.fold_in(jax.random.PRNGKey(c), 1) for c in range(CHAINS)]
     return run_chains_chunked(
         _sweep,
         states,
-        warm,
-        draw,
+        range(CHAINS),
         tune=TUNE,
         draws=DRAWS,
         consts={"scale": jnp.float64(scale)},
@@ -111,8 +107,9 @@ def test_a_killed_run_resumes_to_the_uninterrupted_draws(
         assert any(tmp_path.iterdir()), "nothing was saved before the kill"
         resumed_final, resumed = _run(_hook(calls))
 
-    for a, b in zip(plain, resumed):
-        np.testing.assert_array_equal(a, b)
+    for a, b in zip(plain, resumed, strict=True):
+        for name in a:
+            np.testing.assert_array_equal(a[name], b[name])
     for st, rs in zip(final, resumed_final):
         np.testing.assert_array_equal(
             np.asarray(st["params"]), np.asarray(rs["params"])
@@ -137,8 +134,8 @@ def test_a_run_on_other_data_does_not_resume(tmp_path, monkeypatch):
                 _run(scale=1.0)
         saved = sorted(tmp_path.iterdir())
         _, resumed = _run(scale=2.0)
-    for a, b in zip(other, resumed):
-        np.testing.assert_array_equal(a, b)
+    for a, b in zip(other, resumed, strict=True):
+        np.testing.assert_array_equal(a["x"], b["x"])
     # The interrupted run's checkpoint is untouched.
     assert sorted(tmp_path.iterdir()) == saved and len(saved) == 1
 

@@ -276,8 +276,7 @@ def _run(backend, y, struct, priors, levels, **kw):
     )
 
     return run_chains_jax_flow_exact(
-        y, W, N, priors, inits, 30, 20, struct=struct, jax_seeds=[1, 2],
-        levels=levels, **kw,
+        y, W, struct, priors, inits, 30, 20, jax_seeds=[1, 2], levels=levels, **kw
     )  # fmt: skip
 
 
@@ -368,10 +367,9 @@ def _jax_sweep_z(T, reps, seed, levels=None, prior_scale=1.0):
 
     from neighbayes._jax_dispatch import ensure_x64
     from neighbayes.samplers.negbin_reduced._flow_exact_jax import (
-        _exact_fns,
-        _exact_parts,
+        _make_sweep,
+        _spec_and_data,
         start_state,
-        trace_names,
     )
 
     ensure_x64()
@@ -379,22 +377,22 @@ def _jax_sweep_z(T, reps, seed, levels=None, prior_scale=1.0):
     lv = LEVELS[levels]
     X, struct, priors = _case(T, rng, lv)
     k = X.shape[1]
-    static, base = _exact_parts(
-        np.ones(N * N * T), sp.csc_matrix(W3), struct, priors, 100, lv
+    lv_sets = FlowLevels(()) if lv is None else lv
+    spec, base = _spec_and_data(
+        np.ones(N * N * T), sp.csc_matrix(W3), struct, priors, 100, lv_sets
     )
     base["P0"] = base["P0"] * prior_scale
-    sweep = _exact_fns(*static)
+    sweep = _make_sweep(spec)
     pad = 128  # the padded distinct counts, one length for every draw
     in_data = {key: None for key in base}
     in_data.update(y=0, y_vals=0, y_counts=0)
-    template = start_state(struct, _init({}, k), lv)
+    template = start_state(spec, _init({}, k), lv_sets)
     n_sets = len(template["lev"])
     in_state = {key: None for key in template}
     in_state.update(theta=0, a=0, b=0, alpha=0, lev=(0,) * n_sets, tau=(0,) * n_sets)
-    names = ("rho_d", "rho_o", "beta", "alpha") + trace_names(lv)
     run = jax.jit(
         jax.vmap(
-            lambda s, key, d: sweep(s, key, jnp.bool_(False), d)[1][: len(names)],
+            lambda s, key, d: sweep(s, key, jnp.bool_(False), d)[1],
             in_axes=(in_state, 0, in_data),
         )
     )
@@ -435,7 +433,7 @@ def _jax_sweep_z(T, reps, seed, levels=None, prior_scale=1.0):
             "ab_shear": jnp.asarray(_shear(k)),
         }
         keys = jax.random.split(jax.random.PRNGKey(seed * 100 + chunk), R)
-        out = dict(zip(names, (np.asarray(v) for v in run(state, keys, data))))
+        out = {name: np.asarray(v) for name, v in run(state, keys, data).items()}
         diffs += [
             _diffs(P[r], {key: v[r] for key, v in out.items()}, lv) for r in range(R)
         ]
