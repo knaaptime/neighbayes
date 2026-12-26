@@ -1,52 +1,38 @@
-"""GibbsEstimation base class for Gaussian spatial Gibbs samplers.
+"""The Gibbs sampler of the Gaussian spatial models, from data to a DataTree.
 
-Orchestrates chain running, DataTree assembly, and method
-dispatch for the 3-block Gaussian Gibbs sampler (β, σ², ρ/λ).
-
-Two execution backends are supported:
-
-- ``gibbs_method="jax"`` (default): Full-JIT Gibbs with
-  slice sampling for ρ/λ.  Requires JAX and equinox.
-  Falls back to ``"numpy"`` when JAX is not installed.
-- ``gibbs_method="numpy"``: Python-loop Gibbs with adaptive
-  slice sampling for ρ/λ.  No JAX dependency.
-
-Subclasses implement model-specific logic:
-- ``_spatial_param_name()``: "rho" or "lam"
+:class:`GaussianGibbs` runs the chains on NumPy (:class:`._core.GaussianChain`)
+or on JAX (:mod:`._jax`), both slice-sampling ρ/λ with β integrated out, adapts
+the log-determinant halfway through warmup, and assembles the draws.
 """
 
 from __future__ import annotations
 
 import logging
 import time
-from abc import abstractmethod
+from functools import partial
 
 import numpy as np
 import scipy.sparse as sp
+from scipy.linalg import cho_factor
 
 from ..._lazy_deps import xr
 from ..._logdet import Logdet, jax_evaluator
 from ..._logdet._probe_check import WarmupProbes
 from ..._logdet._warmup import WarmupJacobian
+from .._utils._idata import gibbs_to_inference_data
+from .._utils._seeds import jax_chain_seeds, spawn_chain_seeds
+from .._utils._sweeps import logdet_sweep_midpoint, run_sweep_chains
+from ._core import GaussianChain, GaussianGibbsCache, GaussianGibbsPriors, initialize
 
 _log = logging.getLogger(__name__)
 
-from .._utils._idata import gibbs_to_inference_data
-from ._chain_runner import run_chains
-from ._core import (
-    GaussianGibbsCache,
-    GaussianGibbsPriors,
-    _initialize_gaussian_gibbs,
-    run_gaussian_chain,
-)
+
+def _chain_rho(chain) -> float:
+    return chain.state.rho
 
 
-class GibbsEstimation:
-    """Base class for Gaussian spatial Gibbs sampler configuration and execution.
-
-    Encapsulates the data, priors, cache, and chain-running logic for
-    the 3-block Gibbs sampler (β, σ², ρ/λ).  Subclasses provide
-    model-specific details (SAR vs SEM, collapsed vs un-collapsed ρ/λ).
+class GaussianGibbs:
+    """The partially collapsed Gibbs sampler (β, σ², ρ/λ) for one model's data.
 
     Parameters
     ----------
@@ -56,8 +42,6 @@ class GibbsEstimation:
         Design matrix (for SDM/SDEM, this is [X, WX]).
     W_sparse : csr_matrix of shape (n, n)
         Row-standardized spatial weights matrix.
-    Wy : ndarray of shape (n,) or None
-        W @ y (precomputed, for SAR/SDM).
     priors : GaussianGibbsPriors
         Prior hyperparameters.
     logdet : Logdet or None
@@ -67,6 +51,8 @@ class GibbsEstimation:
         Names for the columns of X (for DataTree coords).
     model_type : str
         One of "sar", "sem", "sdm", "sdem".
+    Wy : ndarray of shape (n,) or None
+        W @ y, when the model holds it already.
     nu : float or None, default None
         Student-t degrees of freedom for robust errors, sampled as a normal
         scale mixture; ``None`` for Gaussian errors.
@@ -77,11 +63,11 @@ class GibbsEstimation:
         y: np.ndarray,
         X: np.ndarray,
         W_sparse: sp.csr_matrix,
-        Wy: np.ndarray | None,
         priors: GaussianGibbsPriors,
         logdet: Logdet | None,
         feature_names: list[str],
         model_type: str,
+        Wy: np.ndarray | None = None,
         logdet_method: str | None = None,
         T: int = 1,
         logdet_adapt: bool = False,
@@ -98,6 +84,7 @@ class GibbsEstimation:
         self.logdet = logdet
         self.feature_names = feature_names
         self.model_type = model_type
+        self.spatial_name = "rho" if model_type in ("sar", "sdm") else "lam"
         self.logdet_method = logdet_method
         self.T = int(T)
         self.logdet_adapt = bool(logdet_adapt)
@@ -111,17 +98,6 @@ class GibbsEstimation:
         self.jacobian_shift = float(jacobian_shift)
         self.n_eff = self.n if n_eff is None else int(n_eff)
 
-    def __getstate__(self):
-        """Pickle without the warmup log-determinant.
-
-        NumPy chains run in worker processes that receive ``self`` through the
-        chain closures.  Workers never adapt, and the warmup log-determinant holds
-        a factorization context and the weights again, so it stays behind.
-        """
-        state = self.__dict__.copy()
-        state["warmup_jacobian"] = None
-        return state
-
     def fit(
         self,
         draws: int = 2000,
@@ -131,7 +107,7 @@ class GibbsEstimation:
         thin: int = 1,
         n_jobs: int = -1,
         progressbar: bool = True,
-        gibbs_method: str = "jax",
+        backend: str = "jax",
         slice_width: float | None = None,
         log_likelihood: bool = False,
     ) -> xr.DataTree:
@@ -158,16 +134,11 @@ class GibbsEstimation:
             ``jax.vmap``.
         progressbar : bool, default True
             Show per-chain progress bars.
-        gibbs_method : str, default "jax"
-            Execution backend: ``"jax"`` for full-JIT Gibbs with
-            slice sampling for ρ/λ (default, falls back to ``"numpy"``
-            when JAX is not installed), or ``"numpy"`` for Python-loop
-            Gibbs with adaptive slice sampling.
+        backend : {"jax", "numpy"}
+            Where the chains run.
         slice_width : float or None, default None
-            Initial step-out width for the ρ/λ slice sampler on the JAX
-            path.  If None, defaults to ``(rho_upper - rho_lower) * 0.1``.
-            Ignored when ``gibbs_method="numpy"`` (the NumPy path adapts
-            its own slice width).
+            Initial step-out width for the ρ/λ slice sampler on JAX, by default
+            a tenth of the prior's range.  NumPy chains adapt their own.
         log_likelihood : bool, default False
             Store the pointwise log-likelihood (one value per draw and
             observation) for LOO/WAIC, as PyMC's
@@ -179,282 +150,98 @@ class GibbsEstimation:
             With ``posterior`` and ``observed_data`` groups, and
             ``log_likelihood`` when requested.
         """
-        self.log_likelihood = bool(log_likelihood)
-        if gibbs_method == "jax":
-            return self._fit_jax(
-                draws=draws,
-                tune=tune,
-                chains=chains,
-                random_seed=random_seed,
-                thin=thin,
-                n_jobs=n_jobs,
-                progressbar=progressbar,
-                slice_width=slice_width,
-            )
-
-        # ── NumPy path (default) ──
-        # Build cache
-        cache = self._build_cache()
-        self.warmup_jacobian = None  # per-run result; never carry one fit into the next
-
-        spatial_param = self._spatial_param_name()
-        _log.info(f"Gibbs sampling ({chains} chains, 3-block: β, σ², {spatial_param})")
-        t_start = time.time()
-
-        # Derive per-chain seeds
-        from .._utils._seeds import spawn_chain_seeds
-
-        # extra=1 for the scouting phase (index 0), chains at indices 1..n
-        all_seeds = spawn_chain_seeds(random_seed, chains, extra=1)
-        # Each chain scouts on its own stream, spawned from the seed the scouting
-        # phase reserves, so the chains stay distinct through the first half of
-        # warmup and resume from distinct states.
-        scouting_seeds = all_seeds[0].spawn(chains)
-        seeds = all_seeds[1:]  # list[SeedSequence]
-
-        parallel = n_jobs != 1
-
-        def _chain_fn(init_by_chain, phase_draws, phase_tune, *, scouting=False):
-            def _run_one_chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
-                # A scouting phase consumed the base seed, so the phase that
-                # follows it must not reuse it.  Runs without a refit keep the
-                # original seeding exactly.
-                if scouting:
-                    rng = np.random.default_rng(scouting_seeds[chain_id])
-                else:
-                    rng = np.random.default_rng(seed)
-                init = init_by_chain[chain_id]
-                if init is None:
-                    init = _initialize_gaussian_gibbs(
-                        self.y, self.X, cache.XtX_cho, self.priors, rng
-                    )
-                return run_gaussian_chain(
-                    y=self.y,
-                    X=self.X,
-                    cache=cache,
-                    priors=self.priors,
-                    init=init,
-                    draws=phase_draws,
-                    tune=phase_tune,
-                    thin=thin,
-                    rng=rng,
-                    progressbar=progressbar,
-                    chain_id=chain_id_kw if chain_id_kw is not None else chain_id,
-                    progress_manager=progress_manager,
-                    return_state=scouting,
-                    # Scouting draws are discarded except for ρ; computing a
-                    # pointwise log-likelihood for them would add an O(n·k) pass
-                    # per iteration and an (iters × n) array per chain to pickle
-                    # back from every worker.
-                    store_log_lik=self.log_likelihood and not scouting,
-                )
-
-            return _run_one_chain
-
-        inits: list = [None] * chains
-        tune_remaining = tune
-
-        # ── Optional warmup phase A: run half of warmup, then rebuild the
-        # Jacobian interpolant on the ρ range the chains actually found.  The
-        # refit is frozen here, before any retained draw, so the kernel that
-        # produces the posterior is fixed — the same discipline as step-size or
-        # slice-width adaptation.  The remaining warmup runs under the refit
-        # interpolant, which doubles as a check that the window holds.
-        wj = self._warmup_jacobian()
-        if cache.logdet is None and wj is None:
-            raise RuntimeError(
-                "No log-determinant: the model skipped fitting one for a warmup "
-                "adaptation that is not going to happen. This is a wiring bug: "
-                "sampler_fits_logdet and GibbsEstimation._warmup_jacobian disagree."
-            )
+        jax = backend == "jax"
+        wj = self.warmup_jacobian = self._warmup_jacobian()
         if wj is not None:
-            # Warmup starts on a deliberately cheap interpolant (see
-            # WarmupJacobian.initial).  Its draws are discarded, so it only has to
-            # steer the chains to the right neighborhood.
-            cache.logdet = wj.initial(tune)
-        if wj is not None and wj.adapts(tune):
-            tune_a = tune // 2
-            warm = run_chains(
-                chain_fn=_chain_fn(inits, tune_a, 0, scouting=True),
-                n_chains=chains,
-                seeds=seeds,
-                n_jobs=n_jobs,
-                progressbar=False,
-                parallel=parallel,
-                draws=tune_a,
-                tune=0,
-                model_type=self.model_type,
-            )
-            inits = [c["_final_state"] for c in warm]
-            tune_remaining = tune - tune_a
-            # Chains start at ρ = 0 and walk to the posterior, so the first
-            # part of phase A is transient.  Including it would stretch the
-            # window back to the initial value and defeat the refit; the
-            # second half is what the chains have actually settled on.
-            adapted = wj.adapt(
-                np.stack([c[spatial_param][tune_a // 2 :] for c in warm]),
-                draws=draws,
-                chains=chains,
-            )
-            if adapted is not None:
-                cache.logdet = adapted
-                if wj.window is not None:
-                    # The interpolant is only valid on its interval (a Chebyshev
-                    # series diverges outside it), so the support follows the refit.
-                    cache.rho_lower, cache.rho_upper = adapted.rho_min, adapted.rho_max
-
-        chain_results = run_chains(
-            chain_fn=_chain_fn(inits, draws, tune_remaining),
-            n_chains=chains,
-            seeds=seeds,
-            n_jobs=n_jobs,
-            progressbar=progressbar,
-            parallel=parallel,
-            draws=draws,
-            tune=tune_remaining,
-            model_type=self.model_type,
-            # A scouting phase just spawned this pool with the same worker
-            # count; respawning it would re-pay the process launch and
-            # re-pickle y/X/W for every worker.
-            reuse_workers=inits[0] is not None,
-        )
-
-        # Assemble DataTree
-        idata = self._assemble_idata(chain_results)
-        self._record_refit(idata, chain_results, spatial_param)
-        elapsed = time.time() - t_start
-        _log.info(
-            f"Sampling {chains} chains for {tune} tune and {draws} draw "
-            f"iterations ({chains * tune:,} + {chains * draws:,} draws total) "
-            f"took {elapsed:.0f} seconds."
-        )
-        return idata
-
-    def _fit_jax(
-        self,
-        draws: int = 2000,
-        tune: int = 1000,
-        chains: int = 4,
-        random_seed: int | None = None,
-        thin: int = 1,
-        n_jobs: int = 1,
-        progressbar: bool = True,
-        slice_width: float | None = None,
-    ) -> xr.DataTree:
-        """Run JAX JIT Gibbs chains and assemble DataTree.
-
-        Uses slice sampling for the ρ/λ update, enabling full JIT
-        compilation of the Gibbs step.
-
-        Parameters
-        ----------
-        draws : int, default 2000
-            Number of post-warmup draws per chain.
-        tune : int, default 1000
-            Number of warmup (burn-in) draws per chain.
-        chains : int, default 4
-            Number of independent chains.
-        random_seed : int or None
-            Seed for reproducibility.
-        thin : int, default 1
-            Keep every ``thin``-th draw after warmup.
-        n_jobs : int, default 1
-            Ignored: the chains run vectorized under ``jax.vmap``.
-        progressbar : bool, default True
-            Show per-chain progress bars.
-        slice_width : float or None, default None
-            Initial step-out width for the ρ/λ slice sampler.  If None,
-            defaults to ``(rho_upper - rho_lower) * 0.1``.
-
-        Returns
-        -------
-        xr.DataTree
-        """
-        from ._jax import run_chains_jax_gibbs_vectorized
-
-        self.warmup_jacobian = None
-        # The refit and the AAA node check pool ρ across chains halfway through
-        # warmup, inside the vectorized runner.
-        wj = self._warmup_jacobian()
-        refit_hook = capacity = None
-        if wj is not None:
-            self.logdet, capacity = wj.initial(tune), wj.capacity
-            if wj.adapts(tune):
-                refit_hook = self._jax_adaptation_hook(wj)
+            # Deliberately cheap (see WarmupJacobian.initial): the draws under it
+            # are discarded, so it only has to steer the chains to the right
+            # neighborhood.  Halfway through warmup it is refitted where the
+            # chains settled, and frozen before any retained draw, the same
+            # discipline as step-size or slice-width adaptation.
+            self.logdet = wj.initial(tune)
         elif self.logdet is None:
             raise RuntimeError(
                 "No log-determinant: the model skipped fitting one for a warmup "
                 "adaptation that is not going to happen. This is a wiring bug: "
-                "sampler_fits_logdet and GibbsEstimation._warmup_jacobian disagree."
+                "sampler_fits_logdet and GaussianGibbs._warmup_jacobian disagree."
             )
 
-        spatial_param = self._spatial_param_name()
-        method_str = " (vectorized)"
         _log.info(
-            f"JAX Gibbs sampling{method_str} ({chains} chains, slice, "
-            f"3-block: β, σ², {spatial_param})"
+            f"{'JAX ' if jax else ''}Gibbs sampling ({chains} chains, 3-block: "
+            f"β, σ², {self.spatial_name} by slice)"
         )
         t_start = time.time()
+        run = dict(
+            draws=draws,
+            tune=tune,
+            chains=chains,
+            random_seed=random_seed,
+            thin=thin,
+            progressbar=progressbar,
+            log_likelihood=log_likelihood,
+        )
+        if jax:
+            results = self._jax_chains(slice_width=slice_width, **run)
+        else:
+            results = self._numpy_chains(n_jobs=n_jobs, **run)
+        idata = self._assemble_idata(results, log_likelihood)
+        if wj is not None:
+            wj.record(idata, idata.posterior[self.spatial_name].values)
+        _log.info(
+            f"Sampling {chains} chains for {tune} tune and {draws} draw "
+            f"iterations ({chains * tune:,} + {chains * draws:,} draws total) "
+            f"took {time.time() - t_start:.0f} seconds."
+        )
+        return idata
 
-        # ── Vectorized path: jax.vmap ──
-        # Derive per-chain seeds
-        from .._utils._seeds import seed_sequence_to_int, spawn_chain_seeds
-
-        child_seeds = spawn_chain_seeds(random_seed, chains)
-        seeds = [seed_sequence_to_int(s) for s in child_seeds]
-
-        # Build cache for initialization
-        cache = self._build_cache()
-
-        # Initialize per-chain states
-        inits = []
-        for seed in seeds:
-            rng = np.random.default_rng(seed)
-            init = _initialize_gaussian_gibbs(
-                self.y,
-                self.X,
-                cache.XtX_cho,
-                self.priors,
-                rng,
+    def _numpy_chains(
+        self, *, chains, random_seed, log_likelihood, n_jobs, **run
+    ) -> list[dict]:
+        """The chains on NumPy, one worker process each unless ``n_jobs=1``."""
+        midpoint = None
+        if self.warmup_jacobian is not None:
+            midpoint = logdet_sweep_midpoint(
+                [(self.warmup_jacobian, _chain_rho, GaussianChain.set_logdet)]
             )
-            inits.append(init)
+        return run_sweep_chains(
+            partial(GaussianChain, self.y, self.X, self._build_cache(), self.priors),
+            seeds=spawn_chain_seeds(random_seed, chains),
+            midpoint=midpoint,
+            pointwise=log_likelihood,
+            n_jobs=n_jobs,
+            model_type=self.model_type,
+            **run,
+        )
 
-        chain_results = run_chains_jax_gibbs_vectorized(
+    def _jax_chains(self, *, chains, random_seed, slice_width, **run) -> list[dict]:
+        """The chains on JAX, vectorized on one device."""
+        from ._jax import run_chains_jax_gibbs_vectorized
+
+        wj = self.warmup_jacobian
+        XtX_cho = cho_factor(self.X.T @ self.X)
+        return run_chains_jax_gibbs_vectorized(
             y=self.y,
             X=self.X,
             W_sparse=self.W_sparse,
             Wy=self.Wy,
             logdet_param_fn=jax_evaluator(self.logdet.kind, self.logdet.T),
-            logdet_params=self.logdet.jax_params(capacity),
+            logdet_params=self.logdet.jax_params(None if wj is None else wj.capacity),
             # Late-bound: a refit replaces ``self.logdet`` partway through the
             # run, and the retained draws' log-likelihood must follow it.
             logdet_vec_fn=lambda rho: self.logdet.values(rho),
             priors=self.priors,
-            inits=inits,
-            draws=draws,
-            tune=tune,
-            thin=thin,
-            jax_seeds=seeds,
+            init=initialize(self.y, self.X, XtX_cho, self.priors),
+            jax_seeds=jax_chain_seeds(random_seed, chains),
             model_type=self.model_type,
             slice_width=slice_width,
-            progressbar=progressbar,
-            refit_hook=refit_hook,
-            log_likelihood=self.log_likelihood,
+            refit_hook=self._jax_adaptation_hook(wj)
+            if wj is not None and wj.adapts(run["tune"])
+            else None,
             nu=self.nu,
             n_eff=self.n_eff,
             jacobian_shift=self.jacobian_shift,
+            **run,
         )
-
-        # Assemble DataTree
-        idata = self._assemble_idata(chain_results)
-        self._record_refit(idata, chain_results, spatial_param)
-        elapsed = time.time() - t_start
-        _log.info(
-            f"Sampling {chains} chains for {tune} tune and {draws} draw "
-            f"iterations ({chains * tune:,} + {chains * draws:,} draws total) "
-            f"took {elapsed:.0f} seconds."
-        )
-        return idata
 
     # ------------------------------------------------------------------
     # Warmup adaptation of the log-determinant
@@ -472,16 +259,14 @@ class GibbsEstimation:
 
         n_units = self.W_sparse.shape[0] // self.T
         W = self.W_sparse[:n_units, :n_units] if self.T > 1 else self.W_sparse
-        if resolve_logdet_method(self.logdet_method, n=n_units, W=W) == ("stoch_cheb"):
-            wp = WarmupProbes.for_sampler(
+        if resolve_logdet_method(self.logdet_method, n=n_units, W=W) == "stoch_cheb":
+            return WarmupProbes.for_sampler(
                 self.W_sparse,
                 T=self.T,
                 jacobian_T=self.jacobian_T,
                 rho_min=self.priors.rho_lower,
                 rho_max=self.priors.rho_upper,
             )
-            self.warmup_jacobian = wp
-            return wp
         wj = WarmupJacobian.for_sampler(
             self.W_sparse,
             self.logdet_method,
@@ -490,22 +275,7 @@ class GibbsEstimation:
             rho_min=self.priors.rho_lower,
             rho_max=self.priors.rho_upper,
         )
-        if not wj.active:
-            return None
-        self.warmup_jacobian = wj
-        return wj
-
-    @property
-    def refit_window(self):
-        """The refit window of the most recent fit, or ``None``."""
-        wj = self.warmup_jacobian
-        return None if wj is None else wj.window
-
-    @property
-    def aaa_check(self):
-        """The AAA node check of the most recent fit, or ``None``."""
-        wj = self.warmup_jacobian
-        return None if wj is None else wj.check
+        return wj if wj.active else None
 
     def _jax_adaptation_hook(self, wj: WarmupJacobian):
         """The hook a JAX runner calls halfway through warmup, with ρ by chain.
@@ -525,17 +295,8 @@ class GibbsEstimation:
 
         return _hook
 
-    def _record_refit(self, idata, chain_results, spatial_param: str) -> None:
-        """Attach the warmup adaptation to ``idata``; see :meth:`WarmupJacobian.record`."""
-        if self.warmup_jacobian is not None:
-            self.warmup_jacobian.record(
-                idata, np.concatenate([c[spatial_param] for c in chain_results])
-            )
-
     def _build_cache(self) -> GaussianGibbsCache:
         """Build the GibbsCache from model data."""
-        from scipy.linalg import cho_factor
-
         XtX = self.X.T @ self.X
         XtX_cho = cho_factor(XtX)
 
@@ -592,8 +353,7 @@ class GibbsEstimation:
         )
 
     def _assemble_idata(
-        self,
-        chain_results: list[dict],
+        self, chain_results: list[dict], log_likelihood: bool
     ) -> xr.DataTree:
         """Convert chain output dicts to DataTree.
 
@@ -606,7 +366,7 @@ class GibbsEstimation:
         -------
         xr.DataTree
         """
-        spatial_param = self._spatial_param_name()
+        spatial_param = self.spatial_name
 
         # Stack chain results
         posterior_samples = {}
@@ -641,17 +401,17 @@ class GibbsEstimation:
             accept_per_chain[:, None], (len(chain_results), n_keep)
         ).copy()
         sample_stats = {"acceptance_rate": acceptance_rate}
-        log_likelihood = None
-        if getattr(self, "log_likelihood", False):
+        pointwise = None
+        if log_likelihood:
             log_lik = np.stack(
                 [c["log_lik"] for c in chain_results], axis=0
             )  # (chains, n_keep, n)
             sample_stats["lp"] = log_lik.sum(axis=-1)
-            log_likelihood = {"obs": log_lik}
+            pointwise = {"obs": log_lik}
 
         idata = gibbs_to_inference_data(
             posterior_samples=posterior_samples,
-            log_likelihood=log_likelihood,
+            log_likelihood=pointwise,
             observed_data={"obs": self.y},
             coords=coords,
             dims=dims,
@@ -659,145 +419,3 @@ class GibbsEstimation:
         )
 
         return idata
-
-    @abstractmethod
-    def _spatial_param_name(self) -> str:
-        """Return the name of the spatial parameter ('rho' or 'lam')."""
-        ...
-
-
-class GaussianSARGibbs(GibbsEstimation):
-    """Gibbs sampler for SAR/SDM Gaussian models.
-
-    3-block sampler: β (conjugate normal), σ² (conjugate Inv-Γ),
-    ρ (collapsed slice sampling).
-
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix (for SDM, this is [X, WX]).
-    W_sparse : csr_matrix of shape (n, n)
-        Row-standardized spatial weights matrix.
-    Wy : ndarray of shape (n,)
-        W @ y (precomputed).
-    priors : GaussianGibbsPriors
-        Prior hyperparameters.
-    logdet : Logdet or None
-        The Jacobian's ``log|I - ρW|``, counted over a panel's periods;
-        ``None`` when the sampler fits its own in warmup.
-    feature_names : list of str
-        Names for the columns of X.
-    model_type : str
-        "sar" or "sdm".
-    logdet_method : str or None
-        Logdet method for JAX path (auto-selected when None).
-    """
-
-    def __init__(
-        self,
-        y: np.ndarray,
-        X: np.ndarray,
-        W_sparse: sp.csr_matrix,
-        Wy: np.ndarray,
-        priors: GaussianGibbsPriors,
-        logdet: Logdet | None,
-        feature_names: list[str],
-        model_type: str = "sar",
-        logdet_method: str | None = None,
-        T: int = 1,
-        logdet_adapt: bool = False,
-        nu: float | None = None,
-        jacobian_T: int | None = None,
-        jacobian_shift: float = 0.0,
-        n_eff: int | None = None,
-    ):
-        super().__init__(
-            y=y,
-            X=X,
-            W_sparse=W_sparse,
-            Wy=Wy,
-            priors=priors,
-            logdet=logdet,
-            feature_names=feature_names,
-            model_type=model_type,
-            logdet_method=logdet_method,
-            T=T,
-            logdet_adapt=logdet_adapt,
-            nu=nu,
-            jacobian_T=jacobian_T,
-            jacobian_shift=jacobian_shift,
-            n_eff=n_eff,
-        )
-
-    def _spatial_param_name(self) -> str:
-        return "rho"
-
-
-class GaussianSEMGibbs(GibbsEstimation):
-    """Gibbs sampler for SEM/SDEM Gaussian models.
-
-    3-block sampler: β (conjugate normal), σ² (conjugate Inv-Γ),
-    λ (conditional slice sampling).
-
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix (for SDEM, this is [X, WX]).
-    W_sparse : csr_matrix of shape (n, n)
-        Row-standardized spatial weights matrix.
-    priors : GaussianGibbsPriors
-        Prior hyperparameters.
-    logdet : Logdet or None
-        The Jacobian's ``log|I - ρW|``, counted over a panel's periods;
-        ``None`` when the sampler fits its own in warmup.
-    feature_names : list of str
-        Names for the columns of X.
-    model_type : str
-        "sem" or "sdem".
-    logdet_method : str or None
-        Logdet method for JAX path (auto-selected when None).
-    T : int, default 1
-        Panel time-period count.
-    """
-
-    def __init__(
-        self,
-        y: np.ndarray,
-        X: np.ndarray,
-        W_sparse: sp.csr_matrix,
-        priors: GaussianGibbsPriors,
-        logdet: Logdet | None,
-        feature_names: list[str],
-        model_type: str = "sem",
-        logdet_method: str | None = None,
-        T: int = 1,
-        logdet_adapt: bool = False,
-        nu: float | None = None,
-        jacobian_T: int | None = None,
-        jacobian_shift: float = 0.0,
-        n_eff: int | None = None,
-    ):
-        super().__init__(
-            y=y,
-            X=X,
-            W_sparse=W_sparse,
-            Wy=None,  # SEM doesn't use Wy
-            priors=priors,
-            logdet=logdet,
-            feature_names=feature_names,
-            model_type=model_type,
-            logdet_method=logdet_method,
-            T=T,
-            logdet_adapt=logdet_adapt,
-            nu=nu,
-            jacobian_T=jacobian_T,
-            jacobian_shift=jacobian_shift,
-            n_eff=n_eff,
-        )
-
-    def _spatial_param_name(self) -> str:
-        return "lam"

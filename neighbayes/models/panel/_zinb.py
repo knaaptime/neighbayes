@@ -73,5 +73,4 @@ register(
     "panel",
     backends={"numpy"},
     options={"store_effects"},
-    skips_log_likelihood=True,
 )

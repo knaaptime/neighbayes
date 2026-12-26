@@ -56,37 +56,37 @@ Econometrics*. CRC Press.
 
 from __future__ import annotations
 
+import equinox as eqx
+import jax
 import numpy as np
 
-# ---------------------------------------------------------------------------
-# JAX Gaussian Gibbs state (equinox Module)
-# ---------------------------------------------------------------------------
 from ..._jax_dispatch import ensure_x64
 from .._utils._beta_prior import priors_precision
-from .._utils._jax_base import make_jax_state_class
+from ._core import GaussianGibbsState
 
-JAXGaussianGibbsState = make_jax_state_class(
-    "JAXGaussianGibbsState",
-    (
-        "beta",
-        "sigma2",
-        "rho",
-        "slice_w",
-        "slice_L",
-        "slice_R",
-        # The Jacobian interpolant and the ρ support travel in the state rather
-        # than in the step's closure so a warmup-adaptive refit can substitute
-        # them between the two scan phases without recompiling — the same
-        # mechanism the slice width already uses.  ``logdet_params`` is a tuple
-        # of fixed-shape arrays (:meth:`neighbayes._logdet.Logdet.jax_params`).
-        "logdet_params",
-        "rho_lo",
-        "rho_hi",
-        # Student-t mixing variances vᵢ; all ones (and unused) for Gaussian
-        # errors, so every model shares one state layout.
-        "v",
-    ),
-)
+
+class JAXGaussianGibbsState(eqx.Module):
+    """One chain's state.
+
+    The log-determinant's parameters and the ρ support travel in the state
+    rather than in the step's closure, so a warmup refit can substitute them
+    between compiled chunks without recompiling, as the slice width's
+    adaptation does.
+    """
+
+    beta: jax.Array
+    sigma2: jax.Array
+    rho: jax.Array
+    slice_w: jax.Array
+    slice_L: jax.Array
+    slice_R: jax.Array
+    #: Fixed-shape arrays (:meth:`neighbayes._logdet.Logdet.jax_params`).
+    logdet_params: tuple
+    rho_lo: jax.Array
+    rho_hi: jax.Array
+    #: Student-t mixing variances; all ones, and unused, for Gaussian errors, so
+    #: every model shares one layout.
+    v: jax.Array
 
 
 # ---------------------------------------------------------------------------
@@ -491,11 +491,11 @@ def run_chains_jax_gibbs_vectorized(
     logdet_params,
     logdet_vec_fn,
     priors,
-    inits: list,
+    init: GaussianGibbsState,
+    jax_seeds: list[int],
     draws: int,
     tune: int,
     thin: int = 1,
-    jax_seeds: list[int] | None = None,
     model_type: str = "sar",
     slice_width: float | None = None,
     progressbar: bool = True,
@@ -534,16 +534,16 @@ def run_chains_jax_gibbs_vectorized(
         Vectorized numpy logdet callable for post-chain LL computation.
     priors : GaussianGibbsPriors
         Prior hyperparameters.
-    inits : list of GaussianGibbsState
-        Per-chain initial states.
+    init : GaussianGibbsState
+        The state every chain starts from.
+    jax_seeds : list of int
+        A PRNG seed per chain.
     draws : int
         Number of post-warmup draws per chain.
     tune : int
         Number of warmup draws per chain.
     thin : int, default 1
         Keep every thin-th draw.
-    jax_seeds : list of int, optional
-        Per-chain JAX PRNG seeds.
     model_type : str, default "sar"
         One of "sar", "sem", "sdm", "sdem".
     slice_width : float or None, default None
@@ -568,7 +568,7 @@ def run_chains_jax_gibbs_vectorized(
         sem_pointwise_loglik_vectorized,
     )
 
-    chains = len(inits)
+    chains = len(jax_seeds)
     n, k = X.shape
     is_sar = model_type in ("sar", "sdm")
 
@@ -592,28 +592,21 @@ def run_chains_jax_gibbs_vectorized(
         ),  # fmt: skip
     )
 
-    # Convert NumPy initial states to JAX states, then batch into a
-    # vmappable pytree by stacking each leaf.
-    jax_inits = [
-        JAXGaussianGibbsState(
-            beta=jnp.asarray(init.beta, dtype=jnp.float64),
-            sigma2=jnp.float64(init.sigma2),
-            rho=jnp.float64(init.rho),
-            logdet_params=logdet_params,
-            rho_lo=jnp.float64(priors.rho_lower),
-            rho_hi=jnp.float64(priors.rho_upper),
-            slice_w=jnp.float64(slice_width),
-            slice_L=jnp.float64(priors.rho_lower),
-            slice_R=jnp.float64(priors.rho_upper),
-            v=jnp.ones(n, dtype=jnp.float64),
-        )
-        for init in inits
-    ]
-    init_states = jax.tree.map(lambda *a: jnp.stack(a), *jax_inits)
+    start = JAXGaussianGibbsState(
+        beta=jnp.asarray(init.beta, dtype=jnp.float64),
+        sigma2=jnp.float64(init.sigma2),
+        rho=jnp.float64(init.rho),
+        logdet_params=logdet_params,
+        rho_lo=jnp.float64(priors.rho_lower),
+        rho_hi=jnp.float64(priors.rho_upper),
+        slice_w=jnp.float64(slice_width),
+        slice_L=jnp.float64(priors.rho_lower),
+        slice_R=jnp.float64(priors.rho_upper),
+        v=jnp.ones(n, dtype=jnp.float64),
+    )
+    # One copy per chain, along the axis vmap maps over.
+    init_states = jax.tree.map(lambda a: jnp.stack([a] * chains), start)
 
-    # Batch PRNG keys
-    if jax_seeds is None:
-        jax_seeds = list(range(chains))
     master_key = jax.random.PRNGKey(jax_seeds[0])
     keys = jax.random.split(master_key, chains)
 

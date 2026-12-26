@@ -107,7 +107,6 @@ class SARLogit(
     _spatial_params: tuple[str, ...] = ("rho",)
     _lag_terms: tuple[str, ...] = ("Wy",)
     _jacobian_param: str | None = "rho"
-    _gibbs_class: str | None = None  # Gibbs-only, no NUTS
     _model_type: str = "sar_logit"
     _gibbs_key: tuple[str, str] | None = ("binary_latent", "cross_section")
     _priors_cls = SARLogitPriors

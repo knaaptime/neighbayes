@@ -721,7 +721,7 @@ def _noncentered_level(
 
 
 # ---------------------------------------------------------------------------
-# Chain runner
+# The chain
 # ---------------------------------------------------------------------------
 
 
@@ -758,115 +758,89 @@ def unit_loglik_pointwise(
     return -0.5 * np.log(2.0 * np.pi) + 0.5 * np.log(q) - 0.5 * g * g / q
 
 
-def run_multilevel_chain(
-    st: MultilevelStructure,
-    priors: MultilevelGibbsPriors,
-    draws: int,
-    tune: int,
-    *,
-    thin: int = 1,
-    rng: np.random.Generator | None = None,
-    parametrization: str = "collapsed",
-    store_theta: bool = True,
-    store_log_lik: bool = False,
-    chain_id: int = 0,
-    progress_manager: object | None = None,
-    init: MultilevelState | None = None,
-    return_state: bool = False,
-) -> dict[str, np.ndarray]:
-    """Run one chain; returns traces keyed by level index.
+class MultilevelChain:
+    """One chain of the sampler, for :func:`~.._utils._sweeps.run_sweep_chains`.
 
-    Keys: ``rho`` (n_keep, L+1), ``sigma`` (n_keep, L+1), ``beta_{ℓ}``
-    (n_keep, k_ℓ), ``theta_{ℓ}`` (n_keep, J_ℓ) when ``store_theta``, and
-    ``log_lik`` (n_keep, n) when ``store_log_lik``.  The chain starts from
-    ``init`` when given; ``return_state`` adds its final state under
-    ``"_final_state"``, for a later call to resume from.
+    Its draws are ``rho`` and ``sigma``, a value per level, ``beta_{ℓ}`` where
+    level ``ℓ`` has covariates, ``theta_{ℓ}`` for ``ℓ ≥ 1`` if ``store_theta``,
+    and, pointwise, ``log_lik`` with its joint density ``log_joint``.
     """
-    if parametrization not in PARAMETRIZATIONS:
-        raise ValueError(
-            f"parametrization must be one of {PARAMETRIZATIONS}, got {parametrization!r}"
-        )
-    if rng is None:
-        rng = np.random.default_rng()
-    levels, L = st.levels, st.L
-    collapsed = parametrization == "collapsed"
-    centered = parametrization in ("interweave", "centered")
-    noncentered = parametrization in ("interweave", "noncentered")
 
-    state = (
-        initialize(st, priors, rng)
-        if init is None
-        else MultilevelState(
-            z=init.z.copy(),
-            rho=init.rho.copy(),
-            sig2=init.sig2.copy(),
-            aux=init.aux.copy(),
-        )
-    )
-    factor = st.new_factor()
-    widths_c = [
-        SliceWidthState(w=0.1 * (lv.rho_upper - lv.rho_lower)) if lv.spatial else None
-        for lv in levels
-    ]
-    widths_nc = [
-        SliceWidthState(w=0.1 * (lv.rho_upper - lv.rho_lower)) if lv.spatial else None
-        for lv in levels
-    ]
-    solvers = [
-        CachedSparseSolver([lv.W], lv.W.shape[0]) if (ell >= 1 and lv.spatial) else None
-        for ell, lv in enumerate(levels)
-    ]
+    def __init__(
+        self,
+        st: MultilevelStructure,
+        priors: MultilevelGibbsPriors,
+        rng: np.random.Generator,
+        *,
+        parametrization: str = "collapsed",
+        store_theta: bool = True,
+    ):
+        if parametrization not in PARAMETRIZATIONS:
+            raise ValueError(
+                f"parametrization must be one of {PARAMETRIZATIONS}, "
+                f"got {parametrization!r}"
+            )
+        self.st, self.priors, self.rng = st, priors, rng
+        self.parametrization, self.store_theta = parametrization, store_theta
+        self.state = initialize(st, priors, rng)
+        self.factor = st.new_factor()
 
-    n_keep = draws // thin
-    out: dict[str, np.ndarray] = {
-        "rho": np.empty((n_keep, L + 1)),
-        "sigma": np.empty((n_keep, L + 1)),
-    }
-    for ell in range(L + 1):
-        if st.k[ell]:
-            out[f"beta_{ell}"] = np.empty((n_keep, st.k[ell]))
-        if ell >= 1 and store_theta:
-            out[f"theta_{ell}"] = np.empty((n_keep, st.J[ell]))
-    if store_log_lik:
-        out["log_lik"] = np.empty((n_keep, st.J[0]))
-        out["log_joint"] = np.empty(n_keep)
+        def widths():
+            return [
+                SliceWidthState(w=0.1 * (lv.rho_upper - lv.rho_lower))
+                if lv.spatial
+                else None
+                for lv in st.levels
+            ]
 
-    for it in range(tune + draws):
+        self.widths, self.widths_noncentered = widths(), widths()
+        self.solvers = [
+            CachedSparseSolver([lv.W], lv.W.shape[0]) if ell and lv.spatial else None
+            for ell, lv in enumerate(st.levels)
+        ]
+
+    def set_logdet(self, ell: int, logdet: Logdet) -> None:
+        """Use ``logdet`` at level ``ell`` from here on."""
+        self.st.levels[ell].logdet = logdet
+
+    def sweep(self, tuning: bool) -> None:
+        """One Gibbs sweep, whose steps ``parametrization`` picks (see the module)."""
+        st, state, priors, rng = self.st, self.state, self.priors, self.rng
+        factor, widths, how = self.factor, self.widths, self.parametrization
+        groups = range(1, st.L + 1)
         _sample_sigma2_units(st, state, priors, rng)
-        if levels[0].spatial:
-            _sample_rho_units(st, state, factor, widths_c[0], rng)
-        if collapsed:
-            for ell in range(1, L + 1):
-                _collapsed_level(st, state, ell, priors, factor, widths_c[ell], rng)
+        if st.levels[0].spatial:
+            _sample_rho_units(st, state, factor, widths[0], rng)
+        if how == "collapsed":
+            for ell in groups:
+                _collapsed_level(st, state, ell, priors, factor, widths[ell], rng)
         _draw_z(st, state, factor, rng)
-        if centered:
-            for ell in range(1, L + 1):
-                _centered_level(st, state, ell, priors, widths_c[ell], rng)
-        if noncentered:
-            for ell in range(1, L + 1):
+        if how in ("interweave", "centered"):
+            for ell in groups:
+                _centered_level(st, state, ell, priors, widths[ell], rng)
+        if how in ("interweave", "noncentered"):
+            for ell in groups:
                 _noncentered_level(
-                    st, state, ell, priors, solvers[ell], widths_nc[ell], rng
+                    st,
+                    state,
+                    ell,
+                    priors,
+                    self.solvers[ell],
+                    self.widths_noncentered[ell],
+                    rng,
                 )
 
-        if it >= tune and (it - tune) % thin == 0:
-            j = (it - tune) // thin
-            if j < n_keep:
-                out["rho"][j] = state.rho
-                out["sigma"][j] = np.sqrt(state.sig2)
-                for ell in range(L + 1):
-                    if st.k[ell]:
-                        out[f"beta_{ell}"][j] = st.beta(state.z, ell)
-                    if ell >= 1 and store_theta:
-                        out[f"theta_{ell}"][j] = st.theta(state.z, ell)
-                if store_log_lik:
-                    out["log_lik"][j] = unit_loglik_pointwise(
-                        st, state.z, state.rho[0], state.sig2[0]
-                    )
-                    out["log_joint"][j] = unit_log_joint(
-                        st, state.z, state.rho[0], state.sig2[0]
-                    )
-        if progress_manager is not None:
-            progress_manager.update(chain_id, it, tuning=it < tune)
-    if return_state:
-        out["_final_state"] = state
-    return out
+    def draw(self, pointwise: bool) -> dict:
+        """The current values by name (see the class)."""
+        st, state = self.st, self.state
+        out = {"rho": state.rho, "sigma": np.sqrt(state.sig2)}
+        for ell in range(st.L + 1):
+            if st.k[ell]:
+                out[f"beta_{ell}"] = st.beta(state.z, ell)
+            if ell and self.store_theta:
+                out[f"theta_{ell}"] = st.theta(state.z, ell)
+        if pointwise:
+            args = st, state.z, state.rho[0], state.sig2[0]
+            out["log_lik"] = unit_loglik_pointwise(*args)
+            out["log_joint"] = unit_log_joint(*args)
+        return out

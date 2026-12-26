@@ -108,12 +108,12 @@ def _count_par(chain) -> float:
     return chain.count.par
 
 
-def _set_zero_logdet(chain, fn) -> None:
-    chain.set_logdet(fn, zero=True)
+def _set_zero_logdet(chain, logdet) -> None:
+    chain.set_logdet(logdet.repeated(1).value, zero=True)
 
 
-def _set_count_logdet(chain, fn) -> None:
-    chain.set_logdet(fn, zero=False)
+def _set_count_logdet(chain, logdet) -> None:
+    chain.set_logdet(logdet.repeated(1).value, zero=False)
 
 
 def _summary(chain) -> dict:
@@ -347,7 +347,7 @@ class LatentTwoPartMixin:
             )
         else:
             from ...samplers._utils._sweeps import (
-                probe_sweep_midpoint,
+                logdet_sweep_midpoint,
                 run_sweep_chains,
             )
             from ...samplers.two_part_latent._core import make_chain
@@ -368,7 +368,7 @@ class LatentTwoPartMixin:
 
             midpoint = None
             if probes is not None:
-                midpoint = probe_sweep_midpoint(
+                midpoint = logdet_sweep_midpoint(
                     [
                         (probes_zero, _zero_par, _set_zero_logdet),
                         (probes, _count_par, _set_count_logdet),

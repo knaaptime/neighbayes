@@ -12,40 +12,9 @@ from ._core import LatentNegBinChain
 __all__ = ["LatentNegBinChain"]
 
 
-def _run_latent_negbin(
-    model,
-    *,
-    draws,
-    tune,
-    chains,
-    random_seed,
-    thin,
-    n_jobs,
-    progressbar,
-    backend,
-    slice_width=0.4,
-    log_likelihood=False,
-):
-    """Registry runner: a thin adapter over the model's ``_fit_gibbs``."""
-    return model._fit_gibbs(
-        draws=draws,
-        tune=tune,
-        chains=chains,
-        random_seed=random_seed,
-        thin=thin,
-        n_jobs=n_jobs,
-        progressbar=progressbar,
-        backend=backend,
-        slice_width=slice_width,
-        log_likelihood=log_likelihood,
-    )
-
-
 register(
     "count_latent",
     "cross_section",
-    run=_run_latent_negbin,
     backends={"numpy", "jax"},
     options={"slice_width"},
-    skips_log_likelihood=True,
 )

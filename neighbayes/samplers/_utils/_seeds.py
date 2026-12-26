@@ -13,36 +13,10 @@ import numpy as np
 
 
 def spawn_chain_seeds(
-    random_seed: int | None,
-    chains: int,
-    *,
-    extra: int = 0,
+    random_seed: int | None, chains: int
 ) -> list[np.random.SeedSequence]:
-    """Spawn per-chain ``SeedSequence`` children from a user seed.
-
-    Parameters
-    ----------
-    random_seed : int or None
-        User-supplied seed.  ``None`` draws fresh OS entropy (non-reproducible).
-    chains : int
-        Number of parallel chains.
-    extra : int, default 0
-        Additional ``SeedSequence`` children to spawn (e.g. for a scouting
-        phase).  The returned list has length ``chains + extra``; the caller
-        is responsible for slicing off the extra seeds.
-
-    Returns
-    -------
-    list of np.random.SeedSequence
-        ``chains + extra`` independent child seeds, each carrying full
-        128-bit entropy.
-    """
-    parent = (
-        np.random.SeedSequence(random_seed)
-        if random_seed is not None
-        else np.random.SeedSequence()
-    )
-    return list(parent.spawn(chains + extra))
+    """One independent ``SeedSequence`` per chain; ``None`` draws OS entropy."""
+    return list(np.random.SeedSequence(random_seed).spawn(chains))
 
 
 def seed_sequence_to_int(seed: np.random.SeedSequence) -> int:

@@ -15,6 +15,7 @@ from multiprocessing import shared_memory
 import numpy as np
 import pytest
 
+from neighbayes.samplers._utils._chains import run_chains
 from neighbayes.samplers._utils._progress import (
     GibbsProgressBarManager,
     _ParallelProgressRenderer,
@@ -26,28 +27,13 @@ from neighbayes.samplers._utils._progress import (
 # ---------------------------------------------------------------------------
 
 
-def _silent_chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
-    return {"chain": chain_id}
+def _record_reporter_type(chain_id, seed, progress):
+    return {"chain": chain_id, "type": type(progress).__name__}
 
 
-def _sleeping_chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
-    time.sleep(2.0)
-    return {"chain": chain_id}
-
-
-def _record_reporter_type(chain_id, seed, progress_manager=None, chain_id_kw=None):
-    return {"chain": chain_id, "type": type(progress_manager).__name__}
-
-
-def _reporting_chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
-    # Simulate a short chain that writes a few iteration updates
-    # to SHM.  Tuning first, then sampling.
-    if progress_manager is not None:
-        progress_manager.start_chain(chain_id)
-        for i in range(3):
-            progress_manager.update(chain_id, i, tuning=True)
-        for i in range(3, 8):
-            progress_manager.update(chain_id, i, tuning=False)
+def _reporting_chain(chain_id, seed, progress):
+    for i in range(8):
+        progress.update(chain_id, i, tuning=i < 3)
     return {"chain": chain_id}
 
 
@@ -194,102 +180,30 @@ class TestParallelProgressRenderer:
 # ---------------------------------------------------------------------------
 
 
-class TestRunChainsParallelProgress:
-    def test_parallel_progressbar_false_is_silent(self):
-        from neighbayes.samplers.gaussian._chain_runner import run_chains
-
-        results = run_chains(
-            chain_fn=_silent_chain,
-            n_chains=2,
-            seeds=[42, 43],
-            n_jobs=1,
-            progressbar=False,
-            parallel=True,
-            draws=10,
-            tune=5,
-        )
-        assert len(results) == 2
-
-    def test_parallel_progressbar_true_uses_shm_reporter(self):
-        from neighbayes.samplers.gaussian._chain_runner import run_chains
-
-        results = run_chains(
-            chain_fn=_record_reporter_type,
-            n_chains=2,
-            seeds=[42, 43],
-            n_jobs=2,
-            progressbar=True,
-            parallel=True,
-            draws=10,
-            tune=5,
-        )
-        assert len(results) == 2
-        assert all(r["type"] == "_SharedCounterReporter" for r in results)
-
-    def test_parallel_progressbar_true_end_to_end_with_writes(self):
-        from neighbayes.samplers.gaussian._chain_runner import run_chains
-
-        # Just verify the path completes without error when workers
-        # actually call progress_manager.update().
-        results = run_chains(
-            chain_fn=_reporting_chain,
-            n_chains=2,
-            seeds=[1, 2],
-            n_jobs=2,
-            progressbar=True,
-            parallel=True,
-            draws=10,
-            tune=5,
-        )
-        assert len(results) == 2
-
-    def test_sequential_path_uses_gibbs_manager(self):
-        from neighbayes.samplers.gaussian._chain_runner import run_chains
-
-        results = run_chains(
-            chain_fn=_record_reporter_type,
-            n_chains=2,
-            seeds=[42, 43],
-            n_jobs=1,
-            progressbar=False,
-            parallel=False,
-            draws=10,
-            tune=5,
-        )
-        assert len(results) == 2
-        assert all(r["type"] == GibbsProgressBarManager.__name__ for r in results)
+@pytest.mark.parametrize(
+    "n_jobs, progressbar, reporter",
+    [
+        (2, False, "NoneType"),
+        (2, True, "_SharedCounterReporter"),
+        (1, False, "GibbsProgressBarManager"),
+    ],
+)
+def test_run_chains_hands_each_chain_its_reporter(n_jobs, progressbar, reporter):
+    results = run_chains(
+        _record_reporter_type,
+        [42, 43],
+        draws=10,
+        tune=5,
+        n_jobs=n_jobs,
+        progressbar=progressbar,
+    )
+    assert [r["chain"] for r in results] == [0, 1]
+    assert {r["type"] for r in results} == {reporter}
 
 
-class TestRunChainsTimeout:
-    """Chains may run for hours: ``run_chains`` waits unless told otherwise."""
-
-    def test_default_waits_indefinitely(self):
-        import inspect
-
-        from neighbayes.samplers.gaussian._chain_runner import run_chains
-
-        assert inspect.signature(run_chains).parameters["timeout"].default is None
-
-    @pytest.mark.parametrize("timeout", [1.0, None])
-    def test_parallel_chains_outlasting_a_timeout(self, timeout):
-        from neighbayes.samplers.gaussian._chain_runner import run_chains
-
-        kw = dict(
-            chain_fn=_sleeping_chain,
-            n_chains=2,
-            seeds=[1, 2],
-            n_jobs=2,
-            progressbar=False,
-            parallel=True,
-            timeout=timeout,
-        )
-        if timeout is None:
-            assert len(run_chains(**kw)) == 2
-        else:
-            import multiprocessing
-
-            with pytest.raises(multiprocessing.TimeoutError):
-                run_chains(**kw)
+def test_worker_chains_report_through_shared_memory():
+    results = run_chains(_reporting_chain, [1, 2], draws=5, tune=3, n_jobs=2)
+    assert [r["chain"] for r in results] == [0, 1]
 
 
 # ---------------------------------------------------------------------------

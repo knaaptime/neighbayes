@@ -167,13 +167,11 @@ class SDEM(
         "static": {},
         "random": {
             "_priors_cls": PanelSDEMREPriors,
-            "_gibbs_class": None,
             "_gibbs_key": None,
         },
         "dynamic": {
             "_priors_cls": PanelSDEMDynamicPriors,
             "_jacobian_param": None,
-            "_gibbs_class": None,
             "_gibbs_key": None,
             "_likelihood": "",
             "_lee_yu": False,
@@ -185,7 +183,6 @@ class SDEM(
     _lag_terms: tuple[str, ...] = ("WX",)
     _jacobian_param: str | None = "lam"
     _has_wx_in_beta: bool = True
-    _gibbs_class: str | None = "GaussianSEMGibbs"
     _model_type: str = "sdem"
     _likelihood: str = "gaussian"
     _gibbs_key: tuple[str, str] | None = ("gaussian", "cross_section")

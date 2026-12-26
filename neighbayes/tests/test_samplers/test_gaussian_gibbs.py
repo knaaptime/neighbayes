@@ -21,19 +21,19 @@ import scipy.sparse as sp
 from scipy.stats import norm
 
 from neighbayes._logdet import fit_key
+from neighbayes.samplers._utils._sweeps import run_sweeps
 from neighbayes.samplers.gaussian._core import (
+    GaussianChain,
     GaussianGibbsCache,
     GaussianGibbsPriors,
     GaussianGibbsState,
     _draw_beta_from_cho,
-    _initialize_gaussian_gibbs,
     _sample_sigma2,
     _sar_log_density_given_sigma2,
     _sar_sweep_terms,
     _sem_log_density_given_sigma2,
     _sem_precision_terms,
-    gaussian_sweep,
-    run_gaussian_chain,
+    initialize,
 )
 from neighbayes.samplers.gaussian._loglik import (
     sar_pointwise_loglik_vectorized,
@@ -424,7 +424,7 @@ class TestPointwiseLogLik:
 
 
 class TestInitialization:
-    """Tests for _initialize_gaussian_gibbs."""
+    """The least-squares start."""
 
     def test_ols_warm_start(self):
         y, X, W_dense, n = _make_sar_data()
@@ -432,8 +432,7 @@ class TestInitialization:
 
         XtX_cho = cho_factor(X.T @ X)
         priors = GaussianGibbsPriors()
-        rng = np.random.default_rng(42)
-        state = _initialize_gaussian_gibbs(y, X, XtX_cho, priors, rng)
+        state = initialize(y, X, XtX_cho, priors)
 
         assert isinstance(state, GaussianGibbsState)
         assert state.beta.shape == (X.shape[1],)
@@ -446,8 +445,7 @@ class TestInitialization:
 
         XtX_cho = cho_factor(X.T @ X)
         priors = GaussianGibbsPriors()
-        rng = np.random.default_rng(42)
-        state = _initialize_gaussian_gibbs(y, X, XtX_cho, priors, rng)
+        state = initialize(y, X, XtX_cho, priors)
 
         beta_lstsq = np.linalg.lstsq(X, y, rcond=None)[0]
         np.testing.assert_allclose(state.beta, beta_lstsq, rtol=1e-10)
@@ -459,27 +457,15 @@ class TestInitialization:
 
 
 class TestChainRunner:
-    """Tests for run_gaussian_chain."""
+    """A :class:`GaussianChain` run by :func:`run_sweeps`."""
 
     def test_sar_chain_produces_valid_output(self):
         y, X, W_dense, n = _make_sar_data()
         Wy = W_dense @ y
         cache = _build_cache(W_dense, X, model_type="sar", y=y, Wy=Wy)
         priors = GaussianGibbsPriors()
-        rng = np.random.default_rng(42)
-        init = _initialize_gaussian_gibbs(y, X, cache.XtX_cho, priors, rng)
-
-        result = run_gaussian_chain(
-            y=y,
-            X=X,
-            cache=cache,
-            priors=priors,
-            init=init,
-            draws=50,
-            tune=20,
-            thin=1,
-            rng=rng,
-        )
+        chain = GaussianChain(y, X, cache, priors, np.random.default_rng(42))
+        result = run_sweeps(chain, draws=50, tune=20, thin=1, pointwise=True)
 
         assert "rho" in result
         assert "beta" in result
@@ -496,20 +482,8 @@ class TestChainRunner:
         y, X, W_dense, n = _make_sem_data()
         cache = _build_cache(W_dense, X, model_type="sem", y=y)
         priors = GaussianGibbsPriors()
-        rng = np.random.default_rng(42)
-        init = _initialize_gaussian_gibbs(y, X, cache.XtX_cho, priors, rng)
-
-        result = run_gaussian_chain(
-            y=y,
-            X=X,
-            cache=cache,
-            priors=priors,
-            init=init,
-            draws=50,
-            tune=20,
-            thin=1,
-            rng=rng,
-        )
+        chain = GaussianChain(y, X, cache, priors, np.random.default_rng(42))
+        result = run_sweeps(chain, draws=50, tune=20, thin=1, pointwise=True)
 
         assert "lam" in result
         assert "beta" in result
@@ -525,20 +499,8 @@ class TestChainRunner:
         Wy = W_dense @ y
         cache = _build_cache(W_dense, X, model_type="sar", y=y, Wy=Wy)
         priors = GaussianGibbsPriors()
-        rng = np.random.default_rng(42)
-        init = _initialize_gaussian_gibbs(y, X, cache.XtX_cho, priors, rng)
-
-        result = run_gaussian_chain(
-            y=y,
-            X=X,
-            cache=cache,
-            priors=priors,
-            init=init,
-            draws=100,
-            tune=20,
-            thin=2,
-            rng=rng,
-        )
+        chain = GaussianChain(y, X, cache, priors, np.random.default_rng(42))
+        result = run_sweeps(chain, draws=100, tune=20, thin=2, pointwise=True)
 
         # 100 draws with thin=2 → 50 kept
         assert result["rho"].shape == (50,)
@@ -712,20 +674,8 @@ class TestJointPosterior:
         y, X, W_dense, n = _make_sar_data(side=10, rho_true=0.5, beta_true=[3.0, 1.0])
         cache = _build_cache(W_dense, X, model_type="sar", y=y, Wy=W_dense @ y)
         priors = GaussianGibbsPriors()
-        rng = np.random.default_rng(1)
-        init = _initialize_gaussian_gibbs(y, X, cache.XtX_cho, priors, rng)
-        out = run_gaussian_chain(
-            y=y,
-            X=X,
-            cache=cache,
-            priors=priors,
-            init=init,
-            draws=4000,
-            tune=500,
-            rng=rng,
-            progressbar=False,
-            store_log_lik=False,
-        )
+        chain = GaussianChain(y, X, cache, priors, np.random.default_rng(1))
+        out = run_sweeps(chain, draws=4000, tune=500)
         corr = np.corrcoef(out["beta"][:, 0], out["rho"])[0, 1]
         assert corr < -0.5, corr
 
@@ -734,11 +684,9 @@ class TestJointPosterior:
         y, X, W_dense, n = _make_sar_data(side=6)
         cache = _build_cache(W_dense, X, model_type="sar", y=y, Wy=W_dense @ y)
         priors = GaussianGibbsPriors()
-        from neighbayes.samplers._utils._slice import SliceWidthState
-
-        state = GaussianGibbsState(beta=np.zeros(X.shape[1]), sigma2=1.0, rho=0.0)
-        rng = np.random.default_rng(3)
-        gaussian_sweep(state, y, X, cache, priors, rng, SliceWidthState(w=0.3))
+        chain = GaussianChain(y, X, cache, priors, np.random.default_rng(3))
+        chain.sweep(tuning=True)
+        state = chain.state
         # Recompute the conditional mean at the new (ρ, σ²): the drawn β must be
         # within a few posterior SDs of it.
         terms = _sar_sweep_terms(cache, state.sigma2, priors)
@@ -1123,25 +1071,6 @@ class TestEdgeCases:
                 backend="invalid",
             )
 
-    def test_removed_gibbs_method_kwarg_rejected(self):
-        """The old gibbs_method kwarg was renamed to gibbs_backend (strict)."""
-        from neighbayes.models.cross_section.sar import SAR
-
-        y, X, W_dense, n = _make_sar_data()
-        W = W_to_graph(W_dense)
-        model = SAR(y=y, X=X, W=W)
-        with pytest.raises(TypeError, match="unsupported keyword"):
-            model.fit(
-                sampler="gibbs",
-                draws=10,
-                tune=5,
-                chains=1,
-                random_seed=42,
-                n_jobs=1,
-                progressbar=False,
-                gibbs_method="jax",
-            )
-
 
 # ---------------------------------------------------------------------------
 # Tests for progress bars, informative output, chain parallelism, mp context
@@ -1228,7 +1157,7 @@ class TestGibbsProgressBarManager:
 
 
 class TestInformativeOutput:
-    """Tests for logging output from GibbsEstimation."""
+    """What a fit logs."""
 
     def test_numpy_path_logs_sampling_info(self, caplog):
         """NumPy path logs sampling start and completion."""
@@ -1359,11 +1288,6 @@ class TestChainParallelism:
         import scipy.sparse as sp
 
         from neighbayes._logdet import jax_evaluator
-        from neighbayes.samplers.gaussian._core import (
-            GaussianGibbsCache,
-            _initialize_gaussian_gibbs,
-        )
-        from neighbayes.samplers.gaussian._estimation import GaussianGibbsPriors
         from neighbayes.samplers.gaussian._jax import (
             run_chains_jax_gibbs_vectorized,
         )
@@ -1377,24 +1301,7 @@ class TestChainParallelism:
         logdet = fit_key(W_sparse, "eigenvalue", priors.rho_lower, priors.rho_upper)
         from scipy.linalg import cho_factor
 
-        cache = GaussianGibbsCache(
-            XtX=X.T @ X,
-            XtX_cho=cho_factor(X.T @ X),
-            logdet=logdet,
-            rho_lower=priors.rho_lower,
-            rho_upper=priors.rho_upper,
-            model_type="sar",
-            Wy=Wy,
-            W_sparse=W_sparse,
-        )
-
-        # Initialize 4 chains with different seeds
         chains = 4
-        inits = []
-        for i in range(chains):
-            rng = np.random.default_rng(42 + i)
-            inits.append(_initialize_gaussian_gibbs(y, X, cache.XtX_cho, priors, rng))
-
         results = run_chains_jax_gibbs_vectorized(
             y=y,
             X=X,
@@ -1404,7 +1311,7 @@ class TestChainParallelism:
             logdet_params=logdet.jax_params(),
             logdet_vec_fn=logdet.values,
             priors=priors,
-            inits=inits,
+            init=initialize(y, X, cho_factor(X.T @ X), priors),
             draws=50,
             tune=50,
             thin=1,

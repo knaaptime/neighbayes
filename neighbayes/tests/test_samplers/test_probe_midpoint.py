@@ -19,7 +19,7 @@ import pytest
 from neighbayes._logdet import ChebyshevLogdet
 from neighbayes.samplers._utils._sweeps import (
     SweepMidpoint,
-    probe_sweep_midpoint,
+    logdet_sweep_midpoint,
     run_sweep_chains,
     run_sweeps,
 )
@@ -124,7 +124,7 @@ class _TwoParts:
 
 def test_two_parameters_on_one_W_size_one_pool():
     probes = _Probes(grow=True)
-    mid = probe_sweep_midpoint(
+    mid = logdet_sweep_midpoint(
         [
             (probes, lambda ch: ch.a, lambda ch, fn: setattr(ch, "fn_a", fn)),
             (probes, lambda ch: ch.b, lambda ch, fn: setattr(ch, "fn_b", fn)),
@@ -136,11 +136,11 @@ def test_two_parameters_on_one_W_size_one_pool():
     # One sizing, on both parameters' settled halves, chains apart.
     assert probes.calls == [(2, 3, 10)]
     apply(chain)
-    assert chain.fn_a == chain.fn_b == probes.logdet.value
+    assert chain.fn_a is chain.fn_b is probes.logdet
 
 
 def test_a_pool_that_does_not_grow_changes_nothing():
-    mid = probe_sweep_midpoint(
+    mid = logdet_sweep_midpoint(
         [(_Probes(grow=False), lambda ch: ch.a, lambda ch, fn: None)]
     )
     assert mid.adapt(np.zeros((3, 20, 1)), draws=DRAWS, chains=3) is None
@@ -177,9 +177,9 @@ def test_the_jax_hook_substitutes_every_arms_parameters():
 # ── Fits ─────────────────────────────────────────────────────────────────────
 
 FIT = dict(draws=60, tune=60, chains=2, random_seed=3, progressbar=False)
-# A bar no 50-probe pool meets on these lattices: in the bulk of the interval
-# their probes agree to a few thousandths of a posterior sd.
-TIGHT = 2e-4
+# A bar no 50-probe pool meets on these lattices, where 50 probes leave an
+# expected bias near 1e-4 of a posterior sd.
+TIGHT = 2e-5
 
 
 @pytest.fixture

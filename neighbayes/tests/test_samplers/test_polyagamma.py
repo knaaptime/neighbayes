@@ -170,7 +170,7 @@ class TestBiasWarning:
             sample_polyagamma(np.full(4, 2.5), np.zeros(4), rng=rng)
 
 
-def _warning_chain(chain_id, seed, progress_manager=None, chain_id_kw=0):
+def _warning_chain(chain_id, seed, progress):
     import warnings
 
     warnings.warn("relayed from a worker", RuntimeWarning)
@@ -181,13 +181,11 @@ def test_parallel_chains_relay_worker_warnings_once():
     """A loky worker's warning reaches the parent, once however many chains."""
     import warnings
 
-    from neighbayes.samplers.gaussian._chain_runner import run_chains
+    from neighbayes.samplers._utils._chains import run_chains
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        results = run_chains(
-            _warning_chain, 2, seeds=[1, 2], parallel=True, progressbar=False
-        )
+        results = run_chains(_warning_chain, [1, 2], draws=1, tune=0, progressbar=False)
     assert [r["chain"] for r in results] == [0, 1]
     relayed = [w for w in caught if str(w.message) == "relayed from a worker"]
     assert len(relayed) == 1

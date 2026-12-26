@@ -128,7 +128,6 @@ class OLS(
     _lag_terms: tuple[str, ...] = ()
     _jacobian_param: str | None = None
     _has_wx_in_beta: bool = False
-    _gibbs_class: str | None = None
     _model_type: str = "ols"
     _likelihood: str = "gaussian"  # NUTS-only (no _gibbs_key)
 

@@ -161,13 +161,11 @@ class SAR(
         "static": {},
         "random": {
             "_priors_cls": PanelSARREPriors,
-            "_gibbs_class": None,
             "_gibbs_key": ("gaussian", "panel_re"),
         },
         "dynamic": {
             "_priors_cls": PanelSARDynamicPriors,
             "_jacobian_param": None,
-            "_gibbs_class": None,
             "_gibbs_key": None,
             "_likelihood": "",
             "_lee_yu": False,
@@ -179,7 +177,6 @@ class SAR(
     _lag_terms: tuple[str, ...] = ("Wy",)
     _jacobian_param: str | None = "rho"
     _has_wx_in_beta: bool = False
-    _gibbs_class: str | None = "GaussianSARGibbs"
     _model_type: str = "sar"
     _likelihood: str = "gaussian"
     _gibbs_key: tuple[str, str] | None = ("gaussian", "cross_section")

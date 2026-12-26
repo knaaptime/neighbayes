@@ -163,7 +163,6 @@ class SDM(
         "dynamic": {
             "_priors_cls": PanelSDMUDynamicPriors,
             "_jacobian_param": None,
-            "_gibbs_class": None,
             "_gibbs_key": None,
             "_likelihood": "",
             "_lee_yu": False,
@@ -171,7 +170,6 @@ class SDM(
         "restricted": {
             "_priors_cls": PanelSDMRDynamicPriors,
             "_jacobian_param": None,
-            "_gibbs_class": None,
             "_gibbs_key": None,
             "_likelihood": "",
             "_lee_yu": False,
@@ -183,7 +181,6 @@ class SDM(
     _lag_terms: tuple[str, ...] = ("Wy", "WX")
     _jacobian_param: str | None = "rho"
     _has_wx_in_beta: bool = True
-    _gibbs_class: str | None = "GaussianSARGibbs"
     _model_type: str = "sdm"
     _likelihood: str = "gaussian"
     _gibbs_key: tuple[str, str] | None = ("gaussian", "cross_section")

@@ -18,6 +18,8 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from ._chains import run_chains
+
 
 class _Moments:
     """The running mean and variance of a value (Welford)."""
@@ -45,7 +47,7 @@ def run_sweeps(
     tune: int,
     thin: int = 1,
     chain_id: int = 0,
-    progress_manager=None,
+    progress=None,
     pointwise: bool = False,
     summarize: tuple[str, ...] = (),
 ) -> dict:
@@ -71,8 +73,8 @@ def run_sweeps(
                     moments[name].add(value)
                 else:
                     kept[name][idx] = value
-        if progress_manager is not None:
-            progress_manager.update(chain_id, it, tuning=it < tune)
+        if progress is not None:
+            progress.update(chain_id, it, tuning=it < tune)
     for name, m in moments.items():
         kept[f"{name}_moments"] = np.stack([m.mean, m.sd])
     return kept
@@ -117,17 +119,14 @@ def run_sweep_chains(
     have been without it.  ``finish(chain)``, what a chain accumulated beyond
     its draws, is merged into its result.
     """
-    from ..gaussian._chain_runner import run_chains
-
     chains = len(seeds)
-    parallel = n_jobs != 1
     tune_a = tune // 2 if midpoint is not None and tune >= 2 else 0
     started = [None] * chains
     if tune_a:
         # Only ``keep`` goes to the workers; ``adapt`` may hold large state.
         keep = midpoint.keep
 
-        def _warm(chain_id, seed, progress_manager=None, chain_id_kw=None):
+        def _warm(chain_id, seed, progress):
             chain = make_chain(np.random.default_rng(seed))
             kept = []
             for _ in range(tune_a):
@@ -136,15 +135,12 @@ def run_sweep_chains(
             return {"chain": chain, "kept": np.asarray(kept, dtype=np.float64)}
 
         warm = run_chains(
-            chain_fn=_warm,
-            n_chains=chains,
-            seeds=seeds,
-            n_jobs=n_jobs,
-            progressbar=False,
-            parallel=parallel,
+            _warm,
+            seeds,
             draws=tune_a,
             tune=0,
-            model_type=model_type,
+            n_jobs=n_jobs,
+            progressbar=False,
         )
         started = [w["chain"] for w in warm]
         apply = midpoint.adapt(
@@ -154,7 +150,7 @@ def run_sweep_chains(
             for chain in started:
                 apply(chain)
 
-    def _run(chain_id, seed, progress_manager=None, chain_id_kw=None):
+    def _run(chain_id, seed, progress):
         chain = started[chain_id]
         if chain is None:
             chain = make_chain(np.random.default_rng(seed))
@@ -163,8 +159,8 @@ def run_sweep_chains(
             draws=draws,
             tune=tune - tune_a,
             thin=thin,
-            chain_id=chain_id_kw if chain_id_kw is not None else chain_id,
-            progress_manager=progress_manager,
+            chain_id=chain_id,
+            progress=progress,
             pointwise=pointwise,
             summarize=summarize,
         )
@@ -173,30 +169,28 @@ def run_sweep_chains(
         return out
 
     return run_chains(
-        chain_fn=_run,
-        n_chains=chains,
-        seeds=seeds,
-        n_jobs=n_jobs,
-        progressbar=progressbar,
-        parallel=parallel,
+        _run,
+        seeds,
         draws=draws,
         tune=tune - tune_a,
+        n_jobs=n_jobs,
+        progressbar=progressbar,
         model_type=model_type,
         # The warm phase just spawned this pool with the same worker count.
         reuse_workers=bool(tune_a),
     )
 
 
-def probe_sweep_midpoint(arms) -> SweepMidpoint:
-    """The :class:`SweepMidpoint` that sizes stochastic log-determinant probe pools.
+def logdet_sweep_midpoint(arms) -> SweepMidpoint:
+    """The :class:`SweepMidpoint` that adapts log-determinants to the warmup posterior.
 
     ``arms`` lists ``(adapter, rho_of, set_logdet)``: a
-    :class:`~neighbayes._logdet._probe_check.WarmupProbes`, ``rho_of(chain)``
-    a spatial parameter, and ``set_logdet(chain, fn)`` installing its
-    log-determinant of one period.  Arms that share an adapter, two spatial
-    parameters on one W, size one pool for both.  The first half of the kept
-    warmup is transient and dropped; a pool that grows replaces the evaluator
-    in every chain.
+    :class:`~neighbayes._logdet._warmup.WarmupJacobian` or
+    :class:`~neighbayes._logdet._probe_check.WarmupProbes`, ``rho_of(chain)`` a
+    spatial parameter, and ``set_logdet(chain, logdet)``, which installs the
+    fit the adapter returns, if any, in every chain.  Arms that share an
+    adapter, two spatial parameters on one W, take one fit.  The first half of
+    the kept warmup, where the chains still walk to the posterior, is dropped.
     """
     groups: dict = {}
     for i, (adapter, _, _) in enumerate(arms):
@@ -211,15 +205,15 @@ def probe_sweep_midpoint(arms) -> SweepMidpoint:
         changes = []
         for adapter, idx in groups.values():
             by_param = np.moveaxis(settled[..., idx], -1, 0)
-            if adapter.adapt(by_param, draws=draws, chains=chains) is not None:
-                fn = adapter.logdet.value
-                changes.extend((arms[i][2], fn) for i in idx)
+            logdet = adapter.adapt(by_param, draws=draws, chains=chains)
+            if logdet is not None:
+                changes.extend((arms[i][2], logdet) for i in idx)
         if not changes:
             return None
 
         def apply(chain):
-            for set_logdet, fn in changes:
-                set_logdet(chain, fn)
+            for set_logdet, logdet in changes:
+                set_logdet(chain, logdet)
 
         return apply
 

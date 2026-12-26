@@ -801,18 +801,16 @@ def _sample_flow_chains(
     — when ``compute_log_likelihood`` — a pointwise ``log_likelihood`` group (Gaussian
     density + change-of-variables Jacobian) so ``az.loo`` work directly.
 
-    When ``parallel=True``, chains are dispatched via ``run_chains`` (joblib
-    process-based parallelism with shared-memory progress bars), matching the
-    cross-sectional Gibbs sampler infrastructure.
+    Chains run in worker processes unless ``n_jobs=1``
+    (:func:`~.._utils._chains.run_chains`).
     """
     import arviz as az
-
-    from ._chain_runner import run_chains
 
     k = np.asarray(X).shape[1]
     if coord_names is None:
         coord_names = [f"x{j}" for j in range(k)]
 
+    from .._utils._chains import run_chains
     from .._utils._seeds import spawn_chain_seeds
 
     seeds = spawn_chain_seeds(random_seed, chains)
@@ -822,7 +820,7 @@ def _sample_flow_chains(
         # are the one-time cost.
         logdet_value_and_grad, logdet_method = resolve_flow_logdet(W, logdet_method)
 
-    def _chain_fn(chain_id, seed, progress_manager=None, chain_id_kw=0):
+    def _chain_fn(chain_id, seed, progress):
         target = target_cls(
             W,
             y,
@@ -844,20 +842,17 @@ def _sample_flow_chains(
             step_size=step_size,
             seed=seed,
             compute_log_likelihood=compute_log_likelihood,
-            progressbar=progressbar,
             chain_idx=chain_id,
-            progress_manager=progress_manager,
+            progress_manager=progress,
         )
 
     posts = run_chains(
-        chain_fn=_chain_fn,
-        n_chains=chains,
-        seeds=seeds,
-        n_jobs=n_jobs,
-        progressbar=progressbar,
-        parallel=n_jobs != 1,
+        _chain_fn,
+        seeds,
         draws=draws,
         tune=tune,
+        n_jobs=n_jobs,
+        progressbar=progressbar,
         model_type="flow",
     )
 

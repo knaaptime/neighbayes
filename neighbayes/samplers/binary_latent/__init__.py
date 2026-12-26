@@ -14,42 +14,11 @@ from ._core import LatentBinaryChain
 __all__ = ["LatentBinaryChain"]
 
 
-def _run_latent_binary(
-    model,
-    *,
-    draws,
-    tune,
-    chains,
-    random_seed,
-    thin,
-    n_jobs,
-    progressbar,
-    backend,
-    slice_width=0.4,
-    log_likelihood=False,
-):
-    """Registry runner: a thin adapter over the model's ``_fit_gibbs``."""
-    return model._fit_gibbs(
-        draws=draws,
-        tune=tune,
-        chains=chains,
-        random_seed=random_seed,
-        thin=thin,
-        n_jobs=n_jobs,
-        progressbar=progressbar,
-        backend=backend,
-        slice_width=slice_width,
-        log_likelihood=log_likelihood,
-    )
-
-
 register(
     "binary_latent",
     "cross_section",
-    run=_run_latent_binary,
     backends={"numpy", "jax"},
     options={"slice_width"},
-    skips_log_likelihood=True,
 )
 
 # The panel: the sweep on I_T ⊗ W with the panel's unit and period effects,
@@ -57,8 +26,6 @@ register(
 register(
     "binary_latent",
     "panel",
-    run=_run_latent_binary,
     backends={"numpy", "jax"},
     options={"slice_width"},
-    skips_log_likelihood=True,
 )

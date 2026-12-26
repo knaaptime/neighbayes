@@ -140,11 +140,6 @@ class SpatialModel(SharedSpatialMethods, ABC):
         Whether the ``beta`` coefficient vector includes WX coefficients
         (i.e. whether the design matrix is ``[X, WX]`` rather than just
         ``X``).  True for SLX, SDM, SDEM.
-    _gibbs_class : str or None
-        Fully-qualified class name of the Gibbs sampler for this model
-        (e.g. ``"GaussianSARGibbs"``), or ``None`` if no Gibbs sampler
-        exists.  Used to look up the sampler at runtime to avoid circular
-        imports.
     _model_type : str
         Short lowercase model name used as the ``model_type`` argument to
         the Gibbs sampler (e.g. ``"sar"``, ``"sdm"``).  Also used for
@@ -160,7 +155,6 @@ class SpatialModel(SharedSpatialMethods, ABC):
     _lag_terms: tuple[str, ...] = ()
     _jacobian_param: str | None = None
     _has_wx_in_beta: bool = False
-    _gibbs_class: str | None = None
     _model_type: str = ""
     _likelihood: str = ""
     _gibbs_key: tuple[str, str] | None = None
@@ -910,17 +904,13 @@ class SpatialModel(SharedSpatialMethods, ABC):
         thin: int = 1,
         n_jobs: int = -1,
         progressbar: bool = True,
-        gibbs_method: str = "numpy",
+        backend: str = "numpy",
         slice_width: float | None = None,
         log_likelihood: bool = False,
     ) -> xr.DataTree:
         """Sample the posterior with the partially collapsed Gaussian Gibbs sampler.
 
-        Uses the model's :attr:`_gibbs_class` attribute to resolve the
-        appropriate Gibbs sampler class at runtime.  Only models with
-        ``_gibbs_class is not None`` support Gibbs sampling; calling this
-        method on OLS or SLX raises :exc:`NotImplementedError`.  A panel
-        passes the block-diagonal ``W ⊗ I_T`` and its fixed-effects
+        A panel passes the block-diagonal ``W ⊗ I_T`` and its fixed-effects
         dimensions (Lee & Yu 2010; see :attr:`_jacobian_T`).
 
         Parameters
@@ -940,10 +930,8 @@ class SpatialModel(SharedSpatialMethods, ABC):
             all CPUs.
         progressbar : bool, default True
             Show per-chain progress bars.
-        gibbs_method : str, default "numpy"
-            Execution backend (the resolved ``backend``): ``"numpy"``
-            for Python-loop Gibbs or ``"jax"`` for full-JIT Gibbs; both
-            slice-sample ρ/λ.
+        backend : {"numpy", "jax"}
+            Where the chains run; both slice-sample ρ/λ.
         slice_width : float or None, default None
             Initial step-out width for slice sampling.
 
@@ -952,27 +940,10 @@ class SpatialModel(SharedSpatialMethods, ABC):
         xarray.DataTree
             With ``posterior``, ``log_likelihood``, and ``observed_data``
             groups.
-
-        Raises
-        ------
-        NotImplementedError
-            If the model has no Gibbs sampler (``_gibbs_class is None``).
         """
-        if self._gibbs_class is None:
-            raise NotImplementedError(
-                f"{type(self).__name__} does not support Gibbs sampling. "
-                f"Use sampler='nuts' (the default)."
-            )
-
-        # --- Resolve Gibbs class (lazy import to avoid circular deps) ---
-        import importlib
-
-        from ..samplers.gaussian import GaussianGibbsPriors
-
-        gibbs_module = importlib.import_module(
-            "..samplers.gaussian", package=__package__
-        )
-        GibbsClass = getattr(gibbs_module, self._gibbs_class)
+        from .._logdet._probe_check import WarmupProbes
+        from .._logdet._warmup import sampler_fits_logdet
+        from ..samplers.gaussian import GaussianGibbs, GaussianGibbsPriors
 
         # --- Build design matrix and feature names ---
         if self._has_wx_in_beta:
@@ -996,9 +967,6 @@ class SpatialModel(SharedSpatialMethods, ABC):
             rho_upper=self._logdet_bounds.rho_max,
         )
 
-        # --- Build Gibbs sampler kwargs ---
-        from .._logdet._warmup import sampler_fits_logdet
-
         sampler_fits = sampler_fits_logdet(
             self._logdet_bounds.method,
             self._W_sparse is not None,
@@ -1006,7 +974,7 @@ class SpatialModel(SharedSpatialMethods, ABC):
             self.logdet_adapt,
             self.logdet_adapt,
         )
-        gibbs_kwargs: dict[str, Any] = dict(
+        gibbs = GaussianGibbs(
             y=self._y,
             X=Z,
             W_sparse=self._W_sparse_NT,
@@ -1025,16 +993,11 @@ class SpatialModel(SharedSpatialMethods, ABC):
             jacobian_T=self._jacobian_T,
             jacobian_shift=self._jacobian_shift,
             n_eff=self._n_effective,
-        )
-        # SAR/SDM need Wy; SEM/SDEM do not
-        if self._jacobian_param == "rho":
-            gibbs_kwargs["Wy"] = self._Wy
-
-        if self.robust:
+            Wy=self._Wy if self._jacobian_param == "rho" else None,
             # Student-t errors as a normal scale mixture with the same fixed ν
             # the NUTS path uses.
-            gibbs_kwargs["nu"] = self._nu
-        gibbs = GibbsClass(**gibbs_kwargs)
+            nu=self._nu if self.robust else None,
+        )
 
         self._fitted_probes = None
         self._idata = gibbs.fit(
@@ -1045,12 +1008,10 @@ class SpatialModel(SharedSpatialMethods, ABC):
             thin=thin,
             n_jobs=n_jobs,
             progressbar=progressbar,
-            gibbs_method=gibbs_method,
+            backend=backend,
             slice_width=slice_width,
             log_likelihood=log_likelihood,
         )
-        from .._logdet._probe_check import WarmupProbes
-
         if isinstance(gibbs.warmup_jacobian, WarmupProbes):
             self._fitted_probes = gibbs.warmup_jacobian
         return self._idata

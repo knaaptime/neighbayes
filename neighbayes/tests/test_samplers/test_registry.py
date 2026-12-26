@@ -1,9 +1,4 @@
-"""Unit tests for the Gibbs sampler registry primitives (Phase 5b.0).
-
-These exercise the registry contract in isolation — no model wiring — so the
-dispatch semantics (backend resolution, strict option handling, duplicate
-guards) are pinned before any family is migrated onto it.
-"""
+"""The Gibbs sampler registry alone: backends, strict options, duplicate guards."""
 
 from __future__ import annotations
 
@@ -19,66 +14,58 @@ def fresh_registry(monkeypatch):
     return R
 
 
-def _dummy_run(model, **kw):  # pragma: no cover - never actually called
-    return "idata"
-
-
 def test_register_and_resolve(fresh_registry):
     entry = fresh_registry.register(
-        "gaussian", "cross_section", run=_dummy_run, backends={"jax", "numpy"}
+        "gaussian", "cross_section", backends={"jax", "numpy"}
     )
     assert fresh_registry.resolve("gaussian", "cross_section") is entry
     assert fresh_registry.resolve("gaussian", "panel_fe") is None
 
 
 def test_register_rejects_duplicate(fresh_registry):
-    fresh_registry.register("g", "cs", run=_dummy_run, backends={"numpy"})
+    fresh_registry.register("g", "cs", backends={"numpy"})
     with pytest.raises(ValueError, match="duplicate"):
-        fresh_registry.register("g", "cs", run=_dummy_run, backends={"numpy"})
+        fresh_registry.register("g", "cs", backends={"numpy"})
 
 
 def test_register_validates_backends(fresh_registry):
     with pytest.raises(ValueError, match="at least one backend"):
-        fresh_registry.register("g", "cs", run=_dummy_run, backends=set())
+        fresh_registry.register("g", "cs", backends=set())
     with pytest.raises(ValueError, match="subset"):
-        fresh_registry.register("g", "cs", run=_dummy_run, backends={"cuda"})
+        fresh_registry.register("g", "cs", backends={"cuda"})
 
 
 def test_resolve_backend_auto_prefers_jax_when_available(fresh_registry):
-    entry = fresh_registry.register(
-        "g", "cs", run=_dummy_run, backends={"jax", "numpy"}
-    )
+    entry = fresh_registry.register("g", "cs", backends={"jax", "numpy"})
     assert R.resolve_backend("auto", entry, jax_ok=True) == "jax"
     assert R.resolve_backend("auto", entry, jax_ok=False) == "numpy"
 
 
 def test_resolve_backend_auto_numpy_only_family(fresh_registry):
-    entry = fresh_registry.register("zinb", "cs", run=_dummy_run, backends={"numpy"})
+    entry = fresh_registry.register("zinb", "cs", backends={"numpy"})
     # Even with JAX available, a numpy-only family resolves to numpy.
     assert R.resolve_backend("auto", entry, jax_ok=True) == "numpy"
 
 
 def test_resolve_backend_auto_is_numpy_for_a_numpy_only_family(fresh_registry):
-    entry = fresh_registry.register("re", "panel", run=_dummy_run, backends={"numpy"})
+    entry = fresh_registry.register("re", "panel", backends={"numpy"})
     assert R.resolve_backend("auto", entry, jax_ok=True) == "numpy"
 
 
 def test_resolve_backend_explicit_unsupported_raises(fresh_registry):
-    entry = fresh_registry.register("zinb", "cs", run=_dummy_run, backends={"numpy"})
+    entry = fresh_registry.register("zinb", "cs", backends={"numpy"})
     with pytest.raises(ValueError, match="not supported"):
         R.resolve_backend("jax", entry, jax_ok=True)
 
 
 def test_resolve_backend_explicit_jax_without_jax_raises(fresh_registry):
-    entry = fresh_registry.register(
-        "g", "cs", run=_dummy_run, backends={"jax", "numpy"}
-    )
+    entry = fresh_registry.register("g", "cs", backends={"jax", "numpy"})
     with pytest.raises(ImportError, match="requires JAX"):
         R.resolve_backend("jax", entry, jax_ok=False)
 
 
 def test_resolve_backend_invalid_value(fresh_registry):
-    entry = fresh_registry.register("g", "cs", run=_dummy_run, backends={"numpy"})
+    entry = fresh_registry.register("g", "cs", backends={"numpy"})
     with pytest.raises(ValueError, match="backend for sampler='gibbs' must be one of"):
         R.resolve_backend("factorize", entry, jax_ok=True)
 
@@ -87,7 +74,6 @@ def test_pop_options_extracts_declared_and_rejects_unknown(fresh_registry):
     entry = fresh_registry.register(
         "g",
         "cs",
-        run=_dummy_run,
         backends={"numpy"},
         options={"slice_width", "init_jitter"},
     )
@@ -99,8 +85,23 @@ def test_pop_options_extracts_declared_and_rejects_unknown(fresh_registry):
 
 def test_pop_options_rejects_leftover(fresh_registry):
     entry = fresh_registry.register(
-        "g", "cs", run=_dummy_run, backends={"numpy"}, options={"slice_width"}
+        "g", "cs", backends={"numpy"}, options={"slice_width"}
     )
     sk = {"slice_width": 0.2, "target_accept": 0.9}
     with pytest.raises(TypeError, match="unsupported keyword"):
         R.pop_options(sk, entry)
+
+
+class _Model:
+    def _fit_gibbs(self, **controls):
+        return controls
+
+
+@pytest.mark.parametrize("backends", [{"numpy"}, {"jax", "numpy"}])
+def test_run_entry_names_the_backend_only_where_there_is_a_choice(
+    fresh_registry, backends
+):
+    entry = fresh_registry.register("g", "cs", backends=backends)
+    got = R.run_entry(entry, _Model(), backend="numpy", draws=5)
+    want = {"draws": 5} | ({"backend": "numpy"} if len(backends) > 1 else {})
+    assert got == want
