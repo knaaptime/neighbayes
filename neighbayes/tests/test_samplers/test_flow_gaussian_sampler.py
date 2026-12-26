@@ -124,14 +124,59 @@ def test_collapsed_target_is_the_beta_marginal():
         np.testing.assert_allclose(got[0] - got[1], want[0] - want[1], rtol=1e-9)
 
 
-def test_Ay_is_linear_in_rho():
-    """A(ρ)y = y - Lρ uses the precomputed lags and is exactly linear in ρ."""
-    W, y, X = _directed_flow_data(n=12, seed=1)
-    tgt = SARFlowTarget(W, y, X, logdet=_exact_value_and_grad(W))
-    r1 = tgt.Ay(np.array([0.3, 0.2, -0.05]))
-    r2 = tgt.Ay(np.array([0.1, 0.0, 0.2]))
-    mid = tgt.Ay(np.array([0.2, 0.1, 0.075]))
-    np.testing.assert_allclose(mid, 0.5 * (r1 + r2), atol=1e-12)
+def _filtered(W, rho, M, T=1):
+    """``A(ρ) M``, period by period, from the Kronecker products."""
+    I = np.eye(len(W))
+    A = np.eye(len(W) ** 2) - sum(
+        r * K for r, K in zip(rho, (np.kron(I, W), np.kron(W, I), np.kron(W, W)))
+    )
+    return np.concatenate([A @ part for part in np.split(M, T)])
+
+
+@pytest.mark.parametrize("cls", [SARFlowTarget, SEMFlowTarget])
+@pytest.mark.parametrize("T, level", [(1, 0.0), (3, 0.0), (1, 1e6)])
+def test_beta_and_sigma2_come_from_their_full_conditionals(cls, T, level):
+    """The draws are those of a regression on every flow, and lose no digits to flows
+    whose mean is far above their errors."""
+    W, y, X = _directed_panel_sar_data(n=9, T=T, seed=5)
+    y = y + level
+    B = np.array([[0.5, 0.1], [0.1, 0.8]]) * max(1.0, level) ** 2
+    prior = dict(beta_mu=np.array([2.0, -1.0]), beta_cov=B, sigma2_beta=1.7)
+    tgt = cls(W, y, X, _exact_value_and_grad(W), T=T, n_eff=y.size - 4, **prior)
+    rho, sigma2 = np.array([0.3, 0.2, -0.1]), 0.4
+    got = tgt.draw_beta_sigma2(rho, np.random.default_rng(0), sigma2)
+
+    rng = np.random.default_rng(0)
+    e = _filtered(W, rho, y, T)
+    Z = _filtered(W, rho, X, T) if cls is SEMFlowTarget else X
+    P = Z.T @ Z / sigma2 + np.linalg.inv(B)
+    mean = np.linalg.solve(P, Z.T @ e / sigma2 + np.linalg.solve(B, prior["beta_mu"]))
+    beta = mean + np.linalg.solve(np.linalg.cholesky(P).T, rng.standard_normal(2))
+    rate = 1.7 + 0.5 * np.sum((e - Z @ beta) ** 2)
+    np.testing.assert_allclose(got[0], beta, rtol=1e-8)
+    np.testing.assert_allclose(
+        got[1], 1.0 / rng.gamma(2.0 + 0.5 * (y.size - 4), 1.0 / rate), rtol=1e-8
+    )
+
+
+@pytest.mark.parametrize("cls", [SARFlowTarget, SEMFlowTarget])
+def test_a_design_with_no_columns(cls):
+    """Fixed effects can absorb every covariate, which leaves ``ρ`` and ``σ²``."""
+    W, y, X = _directed_flow_data(n=9, seed=5)
+    logdet = _exact_value_and_grad(W)
+    tgt = cls(W, y, X[:, :0], logdet)
+    rho, sigma2 = np.array([0.3, 0.2, -0.1]), 0.4
+    e = _filtered(W, rho, y)
+    lags = [(y - _filtered(W, unit, y)) for unit in np.eye(3)]
+    value, grad = tgt.logpost_and_grad(rho, sigma2)
+    ld, ld_grad = logdet(*rho)
+    np.testing.assert_allclose(value, ld - 0.5 * (e @ e) / sigma2, rtol=1e-10)
+    np.testing.assert_allclose(grad, ld_grad + np.array(lags) @ e / sigma2, rtol=1e-9)
+    beta, drawn = tgt.draw_beta_sigma2(rho, np.random.default_rng(0), sigma2)
+    rate = tgt.sigma2_beta + 0.5 * (e @ e)
+    want = 1.0 / np.random.default_rng(0).gamma(2.0 + 0.5 * y.size, 1.0 / rate)
+    assert beta.size == 0
+    np.testing.assert_allclose(drawn, want, rtol=1e-10)
 
 
 def test_sample_gaussian_flow_returns_inferencedata():
@@ -285,108 +330,35 @@ def test_the_sem_flow_returns_inferencedata():
     assert 0.1 < float(idata.posterior["lam_d"].mean()) < 0.5
 
 
-def test_inferencedata_carries_jacobian_and_loglik():
-    """The InferenceData attaches per-draw log|A| and a pointwise
-    log_likelihood whose per-draw sum equals Gaussian density + T·log|A|."""
+@pytest.mark.parametrize("prefix", ["rho", "lam"])
+@pytest.mark.parametrize("T", [1, 3])
+def test_the_log_likelihood_is_each_flows_density_with_the_jacobian(prefix, T):
+    """Per draw: the residuals' Normal density plus ``T·log|A|`` spread over the flows."""
     import arviz as az
 
-    from neighbayes.samplers.flow._gaussian import (
-        SARFlowTarget,
-        sample_gaussian_flow,
-    )
+    from neighbayes.samplers.flow._gaussian import sample_gaussian_flow
 
-    W, y, X = _directed_flow_data(n=15, seed=7)
-    vg = _exact_value_and_grad(W)
-    idata = sample_gaussian_flow(
-        "rho",
-        W,
-        y,
-        X,
-        draws=200,
-        tune=200,
-        chains=2,
-        step_size=6e-4,
-        coord_names=["const", "x1"],
-        logdet=vg,
-        random_seed=1,
-    )
-    assert "log_likelihood" in idata.children and "sample_stats" in idata.children
-    assert idata.sample_stats["log_abs_det"].shape == (2, 200)
-    assert idata.log_likelihood["obs"].shape == (2, 200, 15 * 15)
-    # az.loo consumes the pointwise log-likelihood without error.
-    az.loo(idata)
-
-    # The Jacobian is genuinely inside the pointwise ll: Σ_obs ll == gaussian + log|A|.
-    tgt = SARFlowTarget(W, y, X, logdet=vg)
-    post = idata.posterior
-    rho = np.array(
-        [
-            float(post["rho_d"][0, 0]),
-            float(post["rho_o"][0, 0]),
-            float(post["rho_w"][0, 0]),
-        ]
-    )
-    beta = post["beta"][0, 0].values
-    s2 = float(post["sigma"][0, 0]) ** 2
-    r = tgt.residual(rho, beta)
-    gauss = float(
-        (-0.5 * np.log(2 * np.pi) - 0.5 * np.log(s2) - 0.5 * (r * r) / s2).sum()
-    )
-    ld_val, _ = vg(rho[0], rho[1], rho[2])
-    ll_sum = float(idata.log_likelihood["obs"][0, 0].sum())
-    np.testing.assert_allclose(ll_sum, gauss + ld_val, atol=1e-6)
-    np.testing.assert_allclose(
-        float(idata.sample_stats["log_abs_det"][0, 0]), ld_val, atol=1e-6
-    )
-
-
-def test_panel_jacobian_scales_with_T_in_loglik():
-    """For the panel (T>1) the joint per-draw ll includes T·log|A|, and the stored
-    log_abs_det equals T·log|A|."""
-    from neighbayes.samplers.flow._gaussian import (
-        SARFlowTarget,
-        sample_gaussian_flow,
-    )
-
-    T = 3
     W, y, X = _directed_panel_sar_data(n=12, T=T, seed=4)
-    vg = _exact_value_and_grad(W)
+    logdet = _exact_value_and_grad(W)
     idata = sample_gaussian_flow(
-        "rho",
-        W,
-        y,
-        X,
-        T=T,
-        draws=150,
-        tune=150,
-        chains=2,
-        step_size=5e-4,
-        coord_names=["const", "x1"],
-        logdet=vg,
-        random_seed=1,
+        prefix, W, y, X, logdet, T=T, draws=60, tune=60, chains=2, random_seed=1
     )
-    assert idata.log_likelihood["obs"].shape == (2, 150, T * 12 * 12)
-    tgt = SARFlowTarget(W, y, X, T=T, logdet=vg)
+    ll = idata.log_likelihood["obs"].values
+    assert ll.shape == (2, 60, y.size)
+    az.loo(idata)
     post = idata.posterior
-    rho = np.array(
-        [
-            float(post["rho_d"][0, 0]),
-            float(post["rho_o"][0, 0]),
-            float(post["rho_w"][0, 0]),
-        ]
-    )
-    beta = post["beta"][0, 0].values
-    s2 = float(post["sigma"][0, 0]) ** 2
-    r = tgt.residual(rho, beta)
-    gauss = float(
-        (-0.5 * np.log(2 * np.pi) - 0.5 * np.log(s2) - 0.5 * (r * r) / s2).sum()
-    )
-    ld_val, _ = vg(rho[0], rho[1], rho[2])
-    ll_sum = float(idata.log_likelihood["obs"][0, 0].sum())
-    np.testing.assert_allclose(ll_sum, gauss + T * ld_val, atol=1e-6)
-    np.testing.assert_allclose(
-        float(idata.sample_stats["log_abs_det"][0, 0]), T * ld_val, atol=1e-6
-    )
+    for chain, draw in ((0, 0), (1, 59)):
+        at = dict(chain=chain, draw=draw)
+        rho = [float(post[f"{prefix}_{k}"].isel(at)) for k in "dow"]
+        beta, sigma = post["beta"].isel(at).values, float(post["sigma"].isel(at))
+        jacobian = T * logdet(*rho)[0]
+        Z = _filtered(W, rho, X, T) if prefix == "lam" else X
+        z = (_filtered(W, rho, y, T) - Z @ beta) / sigma
+        want = -0.5 * z**2 - np.log(sigma * np.sqrt(2 * np.pi)) + jacobian / y.size
+        np.testing.assert_allclose(ll[chain, draw], want, atol=1e-9)
+        np.testing.assert_allclose(
+            float(idata.sample_stats["log_abs_det"].isel(at)), jacobian, atol=1e-9
+        )
 
 
 def test_compute_log_likelihood_false_omits_group_keeps_jacobian():
@@ -420,10 +392,10 @@ def test_short_chain_with_exact_logdet_recovers_signs():
     tgt = SARFlowTarget(W, y, X, logdet=_exact_value_and_grad(W))
     post = run_flow_gibbs(tgt, draws=400, tune=400, step_size=6e-4, seed=1)
     # True ρ = (0.3, 0.2, -0.05): dominant components positive, small and finite.
-    assert np.isfinite(post["rho_d"]).all()
-    assert post["rho_d"].mean() > 0.0
-    assert post["rho_o"].mean() > 0.0
-    assert abs(post["rho_d"].mean()) < 0.9
+    assert np.isfinite(post["rho"]).all()
+    rho_d, rho_o, _ = post["rho"].mean(axis=0)
+    assert 0.0 < rho_d < 0.9
+    assert rho_o > 0.0
 
 
 # -- the Laplace t independence step behind its warmup trial ------------------
@@ -455,7 +427,7 @@ def _rook_flow_data(side, rho, seed):
 def _rho_chain(W, y, X, ld, chain, bounds=(-1.0, 1.0), **kw):
     tgt = SARFlowTarget(W, y, X, logdet=ld, bounds=bounds)
     kw = {"draws": 50, "tune": 400, **kw}
-    return fr.run_flow_gibbs(tgt, seed=10 + chain, compute_log_likelihood=False, **kw)
+    return fr.run_flow_gibbs(tgt, seed=10 + chain, **kw)
 
 
 @pytest.mark.parametrize(
@@ -489,9 +461,7 @@ def test_the_kept_laplace_t_samples_the_same_posterior_as_mala(monkeypatch):
 
     def run():
         out = [_rho_chain(W, y, X, ld, c, draws=2000) for c in range(2)]
-        d = np.array(
-            [np.column_stack([o["rho_d"], o["rho_o"], o["rho_w"]]) for o in out]
-        )
+        d = np.array([o["rho"] for o in out])
         ess = np.array([float(az.ess(d[..., k])) for k in range(3)])
         flat = d.reshape(-1, 3)
         return (
@@ -587,7 +557,7 @@ def test_a_chain_held_at_a_bound_samples_the_exact_posterior(rho, bounds):
         _rho_chain(W, y, X, ld, c, bounds=bounds, tune=600, draws=2500)
         for c in range(2)
     ]
-    d = np.array([np.column_stack([o["rho_d"], o["rho_o"], o["rho_w"]]) for o in runs])
+    d = np.array([o["rho"] for o in runs])
     ess = np.array([float(az.ess(d[..., k])) for k in range(3)])
     assert ess.min() > 500
     assert bounds[0] <= d.min() and d.max() <= bounds[1]

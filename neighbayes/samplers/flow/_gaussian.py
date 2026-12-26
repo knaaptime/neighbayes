@@ -4,26 +4,17 @@ Model: :math:`A(\rho)\,y = X\beta + \varepsilon`, ``A = I_N - W_F``,
 :math:`W_F = \rho_d(I\otimes W) + \rho_o(W\otimes I) + \rho_w(W\otimes W)`,
 :math:`\varepsilon \sim N(0, \sigma^2 I_N)`, ``N = n²``.
 
-The conditional log-posterior for the flow parameters ``ρ`` is
-
-.. math::
-
-    \log p(\rho \mid \beta, \sigma^2)
-      = \log|A(\rho)| - \frac{1}{2\sigma^2}\lVert A(\rho)y - X\beta\rVert^2
-        + \log\pi(\rho),
-
-where — crucially — ``A(ρ)y = y - ρ_d\,W_d y - ρ_o\,W_o y - ρ_w\,W_w y`` is *linear*
-in ``ρ`` using the precomputed spatial lags ``W_k y``, so the data term and its
-gradient are **exact and O(N)**.  Only the ``log|A|`` Jacobian and its gradient are
-non-trivial; these come from one AAA fit to the single-``W`` function
-``log|I − μW|`` (:mod:`neighbayes._logdet._flow_aaa`).
-
 The sampler draws ``ρ`` given ``σ²`` with ``β`` integrated out under its Normal
-prior (:class:`_Collapsed`), by MALA with a Laplace metric, then ``β`` and ``σ²``
-from their conjugate conditionals: a blocked draw of ``(ρ, β)`` given ``σ²``.
-Integrating ``β`` out removes the ``ρ``–``β`` coupling that made the conditional
-step crawl (effective draws 2% of draws with ``β`` held, about half with it
-integrated, at the same cost per iteration).
+prior, by MALA with a Laplace metric, then ``β`` and ``σ²`` from their conjugate
+conditionals: a blocked draw of ``(ρ, β)`` given ``σ²``.  Integrating ``β`` out
+removes the ``ρ``–``β`` coupling that made the conditional step crawl (effective
+draws 2% of draws with ``β`` held, about half with it integrated).
+
+The filter is linear in ``ρ``, so the filtered ``y`` and ``X`` are combinations of
+their spatial lags, and the lags' triangular factor stands in for every flow
+(:class:`_FlowTarget`).  A sweep's cost does not depend on the number of flows.
+``log|A|`` and its gradient come from one AAA fit to the
+single-``W`` function ``log|I − μW|`` (:mod:`neighbayes._logdet._flow_aaa`).
 """
 
 from __future__ import annotations
@@ -68,87 +59,22 @@ def _resolve_priors(target) -> None:
     target.sigma2_beta = float(target.sigma2_beta)
 
 
-class _Collapsed:
-    r"""``β`` integrated out of the flow parameters' conditional given ``σ²``.
+@dataclass
+class _FlowTarget:
+    r"""``ρ``'s log-posterior given ``σ²``, ``β`` integrated out, and ``β, σ²`` given ``ρ``.
 
-    With ``r(ρ) = a - Σ_k ρ_k A_k`` the filtered response less ``Z b₀`` and
-    ``Z(ρ)`` the (filtered, for the SEM) design, ``P = Z'Z + σ² B₀⁻¹`` and
-    ``m = P⁻¹ Z'r``, the Normal prior integrates to
+    Let ``Z(ρ)`` be the design (``A X`` for the SEM, ``X`` for the SAR) and ``b₀``
+    ``β``'s prior mean.  ``r(ρ) = A y - Z b₀`` and ``Z(ρ)`` are combinations of the
+    columns of one matrix ``V = QR`` that ``ρ`` does not enter, and only their
+    products matter, so the few rows of ``R`` replace the flows.  With
+    ``P = Z'Z + σ² B₀⁻¹`` and ``m = P⁻¹ Z'r``, the Normal prior integrates to
 
     .. math::
         \log p(\rho \mid \sigma^2) = J\log|A| - \frac{r'r - r'Zm}{2\sigma^2}
             - \tfrac12 \log|P| + \text{const},
 
-    whose gradient, by the envelope theorem, is ``J ∂log|A|`` plus
-    ``res'(A_k - W_k X m)/σ² + tr(P⁻¹ Z' W_k X)``, ``res = r - Zm`` (the
-    ``W_k X`` terms are the SEM's).  Every vector is a combination of the
-    columns of ``V = [a, A, X, W_d X, W_o X, W_w X]``, so one Gram matrix
-    ``V'V`` makes each evaluation ``O(k³)``.
-    """
-
-    def __init__(self, a, A, X, WX, prior_prec):
-        self.k = X.shape[1]
-        self.sem = WX is not None
-        V = np.hstack([a[:, None], A, X] + (list(WX) if self.sem else []))
-        self.G = V.T @ V
-        self.nv = V.shape[1]
-        self.prior_prec = np.asarray(prior_prec, dtype=np.float64)
-
-    def _blocks(self, j):
-        """The columns of ``W_j X`` in ``V``."""
-        start = 4 + self.k * (j + 1)
-        return slice(start, start + self.k)
-
-    def value_and_grad(self, rho, sigma2):
-        k, G = self.k, self.G
-        cr = np.zeros(self.nv)
-        cr[0] = 1.0
-        cr[1:4] = -rho
-        CZ = np.zeros((self.nv, k))
-        CZ[4 : 4 + k] = np.eye(k)
-        if self.sem:
-            for j in range(3):
-                CZ[self._blocks(j)] = -rho[j] * np.eye(k)
-        Gcr = G @ cr
-        Ztr = CZ.T @ Gcr
-        P = CZ.T @ G @ CZ + sigma2 * self.prior_prec
-        L = np.linalg.cholesky(P)
-        m = scipy.linalg.cho_solve((L, True), Ztr)
-        value = -0.5 * (cr @ Gcr - Ztr @ m) / sigma2 - np.sum(np.log(np.diag(L)))
-        Gres = G @ (cr - CZ @ m)
-        grad = Gres[1:4] / sigma2
-        if self.sem:
-            for j in range(3):
-                b = self._blocks(j)
-                grad[j] -= Gres[b] @ m / sigma2
-                grad[j] += np.trace(scipy.linalg.cho_solve((L, True), CZ.T @ G[:, b]))
-        return value, grad
-
-
-def _draw_beta_sigma2(target, X, XtX, e, sigma2, rng):
-    """``β | σ²`` under the Normal prior, then ``σ² | β`` under the IG prior.
-
-    ``e`` is the filtered response (``A y`` for SAR, ``A y`` with ``X = A X``
-    for SEM).  The β prior is independent of σ², so the two are drawn from
-    their full conditionals in turn.  σ² counts ``n_eff`` observations (Lee &
-    Yu's fixed-effects dimension for panels).
-    """
-    P0 = target.prior_prec
-    P = XtX / sigma2 + P0
-    L = np.linalg.cholesky(P)
-    m = scipy.linalg.cho_solve((L, True), X.T @ e / sigma2 + P0 @ target.beta_mu)
-    z = rng.standard_normal(X.shape[1])
-    beta = m + scipy.linalg.solve_triangular(L, z, lower=True, trans="T")
-    r = e - X @ beta
-    a_n = target.sigma2_alpha + 0.5 * target.n_eff
-    b_n = target.sigma2_beta + 0.5 * float(r @ r)
-    sigma2 = 1.0 / rng.gamma(a_n, 1.0 / b_n)
-    return beta, sigma2
-
-
-@dataclass
-class _FlowTarget:
-    """``ρ``'s log-posterior given ``σ²``, ``β`` integrated out, and ``β, σ²`` given ``ρ``.
+    ``β - b₀`` is ``N(m, σ² P⁻¹)`` given ``ρ`` and ``σ²``, and ``σ²`` given both is
+    inverse-gamma in ``‖r - Z(β - b₀)‖²``.
 
     Parameters
     ----------
@@ -162,9 +88,6 @@ class _FlowTarget:
     bounds : (float, float)
         The flat prior's interval for each of the three parameters, which holds
         them where the filter is stable besides.
-    corners : ndarray (4, 3), optional
-        :func:`~neighbayes.samplers.flow._filters.spectrum_corners` of ``W``,
-        which say where that is.
     jacobian_T, n_eff, jacobian_shift
         A fixed-effects panel's likelihood (Lee & Yu 2010): the Jacobian's
         multiplier (default ``T``), the independent observations ``σ²`` counts
@@ -186,7 +109,6 @@ class _FlowTarget:
     logdet: object
     T: int = 1
     bounds: tuple[float, float] = (-1.0, 1.0)
-    corners: np.ndarray | None = None
     jacobian_T: int | None = None
     n_eff: int | None = None
     jacobian_shift: float = 0.0
@@ -197,9 +119,8 @@ class _FlowTarget:
     sigma2_beta: float | None = None
 
     def __post_init__(self):
-        if self.corners is None:
-            self.corners = spectrum_corners(self.W)
         self.W = sp.csr_matrix(self.W, dtype=np.float64)
+        self.corners = spectrum_corners(self.W)
         self.y = np.asarray(self.y, dtype=np.float64).ravel()
         self.X = np.asarray(self.X, dtype=np.float64)
         self.Ntot = self.W.shape[0] ** 2 * self.T
@@ -209,7 +130,13 @@ class _FlowTarget:
         self.n_eff = self.Ntot if self.n_eff is None else self.n_eff
         _resolve_priors(self)
         self.ld = None
-        self._precompute()
+        self.V = self._columns()
+        # V'V would do, but squares the ratio of the flows' mean to their errors.
+        self.R = np.linalg.qr(self.V, mode="r")
+
+    def __getstate__(self):
+        """Without the flows: a chain in a worker process needs only ``R``."""
+        return self.__dict__ | {"y": None, "X": None, "V": None}
 
     def in_bounds(self, rho) -> bool:
         """Whether the prior is positive at ``rho``: inside ``bounds``, and stable."""
@@ -234,9 +161,8 @@ class _FlowTarget:
 
     def logpost_cached(self, rho, sigma2):
         """:meth:`logpost_and_grad` with ``ld`` as it stands: ``ρ`` must not have moved."""
-        rho = np.asarray(rho, dtype=np.float64)
         jac, jac_grad = self.jacobian(rho)
-        value, grad = self.collapsed.value_and_grad(rho, sigma2)
+        value, grad = self._marginal(rho, sigma2)
         return jac + value, jac_grad + grad
 
     def jacobian(self, rho):
@@ -254,62 +180,96 @@ class _FlowTarget:
             grad = grad + m / one_minus
         return value, grad
 
+    def _combinations(self, rho):
+        """``(c, C)`` such that ``V c = r(ρ)`` and ``V C = Z(ρ)``."""
+        k = self.prior_prec.shape[0]
+        weights = np.append(1.0, -np.asarray(rho, dtype=np.float64))
+        c = np.zeros(self.R.shape[1])
+        c[:4] = weights
+        # X, and in the SEM its three lags after it.
+        blocks = weights if self._filters_X else weights[:1]
+        C = np.zeros((c.size, k))
+        C[4:] = (blocks[:, None, None] * np.eye(k)).reshape(blocks.size * k, k)
+        return c, C
+
+    def _regression(self, rho, sigma2):
+        """``r``, ``Z``, ``m`` and ``P``'s Cholesky factor, ``R`` in place of ``V``."""
+        c, C = self._combinations(rho)
+        r, Z = self.R @ c, self.R @ C
+        L = np.linalg.cholesky(Z.T @ Z + sigma2 * self.prior_prec)
+        return r, Z, scipy.linalg.cho_solve((L, True), Z.T @ r), L
+
+    def _marginal(self, rho, sigma2):
+        """The marginal density's terms besides the Jacobian, and their gradient.
+
+        By the envelope theorem the gradient is ``e'(W_j y - W_j X m)/σ² + tr(P⁻¹
+        Z' W_j X)``, ``e = r - Zm``, the ``W_j X`` terms being the SEM's.
+        """
+        r, Z, m, L = self._regression(rho, sigma2)
+        e = r - Z @ m
+        value = -0.5 * (r @ e) / sigma2 - np.sum(np.log(np.diag(L)))
+        grad = e @ self.R[:, 1:4] / sigma2
+        if self._filters_X:
+            k = m.size
+            lags_X = self.R[:, 4 + k :]
+            shrunk = scipy.linalg.cho_solve((L, True), Z.T @ lags_X)
+            grad += np.trace(shrunk.reshape(k, 3, k), axis1=0, axis2=2)
+            grad -= (e @ lags_X).reshape(3, k) @ m / sigma2
+        return value, grad
+
+    def draw_beta_sigma2(self, rho, rng, sigma2):
+        """``β | σ², ρ`` under its Normal prior, then ``σ² | β, ρ`` under its own.
+
+        The two priors are independent, so each is drawn from its full conditional.
+        ``σ²`` counts ``n_eff`` observations (Lee & Yu's fixed-effects dimension for
+        panels).
+        """
+        r, Z, m, L = self._regression(rho, sigma2)
+        z = rng.standard_normal(m.size)
+        shift = m + np.sqrt(sigma2) * scipy.linalg.solve_triangular(
+            L, z, lower=True, trans="T"
+        )
+        e = r - Z @ shift
+        a_n = self.sigma2_alpha + 0.5 * self.n_eff
+        b_n = self.sigma2_beta + 0.5 * (e @ e)
+        return self.beta_mu + shift, 1.0 / rng.gamma(a_n, 1.0 / b_n)
+
+    def log_likelihood(self, rho, beta, sigma, jacobian):
+        """Each flow's Normal log density, a row per draw, ``jacobian`` spread evenly.
+
+        That is the change of variables' share the PyMC route gives a flow too.
+        """
+        e = np.empty((len(rho), self.V.shape[1]))
+        for i, (r, b) in enumerate(zip(rho, beta)):
+            c, C = self._combinations(r)
+            e[i] = c - C @ (b - self.beta_mu)
+        out = e @ self.V.T
+        out *= out
+        out *= (-0.5 / sigma**2)[:, None]
+        out += (jacobian / self.Ntot - np.log(sigma) - 0.5 * np.log(2 * np.pi))[:, None]
+        return out
+
 
 class SARFlowTarget(_FlowTarget):
     """``A(ρ) y = Xβ + ε``."""
 
-    def _precompute(self):
-        self.L = np.column_stack(flow_lags(self.W, self.y, T=self.T))
-        self.XtX = self.X.T @ self.X
-        self.collapsed = _Collapsed(
-            self.y - self.X @ self.beta_mu, self.L, self.X, None, self.prior_prec
-        )
+    _filters_X = False
 
-    def Ay(self, rho):
-        """``A(ρ) y = y - L ρ``, linear in ``ρ``."""
-        return self.y - self.L @ np.asarray(rho, dtype=np.float64)
-
-    def residual(self, rho, beta):
-        """``A(ρ) y − Xβ``."""
-        return self.Ay(rho) - self.X @ np.asarray(beta, dtype=np.float64)
-
-    def draw_beta_sigma2(self, rho, rng, sigma2):
-        """Draw ``β | σ², ρ`` then ``σ² | β, ρ`` from their full conditionals."""
-        return _draw_beta_sigma2(self, self.X, self.XtX, self.Ay(rho), sigma2, rng)
+    def _columns(self):
+        lags = np.column_stack(flow_lags(self.W, self.y, T=self.T))
+        return np.hstack([(self.y - self.X @ self.beta_mu)[:, None], lags, self.X])
 
 
 class SEMFlowTarget(_FlowTarget):
     """``y = Xβ + u``, ``A(λ) u = ε``: the regression of ``A y`` on ``A X``."""
 
-    def _precompute(self):
-        self.L_y = np.column_stack(flow_lags(self.W, self.y, T=self.T))
-        self.L_X = flow_lags(self.W, self.X, T=self.T)
-        self.collapsed = _Collapsed(
-            self.y - self.X @ self.beta_mu,
-            self.L_y - np.column_stack([M @ self.beta_mu for M in self.L_X]),
-            self.X,
-            self.L_X,
-            self.prior_prec,
-        )
+    _filters_X = True
 
-    def _whiten(self, rho):
-        """``(A y, A X)`` at the given ``λ``, linear in ``λ``."""
-        rho = np.asarray(rho, dtype=np.float64)
-        d, o, w = self.L_X
-        return (
-            self.y - self.L_y @ rho,
-            self.X - (rho[0] * d + rho[1] * o + rho[2] * w),
-        )
-
-    def residual(self, rho, beta):
-        """``A(λ)(y − Xβ)``."""
-        ytil, Xtil = self._whiten(rho)
-        return ytil - Xtil @ np.asarray(beta, dtype=np.float64)
-
-    def draw_beta_sigma2(self, rho, rng, sigma2):
-        """Draw ``β | σ², λ`` (GLS) then ``σ² | β, λ`` from their full conditionals."""
-        ytil, Xtil = self._whiten(rho)
-        return _draw_beta_sigma2(self, Xtil, Xtil.T @ Xtil, ytil, sigma2, rng)
+    def _columns(self):
+        u = self.y - self.X @ self.beta_mu
+        lags = np.column_stack(flow_lags(self.W, u, T=self.T))
+        lags_X = flow_lags(self.W, self.X, T=self.T)
+        return np.hstack([u[:, None], lags, self.X, *lags_X])
 
 
 def _laplace_metric(target, rho, sigma2, h=1e-4):
@@ -422,22 +382,18 @@ def run_flow_gibbs(
     step_size: float = 5e-4,
     target_accept: float = 0.57,
     seed: int = 0,
-    compute_log_likelihood: bool = True,
     chain_idx: int = 0,
     progress_manager=None,
 ):
     """MALA on ``ρ | σ²`` (``β`` integrated out), then ``β``, ``σ²``, for the unrestricted flows.
 
-    Returns a dict of stacked posterior draws for ``rho_d, rho_o, rho_w, beta, sigma``,
-    plus ``log_abs_det`` (per-draw ``log|A|``) and — when ``compute_log_likelihood`` —
-    ``loglik`` (per-draw pointwise log-likelihood *including* the change-of-variables
-    Jacobian, spread uniformly), so the caller can build a ``log_likelihood`` group
-    for LOO/WAIC.  The MALA proposal is preconditioned by a Laplace metric, the
-    inverse negative Hessian of the collapsed target, refreshed at a quarter and
-    a half of tuning and frozen after; ``step_size`` is the isotropic step
-    before the first refresh.  The step size is adapted during tuning toward
-    ``target_accept`` (≈0.57 is optimal for MALA).  Proposals are cut to the
-    prior's box (:class:`_BoxNormal`).
+    Returns a dict of posterior draws of ``rho`` (a column each for ``d, o, w``),
+    ``beta`` and ``sigma``, and each draw's Jacobian, ``log_abs_det``.  The MALA
+    proposal is preconditioned by a Laplace metric, the inverse negative Hessian of
+    the collapsed target, refreshed at a quarter and a half of tuning and frozen
+    after; ``step_size`` is the isotropic step before the first refresh.  The step
+    size is adapted during tuning toward ``target_accept`` (≈0.57 is optimal for
+    MALA).  Proposals are cut to the prior's box (:class:`_BoxNormal`).
 
     At the half-tuning refresh the chain tries an independence proposal, a t at
     the Laplace (one Newton step from the chain's ρ, the metric as scale), for
@@ -453,10 +409,7 @@ def run_flow_gibbs(
     beta, sigma2 = target.draw_beta_sigma2(rho, rng, target.sigma2_beta)
     logp, grad = target.logpost_and_grad(rho, sigma2)
 
-    out = {k: [] for k in ("rho_d", "rho_o", "rho_w", "beta", "sigma", "log_abs_det")}
-    if compute_log_likelihood:
-        out["loglik"] = []
-    _half_log_2pi = 0.5 * np.log(2.0 * np.pi)
+    out = {k: [] for k in ("rho", "beta", "sigma", "log_abs_det")}
     log_eps = np.log(step_size)
     metric = np.eye(3)
     steps = _BoxNormal(metric, target.bounds, rho)
@@ -526,25 +479,10 @@ def run_flow_gibbs(
         beta, sigma2 = target.draw_beta_sigma2(rho, rng, sigma2)
         logp, grad = target.logpost_cached(rho, sigma2)
         if it >= tune:
-            out["rho_d"].append(rho[0])
-            out["rho_o"].append(rho[1])
-            out["rho_w"].append(rho[2])
-            out["beta"].append(beta.copy())
+            out["rho"].append(rho)
+            out["beta"].append(beta)
             out["sigma"].append(np.sqrt(sigma2))
-            jac = target.jacobian(rho)[0]
-            out["log_abs_det"].append(jac)
-            if compute_log_likelihood:
-                # Pointwise Gaussian log-density of the whitened/filtered residual,
-                # plus the joint change-of-variables Jacobian T·log|A| spread evenly
-                # across all Ntot observations (matches the PyMC-path convention).
-                r = target.residual(rho, beta)
-                ll = (
-                    -_half_log_2pi
-                    - 0.5 * np.log(sigma2)
-                    - 0.5 * (r * r) / sigma2
-                    + jac / target.Ntot
-                )
-                out["loglik"].append(ll)
+            out["log_abs_det"].append(target.jacobian(rho)[0])
         # --- progress bar ---
         if progress_manager is not None:
             progress_manager.update(chain_idx, it, tuning=it < tune)
@@ -590,17 +528,17 @@ def sample_gaussian_flow(
 
     if coord_names is None:
         coord_names = [f"x{j}" for j in range(np.asarray(X).shape[1])]
-    target_class = {"rho": SARFlowTarget, "lam": SEMFlowTarget}[prefix]
-    corners = spectrum_corners(W)
+    target = {"rho": SARFlowTarget, "lam": SEMFlowTarget}[prefix](
+        W, y, X, logdet, bounds=bounds, **likelihood
+    )
 
     def _chain_fn(chain_id, seed, progress):
         return run_flow_gibbs(
-            target_class(W, y, X, logdet, bounds=bounds, corners=corners, **likelihood),
+            target,
             draws=draws,
             tune=tune,
             step_size=step_size,
             seed=seed,
-            compute_log_likelihood=compute_log_likelihood,
             chain_idx=chain_id,
             progress_manager=progress,
         )
@@ -615,21 +553,25 @@ def sample_gaussian_flow(
         model_type="flow",
     )
 
-    def _stack(key):
-        return np.stack([p[key] for p in posts], axis=0)
-
+    out = {k: np.stack([p[k] for p in posts]) for k in posts[0]}
     groups = {
-        "posterior": {f"{prefix}_{k}": _stack(f"rho_{k}") for k in "dow"}
-        | {"sigma": _stack("sigma"), "beta": _stack("beta")},
-        "sample_stats": {"log_abs_det": _stack("log_abs_det")},
+        "posterior": {f"{prefix}_{k}": out["rho"][..., j] for j, k in enumerate("dow")}
+        | {"sigma": out["sigma"], "beta": out["beta"]},
+        "sample_stats": {"log_abs_det": out["log_abs_det"]},
     }
     if compute_log_likelihood:
-        groups["log_likelihood"] = {"obs": _stack("loglik")}
+        flat = (
+            out[k].reshape(chains * draws, *out[k].shape[2:])
+            for k in ("rho", "beta", "sigma", "log_abs_det")
+        )
+        groups["log_likelihood"] = {
+            "obs": target.log_likelihood(*flat).reshape(chains, draws, -1)
+        }
     idata = az.from_dict(
         groups,
         coords={"coefficient": list(coord_names)},
         dims={"beta": ["coefficient"]},
     )
     # Per chain, 1 where the ρ step kept the Laplace t after its warmup trial.
-    idata.attrs["rho_independence"] = [int(p["rho_independence"]) for p in posts]
+    idata.attrs["rho_independence"] = out["rho_independence"].astype(int).tolist()
     return idata
