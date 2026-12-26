@@ -31,7 +31,7 @@ belongs to the wider PyData ecosystem, not to this package.
 
 ## The layers
 
-```
+```text
 models/          SAR, SDM, panel FE, flow …  — thin, declarative
   _base/         shared methods + structure strategies
   _mixins/       likelihood-specific model building

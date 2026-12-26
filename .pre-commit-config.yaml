@@ -29,6 +29,11 @@ repos:
     hooks:
       - id: codespell
 
+  - repo: https://github.com/rvben/rumdl-pre-commit
+    rev: v0.4.4
+    hooks:
+      - id: rumdl-check
+
   - repo: https://github.com/pre-commit/pygrep-hooks
     rev: v1.10.0
     hooks:
