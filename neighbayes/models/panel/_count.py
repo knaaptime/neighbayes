@@ -29,9 +29,8 @@ from __future__ import annotations
 from typing import Optional
 
 import numpy as np
-import pytensor.tensor as pt
 
-from ..._lazy_deps import pm, xr
+from ..._lazy_deps import pm, pt, xr
 from ...samplers._registry import register
 from .._base._nb import nb_alpha_rv
 from .._base._shared import beta_prior_rv

@@ -21,6 +21,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+import augax
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -32,7 +33,7 @@ from ..._jax_dispatch import ensure_x64
 from .._utils._beta_prior import beta_prior_precision
 from .._utils._jax_draws import dispersion_draw, gaussian_draw
 from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
-from .._utils._jax_utils import cached_sweep, make_pg_draw, run_chains_chunked
+from .._utils._jax_utils import cached_sweep, run_chains_chunked
 from .._utils._sparsax_lu import bind_sar_solve, sar_lu, set_sparsax_lu_cache_size
 from ..polya_gamma._negbin import _nb_loglik_pointwise
 from ._filters import SERIES_DEGREE, SERIES_MAX_STEP, stable_interval
@@ -101,7 +102,7 @@ def _omega_step(spec, d, st, key):
     alpha = st["alpha"]
     eta = solve(st["rho"], d["X"] @ st["beta"]) + d["off"]
     psi = jnp.clip(eta - jnp.log(alpha), -20.0, 20.0)
-    omega = make_pg_draw()(jnp.maximum(d["y"] + alpha, 1e-3), psi, key)
+    omega = augax.pg_sample(jnp.maximum(d["y"] + alpha, 1e-3), psi, key)
     return st | {"omega": omega}
 
 

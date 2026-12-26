@@ -27,7 +27,6 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
-import pytensor.tensor as pt
 from libpysal.graph import Graph
 
 from ..._backends.sampler_helpers import (
@@ -36,7 +35,7 @@ from ..._backends.sampler_helpers import (
     prepare_mp_context,
     select_backend,
 )
-from ..._lazy_deps import pm, xr
+from ..._lazy_deps import pm, pt, xr
 from .._base._shared import beta_prior_rv
 from .._design import _is_panel, _pop_design
 from .._mixins._designs import BinaryDesigns, _by_design, _constructor_signature

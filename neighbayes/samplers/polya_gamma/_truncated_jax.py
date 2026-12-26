@@ -6,11 +6,11 @@ contribute nothing.
 
 from __future__ import annotations
 
+import augax
 import jax
 import jax.numpy as jnp
 from jax.scipy.special import gammaln
 
-from .._utils._jax_utils import make_pg_draw
 from ._truncated import _M_MAX
 
 
@@ -27,7 +27,7 @@ def working_data(y, eta, pos, alpha, key):
     u = jax.random.uniform(k_m, eta.shape, minval=1e-300, maxval=1.0)
     m = jnp.minimum(jnp.floor(jnp.log(u) / _log_p0(eta, alpha)), _M_MAX)
     h = jnp.where(pos, y + alpha * (1.0 + m), 1.0)
-    omega = make_pg_draw()(h, jnp.clip(eta - la, -20.0, 20.0), k_pg)
+    omega = augax.pg_sample(h, jnp.clip(eta - la, -20.0, 20.0), k_pg)
     omega = jnp.where(pos, omega, 0.0)
     safe = jnp.where(pos, omega, 1.0)
     return omega, jnp.where(pos, 0.5 * (y - alpha * (1.0 + m)) / safe + la, 0.0)

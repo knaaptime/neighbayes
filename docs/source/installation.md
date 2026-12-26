@@ -10,6 +10,21 @@ Currently, neighbayes supports Python >= [3.12]. Please make sure that you are o
 pip install neighbayes
 ```
 
+That fits most of the spatial models, by Gibbs sampling. Three extras add to it, and a fit
+that lacks one says which to install:
+
+- `pip install "neighbayes[nuts]"` installs PyMC. `sampler="nuts"` needs it, and so do the
+  models without a Gibbs sampler: the cross-sectional aspatial models (`OLS`, `SLX`, `Logit`,
+  `Probit`, `NegBin`), `OLSFlow`, OLS and SLX panels, the dynamic panels, the Tobits, `SDEM`
+  and `SEMProbit` with random effects, and `SARFlow` and `SEMFlow` with `robust=True` or
+  `separable=True`.
+- `pip install "neighbayes[polyagamma]"` installs polyagamma, for the Gibbs samplers of the
+  aspatial count models (the `NegBin`, `ZINB` and `HurdleNegBin` panels, and `NegBinFlow`),
+  and, without JAX, of the unrestricted `SARNegBinFlow`, `SARZINBFlow` and
+  `SARHurdleNegBinFlow`.
+- `pip install "neighbayes[backend]"` installs JAX and what the JAX Gibbs samplers use, and
+  the other NUTS samplers PyMC can run (nutpie, NumPyro, BlackJAX).
+
 ## Installing a development from source
 
 For working with a development version, we recommend [miniforge]. To get started, clone this repository or download it manually then `cd` into the directory and run the following commands:
@@ -17,7 +32,7 @@ For working with a development version, we recommend [miniforge]. To get started
 ```bash
 conda env create -f environment.yml
 conda activate neighbayes
-pip install -e .
+pip install -e ".[nuts,polyagamma]"
 ```
 
 The environment includes [pixi], which runs the project's commands and installs nothing:

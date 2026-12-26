@@ -12,11 +12,9 @@ All classes use latent-data augmentation for censored observations.
 from __future__ import annotations
 
 import numpy as np
-import pytensor.tensor as pt
-from pytensor import sparse as pts
 
 from ..._backends.sampler_helpers import use_jax_likelihood
-from ..._lazy_deps import pm, xr
+from ..._lazy_deps import pm, pt, pts, xr
 from ..._sparse_lu import CachedSparseSolver
 from .._base._shared import (
     _tobit_pointwise_loglik,

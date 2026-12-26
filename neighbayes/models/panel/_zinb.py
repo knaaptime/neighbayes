@@ -57,8 +57,10 @@ class ZINB(
 
     def _fit_gibbs(self, **run) -> xr.DataTree:
         """Sample via Pólya–Gamma Gibbs (registry entry ``("zinb", "panel")``)."""
+        from ...samplers._utils._polyagamma import require_polyagamma
         from ...samplers.polya_gamma._zinb import zinb_panel_chain
 
+        require_polyagamma()
         data, fe = self._gibbs_data(), self._count_fe_spec()
         priors = self._with_period_priors(self._count_priors())
 

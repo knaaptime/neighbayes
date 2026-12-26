@@ -9,7 +9,6 @@ Not part of the public API.
 
 from __future__ import annotations
 
-import functools
 from dataclasses import dataclass, fields, is_dataclass
 from typing import Callable, Optional
 
@@ -538,71 +537,3 @@ def padded_value_counts(y):
     size = max(16, 1 << (vals.size - 1).bit_length())
     pad = size - vals.size
     return np.pad(vals, (0, pad)), np.pad(counts.astype(np.float64), (0, pad))
-
-
-@functools.lru_cache(maxsize=1)
-def make_pg_draw():
-    """Return a JAX-compatible Pólya-Gamma draw function.
-
-    Cached, so every caller gets the same function — a sweep closing over it
-    keeps a stable identity, and its compiled program can be reused.
-
-    Prefers ``augax.pg_sample`` (on-device, no host round-trip) when
-    installed — it dominates every alternative on speed, works inside
-    ``jax.lax.scan``, and is exact for any ``h`` (integer or non-integer).
-    Falls back to the ``polyagamma`` C extension via ``jax.pure_callback``,
-    which is slower (a host round-trip per call) and, without augax, carries
-    polyagamma's bias for ``h < 8`` (see :mod:`._polyagamma`).
-
-    Returns
-    -------
-    callable
-        ``draw_pg(h, z, key) -> jnp.ndarray`` — vectorized PG draw.
-    """
-    try:
-        import augax
-
-        def _draw_pg(h, z, key):
-            return augax.pg_sample(h, z, key)
-
-        return _draw_pg
-    except ImportError:
-        pass
-
-    # Fallback: numpy polyagamma via pure_callback, slower and biased for
-    # h < 8.  It still beats the old on-device "exp" approximation at every
-    # size tested, so there is no reason to keep the truncated-series path.
-    def _draw_pg(h, z, key):
-        import jax
-        import jax.numpy as jnp
-        import numpy as np
-
-        from ._polyagamma import sample_polyagamma
-
-        h_j = jnp.asarray(h, dtype=jnp.float64)
-        z_j = jnp.asarray(z, dtype=jnp.float64)
-        scalar_input = h_j.ndim == 0
-        if scalar_input:
-            h_j = h_j[None]
-            z_j = z_j[None]
-
-        result_shape = jnp.empty_like(h_j)
-        key, cb_key = jax.random.split(key)
-        cb_seed = jax.random.key_data(cb_key)[0].astype(jnp.int64) % (2**31)
-
-        def _callback(h_np, z_np, seed_np):
-            rng = np.random.default_rng(int(seed_np))
-            return sample_polyagamma(
-                np.asarray(h_np, dtype=np.float64),
-                np.asarray(z_np, dtype=np.float64),
-                rng=rng,
-                warn=False,  # the warning is for the NumPy backend only
-            )
-
-        result = jax.pure_callback(_callback, result_shape, h_j, z_j, cb_seed)
-        result = jnp.maximum(result, 1e-6)
-        if scalar_input:
-            result = result[0]
-        return result
-
-    return _draw_pg

@@ -30,11 +30,9 @@ from __future__ import annotations
 from functools import cached_property
 
 import numpy as np
-import pytensor.tensor as pt
-from pytensor import sparse as pts
 
 from ..._backends.sampler_helpers import select_backend, use_jax_likelihood
-from ..._lazy_deps import pm
+from ..._lazy_deps import pm, pt, pts
 from ..._logdet import fit_key
 from .._base._shared import (
     _pointwise_gaussian_loglik,
@@ -191,7 +189,6 @@ class _DynamicPanelMixin:
     def _W_pt_sparse_dyn(self):
         """PyTensor sparse variable wrapping :attr:`_W_sparse_dyn`."""
         import scipy.sparse as sp
-        from pytensor import sparse as pts
 
         return pts.as_sparse_variable(sp.csc_matrix(self._W_sparse_dyn))
 

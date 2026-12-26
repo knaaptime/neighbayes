@@ -13,7 +13,7 @@ import scipy.sparse as sp
 from libpysal.graph import Graph
 
 from .._backends.sampler_helpers import jax_available, select_backend
-from .._lazy_deps import pm, xr
+from .._lazy_deps import pm, pts, xr
 from .._logdet import (
     logdet_key,
     resolve_logdet_bounds,
@@ -437,9 +437,7 @@ class SpatialModel(SharedSpatialMethods, ABC):
         first be reshaped to ``(n, 1)`` because the vector overload's
         backward pass is broken in PyTensor).
         """
-        from pytensor import sparse as _pts
-
-        return _pts.as_sparse_variable(sp.csc_matrix(self._W_sparse_NT))
+        return pts.as_sparse_variable(sp.csc_matrix(self._W_sparse_NT))
 
     # ------------------------------------------------------------------
     # Fixed-effects likelihood (Lee & Yu 2010)

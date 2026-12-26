@@ -37,8 +37,6 @@ classifiers = [
 ]
 
 dependencies = [
-    "pymc>=6.3",
-    "pytensor>=3.3.2",
     "arviz>=1.2",
     "libpysal>=4.9",
     "formulaic>=1.2",
@@ -46,9 +44,12 @@ dependencies = [
     "numpy>=2.1",
     "scipy>=1.15",
     "pandas>=2.2",
-    "polyagamma>=2.0",
     "scikit-sparse>=0.5",
-    "matplotlib>=3.9",  # PyMC's progress bar imports it without declaring it
+    "numba>=0.61",
+    "joblib>=1.4",
+    "platformdirs>=4.2",
+    "rich>=13.7",
+    "xarray>=2025.1",
 ]
 
 [project.urls]
@@ -57,6 +58,12 @@ Repository = "https://github.com/knaaptime/neighbayes"
 Issues = "https://github.com/knaaptime/neighbayes/issues"
 
 [project.optional-dependencies]
+polyagamma = ["polyagamma>=2.0"]
+nuts = [
+    "pymc>=6.3",
+    "pytensor>=3.3.2",
+    "matplotlib>=3.9",  # PyMC's progress bar imports it without declaring it
+]
 viz = ["graphviz"]
 backend = ['dm-tree', 'blackjax', 'numpyro', 'nutpie', 'equinox', 'sparsax', 'augax']
 cv = ["spml"]
@@ -67,6 +74,9 @@ test = [
     "pytest-cov",
     "pytest-xdist",
     "geopandas",
+    "matplotlib",
+    "polyagamma",
+    "pymc",
 ]
 dev = [
     { include-group = "test" },

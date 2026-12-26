@@ -64,8 +64,10 @@ class HurdleNegBin(
 
     def _fit_gibbs(self, **run) -> xr.DataTree:
         """Sample via Pólya–Gamma Gibbs (registry entry ``("hurdle", "panel")``)."""
+        from ...samplers._utils._polyagamma import require_polyagamma
         from ...samplers.polya_gamma._hurdle import hurdle_panel_chain
 
+        require_polyagamma()
         data, tune = self._gibbs_data(), run["tune"]
         fe, fe_zero = self._count_fe_spec(), self._sel_fe_spec()
         priors = self._with_period_priors(self._count_priors())

@@ -28,7 +28,7 @@ from ..._backends.sampler_helpers import (
     prepare_mp_context,
     select_backend,
 )
-from ..._lazy_deps import pm, xr
+from ..._lazy_deps import pm, pt, xr
 
 
 class FlowSharedMethods:
@@ -284,8 +284,6 @@ class FlowSharedMethods:
 
     def _flow_sigma(self, pv: dict):
         """``σ² ~ IG`` with ``σ`` recorded as a deterministic (inside a model)."""
-        import pytensor.tensor as pt
-
         sigma2 = pm.InverseGamma(
             "sigma2", alpha=pv["sigma2_alpha"], beta=pv["sigma2_beta"]
         )

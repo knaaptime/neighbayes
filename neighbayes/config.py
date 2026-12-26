@@ -8,6 +8,7 @@ call the helpers explicitly.
 
 from __future__ import annotations
 
+from importlib.util import find_spec
 from pathlib import Path
 
 __all__ = ["checkpoints", "enable_compile_cache"]
@@ -24,9 +25,9 @@ def enable_compile_cache(path: str | Path | None = None) -> Path:
     * ``jax.config.update("jax_compilation_cache_dir", <path>/"jax")``
     * ``pytensor.config.compiledir = <path>/"pytensor"``
 
-    Both subdirectories are created if they do not already exist. The
-    helper is idempotent and safe to call from notebooks or scripts at
-    startup.
+    A library that is not installed is skipped. Both subdirectories are
+    created if they do not already exist. The helper is idempotent and
+    safe to call from notebooks or scripts at startup.
 
     Parameters
     ----------
@@ -57,11 +58,14 @@ def enable_compile_cache(path: str | Path | None = None) -> Path:
     jax_dir.mkdir(parents=True, exist_ok=True)
     pytensor_dir.mkdir(parents=True, exist_ok=True)
 
-    import jax
-    import pytensor
+    if find_spec("jax"):
+        import jax
 
-    jax.config.update("jax_compilation_cache_dir", str(jax_dir))
-    pytensor.config.compiledir = str(pytensor_dir)
+        jax.config.update("jax_compilation_cache_dir", str(jax_dir))
+    if find_spec("pytensor"):
+        import pytensor
+
+        pytensor.config.compiledir = str(pytensor_dir)
     return root
 
 

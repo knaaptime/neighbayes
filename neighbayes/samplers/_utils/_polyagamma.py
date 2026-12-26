@@ -23,14 +23,15 @@ at ``h = 1`` are exact.  A fix has been submitted upstream.  Until a release
 carries it, :func:`sample_polyagamma` warns when a draw falls in the biased
 range, and the JAX backend, whose sampler (augax) is exact, is the remedy.
 
-If ``polyagamma`` is unavailable, an ``ImportError`` is raised with a
-helpful message.
+``polyagamma`` is optional, installed by the extra of that name.  A fit that
+needs it calls :func:`require_polyagamma` before it starts its chains.
 """
 
 from __future__ import annotations
 
 import functools
 import warnings
+from importlib.util import find_spec
 
 import numpy as np
 
@@ -38,12 +39,25 @@ import numpy as np
 #: release ships without the fix.
 _LAST_BIASED_RELEASE = (2, 0, 2)
 
+MISSING_MESSAGE = (
+    "This sampler draws Pólya–Gamma variables with polyagamma, which is not "
+    "installed. Install with: pip install 'neighbayes[polyagamma]'. "
+    "sampler='nuts' does without it, and so does backend='jax' on the models "
+    "that support it."
+)
+
 BIAS_MESSAGE = (
     "Pólya–Gamma draws on the NumPy backend come from the polyagamma package, "
     "whose sampler is biased for shape h < 8 (mean by up to 1%, variance by up "
     "to 5%); negative-binomial, ZINB and hurdle samplers draw at h = y + α. Use "
     "backend='jax' with augax installed, whose sampler is exact."
 )
+
+
+def require_polyagamma() -> None:
+    """Raise ``ImportError`` if ``polyagamma`` is missing."""
+    if find_spec("polyagamma") is None:
+        raise ImportError(MISSING_MESSAGE)
 
 
 @functools.lru_cache(maxsize=1)
@@ -119,13 +133,8 @@ def sample_polyagamma(
     ValueError
         If ``h`` and ``z`` have different shapes or if any h <= 0.
     """
-    try:
-        from polyagamma import random_polyagamma as _pg_draw
-    except ImportError as err:
-        raise ImportError(
-            "The 'polyagamma' package is required for Pólya–Gamma sampling. "
-            "Install it with: pip install polyagamma"
-        ) from err
+    require_polyagamma()
+    from polyagamma import random_polyagamma as _pg_draw
 
     if rng is None:
         rng = np.random.default_rng()

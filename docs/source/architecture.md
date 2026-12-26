@@ -253,6 +253,12 @@ identical data — the check the package's own validation notebooks run.
 There is one model code path. Acceleration is selected at run time and degrades to a
 working default rather than an error:
 
+- **PyMC** is optional. The `nuts` extra installs it, for NUTS and the models that have no
+  Gibbs sampler. Without it those fits raise an error that names the extra; importing a
+  model, its Gibbs sampler, impacts, diagnostics and bridge sampling never ask for it.
+- **polyagamma** is optional too, in an extra of its own name. The aspatial count models draw
+  Pólya–Gamma variables with it, as do three flow models on NumPy. Those fits check for it
+  before they start their chains.
 - **JAX** is optional. `backend="auto"` uses it when the `backend` extra is installed and the
   family prefers it, NumPy otherwise. Requesting `"jax"` explicitly without JAX
   installed raises, because a silent downgrade of an explicit request would be
@@ -269,7 +275,7 @@ working default rather than an error:
 
 Heavy dependencies load lazily. PyMC and ArviZ together cost roughly three seconds to
 import and are needed only when a model is *fit*, never when a model class is
-*imported*, so they are deferred behind proxies in `_lazy_deps.py` following
+*imported*, so they load through proxies in `_lazy_deps.py` following
 [SPEC 1](https://scientific-python.org/specs/spec-0001/). JAX imports stay inside
 function bodies for the same reason.
 

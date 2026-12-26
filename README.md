@@ -44,11 +44,16 @@ for [better mixing](https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135) 
 ## Installation
 
 ```bash
-pip install neighbayes
+pip install "neighbayes[nuts,polyagamma]"
 ```
 
+That fits every model. Both extras are optional: `nuts` installs PyMC, for the aspatial
+models, the dynamic panels, and a few others; `polyagamma` is for the Gibbs samplers of the
+aspatial count models. Without them, `pip install neighbayes` fits most of the spatial
+models.
+
 Requires Python 3.12+. The [installation guide](https://knaaptime.com/neighbayes/stable/installation.html)
-covers development installs and the optional JAX backend.
+covers the extras and development installs.
 
 ## Documentation
 
