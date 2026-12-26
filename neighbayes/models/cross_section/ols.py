@@ -117,7 +117,6 @@ class OLS(
         },
         "dynamic": {
             "_priors_cls": PanelOLSDynamicPriors,
-            "_has_wx_in_beta": True,
             "_likelihood": "",
             "_lee_yu": False,
         },

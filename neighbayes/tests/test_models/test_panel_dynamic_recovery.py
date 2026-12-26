@@ -48,6 +48,7 @@ RHO_TRUE = 0.3
 LAM_TRUE = 0.3
 THETA_TRUE = -0.1
 BETA_TRUE = np.array([1.0, 2.0])
+BETA_WX_TRUE = np.array([1.0, 2.0, 0.0])  # the simulators leave WX out
 SIGMA_TRUE = 1.0
 # sigma_alpha=0 so DGP matches the pooled (effects=0) specification exactly
 SIGMA_ALPHA_TRUE = 0.0
@@ -69,9 +70,9 @@ def _assert_scalar(idata, name, true, tol, label):
     assert abs(hat - true) < tol, f"{label} {name}: expected ≈{true}, got {hat:.3f}"
 
 
-def _assert_beta(idata, label):
+def _assert_beta(idata, label, true=BETA_TRUE):
     beta_hat = idata.posterior["beta"].mean(("chain", "draw")).values
-    for j, (bhat, btrue) in enumerate(zip(beta_hat, BETA_TRUE, strict=True)):
+    for j, (bhat, btrue) in enumerate(zip(beta_hat, true, strict=True)):
         assert abs(bhat - btrue) < ABS_TOL_BETA, (
             f"{label} beta[{j}]: expected ≈{btrue}, got {bhat:.3f}"
         )
@@ -118,7 +119,7 @@ def test_sdmr_panel_fe_recovers_all(rng, W_panel_dense, W_panel_graph):
     idata = _fit(SDM, y, X, W_panel_graph, "restricted")
     _assert_scalar(idata, "rho", RHO_TRUE, ABS_TOL_SPATIAL, "SDMPanelDynamicRestricted")
     _assert_scalar(idata, "phi", PHI_TRUE, ABS_TOL_PHI, "SDMPanelDynamicRestricted")
-    _assert_beta(idata, "SDMPanelDynamicRestricted")
+    _assert_beta(idata, "SDMPanelDynamicRestricted", BETA_WX_TRUE)
 
 
 # ---------------------------------------------------------------------------
@@ -143,7 +144,7 @@ def test_sdmu_panel_fe_recovers_all(rng, W_panel_dense, W_panel_graph):
     _assert_scalar(idata, "rho", RHO_TRUE, ABS_TOL_SPATIAL, "SDMPanelDynamic")
     _assert_scalar(idata, "phi", PHI_TRUE, ABS_TOL_PHI, "SDMPanelDynamic")
     _assert_scalar(idata, "theta", THETA_TRUE, ABS_TOL_THETA, "SDMPanelDynamic")
-    _assert_beta(idata, "SDMPanelDynamic")
+    _assert_beta(idata, "SDMPanelDynamic", BETA_WX_TRUE)
 
 
 # ---------------------------------------------------------------------------
@@ -212,7 +213,7 @@ def test_sdem_panel_de_dynamic_recovers_all(rng, W_panel_dense, W_panel_graph):
     idata = _fit(SDEM, y, X, W_panel_graph)
     _assert_scalar(idata, "lam", LAM_TRUE, ABS_TOL_SPATIAL, "SDEMPanelDynamic")
     _assert_scalar(idata, "phi", PHI_TRUE, ABS_TOL_PHI, "SDEMPanelDynamic")
-    _assert_beta(idata, "SDEMPanelDynamic")
+    _assert_beta(idata, "SDEMPanelDynamic", BETA_WX_TRUE)
 
 
 # ---------------------------------------------------------------------------
@@ -233,4 +234,4 @@ def test_slx_panel_de_dynamic_recovers_phi_and_beta(rng, W_panel_dense, W_panel_
     )
     idata = _fit(SLX, y, X, W_panel_graph)
     _assert_scalar(idata, "phi", PHI_TRUE, ABS_TOL_PHI, "SLXPanelDynamic")
-    _assert_beta(idata, "SLXPanelDynamic")
+    _assert_beta(idata, "SLXPanelDynamic", BETA_WX_TRUE)

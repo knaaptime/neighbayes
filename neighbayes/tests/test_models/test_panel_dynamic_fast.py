@@ -31,13 +31,13 @@ def _panel_data(seed: int = 50):
 def test_dynamic_panel_models_fitted_values_and_effects_with_mock_posteriors():
     y, X, W, N, T = _panel_data()
 
-    # k=2, kw=1 => beta length is 3
+    # k=2, kw=1 => beta length is 3, and 2 for OLS, which has no WX
     beta = np.array([0.25, 0.85, 0.10])
 
     dlm = OLS(dynamic=True, y=y, X=X, W=W, N=N, T=T)
     dlm._idata = _idata(
         {
-            "beta": np.stack([beta, beta + 1e-3]),
+            "beta": np.stack([beta[:2], beta[:2] + 1e-3]),
             "phi": np.array([0.4, 0.401]),
         }
     )
@@ -84,21 +84,29 @@ def test_dynamic_panel_models_fitted_values_and_effects_with_mock_posteriors():
         assert np.all(np.isfinite(effects["direct"].values))
 
 
-def test_dynamic_dlm_no_wx_branch_uses_feature_names():
-    y, _, W, N, T = _panel_data(seed=51)
-    X = np.ones((N * T, 1), dtype=float)  # only intercept => no WX columns
-
+def test_dynamic_ols_has_no_wx():
+    """``OLS(dynamic=True)`` once estimated ``W*x``, which is the dynamic SLX."""
+    y, X, W, N, T = _panel_data(seed=51)
     model = OLS(dynamic=True, y=y, X=X, W=W, N=N, T=T)
+    assert list(model._build_pymc_model().coords["coefficient"]) == ["x0", "x1"]
+
+    rng = np.random.default_rng(0)
     model._idata = _idata(
         {
-            "beta": np.array([[0.3], [0.301]]),
-            "phi": np.array([0.5, 0.501]),
+            "beta": np.array([0.3, 0.8]) + 0.05 * rng.normal(size=(50, 2)),
+            "phi": 0.4 + 0.05 * rng.normal(size=50),
+            "sigma": 0.3 + 0.01 * rng.random(size=50),
         }
     )
-
     effects = model.impacts()
-    assert list(effects.index) == ["x0"]
-    assert np.allclose(effects["indirect"].values, 0.0)
+    assert list(effects.index) == ["x1"]
+    assert np.allclose(effects["indirect"], 0.0)
+    assert np.allclose(effects["direct"], effects["total"])
+
+    # Every test of the suite applies, those for leaving WX out included.
+    tests = model.spatial_diagnostics()
+    assert "Panel-LM-WX" in tests.index
+    assert np.all(np.isfinite(tests["statistic"]))
 
 
 def test_dynamic_models_require_a_panel():
@@ -359,7 +367,7 @@ def test_dynamic_sdm_models_no_wx_branch_effects_and_names():
 def test_dynamic_beta_names_include_wx_labels_when_present():
     y, X, W, N, T = _builds_data(seed=102)
 
-    model = OLS(dynamic=True, y=y, X=X, W=W, N=N, T=T)
+    model = SLX(dynamic=True, y=y, X=X, W=W, N=N, T=T)
     names = model._beta_names()
 
     assert any(name.startswith("W*") for name in names)
