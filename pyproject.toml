@@ -145,9 +145,15 @@ extend-select = ["I"]
 docstring-code-format = false
 exclude = ["*.md"]  # ruff 0.17 formats code blocks, which would undo aligned comments
 
+[tool.codespell]
+skip = "*.ipynb,*.bib,*.svg,*.xlsx"
+ignore-words-list = "anc,coo,dne,sems,slq,te"
+
 [tool.repo-review]
 ignore = [
     "PY005",  # the tests live inside the package, as in the PySAL packages
+    "PC111",  # ruff would undo the aligned comments in the docs' examples
+    "PC180",  # prettier and mdformat break MyST's ::: fences
 ]
 
 # Pixi runs commands here and installs nothing: develop in a conda environment

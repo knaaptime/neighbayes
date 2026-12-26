@@ -19,6 +19,9 @@ on:
       - ".github/workflows/validation.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   TOOLBOX_URL: https://www.spatial-econometrics.com/html/toolbox_may2021.zip
   TOOLBOX_SHA256: 16f90ef3190faf0706397c512cf8e67fe0ce94d717207180cc4d778a7edb0019
@@ -36,12 +39,13 @@ jobs:
 
     steps:
       - name: checkout repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: setup micromamba
-        uses: mamba-org/setup-micromamba@v3
+        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39  # v3.2.1
         with:
           environment-file: ci/314-latest.yml
           micromamba-version: "latest"
@@ -61,7 +65,7 @@ jobs:
 
       - name: cache toolbox
         id: toolbox-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: ${{ runner.temp }}/lesage
           key: lesage-toolbox-${{ env.TOOLBOX_SHA256 }}

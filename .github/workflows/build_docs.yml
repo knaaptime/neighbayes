@@ -16,6 +16,9 @@ on:
         default: run-doc-build
         required: false
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -23,27 +26,25 @@ concurrency:
 jobs:
   docs:
     name: Build & push docs
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 90
-    strategy:
-      matrix:
-        os: ["ubuntu-latest"]
-        environment-file: [docs/docs_env.yml]
-        experimental: [false]
+    permissions:
+      contents: write  # publishes to the gh-pages branch
     defaults:
       run:
         shell: bash -l {0}
 
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
         with:
           fetch-depth: 0
+          persist-credentials: true  # the last step pushes
 
       - name: Setup micromamba
-        uses: mamba-org/setup-micromamba@v3
+        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39  # v3.2.1
         with:
-          environment-file: ${{ matrix.environment-file }}
+          environment-file: docs/docs_env.yml
           micromamba-version: "latest"
 
       - name: Install package
@@ -58,14 +59,14 @@ jobs:
 
       - name: Upload artifact
         if: ${{ github.event_name == 'pull_request' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: docs_artifact
           path: docs_artifact.zip
 
       - name: Publish to Github Pages on main (dev)
         if: ${{ github.ref == 'refs/heads/main' }}
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453  # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: docs/build/html/
@@ -74,7 +75,7 @@ jobs:
 
       - name: Publish to Github Pages on release (versioned)
         if: ${{ github.ref_type == 'tag' }}
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453  # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: docs/build/html/
@@ -82,7 +83,7 @@ jobs:
 
       - name: Publish to Github Pages on release (stable)
         if: ${{ github.ref_type == 'tag' }}
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453  # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: docs/build/html/
@@ -97,7 +98,7 @@ jobs:
           git pull
           git config --global user.name 'github-actions[bot]'
           git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          python update_version_json.py --version ${{ github.ref_name }}
+          python update_version_json.py --version "$GITHUB_REF_NAME"
           git add versions.json
           git commit -m "Update versions switcher"
           git push

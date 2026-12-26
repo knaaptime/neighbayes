@@ -1,0 +1,9 @@
+name: lint
+channels:
+  - conda-forge
+dependencies:
+  - python=3.14
+  - pixi
+  - pre-commit
+  - repo-review
+  - sp-repo-review
