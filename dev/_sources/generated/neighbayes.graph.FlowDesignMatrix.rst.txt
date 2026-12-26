@@ -33,6 +33,5 @@
       ~FlowDesignMatrix.n
       ~FlowDesignMatrix.k_d
       ~FlowDesignMatrix.k_o
-      ~FlowDesignMatrix.k
    
    

@@ -1564,7 +1564,7 @@ alternative to one.</p>
 <p><code class="docutils literal notranslate"><span class="pre">simulate_sar_poisson_flow(separable=True)</span></code> draws counts from
 <span class="math notranslate nohighlight">\(y_{ij}\sim\text{Poisson}(\mu_{ij})\)</span> with
 <span class="math notranslate nohighlight">\(\log\boldsymbol\mu = A(\rho_d,\rho_o,\rho_w)^{-1}X\beta\)</span> and the separable
-restriction <span class="math notranslate nohighlight">\(\rho_w = -\rho_d\rho_o\)</span>. With <span class="math notranslate nohighlight">\(n = 25\)</span> regions there are
+restriction <span class="math notranslate nohighlight">\(\rho_w = -\rho_d\rho_o\)</span>. With <span class="math notranslate nohighlight">\(n = 25\)</span> units there are
 <span class="math notranslate nohighlight">\(N = n^2 = 625\)</span> flows.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
@@ -1606,8 +1606,8 @@ binomial</strong> — in flow data it is the ordinary signature of a gravity mea
 with spatial feedback. The question has to be settled by fitting both.</p>
 <h2 id="fit-the-poisson-flow-model">Fit the Poisson flow model<a class="headerlink" href="#fit-the-poisson-flow-model" title="Link to this heading">¶</a></h2>
 <p>The interface is the shared flow-model interface: pass the vectorized flow
-counts, the <span class="math notranslate nohighlight">\(N\times p\)</span> origin–destination design matrix, and the regional
-weights graph on <span class="math notranslate nohighlight">\(n\)</span> units. Poisson flow models are Gibbs-only — <code class="docutils literal notranslate"><span class="pre">fit(sampler=&quot;nuts&quot;)</span></code> raises.</p>
+counts, the <span class="math notranslate nohighlight">\(N\times p\)</span> origin–destination design matrix, and the
+weights graph on the <span class="math notranslate nohighlight">\(n\)</span> units. Poisson flow models are Gibbs-only — <code class="docutils literal notranslate"><span class="pre">fit(sampler=&quot;nuts&quot;)</span></code> raises.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">model_pois</span> <span class="o">=</span> <span class="n">SARPoissonFlow</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">G</span><span class="p">,</span> <span class="n">separable</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">col_names</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"col_names"</span><span class="p">])</span>
@@ -1641,39 +1641,39 @@ weights graph on <span class="math notranslate nohighlight">\(n\)</span> units. 
   <tbody>
     <tr>
       <th>rho_d</th>
-      <td>0.313</td>
-      <td>0.047</td>
-      <td>0.24</td>
+      <td>0.317</td>
+      <td>0.045</td>
+      <td>0.25</td>
       <td>0.39</td>
-      <td>566</td>
-      <td>856</td>
-      <td>1.01</td>
+      <td>490</td>
+      <td>988</td>
+      <td>1.00</td>
       <td>0.002</td>
       <td>0.001</td>
     </tr>
     <tr>
       <th>rho_o</th>
-      <td>0.23</td>
+      <td>0.229</td>
       <td>0.058</td>
       <td>0.14</td>
       <td>0.32</td>
-      <td>391</td>
-      <td>766</td>
-      <td>1.01</td>
-      <td>0.0029</td>
-      <td>0.0014</td>
+      <td>372</td>
+      <td>561</td>
+      <td>1.02</td>
+      <td>0.003</td>
+      <td>0.0015</td>
     </tr>
     <tr>
       <th>rho_w</th>
-      <td>-0.072</td>
-      <td>0.021</td>
+      <td>-0.073</td>
+      <td>0.022</td>
       <td>-0.11</td>
       <td>-0.04</td>
-      <td>325</td>
-      <td>770</td>
+      <td>410</td>
+      <td>648</td>
       <td>1.01</td>
-      <td>0.0012</td>
-      <td>0.00058</td>
+      <td>0.0011</td>
+      <td>0.0005</td>
     </tr>
   </tbody>
 </table></div></div>
@@ -1692,15 +1692,15 @@ all three.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>rho_d: 0.313  (true 0.35)
-rho_o: 0.230  (true 0.25)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>rho_d: 0.317  (true 0.35)
+rho_o: 0.229  (true 0.25)
 </code></pre></div>
 </div>
 </div>
 </div>
 <h2 id="read-the-spillovers">Read the spillovers<a class="headerlink" href="#read-the-spillovers" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">impacts()</span></code> gives the LeSage–Thomas-Agnan decomposition of each
-covariate into origin, destination, intra-regional and network components.</p>
+covariate into origin, destination, intraunit and network components.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">model_pois</span><span class="o">.</span><span class="n">impacts</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
@@ -1748,107 +1748,107 @@ covariate into origin, destination, intra-regional and network components.</p>
       <th>x0</th>
       <th>dest</th>
       <th>origin</th>
-      <td>0.0079</td>
-      <td>0.0043</td>
-      <td>0.0124</td>
+      <td>0.0081</td>
+      <td>0.0047</td>
+      <td>0.0126</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>dest</th>
       <th>origin</th>
-      <td>0.0069</td>
-      <td>0.0033</td>
-      <td>0.0113</td>
+      <td>0.0071</td>
+      <td>0.0036</td>
+      <td>0.0118</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x0</th>
       <th>dest</th>
       <th>destination</th>
-      <td>0.4033</td>
-      <td>0.3693</td>
-      <td>0.4369</td>
+      <td>0.4005</td>
+      <td>0.3673</td>
+      <td>0.4333</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>dest</th>
       <th>destination</th>
-      <td>0.3897</td>
-      <td>0.3573</td>
-      <td>0.4206</td>
+      <td>0.3892</td>
+      <td>0.3584</td>
+      <td>0.4214</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x0</th>
       <th>dest</th>
       <th>intraunit</th>
-      <td>0.0185</td>
-      <td>0.0128</td>
-      <td>0.0245</td>
+      <td>0.0187</td>
+      <td>0.0131</td>
+      <td>0.0247</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>dest</th>
       <th>intraunit</th>
-      <td>0.0160</td>
-      <td>0.0102</td>
-      <td>0.0219</td>
+      <td>0.0162</td>
+      <td>0.0104</td>
+      <td>0.0223</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x0</th>
       <th>dest</th>
       <th>network</th>
-      <td>0.1718</td>
-      <td>0.1107</td>
-      <td>0.2401</td>
+      <td>0.1739</td>
+      <td>0.1153</td>
+      <td>0.2422</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>dest</th>
       <th>network</th>
-      <td>0.1663</td>
-      <td>0.1036</td>
-      <td>0.2350</td>
+      <td>0.1694</td>
+      <td>0.1095</td>
+      <td>0.2397</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x0</th>
       <th>dest</th>
       <th>total</th>
-      <td>0.6016</td>
-      <td>0.5313</td>
-      <td>0.6731</td>
+      <td>0.6013</td>
+      <td>0.5351</td>
+      <td>0.6741</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>dest</th>
       <th>total</th>
-      <td>0.5789</td>
-      <td>0.5026</td>
-      <td>0.6651</td>
+      <td>0.5819</td>
+      <td>0.5081</td>
+      <td>0.6698</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x0</th>
       <th>orig</th>
       <th>origin</th>
-      <td>0.4528</td>
-      <td>0.4083</td>
-      <td>0.4964</td>
+      <td>0.4545</td>
+      <td>0.4100</td>
+      <td>0.4973</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>orig</th>
       <th>origin</th>
-      <td>0.4631</td>
-      <td>0.4312</td>
+      <td>0.4640</td>
+      <td>0.4302</td>
       <td>0.4974</td>
       <td>0.0</td>
     </tr>
@@ -1857,8 +1857,8 @@ covariate into origin, destination, intra-regional and network components.</p>
       <th>orig</th>
       <th>destination</th>
       <td>0.0055</td>
-      <td>0.0024</td>
-      <td>0.0093</td>
+      <td>0.0023</td>
+      <td>0.0095</td>
       <td>0.0</td>
     </tr>
     <tr>
@@ -1866,8 +1866,8 @@ covariate into origin, destination, intra-regional and network components.</p>
       <th>orig</th>
       <th>destination</th>
       <td>0.0056</td>
-      <td>0.0025</td>
-      <td>0.0093</td>
+      <td>0.0024</td>
+      <td>0.0096</td>
       <td>0.0</td>
     </tr>
     <tr>
@@ -1875,7 +1875,7 @@ covariate into origin, destination, intra-regional and network components.</p>
       <th>orig</th>
       <th>intraunit</th>
       <td>0.0189</td>
-      <td>0.0170</td>
+      <td>0.0171</td>
       <td>0.0207</td>
       <td>0.0</td>
     </tr>
@@ -1884,7 +1884,7 @@ covariate into origin, destination, intra-regional and network components.</p>
       <th>orig</th>
       <th>intraunit</th>
       <td>0.0193</td>
-      <td>0.0180</td>
+      <td>0.0179</td>
       <td>0.0207</td>
       <td>0.0</td>
     </tr>
@@ -1892,27 +1892,27 @@ covariate into origin, destination, intra-regional and network components.</p>
       <th>x0</th>
       <th>orig</th>
       <th>network</th>
-      <td>0.1318</td>
-      <td>0.0573</td>
-      <td>0.2241</td>
+      <td>0.1311</td>
+      <td>0.0549</td>
+      <td>0.2279</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x1</th>
       <th>orig</th>
       <th>network</th>
-      <td>0.1343</td>
-      <td>0.0607</td>
-      <td>0.2242</td>
+      <td>0.1334</td>
+      <td>0.0582</td>
+      <td>0.2292</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>x0</th>
       <th>orig</th>
       <th>total</th>
-      <td>0.6089</td>
-      <td>0.5006</td>
-      <td>0.7325</td>
+      <td>0.6100</td>
+      <td>0.4971</td>
+      <td>0.7407</td>
       <td>0.0</td>
     </tr>
     <tr>
@@ -1920,8 +1920,8 @@ covariate into origin, destination, intra-regional and network components.</p>
       <th>orig</th>
       <th>total</th>
       <td>0.6223</td>
-      <td>0.5302</td>
-      <td>0.7279</td>
+      <td>0.5244</td>
+      <td>0.7376</td>
       <td>0.0</td>
     </tr>
   </tbody>
@@ -2075,17 +2075,17 @@ signal, not a rounding difference.</p>
     <tr>
       <th>rho_d</th>
       <td>0.35</td>
-      <td>0.3129</td>
+      <td>0.3175</td>
       <td>0.3094</td>
-      <td>0.0470</td>
+      <td>0.0453</td>
       <td>0.0485</td>
     </tr>
     <tr>
       <th>rho_o</th>
       <td>0.25</td>
-      <td>0.2304</td>
+      <td>0.2287</td>
       <td>0.2294</td>
-      <td>0.0576</td>
+      <td>0.0581</td>
       <td>0.0604</td>
     </tr>
   </tbody>
@@ -2157,18 +2157,18 @@ scheme draws one mixing weight — so equal draws are not equal work.</p>
   <tbody>
     <tr>
       <th>Poisson</th>
-      <td>15.688</td>
-      <td>566.239</td>
-      <td>391.096</td>
-      <td>36.094</td>
-      <td>1.007</td>
+      <td>6.367</td>
+      <td>490.557</td>
+      <td>372.139</td>
+      <td>77.044</td>
+      <td>1.016</td>
     </tr>
     <tr>
       <th>NegBin</th>
-      <td>2.754</td>
+      <td>2.536</td>
       <td>1446.781</td>
       <td>1078.185</td>
-      <td>525.391</td>
+      <td>570.422</td>
       <td>1.001</td>
     </tr>
   </tbody>
@@ -2246,7 +2246,7 @@ variance-to-mean ratio and the share of zeros.</p>
     <tr>
       <th>var/mean</th>
       <td>6.383</td>
-      <td>6.524</td>
+      <td>6.518</td>
     </tr>
     <tr>
       <th>zeros</th>
@@ -2256,7 +2256,7 @@ variance-to-mean ratio and the share of zeros.</p>
     <tr>
       <th>max</th>
       <td>43.000</td>
-      <td>47.110</td>
+      <td>47.112</td>
     </tr>
   </tbody>
 </table>

@@ -584,10 +584,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fit-the-reduced-form-model-latent-false" class="md-nav__link">
+  <a href="#fit-the-latent-sar" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Fit the reduced-<wbr>form model <wbr>(latent=False)</span>
+      <span>Fit the latent SAR</span>
     </span>
   </a>
   
@@ -624,10 +624,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fit-the-latent-sar-and-sem" class="md-nav__link">
+  <a href="#fit-the-latent-sem" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Fit the latent SAR and SEM</span>
+      <span>Fit the latent SEM</span>
     </span>
   </a>
   
@@ -1415,10 +1415,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fit-the-reduced-form-model-latent-false" class="md-nav__link">
+  <a href="#fit-the-latent-sar" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Fit the reduced-<wbr>form model <wbr>(latent=False)</span>
+      <span>Fit the latent SAR</span>
     </span>
   </a>
   
@@ -1455,10 +1455,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fit-the-latent-sar-and-sem" class="md-nav__link">
+  <a href="#fit-the-latent-sem" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Fit the latent SAR and SEM</span>
+      <span>Fit the latent SEM</span>
     </span>
   </a>
   
@@ -1519,17 +1519,17 @@
   
 
 <h1 id="how-to-fit-a-spatial-logit-model">How to fit a spatial logit model<a class="headerlink" href="#how-to-fit-a-spatial-logit-model" title="Link to this heading">¶</a></h1>
-<p>Binary outcomes with spatial dependence. The unmarked <code class="docutils literal notranslate"><span class="pre">SARLogit</span></code> is the latent
-SAR, which propagates the logit’s own disturbance (below);
-<code class="docutils literal notranslate"><span class="pre">SARLogit(latent=False)</span></code> is the reduced-form SAR, whose spatial multiplier acts
-on the mean of the log-odds only. This guide fits the reduced form first, then
-the latent models. The reduced form samples by Pólya–Gamma Gibbs and <strong>has no
-NUTS path</strong> — <code class="docutils literal notranslate"><span class="pre">fit(sampler=&quot;nuts&quot;)</span></code> raises. The equations and constructor
-arguments are in <a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a>.</p>
-<p>There is no spatial logit with random effects. In a
-cross-section the effects’ sd trades off against <span class="math notranslate nohighlight">\(\beta\)</span> and against the spatial
-parameter, and binary outcomes barely constrain the trade, so their posteriors
-are mostly prior.</p>
+<p>Binary outcomes with spatial dependence. <code class="docutils literal notranslate"><span class="pre">SARLogit</span></code> is the latent SAR: the
+outcome is the sign of a latent index, <span class="math notranslate nohighlight">\(y = \mathbf 1\{y^* &gt; 0\}\)</span> with
+<span class="math notranslate nohighlight">\((I - \rho W)y^* = X\beta + \varepsilon\)</span> and <span class="math notranslate nohighlight">\(\varepsilon\)</span> standard logistic, so
+neighbors share their unobservables as well as their covariates. <code class="docutils literal notranslate"><span class="pre">SEMLogit</span></code>
+propagates the disturbance only, and <code class="docutils literal notranslate"><span class="pre">SDEMLogit</span></code> gives the covariates’ spillover
+its own coefficients. The equations and constructor arguments are in
+<a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a>.</p>
+<p>All three sample by an exact Gibbs sweep and <strong>have no NUTS path</strong>:
+<code class="docutils literal notranslate"><span class="pre">fit(sampler=&quot;nuts&quot;)</span></code> raises. At <span class="math notranslate nohighlight">\(\rho = 0\)</span> or <span class="math notranslate nohighlight">\(\lambda = 0\)</span> each is the plain
+logit, and none has a variance parameter that could trade off against <span class="math notranslate nohighlight">\(\rho\)</span>.
+There is no cross-sectional spatial logit with random effects for that reason.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">arviz</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">az</span>
@@ -1552,9 +1552,7 @@ is weakly identified below roughly a thousand units. Fitting one of these to
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">RHO_TRUE</span><span class="p">,</span> <span class="n">BETA_TRUE</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">])</span>
 
-<span class="n">data_sar</span> <span class="o">=</span> <span class="n">simulate_sar_logit</span><span class="p">(</span>
-    <span class="n">n_side</span><span class="o">=</span><span class="mi">35</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="n">RHO_TRUE</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="n">BETA_TRUE</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span> <span class="n">latent</span><span class="o">=</span><span class="kc">False</span>
-<span class="p">)</span>
+<span class="n">data_sar</span> <span class="o">=</span> <span class="n">simulate_sar_logit</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="mi">35</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="n">RHO_TRUE</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="n">BETA_TRUE</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
 <span class="n">y_sar</span><span class="p">,</span> <span class="n">X_sar</span><span class="p">,</span> <span class="n">W_sar</span> <span class="o">=</span> <span class="n">data_sar</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="n">data_sar</span><span class="p">[</span><span class="s2">"X"</span><span class="p">],</span> <span class="n">data_sar</span><span class="p">[</span><span class="s2">"W_graph"</span><span class="p">]</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"observations : </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">y_sar</span><span class="p">)</span><span class="si">}</span><span class="s2">  (35 x 35 queen grid)"</span><span class="p">)</span>
@@ -1566,25 +1564,27 @@ is weakly identified below roughly a thousand units. Fitting one of these to
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>observations : 1225  (35 x 35 queen grid)
 covariates   : 2
-outcome      : 451 ones, 774 zeros
+outcome      : 480 ones, 745 zeros
 </code></pre></div>
 </div>
 </div>
 </div>
-<h2 id="fit-the-reduced-form-model-latent-false">Fit the reduced-form model (<code class="docutils literal notranslate"><span class="pre">latent=False</span></code>)<a class="headerlink" href="#fit-the-reduced-form-model-latent-false" title="Link to this heading">¶</a></h2>
-<p>The sweep has three blocks, only one of which is non-conjugate:</p>
+<h2 id="fit-the-latent-sar">Fit the latent SAR<a class="headerlink" href="#fit-the-latent-sar" title="Link to this heading">¶</a></h2>
+<p>One sweep draws</p>
 <ol class="arabic simple">
-<li><p><span class="math notranslate nohighlight">\(\omega \mid \rho, \beta\)</span> — Pólya–Gamma augmentation at
-<span class="math notranslate nohighlight">\(\eta = (I - \rho W)^{-1}X\beta\)</span></p></li>
-<li><p><span class="math notranslate nohighlight">\(\rho \mid \omega\)</span> — a <strong>collapsed</strong> one-dimensional slice, with <span class="math notranslate nohighlight">\(\beta\)</span>
-integrated out</p></li>
-<li><p><span class="math notranslate nohighlight">\(\beta \mid \omega, \rho\)</span> — conjugate normal</p></li>
+<li><p>the latent index <span class="math notranslate nohighlight">\(y^*\)</span>, each value from a normal truncated to the side of
+zero its outcome gives (Albert and Chib 1993);</p></li>
+<li><p>the Kolmogorov scales that make the logistic disturbance a normal scale
+mixture (Holmes and Held 2006; on JAX through <code class="docutils literal notranslate"><span class="pre">augax</span></code>);</p></li>
+<li><p><span class="math notranslate nohighlight">\(\rho\)</span> by a one-dimensional slice with <span class="math notranslate nohighlight">\(\beta\)</span> integrated out, then <span class="math notranslate nohighlight">\(\beta\)</span>
+from its normal;</p></li>
+<li><p>a move that rescales <span class="math notranslate nohighlight">\(y^*\)</span> and <span class="math notranslate nohighlight">\(\beta\)</span> together.</p></li>
 </ol>
-<p>Collapsing block 2 is what makes this mix: <span class="math notranslate nohighlight">\(\rho\)</span> and <span class="math notranslate nohighlight">\(\beta\)</span> trade off in the
+<p>Integrating <span class="math notranslate nohighlight">\(\beta\)</span> out of step 3 matters: <span class="math notranslate nohighlight">\(\rho\)</span> and <span class="math notranslate nohighlight">\(\beta\)</span> trade off in the
 mean, and a <span class="math notranslate nohighlight">\(\rho\)</span> update conditioned on the current <span class="math notranslate nohighlight">\(\beta\)</span> crawls.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">model_sar</span> <span class="o">=</span> <span class="n">SARLogit</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y_sar</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X_sar</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W_sar</span><span class="p">,</span> <span class="n">latent</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">model_sar</span> <span class="o">=</span> <span class="n">SARLogit</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y_sar</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X_sar</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W_sar</span><span class="p">)</span>
 <span class="n">idata_sar</span> <span class="o">=</span> <span class="n">model_sar</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
     <span class="n">draws</span><span class="o">=</span><span class="mi">1500</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">800</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span>
 <span class="p">)</span>
@@ -1626,38 +1626,38 @@ mean, and a <span class="math notranslate nohighlight">\(\rho\)</span> update co
   <tbody>
     <tr>
       <th>rho</th>
-      <td>0.672</td>
-      <td>0.099</td>
-      <td>0.502</td>
-      <td>0.809</td>
-      <td>4514.944</td>
-      <td>3861.758</td>
-      <td>1.0</td>
-      <td>0.002</td>
+      <td>0.587</td>
+      <td>0.043</td>
+      <td>0.517</td>
+      <td>0.654</td>
+      <td>1020.189</td>
+      <td>1957.759</td>
+      <td>1.001</td>
+      <td>0.001</td>
       <td>0.001</td>
     </tr>
     <tr>
       <th>beta[x0]</th>
-      <td>-0.179</td>
-      <td>0.060</td>
-      <td>-0.284</td>
-      <td>-0.097</td>
-      <td>4812.024</td>
-      <td>4189.795</td>
-      <td>1.0</td>
+      <td>-0.221</td>
+      <td>0.055</td>
+      <td>-0.310</td>
+      <td>-0.132</td>
+      <td>2965.006</td>
+      <td>4469.698</td>
+      <td>1.001</td>
       <td>0.001</td>
       <td>0.001</td>
     </tr>
     <tr>
       <th>beta[x1]</th>
-      <td>0.441</td>
-      <td>0.066</td>
-      <td>0.338</td>
-      <td>0.549</td>
-      <td>4381.135</td>
-      <td>5245.152</td>
-      <td>1.0</td>
-      <td>0.001</td>
+      <td>0.553</td>
+      <td>0.070</td>
+      <td>0.444</td>
+      <td>0.665</td>
+      <td>1667.262</td>
+      <td>2520.037</td>
+      <td>1.002</td>
+      <td>0.002</td>
       <td>0.001</td>
     </tr>
   </tbody>
@@ -1675,24 +1675,24 @@ mean, and a <span class="math notranslate nohighlight">\(\rho\)</span> update co
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>rho  : 0.672   (true 0.5)
-beta : [-0.179  0.441]   (true [-0.3  0.5])
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>rho  : 0.587   (true 0.5)
+beta : [-0.221  0.553]   (true [-0.3  0.5])
 </code></pre></div>
 </div>
 </div>
 </div>
-<p><span class="math notranslate nohighlight">\(\rho\)</span> comes back with a wide credible interval even at <span class="math notranslate nohighlight">\(n = 1225\)</span>. That is
-the model, not the sampler — check <code class="docutils literal notranslate"><span class="pre">ess_bulk</span></code> and <code class="docutils literal notranslate"><span class="pre">r_hat</span></code> above to confirm the
-chain is healthy, then read the width as what the data support.</p>
+<p>Check <code class="docutils literal notranslate"><span class="pre">r_hat</span></code> and <code class="docutils literal notranslate"><span class="pre">ess_bulk</span></code> above before reading the estimates: they say
+whether the chains mixed. The interval’s width is then what the data support.</p>
 <h2 id="read-the-spillovers">Read the spillovers<a class="headerlink" href="#read-the-spillovers" title="Link to this heading">¶</a></h2>
-<p>In a linear SAR model <span class="math notranslate nohighlight">\(\beta\)</span> is a marginal effect. <strong>Here it is not.</strong> The
-link is nonlinear, so a change in <span class="math notranslate nohighlight">\(x_i\)</span> moves <span class="math notranslate nohighlight">\(y_j\)</span> through both the spatial
-multiplier <span class="math notranslate nohighlight">\((I - \rho W)^{-1}\)</span> and the logistic derivative, which varies with
-<span class="math notranslate nohighlight">\(\eta_i\)</span>. <code class="docutils literal notranslate"><span class="pre">impacts()</span></code> does the averaging and returns the
-LeSage–Pace decomposition — direct, indirect, total — on the probability scale.</p>
+<p>In a linear SAR model the impacts follow from <span class="math notranslate nohighlight">\(\rho\)</span> and <span class="math notranslate nohighlight">\(\beta\)</span> alone. In a
+logit a change in <span class="math notranslate nohighlight">\(x_i\)</span> moves <span class="math notranslate nohighlight">\(P(y_j = 1)\)</span> through the multiplier
+<span class="math notranslate nohighlight">\((I - \rho W)^{-1}\)</span> and through the density of <span class="math notranslate nohighlight">\(j\)</span>’s propagated disturbance at
+its index, which differs across units. <code class="docutils literal notranslate"><span class="pre">impacts()</span></code> returns the LeSage–Pace
+decomposition (direct, indirect, total) on the latent index by default;
+<code class="docutils literal notranslate"><span class="pre">scale=&quot;probability&quot;</span></code> gives it on <span class="math notranslate nohighlight">\(P(y_i = 1)\)</span>, averaged over units and draws.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">model_sar</span><span class="o">.</span><span class="n">impacts</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">model_sar</span><span class="o">.</span><span class="n">impacts</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="s2">"probability"</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -1747,17 +1747,17 @@ LeSage–Pace decomposition — direct, indirect, total — on the probability s
   <tbody>
     <tr>
       <th>x1</th>
-      <td>0.5157</td>
-      <td>0.3942</td>
-      <td>0.638</td>
+      <td>0.1124</td>
+      <td>0.0875</td>
+      <td>0.1372</td>
       <td>0.0</td>
-      <td>0.9114</td>
-      <td>0.372</td>
-      <td>1.6595</td>
+      <td>0.134</td>
+      <td>0.0906</td>
+      <td>0.1885</td>
       <td>0.0</td>
-      <td>1.4271</td>
-      <td>0.8576</td>
-      <td>2.1606</td>
+      <td>0.2464</td>
+      <td>0.185</td>
+      <td>0.3155</td>
       <td>0.0</td>
     </tr>
   </tbody>
@@ -1770,102 +1770,23 @@ coefficient is the part of the effect that the spatial multiplier feeds back
 onto the unit itself.</p>
 <h2 id="configure-the-sampler">Configure the sampler<a class="headerlink" href="#configure-the-sampler" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">backend</span></code> behaves as it does everywhere in the package: <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code>
-(the default — JAX when installed, else NumPy), <code class="docutils literal notranslate"><span class="pre">&quot;jax&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;numpy&quot;</span></code>.</p>
-<p>Beyond the shared <code class="docutils literal notranslate"><span class="pre">fit()</span></code> arguments, <code class="docutils literal notranslate"><span class="pre">SARLogit</span></code> accepts the options below.
-Anything else raises <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> rather than being silently ignored.</p>
-<table class="docutils data align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>Option</p></th>
-<th class="head"><p>Meaning</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">slice_width</span></code></p></td>
-<td><p>initial slice interval for ρ</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">init_jitter</span></code></p></td>
-<td><p>scale of the random perturbation applied to chain starts</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">krylov_degree</span></code>, <code class="docutils literal notranslate"><span class="pre">krylov_dmax</span></code>, <code class="docutils literal notranslate"><span class="pre">krylov_reuse</span></code></p></td>
-<td><p>shift-invert Krylov basis for the ρ conditional — degree, trust radius, and whether the basis is reused across draws</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">timeout</span></code></p></td>
-<td><p>abort a run that exceeds this many seconds</p></td>
-</tr>
-</tbody>
-</table>
+(the default: JAX when installed, else NumPy), <code class="docutils literal notranslate"><span class="pre">&quot;jax&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;numpy&quot;</span></code>. JAX draws
+the latent index a color class at a time (units that share no row of
+<span class="math notranslate nohighlight">\(I - \rho W\)</span>), NumPy one unit at a time. <code class="docutils literal notranslate"><span class="pre">slice_width</span></code> sets the initial width of
+<span class="math notranslate nohighlight">\(\rho\)</span>’s slice, which warmup adapts. An option the sampler does not take raises
+<code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">idata_tuned</span> <span class="o">=</span> <span class="n">SARLogit</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y_sar</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X_sar</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W_sar</span><span class="p">,</span> <span class="n">latent</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">idata_numpy</span> <span class="o">=</span> <span class="n">SARLogit</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y_sar</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X_sar</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W_sar</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
     <span class="n">draws</span><span class="o">=</span><span class="mi">800</span><span class="p">,</span>
     <span class="n">tune</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span>
     <span class="n">chains</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">random_seed</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span>
     <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
     <span class="n">backend</span><span class="o">=</span><span class="s2">"numpy"</span><span class="p">,</span>
-    <span class="n">slice_width</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span>
-    <span class="n">krylov_reuse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">slice_width</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span>
-    <span class="sa">f</span><span class="s2">"rho = </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">idata_tuned</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s1">'rho'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, "</span>
-    <span class="sa">f</span><span class="s2">"ess = </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">az</span><span class="o">.</span><span class="n">ess</span><span class="p">(</span><span class="n">idata_tuned</span><span class="p">,</span><span class="w"> </span><span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s1">'rho'</span><span class="p">])[</span><span class="s1">'rho'</span><span class="p">])</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">"</span>
-<span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>rho = 0.672, ess = 1156
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="fitted-probabilities">Fitted probabilities<a class="headerlink" href="#fitted-probabilities" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">fitted_probabilities()</span></code> returns <span class="math notranslate nohighlight">\(P(y_i = 1)\)</span> at the posterior mean,
-<span class="math notranslate nohighlight">\(\hat\eta = (I - \hat\rho W)^{-1} X\hat\beta\)</span>: the multiplier is in the mean.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">probs_sar</span> <span class="o">=</span> <span class="n">model_sar</span><span class="o">.</span><span class="n">fitted_probabilities</span><span class="p">()</span>
-
-<span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
-    <span class="p">{</span><span class="s2">"mean"</span><span class="p">:</span> <span class="n">probs_sar</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span> <span class="s2">"min"</span><span class="p">:</span> <span class="n">probs_sar</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="s2">"max"</span><span class="p">:</span> <span class="n">probs_sar</span><span class="o">.</span><span class="n">max</span><span class="p">()},</span>
-    <span class="n">name</span><span class="o">=</span><span class="s2">"SARLogit"</span><span class="p">,</span>
-<span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>mean    0.367
-min     0.075
-max     0.769
-Name: SARLogit, dtype: float64
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="fit-the-latent-sar-and-sem">Fit the latent SAR and SEM<a class="headerlink" href="#fit-the-latent-sar-and-sem" title="Link to this heading">¶</a></h2>
-<p>The reduced form lets the multiplier carry only the covariates. The <strong>latent
-SAR</strong> carries the logit’s own disturbance too, <span class="math notranslate nohighlight">\(y = \mathbf 1\{y^* &gt; 0\}\)</span> with
-<span class="math notranslate nohighlight">\((I - \rho W)y^* = X\beta + \varepsilon\)</span> and <span class="math notranslate nohighlight">\(\varepsilon\)</span> standard logistic, so
-neighbors share their unobservables as well as their covariates; it is the
-unmarked <code class="docutils literal notranslate"><span class="pre">SARLogit</span></code> (<code class="docutils literal notranslate"><span class="pre">latent=True</span></code> below only makes that explicit). Its
-error-only sibling, <span class="math notranslate nohighlight">\(y^* = X\beta +
-(I - \lambda W)^{-1}\varepsilon\)</span>, is <code class="docutils literal notranslate"><span class="pre">SEMLogit</span></code>. At <span class="math notranslate nohighlight">\(\rho = 0\)</span> or <span class="math notranslate nohighlight">\(\lambda = 0\)</span>
-both are the plain logit, and neither has a variance parameter to trade off
-against <span class="math notranslate nohighlight">\(\rho\)</span>.</p>
-<p>Both sample by an exact Gibbs sweep over the latent utilities and the
-Kolmogorov scales that make the logistic a normal scale mixture (on JAX through
-<code class="docutils literal notranslate"><span class="pre">augax</span></code>). They have no NUTS path; <code class="docutils literal notranslate"><span class="pre">idata_kwargs={&quot;log_likelihood&quot;:</span> <span class="pre">True}</span></code>
-stores each observation’s likelihood with its utility integrated out, for
-LOO.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.dgp</span><span class="w"> </span><span class="kn">import</span> <span class="n">simulate_sem_logit</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SEMLogit</span>
-
-<span class="n">data_lat</span> <span class="o">=</span> <span class="n">simulate_sar_logit</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="n">BETA_TRUE</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">latent</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="n">latent</span> <span class="o">=</span> <span class="n">SARLogit</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">data_lat</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="n">X</span><span class="o">=</span><span class="n">data_lat</span><span class="p">[</span><span class="s2">"X"</span><span class="p">],</span> <span class="n">W</span><span class="o">=</span><span class="n">data_lat</span><span class="p">[</span><span class="s2">"W_graph"</span><span class="p">],</span> <span class="n">latent</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="n">idata_lat</span> <span class="o">=</span> <span class="n">latent</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="n">az</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">idata_lat</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"beta"</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">az</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">idata_numpy</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"beta"</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -1902,47 +1823,78 @@ LOO.</p>
   <tbody>
     <tr>
       <th>rho</th>
-      <td>0.329</td>
-      <td>0.063</td>
-      <td>0.229</td>
-      <td>0.429</td>
-      <td>507.310</td>
-      <td>813.840</td>
-      <td>1.000</td>
-      <td>0.003</td>
-      <td>0.001</td>
-    </tr>
-    <tr>
-      <th>beta[x0]</th>
-      <td>-0.255</td>
-      <td>0.064</td>
-      <td>-0.354</td>
-      <td>-0.152</td>
-      <td>890.702</td>
-      <td>1132.847</td>
+      <td>0.589</td>
+      <td>0.040</td>
+      <td>0.518</td>
+      <td>0.650</td>
+      <td>334.235</td>
+      <td>411.072</td>
       <td>1.003</td>
       <td>0.002</td>
       <td>0.001</td>
     </tr>
     <tr>
+      <th>beta[x0]</th>
+      <td>-0.219</td>
+      <td>0.055</td>
+      <td>-0.305</td>
+      <td>-0.128</td>
+      <td>650.490</td>
+      <td>1187.294</td>
+      <td>1.000</td>
+      <td>0.002</td>
+      <td>0.001</td>
+    </tr>
+    <tr>
       <th>beta[x1]</th>
-      <td>0.450</td>
-      <td>0.075</td>
-      <td>0.330</td>
-      <td>0.572</td>
-      <td>536.906</td>
-      <td>877.800</td>
-      <td>1.003</td>
-      <td>0.003</td>
+      <td>0.553</td>
+      <td>0.069</td>
+      <td>0.445</td>
+      <td>0.661</td>
+      <td>377.608</td>
+      <td>585.125</td>
+      <td>1.009</td>
+      <td>0.004</td>
       <td>0.002</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
+<h2 id="fitted-probabilities">Fitted probabilities<a class="headerlink" href="#fitted-probabilities" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">fitted_probabilities()</span></code> returns <span class="math notranslate nohighlight">\(P(y_i = 1)\)</span>, averaged over the posterior. It
+simulates the latent index: the multiplier mixes the disturbances, so their
+marginals are no longer logistic.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">data_sem</span> <span class="o">=</span> <span class="n">simulate_sem_logit</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">lam</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="n">BETA_TRUE</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">probs_sar</span> <span class="o">=</span> <span class="n">model_sar</span><span class="o">.</span><span class="n">fitted_probabilities</span><span class="p">()</span>
+
+<span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"mean"</span><span class="p">:</span> <span class="n">probs_sar</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span> <span class="s2">"min"</span><span class="p">:</span> <span class="n">probs_sar</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="s2">"max"</span><span class="p">:</span> <span class="n">probs_sar</span><span class="o">.</span><span class="n">max</span><span class="p">()},</span>
+    <span class="n">name</span><span class="o">=</span><span class="s2">"SARLogit"</span><span class="p">,</span>
+<span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>mean    0.391
+min     0.079
+max     0.777
+Name: SARLogit, dtype: float64
+</code></pre></div>
+</div>
+</div>
+</div>
+<h2 id="fit-the-latent-sem">Fit the latent SEM<a class="headerlink" href="#fit-the-latent-sem" title="Link to this heading">¶</a></h2>
+<p>When the disturbances cluster but the covariates do not spill over,
+<span class="math notranslate nohighlight">\(y^* = X\beta + (I - \lambda W)^{-1}\varepsilon\)</span> is <code class="docutils literal notranslate"><span class="pre">SEMLogit</span></code>. Its impacts have
+no indirect part.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.dgp</span><span class="w"> </span><span class="kn">import</span> <span class="n">simulate_sem_logit</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SEMLogit</span>
+
+<span class="n">data_sem</span> <span class="o">=</span> <span class="n">simulate_sem_logit</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">lam</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="n">BETA_TRUE</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
 <span class="n">sem</span> <span class="o">=</span> <span class="n">SEMLogit</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">data_sem</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="n">X</span><span class="o">=</span><span class="n">data_sem</span><span class="p">[</span><span class="s2">"X"</span><span class="p">],</span> <span class="n">W</span><span class="o">=</span><span class="n">data_sem</span><span class="p">[</span><span class="s2">"W_graph"</span><span class="p">])</span>
 <span class="n">idata_sem</span> <span class="o">=</span> <span class="n">sem</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="n">az</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">idata_sem</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"lam"</span><span class="p">,</span> <span class="s2">"beta"</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
@@ -2020,14 +1972,9 @@ LOO.</p>
 </table>
 </div></div></div>
 </div>
-<p>The latent models’ impacts are on the latent index by default, and
-<code class="docutils literal notranslate"><span class="pre">scale=&quot;probability&quot;</span></code> gives them on <span class="math notranslate nohighlight">\(P(y_i = 1)\)</span>; <code class="docutils literal notranslate"><span class="pre">fitted_probabilities()</span></code>
-simulates the utilities: the
-multiplier mixes the disturbances, so their marginals are no longer logistic.
-The GLM suite’s LM tests on a <code class="docutils literal notranslate"><span class="pre">Logit</span></code> fit are the score tests of exactly these
-two models, LM-Lag of the latent SAR and LM-Error of the latent SEM; see
-<a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a>.</p>
 <h2 id="let-the-tests-choose-the-form">Let the tests choose the form<a class="headerlink" href="#let-the-tests-choose-the-form" title="Link to this heading">¶</a></h2>
+<p>The LM tests on a <code class="docutils literal notranslate"><span class="pre">Logit</span></code> fit are the score tests of these models: LM-Lag of the
+latent SAR, LM-Error of the latent SEM.</p>
 <p><code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> on a fitted <code class="docutils literal notranslate"><span class="pre">Logit</span></code> reads the spillover and
 error tests as a pair. A latent SAR moves both, in the proportion its one <span class="math notranslate nohighlight">\(\rho\)</span>
 implies; when they move out of that proportion, <code class="docutils literal notranslate"><span class="pre">Robust-LM-Error</span></code> is significant
@@ -2059,7 +2006,7 @@ no single <span class="math notranslate nohighlight">\(\rho\)</span> can produce
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (2 chains in 2 jobs)
 NUTS: [beta]
-Sampling 2 chains for 500 tune and 1_000 draw iterations (1_000 + 2_000 draws total) took 2 seconds.
+Sampling 2 chains for 500 tune and 1_000 draw iterations (1_000 + 2_000 draws total) took 1 seconds.
 We recommend running at least 4 chains for robust computation of convergence diagnostics
 </code></pre></div>
 </div>
@@ -2245,14 +2192,14 @@ We recommend running at least 4 chains for robust computation of convergence dia
   <tbody>
     <tr>
       <th>rho</th>
-      <td>0.672</td>
-      <td>0.099</td>
-      <td>0.502</td>
-      <td>0.809</td>
-      <td>4514.944</td>
-      <td>3861.758</td>
-      <td>1.0</td>
-      <td>0.002</td>
+      <td>0.587</td>
+      <td>0.043</td>
+      <td>0.517</td>
+      <td>0.654</td>
+      <td>1020.189</td>
+      <td>1957.759</td>
+      <td>1.001</td>
+      <td>0.001</td>
       <td>0.001</td>
     </tr>
   </tbody>
@@ -2261,13 +2208,12 @@ We recommend running at least 4 chains for robust computation of convergence dia
 </div>
 <div class="caution warning admonition">
 <p class="admonition-title">Caution</p>
-<p><code class="docutils literal notranslate"><span class="pre">az.loo</span></code> and <code class="docutils literal notranslate"><span class="pre">az.waic</span></code> run on this output and should not be used to choose
-between a lag and an error specification. Pointwise leave-one-out assumes
-observations are exchangeable given the parameters; under a spatial lag they are
-not, because removing <span class="math notranslate nohighlight">\(y_i\)</span> changes the implied mean of its neighbors through
-<span class="math notranslate nohighlight">\((I - \rho W)^{-1}\)</span>. Use the
+<p><code class="docutils literal notranslate"><span class="pre">idata_kwargs={&quot;log_likelihood&quot;:</span> <span class="pre">True}</span></code> stores <span class="math notranslate nohighlight">\(\log p(y_i \mid \theta, y^*_{-i})\)</span>,
+each observation’s likelihood with its own latent value integrated out given the
+others’, and <code class="docutils literal notranslate"><span class="pre">az.loo</span></code> on it estimates how well each outcome is predicted from its
+neighbors. That is not a test of lag against error. Use the
 <a class="reference internal" href="bayesian_lmtests.html"><span class="std std-doc">Bayesian LM specification tests</span></a> or
-<a class="reference internal" href="spatial_cv_demo.html"><span class="std std-doc">spatial block cross-validation</span></a> instead.</p>
+<a class="reference internal" href="spatial_cv_demo.html"><span class="std std-doc">spatial block cross-validation</span></a> for that.</p>
 </div>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Link to this heading">¶</a></h2>
 <ul class="simple">
@@ -2275,7 +2221,7 @@ not, because removing <span class="math notranslate nohighlight">\(y_i\)</span> 
 deciding between lag and error before you fit</p></li>
 <li><p><a class="reference internal" href="priors.html"><span class="std std-doc">How to set priors</span></a> — <code class="docutils literal notranslate"><span class="pre">SARLogitPriors</span></code></p></li>
 <li><p><a class="reference internal" href="negbin_estimation.html"><span class="std std-doc">How to estimate spatial negative binomial models</span></a> —
-the same Pólya–Gamma machinery for counts</p></li>
+the same latent models for counts</p></li>
 </ul>
 
 

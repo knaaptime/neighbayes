@@ -1630,8 +1630,13 @@ belongs to the wider PyData ecosystem, not to this package.</p>
   _base/         shared methods + structure strategies
   _mixins/       likelihood-specific model building
   priors.py      frozen dataclasses, inheritance mirrors the models
-samplers/        Gibbs runners, one per (likelihood, structure)
-  _registry.py   dispatch: (likelihood, structure) -&gt; runner
+samplers/        Gibbs samplers, one per (likelihood, structure)
+  _registry.py   which pairs have one, and on which backends
+  gaussian/, panel/, multilevel/    the Gaussian models
+  binary/, negbin/, two_part/       the spatial logit, probit, NB, hurdle and ZINB
+  polya_gamma/   the aspatial count panels, and what the count flows take from them
+  flow/          the origin-destination flows
+  _utils/        chain loops, slice steps, sparse solves
 _logdet/         log|I - rho W|: methods, fits, auto-selection
 _ops/            sparse/dense linear algebra, Kronecker helpers, backends
 diagnostics/     LM tests, decision trees, effects, Bayes factors, spatial CV
@@ -1647,8 +1652,6 @@ and inherits the behavior from <code class="docutils literal notranslate"><span 
 The whole of <code class="docutils literal notranslate"><span class="pre">SAR</span></code>’s structural definition is:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">SAR</span><span class="p">(</span><span class="n">GaussianLikelihoodMixin</span><span class="p">,</span> <span class="n">SpatialModel</span><span class="p">):</span>
     <span class="n">_priors_cls</span> <span class="o">=</span> <span class="n">SARPriors</span>
-    <span class="n">_spatial_params</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"rho"</span><span class="p">,)</span>        <span class="c1"># autoregressive parameters</span>
-    <span class="n">_lag_terms</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"Wy"</span><span class="p">,)</span>              <span class="c1"># which lags appear in the specification</span>
     <span class="n">_jacobian_param</span> <span class="o">=</span> <span class="s2">"rho"</span>           <span class="c1"># the parameter inside log|I - .W|, or None</span>
     <span class="n">_has_wx_in_beta</span> <span class="o">=</span> <span class="kc">False</span>           <span class="c1"># is the design matrix [X, WX] or just X?</span>
     <span class="n">_model_type</span> <span class="o">=</span> <span class="s2">"sar"</span>
@@ -1659,9 +1662,8 @@ The whole of <code class="docutils literal notranslate"><span class="pre">SAR</s
 <p>Those attributes are what the shared machinery reads. <code class="docutils literal notranslate"><span class="pre">_jacobian_param</span></code> tells the base
 class whether to build a log-determinant at all and which parameter to feed it —
 <code class="docutils literal notranslate"><span class="pre">&quot;rho&quot;</span></code> for SAR and SDM, <code class="docutils literal notranslate"><span class="pre">&quot;lam&quot;</span></code> for SEM and SDEM, <code class="docutils literal notranslate"><span class="pre">None</span></code> for OLS and SLX, which
-therefore skip the Jacobian entirely. <code class="docutils literal notranslate"><span class="pre">_lag_terms</span></code> and <code class="docutils literal notranslate"><span class="pre">_has_wx_in_beta</span></code> drive design
-matrix assembly and coefficient labeling. <code class="docutils literal notranslate"><span class="pre">_spatial_params</span></code> drives which diagnostics
-and effects decompositions apply.</p>
+therefore skip the Jacobian entirely. <code class="docutils literal notranslate"><span class="pre">_has_wx_in_beta</span></code> drives design matrix assembly and
+coefficient labeling.</p>
 <p>The payoff is that the differences between the fifty-odd model classes are legible in a
 few lines each, and a bug fixed in the shared path is fixed everywhere at once. The cost
 is that adding a genuinely novel structure means extending the shared machinery rather
@@ -1787,31 +1789,35 @@ arguments override the choice outright.</p>
 is well below the size at which anything fancier pays for itself. A model names its key
 as <code class="docutils literal notranslate"><span class="pre">_gibbs_key</span></code>; a model with no entry simply has no Gibbs sampler, and <code class="docutils literal notranslate"><span class="pre">fit()</span></code> routes
 it to NUTS.</p>
-<p>Each entry is a <code class="docutils literal notranslate"><span class="pre">GibbsEntry</span></code> recording the runner plus what the base <code class="docutils literal notranslate"><span class="pre">fit()</span></code> needs to
-know about it:</p>
+<p>The sampler itself is the model’s <code class="docutils literal notranslate"><span class="pre">_fit_gibbs</span></code>, which takes the resolved controls and
+returns a <strong>finished</strong> <code class="docutils literal notranslate"><span class="pre">DataTree</span></code>. Its <code class="docutils literal notranslate"><span class="pre">GibbsEntry</span></code> records what the base <code class="docutils literal notranslate"><span class="pre">fit()</span></code> needs
+to know before calling it:</p>
 <dl class="simple myst">
-<dt><code class="docutils literal notranslate"><span class="pre">run</span></code></dt><dd><p>The callable, which takes the model and resolved controls and returns a <strong>finished</strong>
-<code class="docutils literal notranslate"><span class="pre">DataTree</span></code>. Returning finished output rather than raw chains is deliberate: it
-lets class-based families keep their own <code class="docutils literal notranslate"><span class="pre">fit</span></code> and function-based families keep
-<code class="docutils literal notranslate"><span class="pre">run_chains</span></code> + <code class="docutils literal notranslate"><span class="pre">gibbs_to_inference_data</span></code>. The registry unifies dispatch, not sampler
-internals.</p>
-</dd>
 <dt><code class="docutils literal notranslate"><span class="pre">backends</span></code></dt><dd><p>Which of <code class="docutils literal notranslate"><span class="pre">{&quot;jax&quot;,</span> <span class="pre">&quot;numpy&quot;}</span></code> the family supports; <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> takes JAX when the family
 supports it and the <code class="docutils literal notranslate"><span class="pre">backend</span></code> extra is installed. The JAX path solves with sparse
 factorizations (sparsax), compiles once per model structure, and draws Pólya–Gamma
 variables exactly (augax), where the NumPy path’s draws carry a known bias in the
-<code class="docutils literal notranslate"><span class="pre">polyagamma</span></code> package and warn. The random-effects, count-panel and hurdle families
-are NumPy-only.</p>
+<code class="docutils literal notranslate"><span class="pre">polyagamma</span></code> package and warn. The Gaussian random-effects panels, the count panels
+without a spatial term, and a few flow panels are NumPy-only.</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">options</span></code></dt><dd><p>The family-specific <code class="docutils literal notranslate"><span class="pre">fit</span></code> keywords this runner accepts, e.g. <code class="docutils literal notranslate"><span class="pre">slice_width</span></code>,
-<code class="docutils literal notranslate"><span class="pre">krylov_degree</span></code>. The base <code class="docutils literal notranslate"><span class="pre">fit()</span></code> pops exactly these and raises on anything left over,
+<dt><code class="docutils literal notranslate"><span class="pre">options</span></code></dt><dd><p>The family-specific <code class="docutils literal notranslate"><span class="pre">fit</span></code> keywords the sampler accepts, e.g. <code class="docutils literal notranslate"><span class="pre">slice_width</span></code>,
+<code class="docutils literal notranslate"><span class="pre">store_effects</span></code>. The base <code class="docutils literal notranslate"><span class="pre">fit()</span></code> pops exactly these and raises on anything left over,
 replacing a silent <code class="docutils literal notranslate"><span class="pre">**kwargs</span></code> swallow — a misspelled tuning parameter is an error, not
 a setting that quietly did nothing.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">supports_robust</span></code></dt><dd><p>Whether the family handles a Student-t likelihood, so the base class can raise one
-clear error instead of each runner re-checking.</p>
+clear error instead of each sampler re-checking.</p>
 </dd>
 </dl>
+<p>Chains run through one loop per backend. A NumPy sampler is a chain
+object with <code class="docutils literal notranslate"><span class="pre">sweep(tuning)</span></code>, one Gibbs sweep, and <code class="docutils literal notranslate"><span class="pre">draw(pointwise)</span></code>, its current values
+by name, run by
+<a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/samplers/_utils/_sweeps.py"><code class="docutils literal notranslate"><span class="pre">_utils/_sweeps.py</span></code></a>.
+A JAX sampler is a function <code class="docutils literal notranslate"><span class="pre">sweep(state,</span> <span class="pre">key,</span> <span class="pre">tuning,</span> <span class="pre">data)</span></code>, compiled and run in chunks
+by <a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/samplers/_utils/_jax_utils.py"><code class="docutils literal notranslate"><span class="pre">_utils/_jax_utils.py</span></code></a>.
+Both loops can stop halfway through warmup, refit the log-determinant where the chains
+have settled, and resume. The Gaussian flows with three free spatial parameters are the
+exception: their Metropolis-adjusted Langevin chain keeps its own loop.</p>
 <h3 id="two-samplers-behind-one-object">Two samplers behind one object<a class="headerlink" href="#two-samplers-behind-one-object" title="Link to this heading">¶</a></h3>
 <p>Most models are estimated by a blocked Gibbs sampler written for this posterior. The
 Gaussian families use a partially collapsed sweep (van Dyk &amp; Park, 2008): a conjugate

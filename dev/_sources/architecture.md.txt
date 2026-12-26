@@ -36,8 +36,13 @@ models/          SAR, SDM, panel FE, flow …  — thin, declarative
   _base/         shared methods + structure strategies
   _mixins/       likelihood-specific model building
   priors.py      frozen dataclasses, inheritance mirrors the models
-samplers/        Gibbs runners, one per (likelihood, structure)
-  _registry.py   dispatch: (likelihood, structure) -> runner
+samplers/        Gibbs samplers, one per (likelihood, structure)
+  _registry.py   which pairs have one, and on which backends
+  gaussian/, panel/, multilevel/    the Gaussian models
+  binary/, negbin/, two_part/       the spatial logit, probit, NB, hurdle and ZINB
+  polya_gamma/   the aspatial count panels, and what the count flows take from them
+  flow/          the origin-destination flows
+  _utils/        chain loops, slice steps, sparse solves
 _logdet/         log|I - rho W|: methods, fits, auto-selection
 _ops/            sparse/dense linear algebra, Kronecker helpers, backends
 diagnostics/     LM tests, decision trees, effects, Bayes factors, spatial CV
@@ -57,8 +62,6 @@ The whole of `SAR`'s structural definition is:
 ```python
 class SAR(GaussianLikelihoodMixin, SpatialModel):
     _priors_cls = SARPriors
-    _spatial_params = ("rho",)        # autoregressive parameters
-    _lag_terms = ("Wy",)              # which lags appear in the specification
     _jacobian_param = "rho"           # the parameter inside log|I - .W|, or None
     _has_wx_in_beta = False           # is the design matrix [X, WX] or just X?
     _model_type = "sar"
@@ -69,9 +72,8 @@ class SAR(GaussianLikelihoodMixin, SpatialModel):
 Those attributes are what the shared machinery reads. `_jacobian_param` tells the base
 class whether to build a log-determinant at all and which parameter to feed it —
 `"rho"` for SAR and SDM, `"lam"` for SEM and SDEM, `None` for OLS and SLX, which
-therefore skip the Jacobian entirely. `_lag_terms` and `_has_wx_in_beta` drive design
-matrix assembly and coefficient labeling. `_spatial_params` drives which diagnostics
-and effects decompositions apply.
+therefore skip the Jacobian entirely. `_has_wx_in_beta` drives design matrix assembly and
+coefficient labeling.
 
 The payoff is that the differences between the fifty-odd model classes are legible in a
 few lines each, and a bug fixed in the shared path is fixed everywhere at once. The cost
@@ -195,33 +197,37 @@ is well below the size at which anything fancier pays for itself. A model names 
 as `_gibbs_key`; a model with no entry simply has no Gibbs sampler, and `fit()` routes
 it to NUTS.
 
-Each entry is a `GibbsEntry` recording the runner plus what the base `fit()` needs to
-know about it:
-
-`run`
-: The callable, which takes the model and resolved controls and returns a **finished**
-  `DataTree`. Returning finished output rather than raw chains is deliberate: it
-  lets class-based families keep their own `fit` and function-based families keep
-  `run_chains` + `gibbs_to_inference_data`. The registry unifies dispatch, not sampler
-  internals.
+The sampler itself is the model's `_fit_gibbs`, which takes the resolved controls and
+returns a **finished** `DataTree`. Its `GibbsEntry` records what the base `fit()` needs
+to know before calling it:
 
 `backends`
 : Which of `{"jax", "numpy"}` the family supports; `"auto"` takes JAX when the family
   supports it and the `backend` extra is installed. The JAX path solves with sparse
   factorizations (sparsax), compiles once per model structure, and draws Pólya–Gamma
   variables exactly (augax), where the NumPy path's draws carry a known bias in the
-  `polyagamma` package and warn. The random-effects, count-panel and hurdle families
-  are NumPy-only.
+  `polyagamma` package and warn. The Gaussian random-effects panels, the count panels
+  without a spatial term, and a few flow panels are NumPy-only.
 
 `options`
-: The family-specific `fit` keywords this runner accepts, e.g. `slice_width`,
-  `krylov_degree`. The base `fit()` pops exactly these and raises on anything left over,
+: The family-specific `fit` keywords the sampler accepts, e.g. `slice_width`,
+  `store_effects`. The base `fit()` pops exactly these and raises on anything left over,
   replacing a silent `**kwargs` swallow — a misspelled tuning parameter is an error, not
   a setting that quietly did nothing.
 
 `supports_robust`
 : Whether the family handles a Student-t likelihood, so the base class can raise one
-  clear error instead of each runner re-checking.
+  clear error instead of each sampler re-checking.
+
+Chains run through one loop per backend. A NumPy sampler is a chain
+object with `sweep(tuning)`, one Gibbs sweep, and `draw(pointwise)`, its current values
+by name, run by
+[`_utils/_sweeps.py`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/samplers/_utils/_sweeps.py).
+A JAX sampler is a function `sweep(state, key, tuning, data)`, compiled and run in chunks
+by [`_utils/_jax_utils.py`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/samplers/_utils/_jax_utils.py).
+Both loops can stop halfway through warmup, refit the log-determinant where the chains
+have settled, and resume. The Gaussian flows with three free spatial parameters are the
+exception: their Metropolis-adjusted Langevin chain keeps its own loop.
 
 ### Two samplers behind one object
 

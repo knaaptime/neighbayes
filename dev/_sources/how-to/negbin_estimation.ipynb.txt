@@ -7,14 +7,12 @@
    "source": [
     "# How to estimate spatial negative binomial models\n",
     "\n",
-    "Overdispersed counts with spatial dependence. The unmarked `SARNegBin` is the\n",
-    "latent SAR, whose multiplier propagates the negative binomial's own gamma\n",
-    "disturbance; it samples by an exact Gibbs sweep over the log-means and has no\n",
-    "NUTS path. This guide fits the reduced form, `SARNegBin(latent=False)`, whose\n",
-    "spatial lag acts on the log-mean only.\n",
-    "\n",
-    "The reduced form samples by Pólya–Gamma Gibbs, which `fit()` selects for you,\n",
-    "and also has a NUTS path. Equations and constructor arguments are in\n",
+    "Overdispersed counts with spatial dependence. `SARNegBin` is the latent SAR: the\n",
+    "log-means solve $(I - \\rho W)\\eta = X\\beta + \\varepsilon$, with $\\varepsilon$ the\n",
+    "log of the negative binomial's own gamma disturbance, so the multiplier carries\n",
+    "the overdispersion as well as the covariates. At $\\rho = 0$ it is the negative\n",
+    "binomial. It samples by an exact Gibbs sweep over the log-means and has no NUTS\n",
+    "path. Equations and constructor arguments are in\n",
     "[Supported Models](../models.md)."
    ]
   },
@@ -25,10 +23,6 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "import contextlib\n",
-    "import io\n",
-    "import time\n",
-    "\n",
     "import arviz as az\n",
     "import numpy as np\n",
     "\n",
@@ -58,7 +52,7 @@
    "source": [
     "RHO_TRUE, ALPHA_TRUE = 0.4, 2.0\n",
     "\n",
-    "data = simulate_sar_negbin(n_side=25, rho=RHO_TRUE, seed=1, latent=False)\n",
+    "data = simulate_sar_negbin(n_side=25, rho=RHO_TRUE, alpha=ALPHA_TRUE, seed=1)\n",
     "y, X, W = data[\"y\"], data[\"X\"], data[\"W_graph\"]\n",
     "\n",
     "print(f\"observations   : {len(y)}\")\n",
@@ -72,7 +66,7 @@
    "id": "4",
    "metadata": {},
    "source": [
-    "## Fit the reduced-form model (`latent=False`)"
+    "## Fit the model"
    ]
   },
   {
@@ -82,20 +76,11 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "def fit_timed(model, **kw):\n",
-    "    start = time.perf_counter()\n",
-    "    with (\n",
-    "        contextlib.redirect_stdout(io.StringIO()),\n",
-    "        contextlib.redirect_stderr(io.StringIO()),\n",
-    "    ):\n",
-    "        idata = model.fit(progressbar=False, **kw)\n",
-    "    return idata, time.perf_counter() - start\n",
+    "RUN = dict(draws=1500, tune=800, chains=4, random_seed=1, progressbar=False)\n",
     "\n",
-    "\n",
-    "COMMON = dict(draws=1500, tune=800, chains=4, random_seed=1)\n",
-    "\n",
-    "idata_gibbs, secs_gibbs = fit_timed(SARNegBin(y=y, X=X, W=W, latent=False), **COMMON)\n",
-    "az.summary(idata_gibbs, var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
+    "model = SARNegBin(y=y, X=X, W=W)\n",
+    "idata = model.fit(**RUN)\n",
+    "az.summary(idata, var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
    ]
   },
   {
@@ -105,10 +90,8 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "print(f\"rho   : {float(idata_gibbs.posterior['rho'].mean()):.3f}   (true {RHO_TRUE})\")\n",
-    "print(\n",
-    "    f\"alpha : {float(idata_gibbs.posterior['alpha'].mean()):.3f}   (true {ALPHA_TRUE})\"\n",
-    ")"
+    "print(f\"rho   : {float(idata.posterior['rho'].mean()):.3f}   (true {RHO_TRUE})\")\n",
+    "print(f\"alpha : {float(idata.posterior['alpha'].mean()):.3f}   (true {ALPHA_TRUE})\")"
    ]
   },
   {
@@ -116,8 +99,22 @@
    "id": "7",
    "metadata": {},
    "source": [
-    "The dispersion parameter recovers tightly. $\\rho$ recovers to within its\n",
-    "posterior standard deviation — read the interval, not the point."
+    "Read the intervals, not the points: 625 counts leave $\\rho$ with a posterior\n",
+    "standard deviation of about 0.05.\n",
+    "\n",
+    "`impacts()` gives the direct, indirect and total effects on the log-mean;\n",
+    "`scale=\"count\"` gives them on the expected count, which averages over the\n",
+    "propagated disturbances."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "1ec1d2c1",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "model.impacts(scale=\"count\").round(3)"
    ]
   },
   {
@@ -142,21 +139,13 @@
    "outputs": [],
    "source": [
     "population = np.random.default_rng(0).lognormal(mean=8, sigma=1, size=len(y))\n",
+    "exposure = np.log(population / 1000)\n",
     "rates = simulate_sar_negbin(\n",
-    "    n_side=25, rho=RHO_TRUE, seed=1, latent=False, offset=np.log(population / 1000)\n",
+    "    n_side=25, rho=RHO_TRUE, alpha=ALPHA_TRUE, seed=1, offset=exposure\n",
     ")\n",
     "\n",
-    "idata_rate, _ = fit_timed(\n",
-    "    SARNegBin(\n",
-    "        y=rates[\"y\"],\n",
-    "        X=rates[\"X\"],\n",
-    "        W=rates[\"W_graph\"],\n",
-    "        latent=False,\n",
-    "        offset=np.log(population / 1000),\n",
-    "    ),\n",
-    "    **COMMON,\n",
-    ")\n",
-    "az.summary(idata_rate, var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
+    "rate_model = SARNegBin(y=rates[\"y\"], X=rates[\"X\"], W=rates[\"W_graph\"], offset=exposure)\n",
+    "az.summary(rate_model.fit(**RUN), var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
    ]
   },
   {
@@ -176,16 +165,10 @@
     "## Configure the sampler\n",
     "\n",
     "`backend` is `\"auto\"` (JAX when installed, else NumPy), `\"jax\"`, or\n",
-    "`\"numpy\"`, as elsewhere in the package. `SARNegBin(latent=False)` accepts these\n",
-    "additional options; anything else raises `TypeError`.\n",
-    "\n",
-    "| Option | Meaning |\n",
-    "|---|---|\n",
-    "| `slice_width` | initial slice interval for ρ |\n",
-    "| `init_jitter` | dispersion of the chain starting points around the GLM warm start |\n",
-    "| `krylov_degree`, `krylov_dmax` | shift-invert Krylov basis for the ρ conditional |\n",
-    "| `krylov_reuse` | reuse that basis across draws |\n",
-    "| `timeout` | abort a run exceeding this many seconds |"
+    "`\"numpy\"`, as elsewhere in the package. JAX draws the log-means a color class at\n",
+    "a time, NumPy one unit at a time. `slice_width` sets the initial width of\n",
+    "$\\rho$'s slice, which warmup adapts. An option the sampler does not take raises\n",
+    "`TypeError`."
    ]
   },
   {
@@ -195,21 +178,16 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "idata_tuned, _ = fit_timed(\n",
-    "    SARNegBin(y=y, X=X, W=W, latent=False),\n",
+    "idata_numpy = SARNegBin(y=y, X=X, W=W).fit(\n",
     "    backend=\"numpy\",\n",
     "    slice_width=0.3,\n",
-    "    init_jitter=0.5,\n",
-    "    krylov_reuse=True,\n",
     "    draws=800,\n",
     "    tune=500,\n",
     "    chains=2,\n",
     "    random_seed=7,\n",
+    "    progressbar=False,\n",
     ")\n",
-    "print(\n",
-    "    f\"rho = {float(idata_tuned.posterior['rho'].mean()):.3f}, \"\n",
-    "    f\"ess = {float(az.ess(idata_tuned, var_names=['rho'])['rho']):.0f}\"\n",
-    ")"
+    "az.summary(idata_numpy, var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
    ]
   },
   {
@@ -231,11 +209,7 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "alpha = idata_gibbs.posterior[\"alpha\"]\n",
-    "print(f\"alpha: mean {float(alpha.mean()):.2f}, sd {float(alpha.std()):.2f}\")\n",
-    "print(\n",
-    "    f\"94% HDI: {az.hdi(idata_gibbs, var_names=['alpha'], prob=0.94)['alpha'].values.round(2)}\"\n",
-    ")"
+    "az.summary(idata, var_names=[\"alpha\"]).round(2)"
    ]
   },
   {
@@ -243,18 +217,10 @@
    "id": "19",
    "metadata": {},
    "source": [
-    "Here `alpha` is tightly determined near its true value of 2, so the\n",
-    "negative binomial is earning its parameter.\n",
-    "\n",
-    ":::{caution} Do not approximate a Poisson by fixing `alpha` large\n",
-    "It is tempting to reach for a big fixed `alpha` when you want Poisson\n",
-    "behavior. That is the one regime where PG augmentation degenerates: the\n",
-    "working precision $E[\\omega]$ diverges while the marginal Fisher information\n",
-    "stays at $\\mu$, and effective sample size collapses — measured here as ESS on\n",
-    "$\\beta$ falling from 57 at $\\alpha = 10$ to 3 at $\\alpha = 10^4$, with\n",
-    "$\\hat R = 1.80$. Use a real Poisson sampler instead; the flow case is covered in\n",
-    "[How to estimate Poisson origin–destination flow models](poisson_flow.ipynb).\n",
-    ":::"
+    "Here `alpha` is determined well away from the Poisson limit, so the negative\n",
+    "binomial is earning its parameter. For counts that are Poisson given their mean,\n",
+    "use a Poisson model; the flow case is covered in\n",
+    "[How to estimate Poisson origin–destination flow models](poisson_flow.ipynb)."
    ]
   },
   {
@@ -270,8 +236,8 @@
     "  — the Poisson case, and why it needs a different augmentation\n",
     "- [How to set priors](priors.ipynb) — `SARNegBinPriors` adds `alpha_sigma` and\n",
     "  `alpha_nu`\n",
-    "- [How to fit spatial logit models](spatial_logit.ipynb) — the same Pólya–Gamma\n",
-    "  machinery for binary outcomes"
+    "- [How to fit spatial logit models](spatial_logit.ipynb) — the same latent\n",
+    "  models for binary outcomes"
    ]
   }
  ],

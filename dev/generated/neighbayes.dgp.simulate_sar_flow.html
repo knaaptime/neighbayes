@@ -1898,7 +1898,7 @@
       <span aria-label="Python function" class="objinfo-icon objinfo-icon__procedure" title="Python function">F</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow (Python function) — Simulate flow data from a SAR flow model."><span>neighbayes.<wbr>dgp.<wbr>simulate_<wbr>sar_<wbr>flow</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow (Python function) — Simulate Gaussian flows with SAR dependence."><span>neighbayes.<wbr>dgp.<wbr>simulate_<wbr>sar_<wbr>flow</span></span>
     </span>
   </a>
   
@@ -1934,7 +1934,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.G (Python parameter) — Row-standardized spatial graph on n units."><span>G</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.G (Python parameter) — Spatial graph on the units, row-standardized on entry."><span>G</span></span>
     </span>
   </a>
   
@@ -1946,7 +1946,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.rho_d (Python parameter) — Destination spatial autoregressive parameter."><span>rho_<wbr>d</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.rho_d (Python parameter) — Destination, origin and network autoregressive parameters."><span>rho_<wbr>d</span></span>
     </span>
   </a>
   
@@ -1958,7 +1958,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.rho_o (Python parameter) — Origin spatial autoregressive parameter."><span>rho_<wbr>o</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.rho_o (Python parameter) — Destination, origin and network autoregressive parameters."><span>rho_<wbr>o</span></span>
     </span>
   </a>
   
@@ -1970,7 +1970,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.rho_w (Python parameter) — Network (origin-destination) spatial autoregressive parameter."><span>rho_<wbr>w</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.rho_w (Python parameter) — Destination, origin and network autoregressive parameters."><span>rho_<wbr>w</span></span>
     </span>
   </a>
   
@@ -1982,7 +1982,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.beta_d (Python parameter) — Destination-side regression coefficients."><span>beta_<wbr>d</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.beta_d (Python parameter) — Destination and origin coefficients, one per attribute; they may differ in length."><span>beta_<wbr>d</span></span>
     </span>
   </a>
   
@@ -1994,7 +1994,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.beta_o (Python parameter) — Origin-side regression coefficients."><span>beta_<wbr>o</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.beta_o (Python parameter) — Destination and origin coefficients, one per attribute; they may differ in length."><span>beta_<wbr>o</span></span>
     </span>
   </a>
   
@@ -2006,7 +2006,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.sigma (Python parameter) — Standard deviation of the error term."><span>sigma</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.sigma (Python parameter) — Standard deviation of the disturbance."><span>sigma</span></span>
     </span>
   </a>
   
@@ -2018,7 +2018,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.X (Python parameter) — Regional attribute matrix."><span>X</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.X (Python parameter) — Destination attributes then origin attributes or, when both sides have k, one set for both; a panel repeats them every period."><span>X</span></span>
     </span>
   </a>
   
@@ -2030,7 +2030,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.col_names (Python parameter) — Names for the k columns of X."><span>col_<wbr>names</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.col_names (Python parameter) — Names of the destination attributes."><span>col_<wbr>names</span></span>
     </span>
   </a>
   
@@ -2042,7 +2042,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.dist (Python parameter) — Distance / cost matrix."><span>dist</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.dist (Python parameter) — Distance or cost matrix, entered as log(1 + dist)."><span>dist</span></span>
     </span>
   </a>
   
@@ -2054,7 +2054,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.gamma_dist (Python parameter) — True coefficient on the (log-) distance column in the DGP. Defaults to -0.5 to mimic gravity-model distance decay; set to 0.0 to neutralize the effect."><span>gamma_<wbr>dist</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.gamma_dist (Python parameter) — Coefficient on log distance."><span>gamma_<wbr>dist</span></span>
     </span>
   </a>
   
@@ -2066,7 +2066,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.alpha (Python parameter) — Intercept term added uniformly to all latent flow cells."><span>alpha</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.alpha (Python parameter) — Intercept."><span>alpha</span></span>
     </span>
   </a>
   
@@ -2078,7 +2078,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.seed (Python parameter) — Random seed for reproducibility."><span>seed</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.seed (Python parameter) — Random seed."><span>seed</span></span>
     </span>
   </a>
   
@@ -2090,7 +2090,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.gdf (Python parameter) — Geometry source used to derive distance."><span>gdf</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.gdf (Python parameter) — The units&#39; geometry."><span>gdf</span></span>
     </span>
   </a>
   
@@ -2102,7 +2102,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.err_hetero (Python parameter) — If True, generate heteroskedastic innovations: each flow cell (i,j) has standard deviation \sigma \sqrt{1 + \|x_i\|^2 + \|x_j\|^2} where x_i, x_j are the destination and origin attribute vectors for that cell."><span>err_<wbr>hetero</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.err_hetero (Python parameter) — Scale each flow&#39;s disturbance by \sqrt{1 + \|x_d\|^2 + \|x_o\|^2}."><span>err_<wbr>hetero</span></span>
     </span>
   </a>
   
@@ -2114,7 +2114,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.knn_k (Python parameter) — Number of nearest neighbors used when synthesizing a default graph from a synthetic point grid (see _resolve_flow_geometry())."><span>knn_<wbr>k</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.knn_k (Python parameter) — Neighbors per unit when the graph is built from gdf."><span>knn_<wbr>k</span></span>
     </span>
   </a>
   
@@ -2126,7 +2126,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.distribution (Python parameter) — Observation-scale family."><span>distribution</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.distribution (Python parameter) — The observed flows&#39; scale."><span>distribution</span></span>
     </span>
   </a>
   
@@ -2728,7 +2728,7 @@
       <span aria-label="Python function" class="objinfo-icon objinfo-icon__procedure" title="Python function">F</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow (Python function) — Simulate flow data from a SAR flow model."><span>neighbayes.<wbr>dgp.<wbr>simulate_<wbr>sar_<wbr>flow</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow (Python function) — Simulate Gaussian flows with SAR dependence."><span>neighbayes.<wbr>dgp.<wbr>simulate_<wbr>sar_<wbr>flow</span></span>
     </span>
   </a>
   
@@ -2764,7 +2764,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.G (Python parameter) — Row-standardized spatial graph on n units."><span>G</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.G (Python parameter) — Spatial graph on the units, row-standardized on entry."><span>G</span></span>
     </span>
   </a>
   
@@ -2776,7 +2776,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.rho_d (Python parameter) — Destination spatial autoregressive parameter."><span>rho_<wbr>d</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.rho_d (Python parameter) — Destination, origin and network autoregressive parameters."><span>rho_<wbr>d</span></span>
     </span>
   </a>
   
@@ -2788,7 +2788,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.rho_o (Python parameter) — Origin spatial autoregressive parameter."><span>rho_<wbr>o</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.rho_o (Python parameter) — Destination, origin and network autoregressive parameters."><span>rho_<wbr>o</span></span>
     </span>
   </a>
   
@@ -2800,7 +2800,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.rho_w (Python parameter) — Network (origin-destination) spatial autoregressive parameter."><span>rho_<wbr>w</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.rho_w (Python parameter) — Destination, origin and network autoregressive parameters."><span>rho_<wbr>w</span></span>
     </span>
   </a>
   
@@ -2812,7 +2812,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.beta_d (Python parameter) — Destination-side regression coefficients."><span>beta_<wbr>d</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.beta_d (Python parameter) — Destination and origin coefficients, one per attribute; they may differ in length."><span>beta_<wbr>d</span></span>
     </span>
   </a>
   
@@ -2824,7 +2824,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.beta_o (Python parameter) — Origin-side regression coefficients."><span>beta_<wbr>o</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.beta_o (Python parameter) — Destination and origin coefficients, one per attribute; they may differ in length."><span>beta_<wbr>o</span></span>
     </span>
   </a>
   
@@ -2836,7 +2836,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.sigma (Python parameter) — Standard deviation of the error term."><span>sigma</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.sigma (Python parameter) — Standard deviation of the disturbance."><span>sigma</span></span>
     </span>
   </a>
   
@@ -2848,7 +2848,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.X (Python parameter) — Regional attribute matrix."><span>X</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.X (Python parameter) — Destination attributes then origin attributes or, when both sides have k, one set for both; a panel repeats them every period."><span>X</span></span>
     </span>
   </a>
   
@@ -2860,7 +2860,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.col_names (Python parameter) — Names for the k columns of X."><span>col_<wbr>names</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.col_names (Python parameter) — Names of the destination attributes."><span>col_<wbr>names</span></span>
     </span>
   </a>
   
@@ -2872,7 +2872,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.dist (Python parameter) — Distance / cost matrix."><span>dist</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.dist (Python parameter) — Distance or cost matrix, entered as log(1 + dist)."><span>dist</span></span>
     </span>
   </a>
   
@@ -2884,7 +2884,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.gamma_dist (Python parameter) — True coefficient on the (log-) distance column in the DGP. Defaults to -0.5 to mimic gravity-model distance decay; set to 0.0 to neutralize the effect."><span>gamma_<wbr>dist</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.gamma_dist (Python parameter) — Coefficient on log distance."><span>gamma_<wbr>dist</span></span>
     </span>
   </a>
   
@@ -2896,7 +2896,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.alpha (Python parameter) — Intercept term added uniformly to all latent flow cells."><span>alpha</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.alpha (Python parameter) — Intercept."><span>alpha</span></span>
     </span>
   </a>
   
@@ -2908,7 +2908,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.seed (Python parameter) — Random seed for reproducibility."><span>seed</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.seed (Python parameter) — Random seed."><span>seed</span></span>
     </span>
   </a>
   
@@ -2920,7 +2920,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.gdf (Python parameter) — Geometry source used to derive distance."><span>gdf</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.gdf (Python parameter) — The units&#39; geometry."><span>gdf</span></span>
     </span>
   </a>
   
@@ -2932,7 +2932,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.err_hetero (Python parameter) — If True, generate heteroskedastic innovations: each flow cell (i,j) has standard deviation \sigma \sqrt{1 + \|x_i\|^2 + \|x_j\|^2} where x_i, x_j are the destination and origin attribute vectors for that cell."><span>err_<wbr>hetero</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.err_hetero (Python parameter) — Scale each flow&#39;s disturbance by \sqrt{1 + \|x_d\|^2 + \|x_o\|^2}."><span>err_<wbr>hetero</span></span>
     </span>
   </a>
   
@@ -2944,7 +2944,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.knn_k (Python parameter) — Number of nearest neighbors used when synthesizing a default graph from a synthetic point grid (see _resolve_flow_geometry())."><span>knn_<wbr>k</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.knn_k (Python parameter) — Neighbors per unit when the graph is built from gdf."><span>knn_<wbr>k</span></span>
     </span>
   </a>
   
@@ -2956,7 +2956,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.dgp.simulate_sar_flow.distribution (Python parameter) — Observation-scale family."><span>distribution</span></span>
+      <span title="neighbayes.dgp.simulate_sar_flow.distribution (Python parameter) — The observed flows&#39; scale."><span>distribution</span></span>
     </span>
   </a>
   
@@ -3029,116 +3029,84 @@
 <h1 id="neighbayes-dgp-simulate-sar-flow">neighbayes.dgp.simulate_sar_flow<a class="headerlink" href="#neighbayes-dgp-simulate-sar-flow" title="Link to this heading">¶</a></h1>
 <dl class="py function objdesc">
 <dt class="sig sig-object highlight sig-wrap py" id="neighbayes.dgp.simulate_sar_flow">
-<span class="sig-prename descclassname"><span class="pre">neighbayes.dgp.</span></span><span class="sig-name descname"><span class="pre">simulate_sar_flow</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.n" title="neighbayes.dgp.simulate_sar_flow.n (Python parameter) — Number of spatial units."><span class="n"><span class="pre">n</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.G" title="neighbayes.dgp.simulate_sar_flow.G (Python parameter) — Row-standardized spatial graph on n units."><span class="n"><span class="pre">G</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.rho_d" title="neighbayes.dgp.simulate_sar_flow.rho_d (Python parameter) — Destination spatial autoregressive parameter."><span class="n"><span class="pre">rho_d</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.3</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.rho_o" title="neighbayes.dgp.simulate_sar_flow.rho_o (Python parameter) — Origin spatial autoregressive parameter."><span class="n"><span class="pre">rho_o</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.2</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.rho_w" title="neighbayes.dgp.simulate_sar_flow.rho_w (Python parameter) — Network (origin-destination) spatial autoregressive parameter."><span class="n"><span class="pre">rho_w</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.1</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.beta_d" title="neighbayes.dgp.simulate_sar_flow.beta_d (Python parameter) — Destination-side regression coefficients."><span class="n"><span class="pre">beta_d</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.beta_o" title="neighbayes.dgp.simulate_sar_flow.beta_o (Python parameter) — Origin-side regression coefficients."><span class="n"><span class="pre">beta_o</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.sigma" title="neighbayes.dgp.simulate_sar_flow.sigma (Python parameter) — Standard deviation of the error term."><span class="n"><span class="pre">sigma</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">1.0</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.X" title="neighbayes.dgp.simulate_sar_flow.X (Python parameter) — Regional attribute matrix."><span class="n"><span class="pre">X</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.col_names" title="neighbayes.dgp.simulate_sar_flow.col_names (Python parameter) — Names for the k columns of X."><span class="n"><span class="pre">col_names</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.dist" title="neighbayes.dgp.simulate_sar_flow.dist (Python parameter) — Distance / cost matrix."><span class="n"><span class="pre">dist</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.gamma_dist" title="neighbayes.dgp.simulate_sar_flow.gamma_dist (Python parameter) — True coefficient on the (log-) distance column in the DGP. Defaults to -0.5 to mimic gravity-model distance decay; set to 0.0 to neutralize the effect."><span class="n"><span class="pre">gamma_dist</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="o">-</span><span class="mf">0.5</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.alpha" title="neighbayes.dgp.simulate_sar_flow.alpha (Python parameter) — Intercept term added uniformly to all latent flow cells."><span class="n"><span class="pre">alpha</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.0</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.seed" title="neighbayes.dgp.simulate_sar_flow.seed (Python parameter) — Random seed for reproducibility."><span class="n"><span class="pre">seed</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.gdf" title="neighbayes.dgp.simulate_sar_flow.gdf (Python parameter) — Geometry source used to derive distance."><span class="n"><span class="pre">gdf</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.err_hetero" title="neighbayes.dgp.simulate_sar_flow.err_hetero (Python parameter) — If True, generate heteroskedastic innovations: each flow cell (i,j) has standard deviation \sigma \sqrt{1 + \|x_i\|^2 + \|x_j\|^2} where x_i, x_j are the destination and origin attribute vectors for that cell."><span class="n"><span class="pre">err_hetero</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.knn_k" title="neighbayes.dgp.simulate_sar_flow.knn_k (Python parameter) — Number of nearest neighbors used when synthesizing a default graph from a synthetic point grid (see _resolve_flow_geometry())."><span class="n"><span class="pre">knn_k</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mi">4</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.distribution" title="neighbayes.dgp.simulate_sar_flow.distribution (Python parameter) — Observation-scale family."><span class="n"><span class="pre">distribution</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="s1">'lognormal'</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow" title="neighbayes.dgp.simulate_sar_flow.T (Python parameter)"><span class="n"><span class="pre">T</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow" title="neighbayes.dgp.simulate_sar_flow.pair_effects (Python parameter)"><span class="n"><span class="pre">pair_effects</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow" title="neighbayes.dgp.simulate_sar_flow.time_effects (Python parameter)"><span class="n"><span class="pre">time_effects</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow" title="neighbayes.dgp.simulate_sar_flow.separable (Python parameter)"><span class="n"><span class="pre">separable</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow" title="neighbayes.dgp.simulate_sar_flow.pair_effect_sd (Python parameter)"><span class="n"><span class="pre">pair_effect_sd</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow" title="neighbayes.dgp.simulate_sar_flow.time_effect_sd (Python parameter)"><span class="n"><span class="pre">time_effect_sd</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/dgp/_design.py#L224-L478"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow" title="Link to this definition">¶</a></dt>
-<dd><p>Simulate flow data from a SAR flow model.</p>
-<p>Generates <span class="math notranslate nohighlight">\(N = n^2\)</span> flow observations.  The latent
-SAR-filtered process is</p>
+<span class="sig-prename descclassname"><span class="pre">neighbayes.dgp.</span></span><span class="sig-name descname"><span class="pre">simulate_sar_flow</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.n" title="neighbayes.dgp.simulate_sar_flow.n (Python parameter) — Number of spatial units."><span class="n"><span class="pre">n</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.G" title="neighbayes.dgp.simulate_sar_flow.G (Python parameter) — Spatial graph on the units, row-standardized on entry."><span class="n"><span class="pre">G</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.rho_d" title="neighbayes.dgp.simulate_sar_flow.rho_d (Python parameter) — Destination, origin and network autoregressive parameters."><span class="n"><span class="pre">rho_d</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.3</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.rho_o" title="neighbayes.dgp.simulate_sar_flow.rho_o (Python parameter) — Destination, origin and network autoregressive parameters."><span class="n"><span class="pre">rho_o</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.2</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.rho_w" title="neighbayes.dgp.simulate_sar_flow.rho_w (Python parameter) — Destination, origin and network autoregressive parameters."><span class="n"><span class="pre">rho_w</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.1</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.beta_d" title="neighbayes.dgp.simulate_sar_flow.beta_d (Python parameter) — Destination and origin coefficients, one per attribute; they may differ in length."><span class="n"><span class="pre">beta_d</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.beta_o" title="neighbayes.dgp.simulate_sar_flow.beta_o (Python parameter) — Destination and origin coefficients, one per attribute; they may differ in length."><span class="n"><span class="pre">beta_o</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.sigma" title="neighbayes.dgp.simulate_sar_flow.sigma (Python parameter) — Standard deviation of the disturbance."><span class="n"><span class="pre">sigma</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">1.0</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.X" title="neighbayes.dgp.simulate_sar_flow.X (Python parameter) — Destination attributes then origin attributes or, when both sides have k, one set for both; a panel repeats them every period."><span class="n"><span class="pre">X</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.col_names" title="neighbayes.dgp.simulate_sar_flow.col_names (Python parameter) — Names of the destination attributes."><span class="n"><span class="pre">col_names</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.dist" title="neighbayes.dgp.simulate_sar_flow.dist (Python parameter) — Distance or cost matrix, entered as log(1 + dist)."><span class="n"><span class="pre">dist</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.gamma_dist" title="neighbayes.dgp.simulate_sar_flow.gamma_dist (Python parameter) — Coefficient on log distance."><span class="n"><span class="pre">gamma_dist</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="o">-</span><span class="mf">0.5</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.alpha" title="neighbayes.dgp.simulate_sar_flow.alpha (Python parameter) — Intercept."><span class="n"><span class="pre">alpha</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.0</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.seed" title="neighbayes.dgp.simulate_sar_flow.seed (Python parameter) — Random seed."><span class="n"><span class="pre">seed</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.gdf" title="neighbayes.dgp.simulate_sar_flow.gdf (Python parameter) — The units' geometry."><span class="n"><span class="pre">gdf</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.err_hetero" title="neighbayes.dgp.simulate_sar_flow.err_hetero (Python parameter) — Scale each flow's disturbance by \sqrt{1 + \|x_d\|^2 + \|x_o\|^2}."><span class="n"><span class="pre">err_hetero</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.knn_k" title="neighbayes.dgp.simulate_sar_flow.knn_k (Python parameter) — Neighbors per unit when the graph is built from gdf."><span class="n"><span class="pre">knn_k</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mi">4</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow.distribution" title="neighbayes.dgp.simulate_sar_flow.distribution (Python parameter) — The observed flows' scale."><span class="n"><span class="pre">distribution</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="s1">'lognormal'</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow" title="neighbayes.dgp.simulate_sar_flow.T (Python parameter)"><span class="n"><span class="pre">T</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow" title="neighbayes.dgp.simulate_sar_flow.pair_effects (Python parameter)"><span class="n"><span class="pre">pair_effects</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow" title="neighbayes.dgp.simulate_sar_flow.time_effects (Python parameter)"><span class="n"><span class="pre">time_effects</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow" title="neighbayes.dgp.simulate_sar_flow.separable (Python parameter)"><span class="n"><span class="pre">separable</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow" title="neighbayes.dgp.simulate_sar_flow.pair_effect_sd (Python parameter)"><span class="n"><span class="pre">pair_effect_sd</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.dgp.simulate_sar_flow" title="neighbayes.dgp.simulate_sar_flow.time_effect_sd (Python parameter)"><span class="n"><span class="pre">time_effect_sd</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/dgp/_design.py#L289-L393"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow" title="Link to this definition">¶</a></dt>
+<dd><p>Simulate Gaussian flows with SAR dependence.</p>
 <div class="math notranslate nohighlight">
-\[\eta = A^{-1}(X\beta + \varepsilon), \quad
+\[\eta_t = A^{-1}(X_t\beta + c + \tau_t + \varepsilon_t), \quad
 A = I_N - \rho_d W_d - \rho_o W_o - \rho_w W_w, \quad
-\varepsilon \sim \mathcal{N}(0, \sigma^2 I_N)\]</div>
-<p>and the observed flows are either</p>
-<div class="math notranslate nohighlight">
-\[y = \exp(\eta) \quad \text{(default, } \texttt{distribution=&quot;lognormal&quot;})\]</div>
-<p>so that <span class="math notranslate nohighlight">\(y &gt; 0\)</span> and <span class="math notranslate nohighlight">\(\mathbb{E}[y] = \exp(\eta + \sigma^2/2)\)</span>,
-or <span class="math notranslate nohighlight">\(y = \eta\)</span> when <code class="docutils literal notranslate"><span class="pre">distribution=&quot;normal&quot;</span></code> (legacy
-Gaussian-on-y behavior).</p>
-<p>To recover the SAR parameters with the existing
-<a class="reference internal" href="neighbayes.models.SARFlow.html#neighbayes.models.SARFlow" title="neighbayes.models.SARFlow (Python class) — Bayesian SAR origin-destination flow model."><code class="xref py py-class docutils literal notranslate"><span class="pre">SARFlow</span></code></a> (unrestricted or <code class="docutils literal notranslate"><span class="pre">separable=True</span></code>),
-fit on <code class="docutils literal notranslate"><span class="pre">np.log(y_vec)</span></code> (which by construction equals <code class="docutils literal notranslate"><span class="pre">eta_vec</span></code>).</p>
+\varepsilon_t \sim \mathcal{N}(0, \sigma^2 I_N)\]</div>
+<p>The observed flows are <span class="math notranslate nohighlight">\(y = \exp(\eta)\)</span>, or <span class="math notranslate nohighlight">\(y = \eta\)</span> with
+<code class="docutils literal notranslate"><span class="pre">distribution=&quot;normal&quot;</span></code>.  <a class="reference internal" href="neighbayes.models.SARFlow.html#neighbayes.models.SARFlow" title="neighbayes.models.SARFlow (Python class) — Bayesian SAR origin-destination flow model."><code class="xref py py-class docutils literal notranslate"><span class="pre">SARFlow</span></code></a> fits
+<span class="math notranslate nohighlight">\(\eta\)</span>, so fit it to <code class="docutils literal notranslate"><span class="pre">np.log</span></code> of lognormal flows.</p>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">T</span></code> for a panel, with fresh attributes each period; <code class="docutils literal notranslate"><span class="pre">pair_effects</span></code>
+and <code class="docutils literal notranslate"><span class="pre">time_effects</span></code> add the origin–destination pair effects <code class="docutils literal notranslate"><span class="pre">c</span></code> and the
+period effects <code class="docutils literal notranslate"><span class="pre">τ_t</span></code> (<code class="docutils literal notranslate"><span class="pre">τ_0</span> <span class="pre">=</span> <span class="pre">0</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd" id="neighbayes.dgp.simulate_sar_flow-parameters">Parameters<span class="colon">:</span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow-parameters" title="Permalink to this headline">¶</a></dt>
 <dd class="field-odd"><dl class="simple api-field highlight">
-<dt id="neighbayes.dgp.simulate_sar_flow.n"><span class="sig-name descname">n</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a></span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.n" title="Permalink to this definition">¶</a></dt><dd><p>Number of spatial units.  Must match the size of <em>G</em>.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.n"><span class="sig-name descname">n</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a>, optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.n" title="Permalink to this definition">¶</a></dt><dd><p>Number of spatial units.  Must match <em>G</em> or <em>gdf</em> when either is given;
+25 without them.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.G"><span class="sig-name descname">G</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://pysal.org/libpysal/stable/generated/libpysal.graph.Graph.html#libpysal.graph.Graph" title="(in libpysal v4.15.1)">libpysal.graph.Graph</a></span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.G" title="Permalink to this definition">¶</a></dt><dd><p>Row-standardized spatial graph on <em>n</em> units.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.G"><span class="sig-name descname">G</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://pysal.org/libpysal/stable/generated/libpysal.graph.Graph.html#libpysal.graph.Graph" title="(in libpysal v4.15.1)">libpysal.graph.Graph</a>, optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.G" title="Permalink to this definition">¶</a></dt><dd><p>Spatial graph on the units, row-standardized on entry.  By default, the
+<em>knn_k</em> nearest neighbors of <em>gdf</em>.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.rho_d"><span class="sig-name descname">rho_d</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a></span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.rho_d" title="Permalink to this definition">¶</a></dt><dd><p>Destination spatial autoregressive parameter.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.rho_d"><span class="sig-name descname">rho_d</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a></span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.rho_d" title="Permalink to this definition">¶</a></dt><dd><p>Destination, origin and network autoregressive parameters.  With
+<code class="docutils literal notranslate"><span class="pre">separable=True</span></code>, leave <code class="docutils literal notranslate"><span class="pre">rho_w</span></code> out: it is <code class="docutils literal notranslate"><span class="pre">-rho_d</span> <span class="pre">*</span> <span class="pre">rho_o</span></code>.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.rho_o"><span class="sig-name descname">rho_o</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a></span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.rho_o" title="Permalink to this definition">¶</a></dt><dd><p>Origin spatial autoregressive parameter.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.rho_o"><span class="sig-name descname">rho_o</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a></span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.rho_o" title="Permalink to this definition">¶</a></dt><dd><p>Destination, origin and network autoregressive parameters.  With
+<code class="docutils literal notranslate"><span class="pre">separable=True</span></code>, leave <code class="docutils literal notranslate"><span class="pre">rho_w</span></code> out: it is <code class="docutils literal notranslate"><span class="pre">-rho_d</span> <span class="pre">*</span> <span class="pre">rho_o</span></code>.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.rho_w"><span class="sig-name descname">rho_w</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a></span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.rho_w" title="Permalink to this definition">¶</a></dt><dd><p>Network (origin-destination) spatial autoregressive parameter.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.rho_w"><span class="sig-name descname">rho_w</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a></span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.rho_w" title="Permalink to this definition">¶</a></dt><dd><p>Destination, origin and network autoregressive parameters.  With
+<code class="docutils literal notranslate"><span class="pre">separable=True</span></code>, leave <code class="docutils literal notranslate"><span class="pre">rho_w</span></code> out: it is <code class="docutils literal notranslate"><span class="pre">-rho_d</span> <span class="pre">*</span> <span class="pre">rho_o</span></code>.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.beta_d"><span class="sig-name descname">beta_d</span><span class="p"> : </span><span class="desctype"><span class="desctype">array-like, shape (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id8" title="neighbayes.graph.FlowDesignMatrix.k_d (Python attribute) — Number of destination-side attribute columns.">k_d</a>,)</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.beta_d" title="Permalink to this definition">¶</a></dt><dd><p>Destination-side regression coefficients.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.beta_d"><span class="sig-name descname">beta_d</span><span class="p"> : </span><span class="desctype"><span class="desctype">array-like, optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.beta_d" title="Permalink to this definition">¶</a></dt><dd><p>Destination and origin coefficients, one per attribute; they may differ
+in length.  Default <code class="docutils literal notranslate"><span class="pre">[1.0]</span></code>.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.beta_o"><span class="sig-name descname">beta_o</span><span class="p"> : </span><span class="desctype"><span class="desctype">array-like, shape (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id9" title="neighbayes.graph.FlowDesignMatrix.k_o (Python attribute) — Number of origin-side attribute columns.">k_o</a>,)</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.beta_o" title="Permalink to this definition">¶</a></dt><dd><p>Origin-side regression coefficients.  When <code class="docutils literal notranslate"><span class="pre">k_o</span> <span class="pre">!=</span> <span class="pre">k_d</span></code>,
-separate destination and origin attribute matrices are generated
-or required.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.beta_o"><span class="sig-name descname">beta_o</span><span class="p"> : </span><span class="desctype"><span class="desctype">array-like, optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.beta_o" title="Permalink to this definition">¶</a></dt><dd><p>Destination and origin coefficients, one per attribute; they may differ
+in length.  Default <code class="docutils literal notranslate"><span class="pre">[1.0]</span></code>.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.sigma"><span class="sig-name descname">sigma</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a>, default 1.0</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.sigma" title="Permalink to this definition">¶</a></dt><dd><p>Standard deviation of the error term.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.sigma"><span class="sig-name descname">sigma</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a>, default 1.0</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.sigma" title="Permalink to this definition">¶</a></dt><dd><p>Standard deviation of the disturbance.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.X"><span class="sig-name descname">X</span><span class="p"> : </span><span class="desctype"><span class="desctype">np.ndarray, shape (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id10" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>, <a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id7" title="neighbayes.graph.FlowDesignMatrix.k (Python attribute) — Alias for k_d for backward compatibility.  Equal to k_d.">k</a>) or (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id10" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>, k_d + k_o), optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.X" title="Permalink to this definition">¶</a></dt><dd><p>Regional attribute matrix.  If None, draws X_d and X_o separately
-from N(0, 1).  If a single matrix is provided with <code class="docutils literal notranslate"><span class="pre">k_d</span> <span class="pre">==</span> <span class="pre">k_o</span></code>,
-it is used for both destination and origin blocks.  If it has
-<code class="docutils literal notranslate"><span class="pre">k_d</span> <span class="pre">+</span> <span class="pre">k_o</span></code> columns, the first <code class="docutils literal notranslate"><span class="pre">k_d</span></code> are used as destination
-attributes and the remaining <code class="docutils literal notranslate"><span class="pre">k_o</span></code> as origin attributes.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.X"><span class="sig-name descname">X</span><span class="p"> : </span><span class="desctype"><span class="desctype">np.ndarray, shape (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id9" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>, k_d + k_o) or (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id9" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>, k), optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.X" title="Permalink to this definition">¶</a></dt><dd><p>Destination attributes then origin attributes or, when both sides have
+<code class="docutils literal notranslate"><span class="pre">k</span></code>, one set for both; a panel repeats them every period.  Drawn from
+N(0, 1) by default.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.col_names"><span class="sig-name descname">col_names</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>], optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.col_names" title="Permalink to this definition">¶</a></dt><dd><p>Names for the <em>k</em> columns of <em>X</em>.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.col_names"><span class="sig-name descname">col_names</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>], optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.col_names" title="Permalink to this definition">¶</a></dt><dd><p>Names of the destination attributes.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.dist"><span class="sig-name descname">dist</span><span class="p"> : </span><span class="desctype"><span class="desctype">np.ndarray, shape (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id10" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>, <a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id10" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>), optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.dist" title="Permalink to this definition">¶</a></dt><dd><p>Distance / cost matrix.  If <code class="docutils literal notranslate"><span class="pre">None</span></code> (default), one is computed
-automatically from <em>gdf</em> (or from a synthetic point grid when
-<em>gdf</em> is also <code class="docutils literal notranslate"><span class="pre">None</span></code>) and entered as <code class="docutils literal notranslate"><span class="pre">log(1</span> <span class="pre">+</span> <span class="pre">d)</span></code> in the
-design matrix.  Pass an array explicitly to override.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.dist"><span class="sig-name descname">dist</span><span class="p"> : </span><span class="desctype"><span class="desctype">np.ndarray, shape (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id9" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>, <a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id9" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>), optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.dist" title="Permalink to this definition">¶</a></dt><dd><p>Distance or cost matrix, entered as <code class="docutils literal notranslate"><span class="pre">log(1</span> <span class="pre">+</span> <span class="pre">dist)</span></code>.  By default, the
+distances between the points of <em>gdf</em>.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.gamma_dist"><span class="sig-name descname">gamma_dist</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a>, default -0.5</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.gamma_dist" title="Permalink to this definition">¶</a></dt><dd><p>True coefficient on the (log-) distance column in the DGP.
-Defaults to <code class="docutils literal notranslate"><span class="pre">-0.5</span></code> to mimic gravity-model distance decay; set
-to <code class="docutils literal notranslate"><span class="pre">0.0</span></code> to neutralize the effect.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.gamma_dist"><span class="sig-name descname">gamma_dist</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a>, default -0.5</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.gamma_dist" title="Permalink to this definition">¶</a></dt><dd><p>Coefficient on log distance.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.alpha"><span class="sig-name descname">alpha</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a>, default 0.0</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.alpha" title="Permalink to this definition">¶</a></dt><dd><p>Intercept term added uniformly to all latent flow cells.  Under
-<code class="docutils literal notranslate"><span class="pre">distribution=&quot;lognormal&quot;</span></code> (default) this multiplies the
-observed flows by <code class="docutils literal notranslate"><span class="pre">exp(alpha)</span></code>; under
-<code class="docutils literal notranslate"><span class="pre">distribution=&quot;normal&quot;</span></code> it is an additive shift on <code class="docutils literal notranslate"><span class="pre">y</span></code>.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.alpha"><span class="sig-name descname">alpha</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a>, default 0.0</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.alpha" title="Permalink to this definition">¶</a></dt><dd><p>Intercept.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.seed"><span class="sig-name descname">seed</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a>, optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.seed" title="Permalink to this definition">¶</a></dt><dd><p>Random seed for reproducibility.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.seed"><span class="sig-name descname">seed</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a>, optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.seed" title="Permalink to this definition">¶</a></dt><dd><p>Random seed.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.gdf"><span class="sig-name descname">gdf</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://geopandas.org/en/latest/docs/reference/api/geopandas.GeoDataFrame.html#geopandas.GeoDataFrame" title="(in GeoPandas v1.2.2.dev5)">geopandas.GeoDataFrame</a>, optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.gdf" title="Permalink to this definition">¶</a></dt><dd><p>Geometry source used to derive distance.  If <code class="docutils literal notranslate"><span class="pre">None</span></code> and <em>dist</em>
-is also <code class="docutils literal notranslate"><span class="pre">None</span></code>, a synthetic point grid is built via
-<code class="xref py py-func docutils literal notranslate"><span class="pre">synth_point_geodataframe()</span></code>.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.gdf"><span class="sig-name descname">gdf</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://geopandas.org/en/latest/docs/reference/api/geopandas.GeoDataFrame.html#geopandas.GeoDataFrame" title="(in GeoPandas v1.2.2.dev5)">geopandas.GeoDataFrame</a>, optional</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.gdf" title="Permalink to this definition">¶</a></dt><dd><p>The units’ geometry.  Default: a synthetic point grid.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.err_hetero"><span class="sig-name descname">err_hetero</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a>, default False</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.err_hetero" title="Permalink to this definition">¶</a></dt><dd><p>If True, generate heteroskedastic innovations: each flow cell
-<span class="math notranslate nohighlight">\((i,j)\)</span> has standard deviation
-<span class="math notranslate nohighlight">\(\sigma \sqrt{1 + \|x_i\|^2 + \|x_j\|^2}\)</span> where
-<span class="math notranslate nohighlight">\(x_i\)</span>, <span class="math notranslate nohighlight">\(x_j\)</span> are the destination and origin attribute
-vectors for that cell.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.err_hetero"><span class="sig-name descname">err_hetero</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a>, default False</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.err_hetero" title="Permalink to this definition">¶</a></dt><dd><p>Scale each flow’s disturbance by
+<span class="math notranslate nohighlight">\(\sqrt{1 + \|x_d\|^2 + \|x_o\|^2}\)</span>.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.knn_k"><span class="sig-name descname">knn_k</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a>, default 4</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.knn_k" title="Permalink to this definition">¶</a></dt><dd><p>Number of nearest neighbors used when synthesizing a default
-graph from a synthetic point grid (see
-<code class="xref py py-func docutils literal notranslate"><span class="pre">_resolve_flow_geometry()</span></code>).</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.knn_k"><span class="sig-name descname">knn_k</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a>, default 4</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.knn_k" title="Permalink to this definition">¶</a></dt><dd><p>Neighbors per unit when the graph is built from <em>gdf</em>.</p>
 </dd>
-<dt id="neighbayes.dgp.simulate_sar_flow.distribution"><span class="sig-name descname">distribution</span><span class="p"> : </span><span class="desctype"><span class="desctype">{&quot;lognormal&quot;, &quot;normal&quot;}, default &quot;lognormal&quot;</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.distribution" title="Permalink to this definition">¶</a></dt><dd><p>Observation-scale family.  <code class="docutils literal notranslate"><span class="pre">&quot;lognormal&quot;</span></code> returns
-<code class="docutils literal notranslate"><span class="pre">y</span> <span class="pre">=</span> <span class="pre">exp(eta)</span></code> (strictly positive flows, the default).
-<code class="docutils literal notranslate"><span class="pre">&quot;normal&quot;</span></code> returns <code class="docutils literal notranslate"><span class="pre">y</span> <span class="pre">=</span> <span class="pre">eta</span></code> (legacy Gaussian-on-y
-behavior).  In both cases <code class="docutils literal notranslate"><span class="pre">&quot;eta_vec&quot;</span></code>/<code class="docutils literal notranslate"><span class="pre">&quot;eta_mat&quot;</span></code> is
-also exposed in the return dict.</p>
+<dt id="neighbayes.dgp.simulate_sar_flow.distribution"><span class="sig-name descname">distribution</span><span class="p"> : </span><span class="desctype"><span class="desctype">{&quot;lognormal&quot;, &quot;normal&quot;}, default &quot;lognormal&quot;</span></span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow.distribution" title="Permalink to this definition">¶</a></dt><dd><p>The observed flows’ scale.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-even" id="neighbayes.dgp.simulate_sar_flow-returns">Returns<span class="colon">:</span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow-returns" title="Permalink to this headline">¶</a></dt>
-<dd class="field-even"><p><p>Dictionary with keys:</p>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;y_vec&quot;</span></code> (N,): vectorized flows on the observation scale.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;y_mat&quot;</span></code> (n, n): flow matrix form.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;eta_vec&quot;</span></code> (N,): latent SAR-filtered linear predictor
-(equals <code class="docutils literal notranslate"><span class="pre">log(y_vec)</span></code> when <code class="docutils literal notranslate"><span class="pre">distribution=&quot;lognormal&quot;</span></code>).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;eta_mat&quot;</span></code> (n, n): <code class="docutils literal notranslate"><span class="pre">eta_vec</span></code> reshaped.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;distribution&quot;</span></code> str: the value of the <em>distribution</em> arg.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;X&quot;</span></code> (N, p): full O-D design matrix (for model fitting).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;X_regional&quot;</span></code> (n, k_d): destination-side regional attribute matrix.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;X_regional_d&quot;</span></code> (n, k_d): destination-side regional attribute matrix.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;X_regional_o&quot;</span></code> (n, k_o): origin-side regional attribute matrix.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;design&quot;</span></code> <a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#neighbayes.graph.FlowDesignMatrix" title="neighbayes.graph.FlowDesignMatrix (Python class) — Combined design matrix for an O-D flow regression."><code class="xref py py-class docutils literal notranslate"><span class="pre">FlowDesignMatrix</span></code></a>: full design.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;W&quot;</span></code> scipy.sparse.csr_matrix: n×n weight matrix.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;G&quot;</span></code> libpysal.graph.Graph: spatial graph.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;rho_d&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;rho_o&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;rho_w&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;sigma&quot;</span></code>: true parameters.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;beta_d&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;beta_o&quot;</span></code>: true coefficient vectors.</p></li>
-</ul>
+<dd class="field-even"><p><p><code class="docutils literal notranslate"><span class="pre">X</span></code> (the O–D design matrix), <code class="docutils literal notranslate"><span class="pre">col_names</span></code>, <code class="docutils literal notranslate"><span class="pre">W</span></code>, <code class="docutils literal notranslate"><span class="pre">G</span></code>, <code class="docutils literal notranslate"><span class="pre">gdf</span></code>,
+<code class="docutils literal notranslate"><span class="pre">dist</span></code>, and the true parameters, also collected in <code class="docutils literal notranslate"><span class="pre">params_true</span></code>.</p>
+<p>A cross-section adds <code class="docutils literal notranslate"><span class="pre">y_vec</span></code>, <code class="docutils literal notranslate"><span class="pre">y_mat</span></code>, <code class="docutils literal notranslate"><span class="pre">eta_vec</span></code>, <code class="docutils literal notranslate"><span class="pre">eta_mat</span></code>, the
+<code class="docutils literal notranslate"><span class="pre">design</span></code> (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#neighbayes.graph.FlowDesignMatrix" title="neighbayes.graph.FlowDesignMatrix (Python class) — Combined design matrix for an O-D flow regression."><code class="xref py py-class docutils literal notranslate"><span class="pre">FlowDesignMatrix</span></code></a>), and the
+units’ attributes <code class="docutils literal notranslate"><span class="pre">X_units_d</span></code> (also <code class="docutils literal notranslate"><span class="pre">X_units</span></code>) and
+<code class="docutils literal notranslate"><span class="pre">X_units_o</span></code>.  A panel adds <code class="docutils literal notranslate"><span class="pre">y</span></code> and <code class="docutils literal notranslate"><span class="pre">eta</span></code>, stacked by period.</p>
 </p>
 </dd>
 <dt class="field-odd" id="neighbayes.dgp.simulate_sar_flow-return-type">Return type<span class="colon">:</span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow-return-type" title="Permalink to this headline">¶</a></dt>
 <dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a></p>
 </dd>
 <dt class="field-even" id="neighbayes.dgp.simulate_sar_flow-raises">Raises<span class="colon">:</span><a class="headerlink" href="#neighbayes.dgp.simulate_sar_flow-raises" title="Permalink to this headline">¶</a></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the A matrix is singular (invalid parameter combination).</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the filter is singular.</p>
 </dd>
 </dl>
 </dd></dl>

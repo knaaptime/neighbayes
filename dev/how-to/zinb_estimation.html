@@ -1524,10 +1524,9 @@ excess zeros come from a <em>separate</em> process — units that are inactive
 altogether, not merely low-intensity. <code class="docutils literal notranslate"><span class="pre">SARZINB</span></code> fits the zero and count
 parts jointly, each with its own spatial structure and its own weights
 matrix, and decomposes the observed zeros between the two.</p>
-<p>The unmarked <code class="docutils literal notranslate"><span class="pre">SARZINB</span></code> is the latent model, each part propagating its own
-disturbance; this guide fits the reduced form, <code class="docutils literal notranslate"><span class="pre">SARZINB(latent=False)</span></code>, whose
-spatial lags act on the linear predictors only. Both are Gibbs-only. Equations and constructor arguments are in
-<a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a>.</p>
+<p>Each part is a latent SAR that propagates its own disturbance: the zero part is
+<code class="docutils literal notranslate"><span class="pre">SARLogit</span></code>, the count part <code class="docutils literal notranslate"><span class="pre">SARNegBin</span></code>. The model is sampled by Gibbs only.
+Equations and constructor arguments are in <a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a>.</p>
 <div class="important tip admonition">
 <p class="admonition-title">Important</p>
 <p>Check that you need zero inflation
@@ -1554,16 +1553,13 @@ before reaching for this model.</p>
 <h2 id="simulate-a-known-process">Simulate a known process<a class="headerlink" href="#simulate-a-known-process" title="Link to this heading">¶</a></h2>
 <p>The <code class="docutils literal notranslate"><span class="pre">simulate_sar_zinb</span></code> function generates data from a two-part spatial model:</p>
 <ul class="simple">
-<li><p><strong>Zero part</strong>: a reduced-form SAR logit with parameter <code class="docutils literal notranslate"><span class="pre">rho_zero</span></code> and covariates <code class="docutils literal notranslate"><span class="pre">X_zero</span></code></p></li>
-<li><p><strong>Count part</strong>: a reduced-form SAR NB with parameter <code class="docutils literal notranslate"><span class="pre">rho</span></code>, covariates <code class="docutils literal notranslate"><span class="pre">X</span></code>, and dispersion <code class="docutils literal notranslate"><span class="pre">alpha</span></code></p></li>
+<li><p><strong>Zero part</strong>: a SAR logit with parameter <code class="docutils literal notranslate"><span class="pre">rho_zero</span></code> and covariates <code class="docutils literal notranslate"><span class="pre">X_zero</span></code></p></li>
+<li><p><strong>Count part</strong>: a SAR NB with parameter <code class="docutils literal notranslate"><span class="pre">rho</span></code>, covariates <code class="docutils literal notranslate"><span class="pre">X</span></code>, and dispersion <code class="docutils literal notranslate"><span class="pre">alpha</span></code></p></li>
 </ul>
 <p>We use a 50×50 grid (2500 observations) for a demo.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Simulate data from the ZINB DGP</span>
-<span class="c1"># Use n=50 (50x50 grid → 2500 observations) for reliable parameter recovery.</span>
-<span class="c1"># Spatial parameters (rho, rho_zero) require n ≥ 900 for reliable recovery in</span>
-<span class="c1"># cross-sectional count models. The model raises a UserWarning when n &lt; 900.</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># The spatial parameters (rho, rho_zero) need about 900 units or more.</span>
 <span class="n">data</span> <span class="o">=</span> <span class="n">simulate_sar_zinb</span><span class="p">(</span>
     <span class="n">n_side</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>  <span class="c1"># 50x50 grid → 2500 observations</span>
     <span class="n">rho</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span>  <span class="c1"># Count SAR parameter</span>
@@ -1573,7 +1569,6 @@ before reaching for this model.</p>
     <span class="n">beta_zero</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]),</span>  <span class="c1"># Zero-part coefficients [intercept, slope]</span>
     <span class="n">target_pi</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span>  <span class="c1"># Target activation probability</span>
     <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span>
-    <span class="n">latent</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="n">y</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"y"</span><span class="p">]</span>
@@ -1597,16 +1592,16 @@ before reaching for this model.</p>
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Observations: 2500
-Zero fraction: 34.12%
-Mean (y&gt;0): 6.6
-Max: 61
+Zero fraction: 35.12%
+Mean (y&gt;0): 6.2
+Max: 72
 
 True parameters:
   ρ (count SAR):  0.4
   ρ (zero SAR):   0.3
   α (dispersion): 5.0
   β (count coef): [1.  0.6]
-  β (zero coef):  [0.71603727 1.        ]
+  β (zero coef):  [0.73750936 1.        ]
 </code></pre></div>
 </div>
 </div>
@@ -1620,7 +1615,9 @@ True parameters:
 <li><p><code class="docutils literal notranslate"><span class="pre">W</span></code>: spatial weights for the count part</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">W_zero</span></code>: spatial weights for the zero part (defaults to <code class="docutils literal notranslate"><span class="pre">W</span></code>)</p></li>
 </ul>
-<p>The <code class="docutils literal notranslate"><span class="pre">fit()</span></code> method runs a 9-block Gibbs sampler with profile-log-likelihood initialization.</p>
+<p>One Gibbs sweep is the logit’s sweep and then the negative binomial’s, coupled through
+the zeros: a zero leaves its unit’s activation unknown, so the sweep draws it given the
+count part, and the count part observes the active units only.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Create and fit the ZINB-SAR model</span>
@@ -1630,7 +1627,6 @@ True parameters:
     <span class="n">X_zero</span><span class="o">=</span><span class="n">X_zero</span><span class="p">,</span>
     <span class="n">W</span><span class="o">=</span><span class="n">W_graph</span><span class="p">,</span>
     <span class="n">W_zero</span><span class="o">=</span><span class="n">W_zero_graph</span><span class="p">,</span>
-    <span class="n">latent</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="n">idata</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
@@ -1645,14 +1641,14 @@ True parameters:
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Gibbs sampling <span style="font-weight: bold">(</span>zinb_sar<span style="font-weight: bold">)</span>: <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> chains for <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">1</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> tune and <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draw iterations <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> x <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">3</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> = <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">12</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draws total<span style="font-weight: bold">)</span>
+<div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Gibbs sampling <span style="font-weight: bold">(</span>zinb<span style="font-weight: bold">)</span>: <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> chains for <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">1</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> tune and <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draw iterations <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> x <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">3</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> = <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">12</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draws total<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">/home/runner/micromamba/envs/test/lib/python3.14/site-packages/rich/live.py:260: UserWarning: install "ipywidgets" 
 for Jupyter support
   warnings.warn('install "ipywidgets" for Jupyter support')
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 25s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">475</span> draws/s<span style="font-weight: bold">)</span>
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 34s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">353</span> draws/s<span style="font-weight: bold">)</span>
 </pre>
 </div></div>
 </div>
@@ -1681,28 +1677,23 @@ for Jupyter support
     <span class="sa">f</span><span class="s2">"posterior mean=</span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s1">'alpha'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
     <span class="sa">f</span><span class="s2">"± </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s1">'alpha'</span><span class="p">]</span><span class="o">.</span><span class="n">std</span><span class="p">())</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span>
 <span class="p">)</span>
-
-<span class="c1"># Note: spatial parameters (rho, rho_zero) require large samples (n ≥ 900)</span>
-<span class="c1"># for reliable recovery in cross-sectional count models. The posterior</span>
-<span class="c1"># is typically wide and may be attenuated toward zero at moderate n.</span>
-<span class="c1"># The model raises a UserWarning when n &lt; 900.</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>                 mean      sd eti89_lb eti89_ub ess_bulk ess_tail r_hat mcse_mean  mcse_sd
-rho             0.387  0.0408     0.32     0.45     6226     6082  1.00   0.00052  0.00045
-rho_zero        0.211   0.091    0.064     0.35     4381     5302  1.00    0.0014  0.00097
-alpha            5.06   0.373      4.5      5.7     4697     5307  1.00    0.0055   0.0039
-beta[x0]        1.029   0.068     0.92      1.1     6251     6061  1.00   0.00086  0.00075
-beta[x1]       0.5823  0.0178     0.55     0.61     5315     6678  1.00   0.00024  0.00016
-beta_zero[z0]   0.795   0.104     0.64     0.97     3873     5128  1.00    0.0017   0.0011
-beta_zero[z1]   1.007   0.066      0.9      1.1     2306     4102  1.00    0.0014   0.0007
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>                mean      sd eti89_lb eti89_ub ess_bulk ess_tail r_hat mcse_mean  mcse_sd
+rho            0.418  0.0322     0.37     0.47     1347     2169  1.00   0.00088  0.00046
+rho_zero       0.372   0.046      0.3     0.44      826     1538  1.00    0.0016  0.00085
+alpha           4.98   0.387      4.4      5.6     1508     3093  1.00    0.0099    0.005
+beta[x0]       0.947   0.049     0.87        1     1390     2360  1.00    0.0013  0.00069
+beta[x1]       0.633  0.0191      0.6     0.66      753     1670  1.01   0.00069  0.00033
+beta_zero[z0]  0.672   0.061     0.58     0.77     1530     2847  1.00    0.0016  0.00079
+beta_zero[z1]  0.949   0.065     0.84      1.1     1113     2275  1.00     0.002  0.00091
 
 --- Parameter Recovery ---
-ρ (count SAR):  true=0.40, posterior mean=0.387 ± 0.041
-ρ (zero SAR):   true=0.30, posterior mean=0.211 ± 0.091
-α (dispersion): true=5.00, posterior mean=5.061 ± 0.373
+ρ (count SAR):  true=0.40, posterior mean=0.418 ± 0.032
+ρ (zero SAR):   true=0.30, posterior mean=0.372 ± 0.046
+α (dispersion): true=5.00, posterior mean=4.982 ± 0.387
 </code></pre></div>
 </div>
 </div>
@@ -1723,15 +1714,15 @@ beta_zero[z1]   1.007   0.066      0.9      1.1     2306     4102  1.00    0.001
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_6069/1222109080.py:3: UserWarning: The figure layout has changed to tight
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_7727/1222109080.py:3: UserWarning: The figure layout has changed to tight
   plt.tight_layout()
 </code></pre></div>
 </div>
-<img alt="../_images/4c9b22f325a03b4cd8d81dc92e0904df751f01d263cdda161aedde159eb33893.png" src="../_images/4c9b22f325a03b4cd8d81dc92e0904df751f01d263cdda161aedde159eb33893.png" />
+<img alt="../_images/899752b7458d89bca2a7469164083c360e1e76dec8d7407dc7ac55d088c2b084.png" src="../_images/899752b7458d89bca2a7469164083c360e1e76dec8d7407dc7ac55d088c2b084.png" />
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>         r_hat ess_bulk ess_tail
-rho       1.00     6226     6082
-rho_zero  1.00     4381     5302
-alpha     1.00     4697     5307
+rho       1.00     1347     2169
+rho_zero  1.00      826     1538
+alpha     1.00     1508     3093
 </code></pre></div>
 </div>
 </div>
@@ -1740,7 +1731,7 @@ alpha     1.00     4697     5307
 <p>The ZINB model decomposes observed zeros into two types:</p>
 <ul class="simple">
 <li><p><strong>Structural zeros</strong>: the observation is inactive (d=0)</p></li>
-<li><p><strong>Sampling zeros</strong>: the observation is active (d=1) but the NB draw was zero</p></li>
+<li><p><strong>Sampling zeros</strong>: the observation is active (d=1) but its count was zero</p></li>
 </ul>
 <p>The <code class="docutils literal notranslate"><span class="pre">zero_attribution()</span></code> method computes the posterior probability of each type for every zero observation.</p>
 <div class="cell docutils container">
@@ -1769,17 +1760,17 @@ alpha     1.00     4697     5307
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Number of zero observations: 853
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Number of zero observations: 878
 
-Mean P(structural | y=0): 0.887
-Mean P(sampling | y=0):   0.113
+Mean P(structural | y=0): 0.849
+Mean P(sampling | y=0):   0.151
 </code></pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_6069/1143200135.py:19: UserWarning: The figure layout has changed to tight
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_7727/1143200135.py:19: UserWarning: The figure layout has changed to tight
   plt.tight_layout()
 </code></pre></div>
 </div>
-<img alt="../_images/995f643a5659ed2a273c0900fcb6089acbf29e88632e4e86a535f799c72fc898.png" src="../_images/995f643a5659ed2a273c0900fcb6089acbf29e88632e4e86a535f799c72fc898.png" />
+<img alt="../_images/1c75e0c74a63578aa2a41b190c822325c66ab2ca39f062dcc066b6cdf31faa39.png" src="../_images/1c75e0c74a63578aa2a41b190c822325c66ab2ca39f062dcc066b6cdf31faa39.png" />
 </div>
 </div>
 <h2 id="get-per-observation-activation-probabilities">Get per-observation activation probabilities<a class="headerlink" href="#get-per-observation-activation-probabilities" title="Link to this heading">¶</a></h2>
@@ -1811,23 +1802,23 @@ Mean P(sampling | y=0):   0.113
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Mean activation probability:0.697
-Min activation probability: 0.085
-Max activation probability: 0.990
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Mean activation probability:0.702
+Min activation probability: 0.100
+Max activation probability: 0.987
 
-True activation rate: 0.705
-Estimated activation rate: 0.697
+True activation rate: 0.698
+Estimated activation rate: 0.702
 </code></pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_6069/2986534681.py:20: UserWarning: The figure layout has changed to tight
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_7727/2986534681.py:20: UserWarning: The figure layout has changed to tight
   plt.tight_layout()
 </code></pre></div>
 </div>
-<img alt="../_images/23c4c2217a988ceab27206b5e80833427eddef5969fb0c9c2a026b92c27c777c.png" src="../_images/23c4c2217a988ceab27206b5e80833427eddef5969fb0c9c2a026b92c27c777c.png" />
+<img alt="../_images/2c835d76cfca81f2167d33043e239ac5abd8515641e911b4bafdf9dd3bfdf946.png" src="../_images/2c835d76cfca81f2167d33043e239ac5abd8515641e911b4bafdf9dd3bfdf946.png" />
 </div>
 </div>
 <h2 id="predict-expected-counts">Predict expected counts<a class="headerlink" href="#predict-expected-counts" title="Link to this heading">¶</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">fitted_values()</span></code> method returns E[y_i] = π_i · exp(η_i^cnt), the posterior-mean expected count for each observation.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">fitted_values()</span></code> method returns the posterior-mean expected count for each observation, zeros from inactive units included.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Fitted mean counts</span>
@@ -1856,15 +1847,15 @@ Estimated activation rate: 0.697
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Mean fitted count: 4.37
-Mean observed count: 4.33
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Mean fitted count: 4.07
+Mean observed count: 4.00
 </code></pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_6069/2483833273.py:21: UserWarning: The figure layout has changed to tight
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_7727/2483833273.py:21: UserWarning: The figure layout has changed to tight
   plt.tight_layout()
 </code></pre></div>
 </div>
-<img alt="../_images/6ad86137954db23871dee10a6c7a7418cb0705749a056ff467e181020ef11dcc.png" src="../_images/6ad86137954db23871dee10a6c7a7418cb0705749a056ff467e181020ef11dcc.png" />
+<img alt="../_images/5f53b318e1dc0e8af3bb37cc38540297728160c9947b61ba35fa6badee038586.png" src="../_images/5f53b318e1dc0e8af3bb37cc38540297728160c9947b61ba35fa6badee038586.png" />
 </div>
 </div>
 <h2 id="inspect-the-posteriors">Inspect the posteriors<a class="headerlink" href="#inspect-the-posteriors" title="Link to this heading">¶</a></h2>
@@ -1878,15 +1869,11 @@ Mean observed count: 4.33
 <span class="p">)</span>
 <span class="n">az</span><span class="o">.</span><span class="n">add_lines</span><span class="p">(</span><span class="n">pc</span><span class="p">,</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">truth</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"rho_zero"</span><span class="p">,</span> <span class="s2">"alpha"</span><span class="p">)})</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
-
-<span class="c1"># Note: spatial parameters (rho, rho_zero) require large samples (n ≥ 900)</span>
-<span class="c1"># for reliable recovery in cross-sectional count models. The posterior</span>
-<span class="c1"># is typically wide and may be attenuated toward zero at moderate n.</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/4d220a769e15a97e4c5649bed10a6684a17c06e9900ab57e44940b1752d9340a.png" src="../_images/4d220a769e15a97e4c5649bed10a6684a17c06e9900ab57e44940b1752d9340a.png" />
+<img alt="../_images/d549b4681a430d665821fcb34e698c114d1912ce29d76436899dc9a7980d1a9d.png" src="../_images/d549b4681a430d665821fcb34e698c114d1912ce29d76436899dc9a7980d1a9d.png" />
 </div>
 </div>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Link to this heading">¶</a></h2>
