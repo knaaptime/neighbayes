@@ -35,7 +35,7 @@ def _reference_bfs(W: sp.csr_matrix) -> np.ndarray | None:
     D = np.full(n, np.nan, dtype=np.float64)
     W_coo = W.tocoo()
     adj: list[list[int]] = [[] for _ in range(n)]
-    for i, j in zip(W_coo.row, W_coo.col):
+    for i, j in zip(W_coo.row, W_coo.col, strict=True):
         if i != j:
             adj[i].append(j)
     W_csr = W.tocsr()

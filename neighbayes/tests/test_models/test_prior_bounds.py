@@ -52,7 +52,7 @@ def test_draws_stay_inside_the_prior(name, separable, backend, bounds):
     priors = {
         f"{par}_{end}{suffix}": value
         for suffix in suffixes
-        for end, value in zip(("lower", "upper"), bounds)
+        for end, value in zip(("lower", "upper"), bounds, strict=True)
     }
     post = (
         _model(name, priors, separable)

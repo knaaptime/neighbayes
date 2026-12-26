@@ -132,7 +132,7 @@ class _Pencil:
             pattern += sp.csc_matrix((np.ones(M.nnz), M.indices, M.indptr), (n, n))
         slots = keys(pattern)
         values = np.zeros((len(terms), slots.size))
-        for row, M in zip(values, terms):
+        for row, M in zip(values, terms, strict=True):
             row[np.searchsorted(slots, keys(M))] = M.data
         self._matrix = pattern
         self._identity, self._weights = values[0], values[1:]

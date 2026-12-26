@@ -48,7 +48,7 @@ def _dense(filt, W, rho, X):
     """``A(ρ)⁻¹`` applied to each period of ``X``."""
     r = filt.named(rho)
     A = np.eye(W.shape[0] ** 2)
-    for name, W_k in zip(RHO, _flow_weights(W)):
+    for name, W_k in zip(RHO, _flow_weights(W), strict=True):
         A = A - r[name] * W_k.toarray()
     return np.concatenate([np.linalg.solve(A, x) for x in np.split(X, filt.T)])
 
@@ -170,7 +170,7 @@ def test_draws_do_not_depend_on_the_series(model, backend, monkeypatch):
 def _stable(rho, corners):
     """Whether each ρ is inside its interval given the other two."""
     ends = [stable_interval(np.asarray(rho), k, corners) for k in range(3)]
-    inside = {bool(lo < v < hi) for v, (lo, hi) in zip(rho, ends)}
+    inside = {bool(lo < v < hi) for v, (lo, hi) in zip(rho, ends, strict=True)}
     assert len(inside) == 1  # one region, whichever ρ is asked about
     return inside.pop()
 
@@ -206,7 +206,7 @@ class TestStableRegion:
         seen = set()
         for _ in range(40):
             rho = rng.uniform(-0.6, 0.6, 3) / corners.max(axis=0)
-            A = np.eye(81) - sum(r * w for r, w in zip(rho, lags))
+            A = np.eye(81) - sum(r * w for r, w in zip(rho, lags, strict=True))
             stable = bool(np.linalg.eigvals(A).real.min() > _filters.STABILITY_MARGIN)
             assert _stable(rho, corners) is stable, rho
             seen.add(stable)

@@ -80,11 +80,11 @@ def _data(design, rng, intercept=3.0):
 def _loglik(y, X, beta, rho, s2, design):
     """The lag-flow log-likelihood, Lee-Yu transformed for a panel."""
     periods, m, shift, n_eff = _dims(design)
-    A = np.eye(N) - sum(r * w for r, w in zip(rho, WK))
+    A = np.eye(N) - sum(r * w for r, w in zip(rho, WK, strict=True))
     e = []
     for t in range(periods):
         yt = y[t * N : (t + 1) * N]
-        lag = sum(r * (w @ yt) for r, w in zip(rho, WK))
+        lag = sum(r * (w @ yt) for r, w in zip(rho, WK, strict=True))
         if shift:
             lag = lag - lag.mean()
         e.append(yt - lag - X[t * N : (t + 1) * N] @ beta)
@@ -185,4 +185,4 @@ def test_suites_hold_their_size_at_their_null(effects):
         df = m.spatial_diagnostics()
         stats.append(df["statistic"] / df["df"])
     mean = np.mean(stats, axis=0)
-    assert np.all(mean < 2.5), dict(zip(stats[0].index, np.round(mean, 2)))
+    assert np.all(mean < 2.5), dict(zip(stats[0].index, np.round(mean, 2), strict=True))

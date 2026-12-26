@@ -30,7 +30,7 @@ def test_refactoring_matches_dense_algebra():
     )
     # Same pattern, new values, with one off-diagonal pair zeroed and dropped.
     P2 = P1.tolil()
-    i, j = next((i, j) for i, j in zip(*P1.nonzero()) if i < j)
+    i, j = next((i, j) for i, j in zip(*P1.nonzero(), strict=True) if i < j)
     P2[i, j] = P2[j, i] = 0.0
     P2 = sp.csc_matrix(P2) * 1.5
     P2.eliminate_zeros()

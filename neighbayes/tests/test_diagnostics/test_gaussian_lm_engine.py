@@ -174,7 +174,7 @@ def test_suites_hold_their_size_at_their_null(null):
         df = m.spatial_diagnostics()
         stats.append(df["statistic"] / df["df"])
     mean = np.mean(stats, axis=0)
-    assert np.all(mean < 2.5), dict(zip(stats[0].index, np.round(mean, 2)))
+    assert np.all(mean < 2.5), dict(zip(stats[0].index, np.round(mean, 2), strict=True))
 
 
 # ---------------------------------------------------------------------------
@@ -343,7 +343,7 @@ def test_panel_information_is_the_scores_expected_outer_product(panel, spatial):
             np.linalg.solve(A, Zr @ delta + fe + np.linalg.solve(B, eps)), unit, time
         )
 
-        def f(t):
+        def f(t, yd=yd):
             return _panel_loglik(
                 yd, X, WX, t[:5], t[5], t[6], t[7], m, shift, n_eff, time
             )
@@ -415,4 +415,4 @@ def test_panel_suites_hold_their_size_at_their_null(null, design):
         df = m.spatial_diagnostics()
         stats.append(df["statistic"] / df["df"])
     mean = np.mean(stats, axis=0)
-    assert np.all(mean < 2.5), dict(zip(stats[0].index, np.round(mean, 2)))
+    assert np.all(mean < 2.5), dict(zip(stats[0].index, np.round(mean, 2), strict=True))

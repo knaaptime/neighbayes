@@ -110,7 +110,7 @@ def test_a_killed_run_resumes_to_the_uninterrupted_draws(
     for a, b in zip(plain, resumed, strict=True):
         for name in a:
             np.testing.assert_array_equal(a[name], b[name])
-    for st, rs in zip(final, resumed_final):
+    for st, rs in zip(final, resumed_final, strict=True):
         np.testing.assert_array_equal(
             np.asarray(st["params"]), np.asarray(rs["params"])
         )

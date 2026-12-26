@@ -141,7 +141,7 @@ def test_robust_sar_matches_quadrature():
     for i in range(0, N, 5):
         peak = log_joint(y[i], i)
         mass, _ = integrate.quad(
-            lambda v: np.exp(log_joint(v, i) - peak),
+            lambda v, i=i, peak=peak: np.exp(log_joint(v, i) - peak),
             -np.inf,
             np.inf,
             epsabs=1e-13,
@@ -300,7 +300,7 @@ def test_flow_stores_each_flow_given_the_others(cls_name, sampler, kw):
     pars = _draws(m, *[f"{prefix}_{k}" for k in "dow"]) if prefix else None
     for s, ours in enumerate(_stored(m)):
         F_ = np.eye(m._N) - (
-            sum(p[s, 0] * Wk for p, Wk in zip(pars, Ws)) if prefix else 0
+            sum(p[s, 0] * Wk for p, Wk in zip(pars, Ws, strict=True)) if prefix else 0
         )
         Finv = np.linalg.inv(F_)
         mu = Finv @ m._X @ beta[s] if prefix == "rho" else m._X @ beta[s]
@@ -326,7 +326,7 @@ def test_flow_panel_with_pair_effects_integrates_them():
     beta, sigma = _draws(m, "beta", "sigma")
     n = m._N * periods
     for s, ours in enumerate(_stored(m)):
-        A = np.eye(m._N) - sum(p[s, 0] * Wk for p, Wk in zip(pars, Ws))
+        A = np.eye(m._N) - sum(p[s, 0] * Wk for p, Wk in zip(pars, Ws, strict=True))
         block = np.kron(np.eye(periods), np.linalg.inv(A))
         cov = sigma[s, 0] ** 2 * np.eye(n) + 1e6 * np.kron(
             np.ones((periods, periods)), np.eye(m._N)

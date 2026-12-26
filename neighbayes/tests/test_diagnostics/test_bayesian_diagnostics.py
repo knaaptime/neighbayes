@@ -637,7 +637,7 @@ def _make_panel_data(N=6, T=3, k_wx=0, seed=42):
     # WX columns (spatially lagged X, applied period-by-period)
     if k_wx > 0:
         WX_list = []
-        for j in range(k_wx):
+        for _ in range(k_wx):
             wx_j = np.zeros(n)
             for t in range(T):
                 start = t * N
@@ -1177,7 +1177,7 @@ class TestSpatialDiagnosticsMethod:
         df = model.spatial_diagnostics()
         raw = df.attrs.get("_raw_results", {})
         assert len(raw) == 8
-        for label, result in raw.items():
+        for result in raw.values():
             assert isinstance(result, BayesianLMTestResult)
 
     # ------------------------------------------------------------------

@@ -588,17 +588,17 @@ def outcome_effects(
             idx = np.arange(start, min(start + chunk, G))
             params = [{k_: v[g] for k_, v in extra.items()} for g in idx]
 
-            def simulate(i):
+            def simulate(i, idx=idx, params=params):
                 rng = np.random.default_rng([seed, int(idx[i])])
                 e = noise(rng, (n, n_mc), params[i])
                 rhs = np.column_stack([e, offset[idx[i]]]) if sar else e
                 return e, period_columns(rhs, N, periods)
 
-            E, rhs = zip(*pool.map(simulate, range(idx.size)))
+            E, rhs = zip(*pool.map(simulate, range(idx.size)), strict=True)
             sol = solver.solve_batch(-par[idx, None], np.stack(rhs))
             d = np.tile(L[idx] @ F.values["diag"], periods)
 
-            def weigh(i):
+            def weigh(i, idx=idx, params=params, sol=sol, E=E, d=d):
                 x = stacked_columns(sol[i], N, periods)
                 m = x[:, n_mc] if sar else offset[idx[i]]
                 return weight(m, x[:, :n_mc], E[i], d[i], params[i])

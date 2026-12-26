@@ -509,7 +509,7 @@ class SpatialTwoPartMixin:
             rz = np.asarray(r["rho_zero"], dtype=np.float64)
             ez = disturbances(u, rz, systematic(r, True), W_zero)
 
-            def zero_side(side):
+            def zero_side(side, u=u, ez=ez, rz=rz):
                 return integrated_loglik(
                     u, ez, side, *cols_zero, rz, np.ones_like(rz), LOGIT, none, kind
                 )

@@ -224,7 +224,7 @@ def run_chains_jax_two_part(
         consts=consts,
     )
     if zinb:
-        for st, trace in zip(final, traces):
+        for st, trace in zip(final, traces, strict=True):
             m = max(float(st["n_kept"]), 1.0)
             mean = np.asarray(st["structural"])[~pos] / m
             second = np.asarray(st["structural_sq"])[~pos] / m

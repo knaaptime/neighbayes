@@ -173,7 +173,7 @@ class TestBiasWarning:
 def _warning_chain(chain_id, seed, progress):
     import warnings
 
-    warnings.warn("relayed from a worker", RuntimeWarning)
+    warnings.warn("relayed from a worker", RuntimeWarning, stacklevel=2)
     return {"chain": chain_id}
 
 

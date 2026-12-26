@@ -132,7 +132,7 @@ def _exact_count_effects(W, par, alpha, beta, offset, periods=1):
     N = W.shape[0]
     Wd = W.toarray()
     direct, total = [], []
-    for r, a, b, off in zip(par, alpha, beta, offset):
+    for r, a, b, off in zip(par, alpha, beta, offset, strict=True):
         S = np.linalg.inv(np.eye(N) - r * Wd)
         logc = (gammaln(a + S) - gammaln(a) - S * np.log(a)).sum(1)
         w = np.exp((off.reshape(periods, N) @ S.T) + logc)

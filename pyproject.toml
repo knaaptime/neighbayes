@@ -61,6 +61,21 @@ viz = ["graphviz"]
 backend = ['dm-tree', 'blackjax', 'numpyro', 'nutpie', 'equinox', 'sparsax', 'augax']
 cv = ["spml"]
 
+[dependency-groups]
+test = [
+    "pytest>=9.0",
+    "pytest-cov",
+    "pytest-xdist",
+    "geopandas",
+]
+dev = [
+    { include-group = "test" },
+    "pre-commit",
+    "repo-review[cli]",
+    "ruff",
+    "sp-repo-review",
+]
+
 [tool.setuptools.packages.find]
 include = ["neighbayes", "neighbayes.*"]
 
@@ -68,8 +83,16 @@ include = ["neighbayes", "neighbayes.*"]
 neighbayes = ["py.typed", "*.pyi", "**/*.pyi"]
 
 [tool.pytest.ini_options]
+minversion = "9.0"
 testpaths = ["neighbayes/tests"]
-addopts = "-m 'not slow and not validation'"   # each runs on request: -m slow, -m validation
+addopts = [
+    "-ra",
+    "--strict-config",
+    "--strict-markers",
+    "-m", "not slow and not validation",  # each runs on request: -m slow, -m validation
+]
+log_level = "INFO"
+xfail_strict = true
 markers = [
     "slow: marks tests as slow (MCMC parameter recovery — deselected by default)",
     "validation: statistical validation — posterior agreement between samplers, backends or references (the LeSage toolbox under Octave among them), sweep invariance, null size and power by simulation (deselected by default and in CI; .github/workflows/validation.yml runs them weekly)",
@@ -97,7 +120,6 @@ omit = [
 
 [tool.ruff]
 line-length = 88
-target-version = "py312"
 extend-exclude = [
     "docs/build",
     "reference",
@@ -105,7 +127,7 @@ extend-exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I"]
+select = ["B", "E", "W", "F", "I"]
 ignore = [
     "E501",  # line too long — handled by formatter; remaining are long string literals
     "E741",  # ambiguous variable name — math notation (l, I, O) is intentional
@@ -118,7 +140,41 @@ extend-select = ["I"]
 "__init__.py" = ["F401"]
 "__init__.pyi" = ["F401", "F403"]
 "neighbayes/tests/*" = ["F401", "F811", "F841"]
+"*.ipynb" = ["B905"]  # the examples keep a plain zip()
 
 [tool.ruff.format]
 docstring-code-format = false
+exclude = ["*.md"]  # ruff 0.17 formats code blocks, which would undo aligned comments
 
+[tool.codespell]
+skip = "*.ipynb,*.bib,*.svg,*.xlsx"
+ignore-words-list = "anc,coo,dne,sems,slq,te"
+
+[tool.repo-review]
+ignore = [
+    "MY100",  # mypy finds 1,375 errors, most of them attributes a mixin expects of its host
+    "PC140",  # as MY100
+    "PY005",  # the tests live inside the package, as in the PySAL packages
+    "PC111",  # ruff would undo the aligned comments in the docs' examples
+    "PC180",  # prettier and mdformat break MyST's ::: fences
+]
+
+# Pixi runs commands here and installs nothing: develop in a conda environment
+# (environment.yml) and call ``pixi run <task>`` from inside it.  Without the
+# empty ``default`` environment, pixi would install the package's dependencies.
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "linux-64", "win-64"]
+
+[tool.pixi.environments]
+default = { features = ["runner"], no-default-feature = true }
+
+[tool.pixi.feature.runner.tasks]
+test = "python -m pytest -n auto"
+test-slow = "python -m pytest -n auto -m slow"
+validation = "python -m pytest -n auto -m validation"
+docs = "make -C docs html"
+lint = "ruff check ."
+fmt = "ruff format --check ."
+hooks = "pre-commit run --all-files"
+review = "repo-review . --show err"

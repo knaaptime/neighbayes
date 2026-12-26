@@ -37,7 +37,7 @@ class _SparseFlowVJPOp(pt.Op):
     def perform(self, node, inputs, outputs):
         *rhos, eta, g = inputs
         v = self._solver.solve([-r for r in rhos], g, transpose=True)
-        for out, W in zip(outputs, self._weights):
+        for out, W in zip(outputs[:3], self._weights, strict=True):
             out[0] = np.asarray(np.sum(v * (W @ eta)))
         outputs[3][0] = v
 

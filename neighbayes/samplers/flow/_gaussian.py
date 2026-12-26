@@ -240,7 +240,7 @@ class _FlowTarget:
         That is the change of variables' share the PyMC route gives a flow too.
         """
         e = np.empty((len(rho), self.V.shape[1]))
-        for i, (r, b) in enumerate(zip(rho, beta)):
+        for i, (r, b) in enumerate(zip(rho, beta, strict=True)):
             c, C = self._combinations(r)
             e[i] = c - C @ (b - self.beta_mu)
         out = e @ self.V.T

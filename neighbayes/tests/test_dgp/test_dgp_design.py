@@ -18,7 +18,7 @@ import neighbayes.dgp as d
 def test_one_simulator_per_public_class():
     import neighbayes.models as m
 
-    classes = {n for n in m.__all__ if n != "Level"}
+    classes = set(m.__all__) - {"Level", "priors"}
     assert len(d.__all__) == len(classes) == 34
 
 

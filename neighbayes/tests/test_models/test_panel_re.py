@@ -45,7 +45,7 @@ ABS_TOL_SIGMA_ALPHA_SEM_RE = 0.40
 
 def _assert_beta(idata, label):
     beta_hat = idata.posterior["beta"].mean(("chain", "draw")).values
-    for j, (bhat, btrue) in enumerate(zip(beta_hat, BETA_TRUE)):
+    for j, (bhat, btrue) in enumerate(zip(beta_hat, BETA_TRUE, strict=True)):
         assert abs(bhat - btrue) < ABS_TOL_BETA, (
             f"{label} beta[{j}]: expected ≈{btrue}, got {bhat:.3f}"
         )
@@ -60,7 +60,7 @@ def _assert_sdem_beta(idata, label):
     """SDEM beta covers [X coefficients, WX coefficients]."""
     beta_hat = idata.posterior["beta"].mean(("chain", "draw")).values
     combined = np.concatenate([BETA_TRUE, BETA2_TRUE])
-    for j, (bhat, btrue) in enumerate(zip(beta_hat, combined)):
+    for j, (bhat, btrue) in enumerate(zip(beta_hat, combined, strict=True)):
         assert abs(bhat - btrue) < ABS_TOL_BETA, (
             f"{label} beta[{j}]: expected ≈{btrue}, got {bhat:.3f}"
         )

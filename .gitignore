@@ -120,5 +120,9 @@ agents.md
 claude.md
 .mcp.json
 
+# Pixi only runs tasks here, so its lock pins nothing
+.pixi/
+pixi.lock
+
 /.quarto/
 **/*.quarto_ipynb

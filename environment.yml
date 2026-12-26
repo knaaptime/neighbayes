@@ -13,8 +13,20 @@ dependencies:
   - geodatasets
   - lazy_loader
   - fastprogress
+  - polyagamma
   - scikit-sparse
   - matplotlib
+  # tests
+  - pytest
+  - pytest-cov
+  - pytest-xdist
+  # pixi run <task>, and the tools the tasks call
+  - pixi
+  - pre-commit
+  - repo-review
+  - ruff
+  - sp-repo-review
+  - pip
   # optional
 # - blackjax
 # - numpyro

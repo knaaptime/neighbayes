@@ -273,7 +273,7 @@ class _FlowCount(CountPanelFEMixin):
             )
         slopes = [
             n_
-            for n_, a, col in zip(self._feature_names, absorbed, self._X.T)
+            for n_, a, col in zip(self._feature_names, absorbed, self._X.T, strict=True)
             if a and not np.allclose(col, col[0])
         ]
         if slopes:

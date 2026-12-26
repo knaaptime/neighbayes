@@ -250,7 +250,9 @@ class FlowModel(FlowSharedMethods, SpatialModel):
                 self._feature_names = [self._feature_names[j] for j in keep]
                 slopes = [
                     name
-                    for name, a in zip(self._design_feature_names, absorbed)
+                    for name, a in zip(
+                        self._design_feature_names, absorbed, strict=True
+                    )
                     if a and name.startswith(("dest_", "orig_", "intra_x"))
                 ]
                 if slopes:
@@ -685,7 +687,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
     def _logdet_draws(self, posterior) -> np.ndarray:
         """``log|A(ρ)|`` of one period's filter at every draw, chains end to end."""
         if self._flow_filter == "unrestricted":
-            draws = zip(*self._spatial_draws(posterior))
+            draws = zip(*self._spatial_draws(posterior), strict=True)
             return np.array([self._unrestricted_logdet(*rho)[0] for rho in draws])
         ld = self._separable_logdet
         if ld is None:

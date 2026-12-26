@@ -3,6 +3,6 @@
 source = neighbayes
 concurrency = multiprocessing
 parallel = true
-omit = 
+omit =
     neighbayes/tests/*
     */tests/*

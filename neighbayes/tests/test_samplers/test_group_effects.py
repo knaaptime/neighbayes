@@ -200,7 +200,7 @@ def test_structured_jax_moments_match_numpy(pairs, n_tau_full):
     got = _moments(
         spec, d, lambda t: jnp.asarray(cols)[t], jnp.asarray(Rs), jnp.asarray(Oms)
     )
-    for a, b in zip(got, ref):
+    for a, b in zip(got, ref, strict=True):
         np.testing.assert_allclose(np.asarray(a), b, atol=1e-10)
 
 

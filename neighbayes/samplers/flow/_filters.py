@@ -101,7 +101,7 @@ class FlowUnrestrictedFilter:
         upper: float,
         positive: bool,
     ):
-        self.lags = dict(zip(self.names, (Wd, Wo, Ww)))
+        self.lags = dict(zip(self.names, (Wd, Wo, Ww), strict=True))
         self.Nf = Wd.shape[0]
         self.T = int(T)
         self.positive = bool(positive)
@@ -164,7 +164,7 @@ class FlowUnrestrictedFilter:
         # 0 is stable and the region is convex, so an unstable start shrinks to it.
         start /= max(1.0, 2.0 * (self.corners @ start).max())
         start = start_inside(start, *self.prior_bounds)
-        return dict(zip(self.names, start.tolist()))
+        return dict(zip(self.names, start.tolist(), strict=True))
 
     def named(self, rho: dict) -> dict:
         return rho

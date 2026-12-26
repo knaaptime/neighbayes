@@ -250,7 +250,7 @@ def _theta_log_prior(d, theta, s):
 def _level_sum(spec, lev):
     """Every set's levels on the stack, ``(T, n, n)``."""
     out = jnp.zeros((spec.T, spec.n, spec.n))
-    for group, v in zip(spec.levels, lev):
+    for group, v in zip(spec.levels, lev, strict=True):
         out = out + group.spread(v)
     return out
 
@@ -357,7 +357,7 @@ def _theta_step(spec, d, st, k_slice, k_order, tuning):
     eta = jnp.tensordot(st["theta"], cols, axes=1) + _level_sum(spec, lev)
     eta = eta.ravel() + d["off"]
     parts = _level_parts(spec, d, cols)
-    for group, part in zip(spec.levels, parts):
+    for group, part in zip(spec.levels, parts, strict=True):
         cols = cols - group.spread(part)
     cols = cols.reshape(k, -1)
     parts = [part.reshape(k, -1) for part in parts]
@@ -365,7 +365,7 @@ def _theta_step(spec, d, st, k_slice, k_order, tuning):
     def fisher(_):
         w = alpha * jax.nn.sigmoid(eta - jnp.log(alpha)) * d["live"].ravel()
         H = (cols * w) @ cols.T + d["P0"] * jnp.exp(-2.0 * s)
-        for part, prec in zip(parts, _level_precisions(spec, d, tau)):
+        for part, prec in zip(parts, _level_precisions(spec, d, tau), strict=True):
             H = H + prec * (part @ part.T)
         lam, vectors = jnp.linalg.eigh(H)
         return vectors, 2.0 / jnp.sqrt(jnp.maximum(lam, 1e-12))
@@ -389,10 +389,10 @@ def _theta_step(spec, d, st, k_slice, k_order, tuning):
         theta, eta, f, lev = carry
         j = order[i]
         v, dv = dirs[:, j], moved_cols[j]
-        dlev = [D[j].reshape(x.shape) for D, x in zip(moved_levels, lev)]
+        dlev = [D[j].reshape(x.shape) for D, x in zip(moved_levels, lev, strict=True)]
 
         def at(t):
-            new = tuple(x + t * dx for x, dx in zip(lev, dlev))
+            new = tuple(x + t * dx for x, dx in zip(lev, dlev, strict=True))
             return theta + t * v, eta + t * dv, new
 
         t, f, _, _ = jax_slice_along(
@@ -459,7 +459,7 @@ def _ab_step(spec, d, st, eta, k_slice, k_order):
     k1 = spec.k + 1.0
     here = jnp.concatenate([jnp.stack([st["a"], st["b"]]), st["theta"]])
     F = (eta - d["off"]).reshape(spec.T, spec.n, spec.n) - _level_sum(spec, lev)
-    hold = [v + part for v, part in zip(lev, _level_parts(spec, d, F))]
+    hold = [v + part for v, part in zip(lev, _level_parts(spec, d, F), strict=True)]
 
     def log_density(z, eta, lev):
         s = z[0] + z[1]
@@ -470,7 +470,9 @@ def _ab_step(spec, d, st, eta, k_slice, k_order):
         inside = jnp.all((z[:2] > d["ab_lo"]) & (z[:2] < d["ab_hi"]))
         z = jnp.where(inside, z, here)
         F = _filtered_mean(spec, d, z[0], z[1], z[2:])
-        lev = tuple(h - part for h, part in zip(hold, _level_parts(spec, d, F)))
+        lev = tuple(
+            h - part for h, part in zip(hold, _level_parts(spec, d, F), strict=True)
+        )
         eta = (F + _level_sum(spec, lev)).ravel() + d["off"]
         val = log_density(z, eta, lev)
         ok = inside & jnp.isfinite(val)
@@ -566,7 +568,7 @@ def _draws(spec, d, st):
         "beta": st["theta"] * jnp.exp(-(a + b)),
         "alpha": st["alpha"],
     }
-    for group, v, tau in zip(spec.levels, st["lev"], st["tau"]):
+    for group, v, tau in zip(spec.levels, st["lev"], st["tau"], strict=True):
         if spec.keep_pair_draws or group.kind != "pair":
             live = d["live"].sum(axis=group.axes) > 0
             draws[f"{group.kind}_effect"] = jnp.where(live, v, jnp.nan)
@@ -588,7 +590,7 @@ def _make_sweep(spec: Spec):
         st = _alpha_step(spec, d, st, eta, k_al)
         st = st | {"it": st["it"] + 1}
         if not spec.keep_pair_draws:
-            for group, v in zip(spec.levels, st["lev"]):
+            for group, v in zip(spec.levels, st["lev"], strict=True):
                 if group.kind == "pair":
                     moments = add_to_moments(st["moments"], v, tuning)
                     st = st | {"moments": moments}
@@ -670,7 +672,7 @@ def run_chains_jax_negbin_separable(
     )
     y = np.asarray(y, dtype=np.float64)
     live = np.asarray(data["live"])
-    for st, trace in zip(final, traces):
+    for st, trace in zip(final, traces, strict=True):
         trace["rho_w"] = -trace["rho_d"] * trace["rho_o"]
         if store_log_lik:
             eta = np.clip(trace.pop("eta"), -30.0, 30.0)

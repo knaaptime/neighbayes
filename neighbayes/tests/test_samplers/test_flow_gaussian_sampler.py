@@ -111,10 +111,10 @@ def test_collapsed_target_is_the_beta_marginal():
         Ide = np.eye(n)
         K = (np.kron(Ide, W), np.kron(W, Ide), np.kron(W, W))
 
-        def A_of(rho):
-            return np.eye(n * n) - sum(r * k for r, k in zip(rho, K))
+        def A_of(rho, K=K):
+            return np.eye(n * n) - sum(r * k for r, k in zip(rho, K, strict=True))
 
-        def X_of(A, sem=sem):
+        def X_of(A, X=X, sem=sem):
             return A @ X if sem else X
 
         sigma2 = 0.4
@@ -128,7 +128,8 @@ def _filtered(W, rho, M, T=1):
     """``A(ρ) M``, period by period, from the Kronecker products."""
     I = np.eye(len(W))
     A = np.eye(len(W) ** 2) - sum(
-        r * K for r, K in zip(rho, (np.kron(I, W), np.kron(W, I), np.kron(W, W)))
+        r * K
+        for r, K in zip(rho, (np.kron(I, W), np.kron(W, I), np.kron(W, W)), strict=True)
     )
     return np.concatenate([A @ part for part in np.split(M, T)])
 
@@ -529,7 +530,7 @@ def test_the_cut_proposal_has_the_density_it_reports(mean):
     np.testing.assert_allclose(p.sum(), 1.0, rtol=1e-6)
 
     rng = np.random.default_rng(0)
-    draws, logq = zip(*(steps.draw(mean, scale, rng) for _ in range(4000)))
+    draws, logq = zip(*(steps.draw(mean, scale, rng) for _ in range(4000)), strict=True)
     draws = np.array(draws)
     assert box[0] <= draws.min() and draws.max() <= box[1]
     np.testing.assert_allclose(logq[0], steps.logq(draws[0], mean, scale))

@@ -66,7 +66,7 @@ def _assert_close(c_out, j_out, atol=1e-10):
     if not isinstance(c_out, (list, tuple)):
         c_out = [c_out]
         j_out = [j_out]
-    for c, j in zip(c_out, j_out):
+    for c, j in zip(c_out, j_out, strict=True):
         np.testing.assert_allclose(np.asarray(c), np.asarray(j), atol=atol, rtol=1e-10)
 
 
@@ -415,7 +415,7 @@ def test_sparse_sar_jax_gmres_grad_parity(monkeypatch, sar_env_reset):
 
     c_out = f_c(0.25, b_val)
     j_out = f_j(0.25, b_val)
-    for c, j in zip(c_out, j_out):
+    for c, j in zip(c_out, j_out, strict=True):
         np.testing.assert_allclose(np.asarray(c), np.asarray(j), atol=1e-7, rtol=1e-7)
 
 

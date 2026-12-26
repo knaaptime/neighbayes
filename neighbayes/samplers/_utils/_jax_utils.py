@@ -422,7 +422,7 @@ def run_chains_chunked(
                     kept.append(
                         [
                             jax.tree_util.tree_map(
-                                lambda a: np.asarray(a)[:n_active], hook.keep(t)
+                                lambda a, n=n_active: np.asarray(a)[:n], hook.keep(t)
                             )
                             for t in chunk_traces
                         ]
@@ -450,7 +450,7 @@ def run_chains_chunked(
             n_active = min(chunk_len, draws - done)
             keys, chunk_traces = _advance(keys, n_active, False)
             part = [
-                jax.tree_util.tree_map(lambda a: np.asarray(a)[:n_active], t)
+                jax.tree_util.tree_map(lambda a, n=n_active: np.asarray(a)[:n], t)
                 for t in chunk_traces
             ]
             parts.append(part)

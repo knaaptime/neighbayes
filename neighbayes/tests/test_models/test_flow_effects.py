@@ -108,7 +108,7 @@ def test_sums_match_the_dense_inverse(kind):
     draws = np.array(DRAWS) * [top, top, top**2]
     got = sums(*draws.T)
     assert got.shape == (len(DRAWS), 3, 4)
-    for value, rho in zip(got, draws):
+    for value, rho in zip(got, draws, strict=True):
         ref = _dense_sums(W, *rho)
         np.testing.assert_allclose(value, ref, atol=1e-6 * np.abs(ref).max())
 
@@ -118,7 +118,9 @@ def test_separable_sums_match_the_dense_inverse(kind):
     W = sp.csr_matrix(WEIGHTS[kind]())
     sums = FlowEffectSums(W, separable=True)
     d, o = np.array([0.4, -0.7, 0.9995, 0.999]), np.array([0.3, 0.9, 0.4, 0.999])
-    for value, rho in zip(sums(d, o, -d * o), zip(d, o, -d * o)):
+    for value, rho in zip(
+        sums(d, o, -d * o), zip(d, o, -d * o, strict=True), strict=True
+    ):
         ref = _dense_sums(W, *rho)
         np.testing.assert_allclose(value, ref, atol=1e-6 * np.abs(ref).max())
 

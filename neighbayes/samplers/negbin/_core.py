@@ -813,7 +813,7 @@ class NegBinChain:
                 _JOINT_MAX_SHRINKS,
             )
             x = x + t * step
-        full = dict(zip(self.joint_axes, x))
+        full = dict(zip(self.joint_axes, x, strict=True))
         self.par = float(full[0])
         if 1 in full:
             self.alpha = float(np.exp(full[1]))

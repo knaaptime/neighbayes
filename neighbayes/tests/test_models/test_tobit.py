@@ -49,7 +49,7 @@ def test_sar_tobit_recovers_rho_and_beta(rng, W_dense, W_graph):
     assert abs(rho_hat - RHO_TRUE) < ABS_TOL_SPATIAL
 
     beta_hat = idata.posterior["beta"].mean(("chain", "draw")).values
-    for bhat, btrue in zip(beta_hat, BETA_TRUE):
+    for bhat, btrue in zip(beta_hat, BETA_TRUE, strict=True):
         assert abs(bhat - btrue) < ABS_TOL_BETA
 
 
@@ -69,7 +69,7 @@ def test_sem_tobit_recovers_lam_and_beta(rng, W_dense, W_graph):
     assert abs(lam_hat - LAM_TRUE) < ABS_TOL_SPATIAL
 
     beta_hat = idata.posterior["beta"].mean(("chain", "draw")).values
-    for bhat, btrue in zip(beta_hat, BETA_TRUE):
+    for bhat, btrue in zip(beta_hat, BETA_TRUE, strict=True):
         assert abs(bhat - btrue) < ABS_TOL_BETA
 
 
@@ -91,6 +91,6 @@ def test_sdm_tobit_recovers_rho_and_beta(rng, W_dense, W_graph):
 
     beta_hat = idata.posterior["beta"].mean(("chain", "draw")).values
     combined_true = np.concatenate([BETA_TRUE, BETA2_TRUE])
-    for j, (bhat, btrue) in enumerate(zip(beta_hat, combined_true)):
+    for j, (bhat, btrue) in enumerate(zip(beta_hat, combined_true, strict=True)):
         tol = ABS_TOL_WX if j >= len(BETA_TRUE) else ABS_TOL_BETA
         assert abs(bhat - btrue) < tol
