@@ -102,6 +102,8 @@ class _GibbsFit:
         from ...samplers.flow._gaussian import sample_gaussian_flow
 
         self._resolve_gibbs_backend(backend, jax=False)
+        if sample_kwargs:
+            raise TypeError(f"Unexpected keyword arguments: {sorted(sample_kwargs)}")
         self._pymc_model = None
         self._idata = sample_gaussian_flow(
             self._spatial_prefix,

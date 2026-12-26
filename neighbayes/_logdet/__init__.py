@@ -2,9 +2,10 @@
 
 A model names its log-determinant by ``logdet_method`` (the approximation over
 ρ: ``eigenvalue``, ``cheb``, ``aaa``, ``spline`` or ``stochastic``) and
-``logdet_decomp`` (what supplies the exact values: ``chol`` or ``lu``).  :mod:`._config` documents the
-names, the auto-selection and the internal keys.  :func:`fit_key` turns a key
-and ``W`` into a :class:`Logdet`, which evaluates it for every backend.
+``logdet_decomp`` (what supplies the exact values: ``chol`` or ``lu``).
+:mod:`._config` documents the names, the auto-selection and the internal keys.
+:func:`fit_key` turns a key and ``W`` into a :class:`Logdet`, which evaluates it for
+every backend.
 :mod:`neighbayes.logdet` is the public face of both.
 """
 

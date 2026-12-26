@@ -136,7 +136,6 @@ class TestSemFlowPanelRecovery:
             draws=300,
             tune=300,
             chains=2,
-            target_accept=0.9,
             random_seed=7,
             progressbar=False,
         )

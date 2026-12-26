@@ -595,7 +595,7 @@ class TestSARFlowSeparableLogdetMethods:
                     logdet_method=method,
                 )
 
-    def test_the_unrestricted_gibbs_sampler_has_no_jax_backend(self):
+    def test_the_unrestricted_gibbs_sampler_refuses_what_it_ignores(self):
         from neighbayes.dgp import simulate_sar_flow
 
         out = simulate_sar_flow(
@@ -604,6 +604,8 @@ class TestSARFlowSeparableLogdetMethods:
         model = SARFlow(out["y_vec"], out["X"], out["G"], col_names=out["col_names"])
         with pytest.raises(ValueError, match="backend='jax' is not supported"):
             model.fit(draws=5, tune=5, chains=1, backend="jax", progressbar=False)
+        with pytest.raises(TypeError, match="target_accept"):
+            model.fit(draws=5, tune=5, chains=1, target_accept=0.9, progressbar=False)
 
 
 @pytest.mark.slow

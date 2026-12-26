@@ -126,5 +126,6 @@ def test_sem_flow_posterior_predictive(flows, separable):
     """SEMFlow predicts from its ``lam_*`` draws (it read ``rho_*`` before)."""
     d, y, X = flows
     m = M.SEMFlow(y, X, d["G"], T=T, separable=separable, col_names=d["col_names"])
-    m.fit(draws=10, tune=10, chains=1, progressbar=False, random_seed=0, cores=1)
+    one_process = {"cores": 1} if separable else {"n_jobs": 1}  # NUTS, Gibbs
+    m.fit(draws=10, tune=10, chains=1, progressbar=False, random_seed=0, **one_process)
     assert m.posterior_predictive(n_draws=3, random_seed=0).shape == (3, 16 * T)

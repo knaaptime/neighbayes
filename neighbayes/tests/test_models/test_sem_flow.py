@@ -182,7 +182,6 @@ class TestSemFlowRecovery:
             draws=400,
             tune=400,
             chains=2,
-            target_accept=0.9,
             random_seed=7,
             progressbar=False,
         )
