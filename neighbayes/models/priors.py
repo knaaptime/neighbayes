@@ -726,7 +726,7 @@ class PanelSDEMREPriors(PanelSDEMPriors, PanelREMixinPriors):
 # -- Panel Tobit -------------------------------------------------------------
 
 
-# -- Panel dynamic (tighter [-0.95, 0.95] bounds; adds phi) -----------------
+# -- Panel dynamic (adds phi) ------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -734,7 +734,7 @@ class PanelDynamicBasePriors(PanelBasePriors):
     """Priors shared by every dynamic panel model.
 
     Adds bounds on the AR(1) coefficient ``phi`` on the lagged dependent
-    variable and tightens spatial-parameter bounds to ``[-0.95, 0.95]``.
+    variable.
     """
 
     phi_lower: float = -0.95
@@ -755,16 +755,16 @@ class PanelSLXDynamicPriors(PanelDynamicBasePriors):
 class PanelSARDynamicPriors(PanelDynamicBasePriors):
     """Priors for the dynamic panel of :class:`neighbayes.models.SAR`."""
 
-    rho_lower: float = -0.95
-    rho_upper: float = 0.95
+    rho_lower: float = -1.0
+    rho_upper: float = 1.0
 
 
 @dataclass(frozen=True)
 class PanelSEMDynamicPriors(PanelDynamicBasePriors):
     """Priors for the dynamic panel of :class:`neighbayes.models.SEM`."""
 
-    lam_lower: float = -0.95
-    lam_upper: float = 0.95
+    lam_lower: float = -1.0
+    lam_upper: float = 1.0
 
 
 @dataclass(frozen=True)

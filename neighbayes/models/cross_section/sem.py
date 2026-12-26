@@ -128,7 +128,7 @@ class SEM(
         Fixed time effects (panels).
     dynamic : bool, default False
         Add the time lag :math:`\\phi y_{t-1}` (priors ``phi_lower``,
-        ``phi_upper``; the ``lam`` bounds default to ``±0.95``).  A dynamic
+        ``phi_upper``).  A dynamic
         panel takes no unit effects (Nickell 1981).
     centered : bool, default False
         With random unit effects, sample them centered under NUTS rather than

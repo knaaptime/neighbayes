@@ -131,7 +131,7 @@ class SDM(
         Fixed time effects (panels).
     dynamic : {False, True, "restricted"}, default False
         Add the time lag :math:`\\phi y_{t-1}` (priors ``phi_lower``,
-        ``phi_upper``; the ``rho`` bounds default to ``±0.95``).  ``True`` adds
+        ``phi_upper``).  ``True`` adds
         the lagged spatial outcome with its own coefficient (priors
         ``theta_lower``, ``theta_upper``); ``"restricted"`` pins it to
         :math:`-\\rho\\phi`.  A dynamic panel takes no unit effects
