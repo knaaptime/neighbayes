@@ -80,7 +80,7 @@ def test_draws_stay_inside_the_prior(name, separable, backend, bounds):
 )
 @pytest.mark.parametrize("name", UNRESTRICTED)
 def test_the_unrestricted_flows_take_the_bounds(name, nonnegative, bounds, held):
-    """On Gibbs and, where the model has one, on the PyMC model."""
+    """On Gibbs and on the PyMC model."""
     par = "lam" if name == "SEMFlow" else "rho"
     model = _model(
         name,
@@ -96,8 +96,6 @@ def test_the_unrestricted_flows_take_the_bounds(name, nonnegative, bounds, held)
         draws = post[key].values
         assert held[0] <= draws.min() and draws.max() <= held[1]
         assert np.ptp(draws) > 0.0
-    if name == "SEMFlow":  # Gibbs only
-        return
     pymc_model = model._build_pymc_model()
     assert np.isfinite(pymc_model.compile_logp()(pymc_model.initial_point()))
     prior = pm.draw([pymc_model[key] for key in names], 500, random_seed=0)

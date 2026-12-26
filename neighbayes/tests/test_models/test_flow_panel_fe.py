@@ -11,9 +11,10 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
-from neighbayes.dgp import simulate_sar_flow
-from neighbayes.models import OLSFlow, SARFlow
-from neighbayes.tests.helpers import effects_kwargs
+from neighbayes.dgp import simulate_sar_flow, simulate_sem_flow
+from neighbayes.models import OLSFlow, SARFlow, SEMFlow
+from neighbayes.samplers.flow._gaussian import SARFlowTarget, SEMFlowTarget
+from neighbayes.tests.helpers import assert_same_posterior, effects_kwargs
 
 
 def _data(effects_sigma=1.0):
@@ -122,18 +123,54 @@ def test_flow_logdet_op_gradient():
     np.testing.assert_allclose(f(x0)[0], np.linalg.slogdet(A)[1], atol=1e-6)
 
 
-def test_sar_flow_panel_nuts_includes_jacobian():
+@pytest.mark.parametrize("effects", [0, 1, 2, 3])
+@pytest.mark.parametrize(
+    "cls, target", [(SARFlow, SARFlowTarget), (SEMFlow, SEMFlowTarget)]
+)
+def test_the_two_samplers_share_a_likelihood(cls, target, effects):
+    """The PyMC model's is the Gibbs sampler's, Jacobian and fixed effects included."""
     d = _data()
-    m = SARFlow(
-        pair_effects="fixed",
-        y=d["y"],
-        X=d["X"],
-        W=d["G"],
+    m = cls(
+        d["y"],
+        d["X"],
+        d["G"],
         T=3,
         col_names=d["col_names"],
+        **effects_kwargs(effects, "pair_effects"),
+    )
+    gibbs = target(
+        m._W_sparse,
+        m._y,
+        m._X,
+        m._unrestricted_logdet,
+        T=3,
+        **m._flow_fe_dims,
+        **m._flow_gaussian_priors(),
     )
     model = m._build_pymc_model()
-    assert "jacobian" in [p.name for p in model.potentials]
+    terms = [model["obs"], *model.potentials]
+    names = [f"{m._spatial_prefix}_{k}" for k in "dow"] + ["beta", "sigma"]
+    likelihood = model.compile_logp(vars=terms)
+    values = model.compile_fn(
+        model.replace_rvs_by_values([model[k] for k in names]),
+        inputs=model.value_vars,
+        on_unused_input="ignore",
+    )
+    rng = np.random.default_rng(0)
+    for _ in range(3):
+        point = {
+            k: v + 0.2 * rng.standard_normal(np.shape(v))
+            for k, v in model.initial_point().items()
+        }
+        *rho, beta, sigma = values(point)
+        rho, sigma = np.array(rho), np.array([sigma])
+        gibbs.ld = gibbs.logdet(*rho)
+        jacobian, _ = gibbs.jacobian(rho)
+        want = gibbs.log_likelihood(rho[None], beta[None], sigma, np.array([jacobian]))
+        absorbed = gibbs.Ntot - gibbs.n_eff
+        np.testing.assert_allclose(
+            likelihood(point), want.sum() + absorbed * np.log(sigma[0]), rtol=1e-10
+        )
 
 
 def test_gaussian_flow_priors_are_shared_and_data_scaled():
@@ -194,40 +231,25 @@ def test_old_sigma_sigma_key_is_rejected():
 
 
 @pytest.mark.validation
-def test_sar_flow_panel_nuts_and_gibbs_agree():
+@pytest.mark.parametrize("cls", [SARFlow, SEMFlow])
+def test_flow_panel_nuts_and_gibbs_agree(cls):
     """Same likelihood, same priors: the two samplers share a posterior."""
-    d = simulate_sar_flow(
+    par = "rho" if cls is SARFlow else "lam"
+    simulate = simulate_sar_flow if cls is SARFlow else simulate_sem_flow
+    d = simulate(
         n=8,
         T=3,
         seed=1,
         distribution="normal",
         beta_d=[1.0, -0.5],
         beta_o=[0.5, 0.3],
-        rho_d=0.3,
-        rho_o=0.2,
-        rho_w=0.1,
         pair_effects="fixed",
         pair_effect_sd=1.0,
+        **{f"{par}_d": 0.3, f"{par}_o": 0.2, f"{par}_w": 0.1},
     )
-    fits = {}
-    for sampler in ("nuts", "gibbs"):
-        m = SARFlow(
-            pair_effects="fixed",
-            y=d["y"],
-            X=d["X"],
-            W=d["G"],
-            T=3,
-            col_names=d["col_names"],
-        )
-        fits[sampler] = m.fit(
-            sampler=sampler,
-            draws=1500,
-            tune=1000,
-            chains=2,
-            random_seed=0,
-            progressbar=False,
-        ).posterior
-    for name in ("rho_d", "rho_o", "rho_w", "sigma"):
-        a, b = (float(fits[s][name].mean()) for s in ("nuts", "gibbs"))
-        sd = float(fits["nuts"][name].std())
-        assert abs(a - b) < 0.25 * sd, (name, a, b, sd)
+    m = cls(d["y"], d["X"], d["G"], T=3, pair_effects="fixed", col_names=d["col_names"])
+    kw = dict(tune=1000, chains=2, random_seed=0, progressbar=False)
+    nuts = m.fit(sampler="nuts", draws=1500, **kw).posterior
+    gibbs = m.fit(sampler="gibbs", draws=6000, **kw).posterior
+    names = (f"{par}_d", f"{par}_o", f"{par}_w", "beta", "sigma")
+    assert_same_posterior(nuts, gibbs, names)

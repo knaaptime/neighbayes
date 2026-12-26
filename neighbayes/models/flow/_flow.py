@@ -31,7 +31,7 @@ from ..._logdet import (
     logdet_key,
 )
 from ..._logdet._flow_aaa import FlowAAALogdet
-from ...graph import _weights_to_csr, flow_lags
+from ...graph import _weights_to_csr
 from .._base._panel import _absorbed_columns, _demean_panel
 from .._mixins._flow_shared import FlowSharedMethods
 from ..base import SpatialModel
@@ -275,12 +275,6 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         elif self._flow_filter == "separable" and self.logdet_method != "none":
             key = logdet_key(self.logdet_method, self.logdet_decomp, W=self._W_sparse)
             self._separable_logdet = fit_key(self._W_sparse, key, T=self._n)
-
-        # Spatial lags of the (demeaned) flows, period by period.
-        # Matrix-free: W⊗W alone would hold nnz(W)² entries.
-        self._Wd_y, self._Wo_y, self._Ww_y = flow_lags(
-            self._W_sparse, self._y, T=self._T
-        )
 
         self._traces = None
 
@@ -652,12 +646,13 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         lower, upper = self._rho_bounds()
         return (max(lower, 0.0) if self.nonnegative_dependence else lower), upper
 
-    def _pymc_unrestricted_rho(self) -> tuple:
-        """The unrestricted filter's three parameters, flat where it is stable.
+    def _pymc_rho(self) -> tuple:
+        """The filter's ``(d, o, w)`` in the PyMC model, flat where it is stable.
 
-        Where that is the whole simplex, they are a Dirichlet's first three
-        components, which NUTS samples with no wall.  Otherwise they are Uniforms,
-        with a quadratic wall at the edge of the stable region.
+        The separable filter's ``d`` and ``o`` are Uniforms.  Where the unrestricted
+        filter's stable region is the whole simplex, its three are a Dirichlet's
+        first three components, which NUTS samples with no wall.  Otherwise they are
+        Uniforms, with a quadratic wall at the edge of the region.
         """
         from ...samplers.flow._filters import (
             STABILITY_MARGIN,
@@ -665,12 +660,15 @@ class FlowModel(FlowSharedMethods, SpatialModel):
             stable_start,
         )
 
-        names = ("rho_d", "rho_o", "rho_w")
+        names = [f"{self._spatial_prefix}_{k}" for k in "dow"]
+        if self._flow_filter == "separable":
+            d, o = (pm.Uniform(k, *self._rho_bounds()) for k in names[:2])
+            return d, o, pm.Deterministic(names[2], -d * o)
         lower, upper = self._unrestricted_bounds()
         corners = spectrum_corners(self._W_sparse)
         edge = 1.0 - STABILITY_MARGIN
         if lower == 0.0 and upper >= edge and np.allclose(corners[-1], 1.0):
-            simplex = pm.Dirichlet("rho_simplex", a=np.ones(4))
+            simplex = pm.Dirichlet(f"{self._spatial_prefix}_simplex", a=np.ones(4))
             return tuple(pm.Deterministic(k, simplex[i]) for i, k in enumerate(names))
         inside = float(stable_start(lower, upper, corners, interior=True)[0])
         rho = tuple(pm.Uniform(k, lower, upper, initval=inside) for k in names)
@@ -699,16 +697,6 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         # log|L_o ⊗ L_d| = n log|L_o| + n log|L_d|
         d, o = self._spatial_draws(posterior, "do")
         return ld.values(d) + ld.values(o)
-
-    def _jacobian_unrestricted(self, posterior) -> np.ndarray:
-        """Per-draw Jacobian term of the unrestricted filter."""
-        d, o, w = self._spatial_draws(posterior)
-        return self._flow_jacobian(self._logdet_draws(posterior), 1 - d - o - w, np)
-
-    def _jacobian_separable(self, posterior) -> np.ndarray:
-        """Per-draw Jacobian term of the separable filter."""
-        d, o = self._spatial_draws(posterior, "do")
-        return self._flow_jacobian(self._logdet_draws(posterior), (1 - d) * (1 - o), np)
 
 
 class _Aspatial:

@@ -60,7 +60,6 @@ class TestFlowPanelConstruction:
         assert model._N == n * n
         assert model._y.shape == (n * n * T,)
         assert model._X.shape[0] == n * n * T
-        assert model._Wd_y.shape == (n * n * T,)
 
     def test_pair_fixed_effect_demeaning_zero_mean_by_pair(self):
         n = 4

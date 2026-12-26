@@ -34,14 +34,12 @@ from .._base._shared import beta_prior_rv
 from .._mixins._designs import FlowDesigns
 from ._flow import FlowModel, _Aspatial
 
-_GIBBS_ONLY = (
-    "{name} with the unrestricted filter has only the Gibbs sampler; "
-    "pass separable=True for a PyMC (NUTS) model."
-)
 
+class _FilteredFlow:
+    """What the lag and error flows share: the Gibbs fit and the PyMC model."""
 
-class _GibbsFit:
-    """``fit`` of the unrestricted filter: Gibbs, or NUTS."""
+    #: Whether the filter acts on ``Xβ`` too (the error model), not on ``y`` alone.
+    _filters_X = False
 
     def _fit_static(
         self,
@@ -65,8 +63,8 @@ class _GibbsFit:
         sampler : {"gibbs", "nuts", None}, default None
             ``"gibbs"`` (the default) runs MALA with a Laplace metric on the
             spatial parameters given ``σ²``, ``β`` integrated out, then
-            conjugate Gibbs for ``β, σ²``; ``"nuts"`` runs PyMC, for
-            :class:`SARFlow` only.  ``robust=True`` takes NUTS.
+            conjugate Gibbs for ``β, σ²``; ``"nuts"`` runs PyMC.  ``robust=True``
+            takes NUTS.
         backend : str, optional
             The Gibbs sampler runs on ``"numpy"``.  NUTS takes ``"pymc"`` (the
             default), ``"nutpie"``, ``"numpyro"`` or ``"blackjax"``.
@@ -138,6 +136,49 @@ class _GibbsFit:
             float(self.priors.get(f"{self._spatial_prefix}_upper", edge)),
         )
 
+    def _build_pymc_model(self) -> pm.Model:
+        """``A(ρ) y = X β + ε`` or, filtering ``X`` too, ``A(λ)(y − X β) = ε``.
+
+        Either is a Normal in ``y`` about its own lags, with the change of
+        variables carried by ``log|A|`` per period.
+        """
+        from ..._ops import FlowLogdetOp
+
+        separable = self._flow_filter == "separable"
+        if separable and self._separable_logdet is None:
+            raise RuntimeError(
+                f"{type(self).__name__}(separable=True) requires precomputed logdet "
+                "data; initialize with a separable logdet_method (None/auto, "
+                "eigenvalue, cheb, aaa, spline, or stochastic)."
+            )
+        pv = self._flow_gaussian_priors()
+
+        def lags(V):
+            return map(pt.as_tensor_variable, flow_lags(self._W_sparse, V, T=self._T))
+
+        with pm.Model(coords=self._model_coords()) as model:
+            rho = self._pymc_rho()
+            beta = beta_prior_rv(
+                "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
+            )
+            sigma = self._flow_sigma(pv)
+            self._fe_dof_sigma(sigma)
+            mu = pt.dot(pt.as_tensor_variable(self._X), beta)
+            mu = mu + sum(r * Wy for r, Wy in zip(rho, lags(self._y)))
+            if self._filters_X:
+                mu = mu - sum(r * pt.dot(WX, beta) for r, WX in zip(rho, lags(self._X)))
+            _observe(self, mu, sigma, self._y)
+            if separable:
+                logdet = sum(self._separable_logdet.symbolic(r) for r in rho[:2])
+            else:
+                logdet, _ = FlowLogdetOp(self._unrestricted_logdet)(*rho)
+            pm.Potential("jacobian", self._flow_jacobian(logdet, 1 - sum(rho), pt))
+        return model
+
+    def _compute_jacobian_log_det(self, posterior) -> np.ndarray:
+        rowsum = sum(self._spatial_draws(posterior))
+        return self._flow_jacobian(self._logdet_draws(posterior), 1 - rowsum, np)
+
 
 def _observe(model, mu, sigma, y_t) -> None:
     """The Normal (or, ``robust=True``, fixed-ν Student-t) observation model."""
@@ -145,15 +186,6 @@ def _observe(model, mu, sigma, y_t) -> None:
         pm.StudentT("obs", nu=model._nu, mu=mu, sigma=sigma, observed=y_t)
     else:
         pm.Normal("obs", mu=mu, sigma=sigma, observed=y_t)
-
-
-def _require_separable_logdet(model) -> None:
-    if model._separable_logdet is None:
-        raise RuntimeError(
-            f"{type(model).__name__}(separable=True) requires precomputed logdet "
-            "data; initialize with a separable logdet_method (None/auto, "
-            "eigenvalue, cheb, aaa, spline, or stochastic)."
-        )
 
 
 _COMMON_PARAMS = """
@@ -190,6 +222,8 @@ _COMMON_PARAMS = """
 
 class _GaussianFlowConditional:
     """The stored pointwise term of a Gaussian flow: each flow given the others."""
+
+    _robust_nuts = True
 
     def _store_conditional_log_likelihood(self, idata):
         """Store ``log p(y_i | y_-i, theta)``; keep the joint in ``log_joint``.
@@ -300,7 +334,6 @@ class OLSFlow(_GaussianFlowConditional, FlowDesigns, _Aspatial, FlowModel):
     )
 
     _DESIGNS = {"static": {}}
-    _robust_nuts = True
 
     def _build_pymc_model_static(self) -> pm.Model:
         pv = self._flow_gaussian_priors()
@@ -316,7 +349,7 @@ class OLSFlow(_GaussianFlowConditional, FlowDesigns, _Aspatial, FlowModel):
         return model
 
 
-class SARFlow(_GaussianFlowConditional, FlowDesigns, _GibbsFit, FlowModel):
+class SARFlow(_GaussianFlowConditional, FlowDesigns, _FilteredFlow, FlowModel):
     r"""Bayesian SAR origin-destination flow model.
 
     .. math::
@@ -358,84 +391,15 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _GibbsFit, FlowModel):
         "static": {"_flow_filter": "unrestricted"},
         "separable": {"_flow_filter": "separable"},
     }
-    _robust_nuts = True
-
-    # -- unrestricted ------------------------------------------------------
-
-    def _build_pymc_model_static(self) -> pm.Model:
-        from ..._ops import FlowLogdetOp
-
-        pv = self._flow_gaussian_priors()
-        Wd_y_t = pt.as_tensor_variable(self._Wd_y.astype(np.float64))
-        Wo_y_t = pt.as_tensor_variable(self._Wo_y.astype(np.float64))
-        Ww_y_t = pt.as_tensor_variable(self._Ww_y.astype(np.float64))
-        X_t = pt.as_tensor_variable(self._X.astype(np.float64))
-        y_t = pt.as_tensor_variable(self._y.astype(np.float64))
-
-        with pm.Model(coords=self._model_coords()) as model:
-            rho_d, rho_o, rho_w = self._pymc_unrestricted_rho()
-            beta = beta_prior_rv(
-                "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
-            )
-            sigma = self._flow_sigma(pv)
-            self._fe_dof_sigma(sigma)
-            # A y = X β + ε, so y | ρ is Normal about the lagged terms plus X β,
-            # with the change of variables carried by log|A| per period.
-            mu = rho_d * Wd_y_t + rho_o * Wo_y_t + rho_w * Ww_y_t + pt.dot(X_t, beta)
-            _observe(self, mu, sigma, y_t)
-            logdet, _ = FlowLogdetOp(self._unrestricted_logdet)(rho_d, rho_o, rho_w)
-            pm.Potential(
-                "jacobian", self._flow_jacobian(logdet, 1 - rho_d - rho_o - rho_w, pt)
-            )
-        return model
-
-    def _compute_jacobian_log_det_static(self, posterior) -> np.ndarray:
-        return self._jacobian_unrestricted(posterior)
 
     def _compute_impacts_posterior_static(self, draws: Optional[int] = None) -> dict:
         return self._effects_unrestricted(draws)
-
-    # -- separable ---------------------------------------------------------
-
-    def _build_pymc_model_separable(self) -> pm.Model:
-        _require_separable_logdet(self)
-        pv = self._flow_gaussian_priors()
-        Wd_y_t = pt.as_tensor_variable(self._Wd_y.astype(np.float64))
-        Wo_y_t = pt.as_tensor_variable(self._Wo_y.astype(np.float64))
-        Ww_y_t = pt.as_tensor_variable(self._Ww_y.astype(np.float64))
-        X_t = pt.as_tensor_variable(self._X.astype(np.float64))
-        y_t = pt.as_tensor_variable(self._y.astype(np.float64))
-
-        with pm.Model(coords=self._model_coords()) as model:
-            rho_d = pm.Uniform("rho_d", *self._rho_bounds())
-            rho_o = pm.Uniform("rho_o", *self._rho_bounds())
-            rho_w = pm.Deterministic("rho_w", -rho_d * rho_o)
-            beta = beta_prior_rv(
-                "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
-            )
-            sigma = self._flow_sigma(pv)
-            self._fe_dof_sigma(sigma)
-            mu = rho_d * Wd_y_t + rho_o * Wo_y_t + rho_w * Ww_y_t + pt.dot(X_t, beta)
-            _observe(self, mu, sigma, y_t)
-            pm.Potential(
-                "jacobian",
-                self._flow_jacobian(
-                    self._separable_logdet.symbolic(rho_d)
-                    + self._separable_logdet.symbolic(rho_o),
-                    (1 - rho_d) * (1 - rho_o),
-                    pt,
-                ),
-            )
-        return model
-
-    def _compute_jacobian_log_det_separable(self, posterior) -> np.ndarray:
-        return self._jacobian_separable(posterior)
 
     def _compute_impacts_posterior_separable(self, draws: Optional[int] = None) -> dict:
         return self._effects_separable(draws)
 
 
-class SEMFlow(_GaussianFlowConditional, FlowDesigns, _GibbsFit, FlowModel):
+class SEMFlow(_GaussianFlowConditional, FlowDesigns, _FilteredFlow, FlowModel):
     r"""Bayesian spatial-error origin-destination flow model.
 
     .. math::
@@ -447,8 +411,8 @@ class SEMFlow(_GaussianFlowConditional, FlowDesigns, _GibbsFit, FlowModel):
     The mean is :math:`X_t\beta`, so the effects are the closed form of
     :class:`OLSFlow` (Thomas-Agnan and LeSage 2014, Table 83.1).  The
     unrestricted flow's ``fit()`` runs a Gibbs sampler with a gradient step on
-    the spatial parameters; ``separable=True`` pins
-    :math:`\lambda_w = -\lambda_d\lambda_o` and samples by NUTS.
+    the spatial parameters; ``sampler="nuts"`` runs PyMC.  ``separable=True``
+    pins :math:`\lambda_w = -\lambda_d\lambda_o` and samples by NUTS.
     """
 
     __doc__ = (
@@ -456,7 +420,7 @@ class SEMFlow(_GaussianFlowConditional, FlowDesigns, _GibbsFit, FlowModel):
         + _COMMON_PARAMS
         + """
     separable : bool, default False
-        Pin ``λ_w = -λ_d λ_o``.  Only the separable flow takes ``robust``.
+        Pin ``λ_w = -λ_d λ_o``.
     logdet_method, logdet_decomp, nonnegative_dependence
         As :class:`SARFlow`, for ``λ``.
     priors : dict, optional
@@ -466,25 +430,13 @@ class SEMFlow(_GaussianFlowConditional, FlowDesigns, _GibbsFit, FlowModel):
 
     _DESIGNS = {
         "static": {"_flow_filter": "unrestricted"},
-        "separable": {"_flow_filter": "separable", "_robust_nuts": True},
+        "separable": {"_flow_filter": "separable"},
     }
     _spatial_prefix = "lam"
-
-    def _init_static(self) -> None:
-        # Lags of the (demeaned) design: constants, precomputed once.
-        self._Wd_X, self._Wo_X, self._Ww_X = flow_lags(
-            self._W_sparse, self._X.astype(np.float64), T=self._T
-        )
-
-    _init_separable = _init_static
+    _filters_X = True
 
     def _compute_impacts_posterior(self, draws: Optional[int] = None) -> dict:
         return self._effects_aspatial(draws)
-
-    # -- unrestricted ------------------------------------------------------
-
-    def _build_pymc_model_static(self) -> pm.Model:
-        raise NotImplementedError(_GIBBS_ONLY.format(name="SEMFlow"))
 
     def _simulate_y_rep_static(
         self, lam_d, lam_o, lam_w, beta, sigma, rng
@@ -495,54 +447,6 @@ class SEMFlow(_GaussianFlowConditional, FlowDesigns, _GibbsFit, FlowModel):
             return Xb
         eps = rng.normal(scale=float(sigma), size=(self._N, self._T))
         return Xb + self._solve_A(lam_d, lam_o, lam_w, eps).T.reshape(-1)
-
-    # -- separable ---------------------------------------------------------
-
-    def _build_pymc_model_separable(self) -> pm.Model:
-        _require_separable_logdet(self)
-        pv = self._flow_gaussian_priors()
-        Wd_y_t = pt.as_tensor_variable(self._Wd_y.astype(np.float64))
-        Wo_y_t = pt.as_tensor_variable(self._Wo_y.astype(np.float64))
-        Ww_y_t = pt.as_tensor_variable(self._Ww_y.astype(np.float64))
-        Wd_X_t = pt.as_tensor_variable(self._Wd_X.astype(np.float64))
-        Wo_X_t = pt.as_tensor_variable(self._Wo_X.astype(np.float64))
-        Ww_X_t = pt.as_tensor_variable(self._Ww_X.astype(np.float64))
-        X_t = pt.as_tensor_variable(self._X.astype(np.float64))
-        y_t = pt.as_tensor_variable(self._y.astype(np.float64))
-
-        with pm.Model(coords=self._model_coords()) as model:
-            lam_d = pm.Uniform("lam_d", *self._rho_bounds())
-            lam_o = pm.Uniform("lam_o", *self._rho_bounds())
-            lam_w = pm.Deterministic("lam_w", -lam_d * lam_o)
-            beta = beta_prior_rv(
-                "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
-            )
-            sigma = self._flow_sigma(pv)
-            self._fe_dof_sigma(sigma)
-            # B(y - X β) = ε, written as y | λ about its filtered lags.
-            mu = (
-                lam_d * Wd_y_t
-                + lam_o * Wo_y_t
-                + lam_w * Ww_y_t
-                + pt.dot(X_t, beta)
-                - lam_d * pt.dot(Wd_X_t, beta)
-                - lam_o * pt.dot(Wo_X_t, beta)
-                - lam_w * pt.dot(Ww_X_t, beta)
-            )
-            _observe(self, mu, sigma, y_t)
-            pm.Potential(
-                "jacobian",
-                self._flow_jacobian(
-                    self._separable_logdet.symbolic(lam_d)
-                    + self._separable_logdet.symbolic(lam_o),
-                    (1 - lam_d) * (1 - lam_o),
-                    pt,
-                ),
-            )
-        return model
-
-    def _compute_jacobian_log_det_separable(self, posterior) -> np.ndarray:
-        return self._jacobian_separable(posterior)
 
     def _simulate_y_rep_separable(
         self, lam_d, lam_o, lam_w, beta, sigma, rng

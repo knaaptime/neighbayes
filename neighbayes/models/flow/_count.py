@@ -162,7 +162,6 @@ class _FlowCount(CountPanelFEMixin):
     """
 
     _effect_index = "pair"
-    _robust_nuts = False
 
     def _record_log_abs_det(self, idata) -> None:
         """Record ``T·log|A(ρ)|`` at every draw in ``sample_stats["log_abs_det"]``.
@@ -488,7 +487,7 @@ class _FlowCount(CountPanelFEMixin):
         n, N, T = self._n, self._N, self._T
         X_t = pt.as_tensor_variable(self._X.astype(np.float64))
         with pm.Model(coords=self._model_coords()) as model:
-            rho = self._pymc_rho()
+            rho = () if self._flow_filter is None else self._pymc_rho()
             beta = beta_prior_rv("beta", pr.beta_mu, pr.beta_cov, dims="coefficient")
             inner, outer = self._pymc_fe_terms()
             Xb = pt.dot(X_t, beta) + inner
@@ -514,17 +513,6 @@ class _FlowCount(CountPanelFEMixin):
             # (Copying the Gaussian Jacobian biases ρ toward the negative-logdet
             # region.)
         return model
-
-    def _pymc_rho(self) -> tuple:
-        """The spatial parameters of the PyMC count model, by filter."""
-        if self._flow_filter is None:
-            return ()
-        if self._flow_filter == "separable":
-            rho_d = pm.Uniform("rho_d", *self._rho_bounds())
-            rho_o = pm.Uniform("rho_o", *self._rho_bounds())
-            pm.Deterministic("rho_w", -rho_d * rho_o)
-            return rho_d, rho_o
-        return self._pymc_unrestricted_rho()
 
     def _rho_draws(self, post) -> dict:
         return {

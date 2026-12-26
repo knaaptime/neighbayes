@@ -115,10 +115,6 @@ class TestSemFlowConstruction:
         )
         assert model._n == self.n
         assert model._N == self.N
-        # Lagged X precomputed
-        assert model._Wd_X.shape == self.X.shape
-        assert model._Wo_X.shape == self.X.shape
-        assert model._Ww_X.shape == self.X.shape
 
     def test_sem_flow_separable_builds(self):
         model = SEMFlow(
@@ -129,19 +125,6 @@ class TestSemFlowConstruction:
             col_names=self.col_names,
         )
         assert model._n == self.n
-
-    def test_pymc_model_builds(self):
-        """The unrestricted SEMFlow has only the Gibbs sampler."""
-        from neighbayes.models import SEMFlow
-
-        model = SEMFlow(
-            self.y_vec,
-            self.X,
-            self.G,
-            col_names=self.col_names,
-        )
-        with pytest.raises(NotImplementedError, match="only the Gibbs sampler"):
-            model._build_pymc_model()
 
 
 # ---------------------------------------------------------------------------

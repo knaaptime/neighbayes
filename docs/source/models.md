@@ -753,8 +753,7 @@ weakly-identified $\rho$ ridge of the unrestricted variant.
 
 $$y = X\beta + u, \quad u = \lambda_d W_d u + \lambda_o W_o u + \lambda_w W_w u + \varepsilon, \quad \varepsilon \sim \mathcal{N}(0, \sigma^2 I)$$
 
-Designs and samplers as `SARFlow`, except that the unrestricted SEM flow has
-no PyMC model, so only the separable one takes `robust=True`.
+Designs and samplers as `SARFlow`.
 
 ### SEMFlow, separable
 
