@@ -11,7 +11,7 @@ pattern is the same at every ρ, so one symbolic analysis serves the run and
 each solve only refactors the values (:func:`.._utils._sparsax_lu.sar_lu`).
 
 The sweep is ω, then each ρ with β integrated out, then β and α, as in
-:func:`._flow.run_chain_unrestricted`.  With the other two held fixed, one
+:mod:`..count_panel._core`.  With the other two held fixed, one
 ρ's filtered design ``(A − Δρ_k W_k)⁻¹X`` is a power series in ``Δρ_k``
 (:func:`_krylov_basis`).
 """
@@ -34,13 +34,11 @@ from .._utils._jax_draws import dispersion_draw, gaussian_draw
 from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
 from .._utils._jax_utils import cached_sweep, make_pg_draw, run_chains_chunked
 from .._utils._sparsax_lu import bind_sar_solve, sar_lu, set_sparsax_lu_cache_size
-from ..count_panel._filters import SERIES_DEGREE, SERIES_MAX_STEP
+from ..count_panel._filters import SERIES_DEGREE, SERIES_MAX_STEP, stable_interval
 from ..negbin._core import _nb_loglik_pointwise
 
 #: Share of the Krylov series' estimated radius of convergence it is used within.
 _RADIUS_SAFETY = 0.6
-#: No solve is asked for beyond this |ρ|, where ``A`` is numerically singular.
-_RHO_EDGE = 0.995
 
 
 @dataclass(frozen=True)
@@ -48,7 +46,6 @@ class Spec:
     """What a compiled sweep is specialized to; the arrays it reads are ``data``."""
 
     lu_solve: Callable
-    nonnegative: bool  # every ρ at least 0
     alpha_fixed: bool
     store_eta: bool
 
@@ -80,7 +77,7 @@ def _series_radius(V):
     return _RADIUS_SAFETY * jnp.min((norms[0] / norms[1:]) ** (1.0 / j))
 
 
-def _rho_log_density(rho, U, z, omega, P0, mu0):
+def _rho_log_density(U, z, omega, P0, mu0):
     """``log p(ρ | ω, z)`` with β integrated out, given the filtered design ``U``.
 
     ``−½ log|M| − ½(r'Ωr − v'M⁻¹v)`` with ``M = P₀ + U'ΩU``, ``r = z − Uμ₀`` and
@@ -90,8 +87,7 @@ def _rho_log_density(rho, U, z, omega, P0, mu0):
     L = jnp.linalg.cholesky(M)
     r = z - U @ mu0
     q = solve_triangular(L, U.T @ (omega * r), lower=True)
-    density = -jnp.sum(jnp.log(jnp.diag(L))) - 0.5 * (r @ (omega * r) - q @ q)
-    return jnp.where(jnp.abs(rho) > _RHO_EDGE, -jnp.inf, density)
+    return -jnp.sum(jnp.log(jnp.diag(L))) - 0.5 * (r @ (omega * r) - q @ q)
 
 
 # ---------------------------------------------------------------------------
@@ -124,24 +120,21 @@ def _rho_step(spec, d, st, k, key, tuning):
     radius = jnp.minimum(SERIES_MAX_STEP, _series_radius(V))
     z = 0.5 * (d["y"] - alpha) / omega + jnp.log(alpha) - d["off"]
 
-    def direct(r):
-        return solve(rho.at[k].set(jnp.clip(r, -_RHO_EDGE, _RHO_EDGE)), X)
-
     def log_density(r):
         step = r - rho[k]
         U = jax.lax.cond(
-            jnp.abs(step) <= radius, lambda: _eval_basis(V, step), lambda: direct(r)
+            jnp.abs(step) <= radius,
+            lambda: _eval_basis(V, step),
+            lambda: solve(rho.at[k].set(r), X),
         )
-        return _rho_log_density(r, U, z, omega, d["P0"], d["mu0"])
+        return _rho_log_density(U, z, omega, d["P0"], d["mu0"])
 
-    # The joint stability wall |ρ_d| + |ρ_o| + |ρ_w| < ρ_upper.
-    room = d["rho_hi"] - jnp.sum(jnp.abs(rho.at[k].set(0.0)))
-    lower = 0.0 if spec.nonnegative else -jnp.inf
+    lower, upper = stable_interval(rho, k, d["corners"], jnp)
     draw, _, left, right = jax_slice_sample_1d(
         log_density,
         rho[k],
-        jnp.maximum(jnp.maximum(d["rho_lo"], -room), lower),
-        jnp.minimum(d["rho_hi"], room),
+        jnp.maximum(d["rho_lo"], lower),
+        jnp.minimum(d["rho_hi"], upper),
         key=key,
         w=st["widths"][k],
         return_steps=True,
@@ -233,7 +226,7 @@ def run_chains_jax_flow(
     lu_solve, sar = sar_lu(*lags)
     y, k = np.asarray(y, dtype=np.float64), X.shape[1]
     mu0, P0, _ = beta_prior_precision(priors.beta_mu, None, priors.beta_cov, k)
-    lower, upper = priors.rho_bounds
+    lower, upper = filt.prior_bounds
     data = {
         "y": jnp.asarray(y),
         "X": jnp.asarray(X, dtype=jnp.float64),
@@ -246,12 +239,12 @@ def run_chains_jax_flow(
         "P0": jnp.asarray(P0),
         "rho_lo": jnp.float64(lower),
         "rho_hi": jnp.float64(upper),
+        "corners": jnp.asarray(filt.corners),
         "alpha_sigma": jnp.float64(priors.alpha_sigma),
         "alpha_nu": jnp.float64(priors.alpha_nu),
     }
     spec = Spec(
         lu_solve=lu_solve,
-        nonnegative=filt.positive,
         alpha_fixed=priors.alpha_fixed is not None,
         store_eta=bool(store_log_lik),
     )

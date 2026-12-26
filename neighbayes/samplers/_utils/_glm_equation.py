@@ -230,14 +230,12 @@ class MaterializedEquation:
         U_at = filt.path(params, name, self.X)  # at the others' current values
 
         def log_density(v):
-            if not filt.admissible(params | {name: v}):
-                return -np.inf
             try:
                 return density(U_at(v))
             except (RuntimeError, ValueError, np.linalg.LinAlgError):
                 return -np.inf
 
-        lower, upper = filt.bounds(name)
+        lower, upper = filt.bounds(params, name)
         new, _, left, right = slice_sample_1d_adaptive(
             log_density,
             params[name],

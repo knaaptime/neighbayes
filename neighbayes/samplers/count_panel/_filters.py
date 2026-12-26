@@ -1,9 +1,10 @@
 r"""Spatial filters ``U = (I_T ⊗ A(ρ))⁻¹X`` of the count samplers.
 
-A filter knows its spatial parameters' names and bounds and the region where
-``A(ρ)`` is admissible, and solves for a time-first stacked ``(N·T, k)`` design,
-``N`` rows per period:
+A filter knows its spatial parameters' names and solves for a time-first stacked
+``(N·T, k)`` design, ``N`` rows per period:
 
+* ``bounds(rho, name)``, the interval ``name`` may take with the others at ``rho``:
+  the prior's, and the values where ``A`` is stable;
 * ``solve(rho, X)`` at one ``ρ``;
 * ``path(rho, name, X)``, the function ``v ↦ U`` with ``name`` moved to ``v`` and
   the other parameters held at ``rho``.  A slice evaluates it at many ``v``, so
@@ -69,11 +70,7 @@ class FlowSeparableFilter:
         self._bounds = (float(lower), float(upper))
         self._solvers = {name: make_sar_solver(W) for name in self.names}
 
-    def admissible(self, rho: dict) -> bool:
-        lo, hi = self._bounds
-        return all(lo < rho[name] < hi for name in self.names)
-
-    def bounds(self, name: str) -> tuple[float, float]:
+    def bounds(self, rho: dict, name: str) -> tuple[float, float]:
         return self._bounds
 
     def _solve_axis(self, name: str, v: float, B: np.ndarray) -> np.ndarray:
@@ -122,19 +119,15 @@ class FlowUnrestrictedFilter:
         self.Nf = Wd.shape[0]
         self.T = int(T)
         self.positive = bool(positive)
-        self._bounds = (max(lower, 0.0) if positive else lower, upper)
+        self.prior_bounds = (max(lower, 0.0) if positive else lower, upper)
         self.corners = spectrum_corners(W)
         self._lu = CachedSparseSolver([Wd, Wo, Ww], self.Nf)
 
-    def admissible(self, rho: dict) -> bool:
-        lo, hi = self._bounds
-        r = [rho[name] for name in self.names]
-        return all(lo < v < hi for v in r) and flow_system_is_invertible(
-            r, self.corners
-        )
-
-    def bounds(self, name: str) -> tuple[float, float]:
-        return self._bounds
+    def bounds(self, rho: dict, name: str) -> tuple[float, float]:
+        at = np.array([rho[k] for k in self.names])
+        k = self.names.index(name)
+        lower, upper = stable_interval(at, k, self.corners)
+        return max(self.prior_bounds[0], lower), min(self.prior_bounds[1], upper)
 
     def solve(self, rho: dict, X: np.ndarray) -> np.ndarray:
         """One factorization serves every period, and later calls at the same ``ρ``."""
@@ -180,10 +173,11 @@ class FlowUnrestrictedFilter:
 
     def init(self, rng: np.random.Generator) -> dict:
         lo = 0.0 if self.positive else -1.0
-        return {
-            name: start_inside(rng.uniform(lo * width, width), *self._bounds)
-            for name, width in zip(self.names, (0.1, 0.1, 0.05))
-        }
+        start = np.array([rng.uniform(lo * w, w) for w in (0.1, 0.1, 0.05)])
+        # 0 is stable and the region is convex, so an unstable start shrinks to it.
+        start /= max(1.0, 2.0 * (self.corners @ start).max())
+        start = start_inside(start, *self.prior_bounds)
+        return dict(zip(self.names, start.tolist()))
 
     def named(self, rho: dict) -> dict:
         return rho
@@ -212,7 +206,7 @@ def real_spectrum_bounds(W) -> tuple[float, float]:
     return float(lo.real[0]), float(hi.real[0])
 
 
-#: How far from singular an admissible unrestricted system is.
+#: The least eigenvalue of a stable unrestricted system.
 STABILITY_MARGIN = 1e-3
 
 
@@ -227,17 +221,23 @@ def spectrum_corners(W) -> np.ndarray:
 
     This is bilinear in :math:`(\lambda_a, \lambda_b)`, so over the square
     :math:`[\lambda_{\min}, \lambda_{\max}]^2` its least value is at a corner:
-    ``1 − c·ρ`` for one of the rows returned.
+    ``1 − c·ρ`` for one of the rows returned.  The system is stable when all four
+    exceed :data:`STABILITY_MARGIN`.  The rule ``|ρ_d| + |ρ_o| + |ρ_w| < 1`` is
+    sufficient and far from necessary: it rejects ``(0.487, 0.391, −0.122)``, the
+    profile MLE of a well-behaved synthetic flow data set, where the least
+    eigenvalue is 0.244.
     """
     ends = real_spectrum_bounds(W)
     return np.array([(b, a, a * b) for a in ends for b in ends])
 
 
-def flow_system_is_invertible(rho, corners) -> bool:
-    """Whether every eigenvalue of the unrestricted system exceeds the margin.
-
-    The rule ``|ρ_d| + |ρ_o| + |ρ_w| < 1`` is sufficient and far from necessary:
-    it rejects ``(0.487, 0.391, −0.122)``, the profile MLE of a well-behaved
-    synthetic flow data set, where the least eigenvalue is 0.244.
-    """
-    return bool(np.all(1.0 - corners @ np.asarray(rho) > STABILITY_MARGIN))
+def stable_interval(rho, k: int, corners, xp=np):
+    """The interval of ``rho[k]`` in which the unrestricted system is stable, the
+    other two parameters held (``xp`` is ``numpy`` or ``jax.numpy``)."""
+    c = corners[:, k]
+    room = 1.0 - STABILITY_MARGIN - (corners @ rho - c * rho[k])
+    limit = room / xp.where(c == 0.0, 1.0, c)
+    return (
+        xp.max(xp.where(c < 0.0, limit, -xp.inf)),
+        xp.min(xp.where(c > 0.0, limit, xp.inf)),
+    )

@@ -16,8 +16,8 @@ from neighbayes.samplers.count_panel import _filters
 from neighbayes.samplers.count_panel._filters import (
     FlowSeparableFilter,
     FlowUnrestrictedFilter,
-    flow_system_is_invertible,
     spectrum_corners,
+    stable_interval,
 )
 
 N, K = 5, 3
@@ -165,7 +165,15 @@ def test_draws_do_not_depend_on_the_series(model, backend, monkeypatch):
     np.testing.assert_allclose(draws(0.4), draws(0.0), atol=1e-4)
 
 
-class TestAdmissibleRegion:
+def _stable(rho, corners):
+    """Whether each ρ is inside its interval given the other two."""
+    ends = [stable_interval(np.asarray(rho), k, corners) for k in range(3)]
+    inside = {bool(lo < v < hi) for v, (lo, hi) in zip(rho, ends)}
+    assert len(inside) == 1  # one region, whichever ρ is asked about
+    return inside.pop()
+
+
+class TestStableRegion:
     """The unrestricted system's spectrum, from the corners of ``W``'s."""
 
     @pytest.mark.parametrize(
@@ -184,20 +192,62 @@ class TestAdmissibleRegion:
     def test_known_points(self, rho, expected):
         ends = (-0.529, 1.0)
         corners = np.array([(b, a, a * b) for a in ends for b in ends])
-        assert flow_system_is_invertible(rho, corners) is expected
+        assert _stable(rho, corners) is expected
 
-    def test_matches_the_true_spectrum(self):
-        W = dgp.simulate_sar_poisson_flow(n=9, seed=3)["W"]
+    @pytest.mark.parametrize("standardized", [True, False])
+    def test_matches_the_true_spectrum(self, standardized):
+        W = sp.csr_matrix(dgp.simulate_sar_poisson_flow(n=9, seed=3)["W"])
+        if not standardized:
+            W = (W > 0).astype(np.float64)
         corners, lags = spectrum_corners(W), [w.toarray() for w in _flow_weights(W)]
         rng = np.random.default_rng(0)
         seen = set()
         for _ in range(40):
-            rho = rng.uniform(-0.6, 0.6, 3)
+            rho = rng.uniform(-0.6, 0.6, 3) / corners.max(axis=0)
             A = np.eye(81) - sum(r * w for r, w in zip(rho, lags))
             stable = bool(np.linalg.eigvals(A).real.min() > _filters.STABILITY_MARGIN)
-            assert flow_system_is_invertible(rho, corners) is stable, rho
+            assert _stable(rho, corners) is stable, rho
             seen.add(stable)
         assert seen == {True, False}
+
+    @pytest.fixture(scope="class")
+    def binary_model(self):
+        """A flow under weights whose largest eigenvalue is near 3, not 1."""
+        d = dgp.simulate_sar_poisson_flow(n=9, rho_d=0.4, rho_o=0.3, rho_w=-0.1, seed=3)
+        W = (sp.csr_matrix(d["W"]) > 0).astype(np.float64)
+        return SARNegBinFlow(d["y_vec"], d["X"], W, nonnegative_dependence=False)
+
+    @pytest.mark.parametrize(
+        "backend", ["numpy", pytest.param("jax", marks=pytest.mark.requires_jax)]
+    )
+    def test_draws_stay_in_it(self, binary_model, backend):
+        post = binary_model.fit(
+            draws=100, tune=50, chains=2, random_seed=1, progressbar=False,
+            backend=backend,
+        ).posterior  # fmt: skip
+        rho = np.stack([post[k].values.ravel() for k in RHO])
+        least = (1.0 - spectrum_corners(binary_model._W_sparse) @ rho).min(axis=0)
+        assert least.min() > _filters.STABILITY_MARGIN
+
+    def test_the_pymc_model_has_the_same_region(self, binary_model):
+        model = binary_model._build_pymc_model()
+        rho = [model[k] for k in RHO]
+        wall = model.compile_fn(
+            model["stability"], inputs=rho, on_unused_input="ignore", point_fn=False
+        )
+        corners = spectrum_corners(binary_model._W_sparse)
+        points = np.random.default_rng(1).uniform(-0.4, 0.4, (40, 3))
+        stable = [_stable(point, corners) for point in points]
+        assert [float(wall(*point)) == 0.0 for point in points] == stable
+        assert len(set(stable)) == 2
+
+
+def test_a_start_is_stable_under_large_weights():
+    W = sp.csr_matrix(10.0 * _weights())
+    filt = _filter("unrestricted", W, 1)
+    for seed in range(20):
+        start = filt.init(np.random.default_rng(seed))
+        assert _stable(list(start.values()), filt.corners)
 
 
 @pytest.mark.parametrize("model", [SARNegBinFlow, SARPoissonFlow])

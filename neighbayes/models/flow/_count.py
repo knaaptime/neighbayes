@@ -512,10 +512,8 @@ class _FlowCount(CountPanelFEMixin):
         if self._flow_filter is None:
             return ()
         if self._flow_filter == "separable":
-            lower = self.priors.get("rho_lower", -0.999)
-            upper = self.priors.get("rho_upper", 0.999)
-            rho_d = pm.Uniform("rho_d", lower=lower, upper=upper)
-            rho_o = pm.Uniform("rho_o", lower=lower, upper=upper)
+            rho_d = pm.Uniform("rho_d", *self._rho_bounds())
+            rho_o = pm.Uniform("rho_o", *self._rho_bounds())
             pm.Deterministic("rho_w", -rho_d * rho_o)
             return rho_d, rho_o
         if self.nonnegative_dependence:
@@ -524,12 +522,13 @@ class _FlowCount(CountPanelFEMixin):
                 pm.Deterministic(k, rho_simplex[i])
                 for i, k in enumerate(("rho_d", "rho_o", "rho_w"))
             )
-        lower = self.priors.get("rho_lower", -1.0)
-        upper = self.priors.get("rho_upper", 1.0)
+        from ...samplers.count_panel._filters import STABILITY_MARGIN, spectrum_corners
+
         rho = tuple(
-            pm.Uniform(k, lower=lower, upper=upper) for k in ("rho_d", "rho_o", "rho_w")
+            pm.Uniform(k, *self._rho_bounds()) for k in ("rho_d", "rho_o", "rho_w")
         )
-        slack = 1.0 - rho[0] - rho[1] - rho[2]
+        eigenvalues = 1.0 - pt.dot(spectrum_corners(self._W_sparse), pt.stack(rho))
+        slack = pt.min(eigenvalues) - STABILITY_MARGIN
         pm.Potential("stability", pt.switch(slack > 0.0, 0.0, -1e6 * slack**2))
         return rho
 

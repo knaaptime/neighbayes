@@ -336,8 +336,8 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         If True, use a ``pm.Dirichlet`` prior that restricts :math:`\\rho_d,
         \\rho_o, \\rho_w \\geq 0` with :math:`\\rho_d + \\rho_o + \\rho_w \\leq 1`.
         This is NUTS-safe and appropriate for most flow applications.
-        If False, use three independent ``pm.Uniform(-1, 1)`` priors with a
-        differentiable quadratic-wall stability potential.
+        If False, use three independent uniform priors, restricted to where the
+        filter is stable (NUTS through a differentiable quadratic wall).
     robust : bool, default False
         Student-t observation errors, on the classes whose NUTS model has them.
     shared_od_covariates : bool, optional
