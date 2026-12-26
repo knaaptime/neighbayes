@@ -76,17 +76,30 @@ class GibbsEntry:
 _REGISTRY: dict[tuple[str, str], GibbsEntry] = {}
 
 
+def _own_fit_gibbs(choice_of_backend: bool) -> GibbsRunner:
+    def run(model, *, backend, **controls):
+        if choice_of_backend:
+            controls["backend"] = backend
+        return model._fit_gibbs(**controls)
+
+    return run
+
+
 def register(
     likelihood: str,
     structure: str,
     *,
-    run: GibbsRunner,
     backends,
+    run: GibbsRunner | None = None,
     options=(),
     supports_robust: bool = False,
     skips_log_likelihood: bool = False,
 ) -> GibbsEntry:
-    """Register (once) the Gibbs runner for ``(likelihood, structure)``."""
+    """Register (once) the Gibbs runner for ``(likelihood, structure)``.
+
+    Without ``run`` the family's models fit themselves, in ``_fit_gibbs``, which is
+    told the backend only if the family has more than one.
+    """
     key = (likelihood, structure)
     if key in _REGISTRY:
         raise ValueError(f"duplicate Gibbs registry entry for {key!r}")
@@ -99,7 +112,7 @@ def register(
             f"{{'jax', 'numpy'}}, got {sorted(backends)}"
         )
     entry = GibbsEntry(
-        run=run,
+        run=_own_fit_gibbs(len(backends) > 1) if run is None else run,
         backends=backends,
         options=frozenset(options),
         supports_robust=supports_robust,

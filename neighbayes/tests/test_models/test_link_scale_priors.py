@@ -147,7 +147,7 @@ def _nb_flow():
 
 
 def test_nb_flow_nuts_and_gibbs_resolve_the_same_priors(monkeypatch):
-    import neighbayes.samplers.negbin_reduced._flow as nbf
+    import neighbayes.samplers.negbin_reduced._flow_exact as exact
 
     d = _nb_flow()
     m = SARNegBinFlow(
@@ -157,16 +157,17 @@ def test_nb_flow_nuts_and_gibbs_resolve_the_same_priors(monkeypatch):
         separable=True,
         logdet_method="eigenvalue",
     )
-    pv = m._flow_count_priors()
+    pr = m._count_priors()
     gaps = [
         np.ptp(c) if np.unique(c).size == 2 else 2.0 * c.std() for c in m._X[:, 1:].T
     ]
-    np.testing.assert_allclose(pv["beta_sigma"][1:], 2.5 / np.asarray(gaps))
+    sds = np.sqrt(np.diag(pr.beta_cov))
+    np.testing.assert_allclose(sds[1:], 2.5 / np.asarray(gaps))
 
     model = m._build_pymc_model()
     beta = model.named_vars["beta"]
-    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), pv["beta_cov"])
-    np.testing.assert_allclose(beta.owner.inputs[-2].eval(), pv["beta_mu"])
+    np.testing.assert_allclose(beta.owner.inputs[-1].eval(), pr.beta_cov)
+    np.testing.assert_allclose(beta.owner.inputs[-2].eval(), pr.beta_mu)
 
     captured = {}
 
@@ -177,14 +178,13 @@ def test_nb_flow_nuts_and_gibbs_resolve_the_same_priors(monkeypatch):
         captured.update(kw)
         raise _Stop
 
-    monkeypatch.setattr(nbf, "FlowReducedGibbsPriors", _capture)
+    monkeypatch.setattr(exact, "ExactFlowChain", _capture)
     with pytest.raises(_Stop):
-        m.fit(sampler="gibbs", draws=5, tune=5, chains=1, progressbar=False)
-    np.testing.assert_array_equal(captured["beta_sigma"], pv["beta_sigma"])
-    np.testing.assert_array_equal(captured["beta_cov"], pv["beta_cov"])
-    np.testing.assert_array_equal(captured["beta_mu"], pv["beta_mu"])
-    assert captured["alpha_sigma"] == pv["alpha_sigma"]
-    assert captured["alpha_nu"] == pv["alpha_nu"]
+        m.fit(backend="numpy", draws=5, tune=5, chains=1, n_jobs=1, progressbar=False)
+    np.testing.assert_array_equal(captured["priors"].beta_cov, pr.beta_cov)
+    np.testing.assert_array_equal(captured["priors"].beta_mu, pr.beta_mu)
+    assert captured["priors"].alpha_sigma == pr.alpha_sigma
+    assert captured["priors"].alpha_nu == pr.alpha_nu
 
 
 def test_nb_flow_panel_alpha_matches_gibbs():

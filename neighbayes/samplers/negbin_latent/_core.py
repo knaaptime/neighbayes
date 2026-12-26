@@ -977,10 +977,10 @@ class LatentNegBinChain:
         self._joint_move()
         self.it += 1
 
-    def draw(self, store_latent: bool) -> dict:
+    def draw(self, pointwise: bool) -> dict:
         """The current values: ``rho`` or ``lam``, ``beta`` and ``alpha``.
 
-        Unit effects add ``unit_effect`` and ``unit_effect_sd``; ``store_latent``
+        Unit effects add ``unit_effect`` and ``unit_effect_sd``; ``pointwise``
         adds the log-means, ``latent``, flattened time-first.
         """
         out = {
@@ -991,6 +991,6 @@ class LatentNegBinChain:
         if self.fx is not None:
             out["unit_effect"] = self.c
             out["unit_effect_sd"] = self.sigma_c
-        if store_latent:
+        if pointwise:
             out["latent"] = self.eta.reshape(-1)
         return out

@@ -29,13 +29,13 @@ from jax.scipy.linalg import solve_triangular
 from jax.scipy.special import gammaln
 
 from ..._jax_dispatch import ensure_x64
-from .._utils._beta_prior import priors_precision
+from .._utils._beta_prior import beta_prior_precision
 from .._utils._jax_draws import dispersion_draw, gaussian_draw
 from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
 from .._utils._jax_utils import cached_sweep, make_pg_draw, run_chains_chunked
 from .._utils._sparsax_lu import bind_sar_solve, sar_lu, set_sparsax_lu_cache_size
+from ..count_panel._filters import SERIES_DEGREE, SERIES_MAX_STEP
 from ..negbin._core import _nb_loglik_pointwise
-from ._core import _KRYLOV_DEGREE_DEFAULT, _KRYLOV_DMAX_DEFAULT
 
 #: Share of the Krylov series' estimated radius of convergence it is used within.
 _RADIUS_SAFETY = 0.6
@@ -72,7 +72,7 @@ def _eval_basis(V, step):
 def _series_radius(V):
     """The ``|step|`` within which :func:`_eval_basis` is accurate, by the root test.
 
-    The JAX form of :func:`.._utils._spatial_normal._series_radius`.  Near the
+    The JAX form of :func:`..count_panel._filters._series_radius`.  Near the
     edge of stability the radius falls far below any fixed step.
     """
     norms = jnp.maximum(jnp.sqrt(jnp.sum(V * V, axis=(1, 2))), 1e-300)
@@ -120,10 +120,8 @@ def _rho_step(spec, d, st, k, key, tuning):
     """
     solve = bind_sar_solve(spec.lu_solve, d["sar"])
     X, rho, omega, alpha = d["X"], st["rho"], st["omega"], st["alpha"]
-    V = _krylov_basis(
-        lambda rhs: solve(rho, rhs), X, d["lags"][k], _KRYLOV_DEGREE_DEFAULT
-    )
-    radius = jnp.minimum(_KRYLOV_DMAX_DEFAULT, _series_radius(V))
+    V = _krylov_basis(lambda rhs: solve(rho, rhs), X, d["lags"][k], SERIES_DEGREE)
+    radius = jnp.minimum(SERIES_MAX_STEP, _series_radius(V))
     z = 0.5 * (d["y"] - alpha) / omega + jnp.log(alpha) - d["off"]
 
     def direct(r):
@@ -211,33 +209,31 @@ def _make_sweep(spec: Spec):
 def run_chains_jax_flow(
     y,
     X,
-    Wd,
-    Wo,
-    Ww,
+    filt,
     priors,
-    inits,
+    seeds,
     draws,
     tune,
     *,
-    jax_seeds,
-    nonnegative=False,
-    progressbar=False,
-    store_log_lik=True,
     offset=None,
+    store_log_lik=False,
+    progressbar=False,
 ):
     """Run the unrestricted flow NB Gibbs sampler on the JAX backend.
 
-    ``offset`` adds to the log means after the filter.  Returns one dict per
-    chain with keys ``rho_d``, ``rho_o``, ``rho_w``, ``beta``, ``alpha``,
-    ``log_lik``.
+    ``filt`` is the :class:`~..count_panel._filters.FlowUnrestrictedFilter` of one
+    period.  ``offset`` adds to the log means after the filter.  Returns one dict
+    per seed with keys ``rho_d``, ``rho_o``, ``rho_w``, ``beta``, ``alpha`` and,
+    with ``store_log_lik``, ``log_lik``.
     """
     ensure_x64()
     # Each chain's factors at the several ρ of a sweep stay live in the cache.
-    set_sparsax_lu_cache_size(max(32, 8 * len(inits)))
-    lags = [W.tocsr() for W in (Wd, Wo, Ww)]
+    set_sparsax_lu_cache_size(max(32, 8 * len(seeds)))
+    lags = [W.tocsr() for W in filt.lags.values()]
     lu_solve, sar = sar_lu(*lags)
-    y = np.asarray(y, dtype=np.float64)
-    mu0, P0, _ = priors_precision(priors, X.shape[1])
+    y, k = np.asarray(y, dtype=np.float64), X.shape[1]
+    mu0, P0, _ = beta_prior_precision(priors.beta_mu, None, priors.beta_cov, k)
+    lower, upper = priors.rho_bounds
     data = {
         "y": jnp.asarray(y),
         "X": jnp.asarray(X, dtype=jnp.float64),
@@ -248,40 +244,41 @@ def run_chains_jax_flow(
         "lags": [jsparse.BCOO.from_scipy_sparse(W) for W in lags],
         "mu0": jnp.asarray(mu0),
         "P0": jnp.asarray(P0),
-        "rho_lo": jnp.float64(priors.rho_lower),
-        "rho_hi": jnp.float64(priors.rho_upper),
+        "rho_lo": jnp.float64(lower),
+        "rho_hi": jnp.float64(upper),
         "alpha_sigma": jnp.float64(priors.alpha_sigma),
         "alpha_nu": jnp.float64(priors.alpha_nu),
     }
     spec = Spec(
         lu_solve=lu_solve,
-        nonnegative=bool(nonnegative),
+        nonnegative=filt.positive,
         alpha_fixed=priors.alpha_fixed is not None,
         store_eta=bool(store_log_lik),
     )
-    states = [
-        {
-            "beta": jnp.asarray(init.beta, dtype=jnp.float64),
-            "rho": jnp.asarray([init.rho_d, init.rho_o, init.rho_w], jnp.float64),
-            "alpha": jnp.float64(init.alpha),
+
+    def start(seed):
+        rng = np.random.default_rng(seed)
+        beta = rng.normal(0.0, 0.1, size=k)
+        return {
+            "beta": jnp.asarray(beta),
+            "rho": jnp.asarray(list(filt.init(rng).values())),
+            "alpha": jnp.float64(priors.alpha_start),
             "omega": jnp.ones(y.size),
             "widths": jnp.full(3, 0.4),
         }
-        for init in inits
-    ]
+
     _, traces = run_chains_chunked(
         cached_sweep(("nb_flow", spec), lambda: _make_sweep(spec)),
-        states,
-        jax_seeds,
+        [start(seed) for seed in seeds],
+        seeds,
         tune=tune,
         draws=draws,
         progressbar=progressbar,
         model_type="nb_flow",
         consts=data,
     )
-    for trace in traces:
-        trace["log_lik"] = None
-        if store_log_lik:
+    if store_log_lik:
+        for trace in traces:
             eta = np.clip(trace.pop("eta"), -30.0, 30.0)
             trace["log_lik"] = _nb_loglik_pointwise(y, eta, trace["alpha"][:, None])
     return traces

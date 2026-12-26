@@ -1,6 +1,6 @@
 """The probe check halfway through warmup, outside the Gaussian family.
 
-The NumPy driver (:func:`run_sweeps_with_midpoint`) pauses every chain at the
+The NumPy driver (:func:`run_sweep_chains`) pauses every chain at the
 midpoint and resumes it; the hook factories size a stochastic log-determinant's
 probe pool there and install it, through the chain objects (NumPy) or by
 substituting the sweep's parameters (JAX).  A fit records the pool, and the
@@ -20,8 +20,8 @@ from neighbayes._logdet import ChebyshevLogdet
 from neighbayes.samplers._utils._sweeps import (
     SweepMidpoint,
     probe_sweep_midpoint,
+    run_sweep_chains,
     run_sweeps,
-    run_sweeps_with_midpoint,
 )
 
 SEEDS, TUNE, DRAWS = [11, 12, 13], 40, 30
@@ -40,12 +40,12 @@ class _Walk:
         self.x += self.drift + self.rng.normal()
         self.sweeps += 1
 
-    def draw(self, store_latent):
+    def draw(self, pointwise):
         return {"x": self.x}
 
 
 def _run(midpoint=None, n_jobs=1, **kw):
-    out = run_sweeps_with_midpoint(
+    out = run_sweep_chains(
         _Walk,
         seeds=SEEDS,
         draws=DRAWS,
@@ -91,7 +91,7 @@ def test_a_change_at_the_midpoint_reaches_every_chain(n_jobs):
 
 
 def test_finish_adds_what_the_chain_accumulated():
-    out = run_sweeps_with_midpoint(
+    out = run_sweep_chains(
         _Walk,
         seeds=SEEDS,
         draws=DRAWS,

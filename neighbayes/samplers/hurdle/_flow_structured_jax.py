@@ -21,6 +21,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from ..._jax_dispatch import ensure_x64
+from .._utils._glm_equation import const_col
 from .._utils._jax_draws import dispersion_draw
 from .._utils._jax_slice import jax_slice_sample_1d
 from .._utils._jax_utils import cached_sweep, make_pg_draw, run_chains_chunked
@@ -28,7 +29,7 @@ from .._utils._sparsax_lu import set_sparsax_lu_cache_size
 from ..negbin_reduced import _flow_structured_fe_jax as equation
 from ..negbin_reduced._flow_structured import classify_flow_design
 from . import _truncated_jax as truncated
-from ._flow_structured import _const_col, _start_logits
+from ._flow_structured import _start_logits
 from ._truncated import hurdle_loglik_pointwise
 
 
@@ -221,9 +222,8 @@ def _alpha_step(d, st, key):
 # The sweep
 # ---------------------------------------------------------------------------
 
-#: Each half's names: the spec and state key, the prefix of its effects' draws
-#: and the suffix of its parameters'.
-_HALVES = (("binary", "sel_", "_zero"), ("count", "", ""))
+#: Each half's spec and state key, and the suffix of its draws' names.
+_HALVES = (("binary", "_zero"), ("count", ""))
 
 
 def _make_sweep(spec: Spec):
@@ -240,20 +240,21 @@ def _make_sweep(spec: Spec):
                 st = _level_alpha_step(spec, d, st, k_lv, tuning)
 
         draws = {"alpha": st["alpha"]}
-        for half, effects_prefix, suffix in _HALVES:
+        for half, suffix in _HALVES:
             eq, eq_spec = st[half], getattr(spec, half)
             draws |= {
                 f"rho_d{suffix}": eq["rho_d"],
                 f"rho_o{suffix}": eq["rho_o"],
                 f"beta{suffix}": eq["beta"],
-                f"{effects_prefix}time_effect": eq["tau"],
             }
+            if eq_spec.n_tau:
+                draws[f"time_effect{suffix}"] = eq["tau"]
             if eq_spec.learn_sd:
-                draws[f"{effects_prefix}group_sd"] = eq["s_pair"]
+                draws[f"group_effect_sd{suffix}"] = eq["s_pair"]
             if eq_spec.has_pairs:
                 effects = equation.effects_of(d[half], eq)
                 if spec.keep_group_draws:
-                    draws[f"{effects_prefix}group_effect"] = effects.ravel()
+                    draws[f"group_effect{suffix}"] = effects.ravel()
                 else:
                     at = f"{half}_moments"
                     st = st | {at: equation.add_to_moments(st[at], effects, tuning)}
@@ -266,31 +267,30 @@ def _make_sweep(spec: Spec):
 
 
 def _spec_and_data(
-    y, X, Z, W_csc, W_zero_csc, n, T, priors, *, pair_effects, period_effects,
-    sel_pair_effects, sel_period_effects, keep_group_draws, store_eta, offset,
+    y, X, Z, W, W_zero, T, priors, *, pair_effects, period_effects,
+    pair_effects_zero, period_effects_zero, keep_group_draws, store_eta, offset,
 ) -> tuple[Spec, dict]:  # fmt: skip
     """The sweep's static settings and the arrays it reads."""
+    n = W.shape[0]
     binary, binary_data = equation.flow_equation(
-        W_zero_csc,
+        W_zero,
         classify_flow_design(Z, n, T),
-        priors.gamma_mu,
-        priors.gamma_sigma,
-        rho_bounds=priors.lam_bounds,
-        pair_effects=sel_pair_effects,
-        period_effects=sel_period_effects,
-        beta_cov=getattr(priors, "gamma_cov", None),
+        priors.beta_mu_zero,
+        priors.beta_cov_zero,
+        rho_bounds=priors.rho_bounds_zero,
+        pair_effects=pair_effects_zero,
+        period_effects=period_effects_zero,
     )
     count, count_data = equation.flow_equation(
-        W_csc,
+        W,
         classify_flow_design(X, n, T),
         priors.beta_mu,
-        priors.beta_sigma,
+        priors.beta_cov,
         rho_bounds=priors.rho_bounds,
         pair_effects=pair_effects,
         period_effects=period_effects,
-        beta_cov=getattr(priors, "beta_cov", None),
     )
-    level_col, level_val = _const_col(X)
+    level_col, level_val = const_col(X)
     # The intercept first: shifting pooled pair effects would move their mean
     # off the prior's, which is what their sd is estimated from.
     if level_col is not None:
@@ -326,7 +326,7 @@ def _spec_and_data(
     return spec, data
 
 
-def _start_states(spec, d, y, X, Z, offset, alpha_fixed, seeds, slice_width) -> list:
+def _start_states(spec, d, y, X, Z, offset, priors, seeds) -> list:
     """Jittered starts from least squares on each half's crude working response."""
     T, n, _ = shape = spec.shape
     pos = y > 0
@@ -344,7 +344,7 @@ def _start_states(spec, d, y, X, Z, offset, alpha_fixed, seeds, slice_width) -> 
     def start(seed):
         rng = np.random.default_rng(int(seed))
         st = {
-            "alpha": jnp.float64(1.0 if alpha_fixed is None else alpha_fixed),
+            "alpha": jnp.float64(priors.alpha_start),
             "level_n": jnp.float64(0.0),
             "level_mean": jnp.zeros(2),
             "level_m2": jnp.zeros((2, 2)),
@@ -356,9 +356,7 @@ def _start_states(spec, d, y, X, Z, offset, alpha_fixed, seeds, slice_width) -> 
             beta = beta + rng.normal(0.0, 0.1, size=beta.size)
             rho = rng.uniform(-0.1, 0.1, size=2)
             C = np.zeros((n, n)) if C is None else C
-            st[half] = equation.start_state(
-                eq_spec, d[half], beta, C, *rho, slice_width
-            )
+            st[half] = equation.start_state(eq_spec, d[half], beta, C, *rho)
             if eq_spec.has_pairs and not spec.keep_group_draws:
                 st[f"{half}_moments"] = equation.no_moments(n)
         return st
@@ -366,51 +364,47 @@ def _start_states(spec, d, y, X, Z, offset, alpha_fixed, seeds, slice_width) -> 
     return [start(seed) for seed in seeds]
 
 
-def run_chains_jax_hurdle_flow_structured(
+def run_chains_jax_hurdle_flow(
     y,
     X,
     Z,
-    W_csc,
-    W_zero_csc,
-    n: int,
+    W,
+    W_zero,
     T: int,
     priors,
+    seeds,
     draws: int,
     tune: int,
     *,
     pair_effects=None,
     period_effects=None,
-    sel_pair_effects=None,
-    sel_period_effects=None,
+    pair_effects_zero=None,
+    period_effects_zero=None,
+    offset=None,
     keep_group_draws: bool = True,
-    jax_seeds,
-    slice_width: float = 0.4,
     store_log_lik: bool = False,
     progressbar=False,
-    offset=None,
 ):
-    """Run the structured separable hurdle flow sampler on JAX, one dict per chain.
+    """The chains of :func:`._flow_structured.hurdle_flow_chain`, run on JAX.
 
-    ``offset`` (stacked like ``y``) adds to the count part's log mean after its
-    filter.  The keys are those of
-    :func:`~neighbayes.samplers.hurdle._flow_structured.run_chain_hurdle_flow_structured`.
+    Returns one dict per seed with the keys of :meth:`._core.HurdleChain.draw`;
+    without ``keep_group_draws`` each part's pair effects come back as
+    ``group_effect_moments`` (``group_effect_zero_moments``), their mean and sd
+    stacked.
     """
     ensure_x64()
-    set_sparsax_lu_cache_size(max(32, 16 * len(jax_seeds)))
+    set_sparsax_lu_cache_size(max(32, 16 * len(seeds)))
     y = np.asarray(y, dtype=np.float64)
-    X, Z = np.asarray(X, dtype=np.float64), np.asarray(Z, dtype=np.float64)
     spec, data = _spec_and_data(
-        y, X, Z, W_csc, W_zero_csc, n, T, priors, pair_effects=pair_effects,
-        period_effects=period_effects, sel_pair_effects=sel_pair_effects,
-        sel_period_effects=sel_period_effects, keep_group_draws=keep_group_draws,
+        y, X, Z, W, W_zero, T, priors, pair_effects=pair_effects,
+        period_effects=period_effects, pair_effects_zero=pair_effects_zero,
+        period_effects_zero=period_effects_zero, keep_group_draws=keep_group_draws,
         store_eta=store_log_lik, offset=offset,
     )  # fmt: skip
     final, traces = run_chains_chunked(
         cached_sweep(("hurdle_flow", spec), lambda: _make_sweep(spec)),
-        _start_states(
-            spec, data, y, X, Z, offset, priors.alpha_fixed, jax_seeds, slice_width
-        ),
-        jax_seeds,
+        _start_states(spec, data, y, X, Z, offset, priors, seeds),
+        seeds,
         tune=tune,
         draws=draws,
         progressbar=progressbar,
@@ -418,16 +412,14 @@ def run_chains_jax_hurdle_flow_structured(
         consts=data,
     )
     equation.warn_unconverged_cg(
-        st[half]["cg_resid"] for st in final for half, *_ in _HALVES
+        st[half]["cg_resid"] for st in final for half, _ in _HALVES
     )
     for st, trace in zip(final, traces):
-        for half, effects_prefix, suffix in _HALVES:
+        for half, suffix in _HALVES:
             trace[f"rho_w{suffix}"] = -trace[f"rho_d{suffix}"] * trace[f"rho_o{suffix}"]
             if f"{half}_moments" in st:
-                mean, sd = equation.mean_and_sd(st[f"{half}_moments"])
-                trace[f"{effects_prefix}group_effect_mean"] = mean.ravel()
-                trace[f"{effects_prefix}group_effect_sd"] = sd.ravel()
-        trace["log_lik"] = None
+                moments = equation.mean_and_sd(st[f"{half}_moments"])
+                trace[f"group_effect{suffix}_moments"] = np.reshape(moments, (2, -1))
         if store_log_lik:
             trace["log_lik"] = hurdle_loglik_pointwise(
                 y[None, :],

@@ -239,7 +239,7 @@ _GIBBS_PRIOR_STRUCTS = {
     "GibbsBasePriors",
     "GaussianGibbsPriors",
     "NegBinGibbsPriors",
-    "FlowReducedGibbsPriors",
+    "CountGibbsPriors",
     "BinaryGibbsPriors",
     "REGibbsPriors",
 }

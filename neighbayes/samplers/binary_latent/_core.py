@@ -439,11 +439,11 @@ class LatentBinaryChain:
         lg, _ = slice_sample_1d(logp, 0.0, -10.0, 10.0, w=2.0 / np.sqrt(d), rng=rng)
         return float(np.exp(lg))
 
-    def draw(self, store_latent: bool) -> dict:
+    def draw(self, pointwise: bool) -> dict:
         """The current values: ``rho`` or ``lam``, and ``beta``.
 
         Unit effects add ``unit_effect`` and ``unit_effect_sd``, and spatially
-        correlated ones ``unit_effect_lam``; ``store_latent`` adds the
+        correlated ones ``unit_effect_lam``; ``pointwise`` adds the
         utilities, ``latent``.
         """
         out = {"rho" if self.sar else "lam": self.par, "beta": self.beta}
@@ -452,6 +452,6 @@ class LatentBinaryChain:
             out["unit_effect_sd"] = self.sigma_c
             if self.fx.spatial:
                 out["unit_effect_lam"] = self.lam_c
-        if store_latent:
+        if pointwise:
             out["latent"] = self.ystar
         return out

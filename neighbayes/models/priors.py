@@ -40,7 +40,7 @@ Two independent families live here:
   the numpy/JAX kernels consume (``GibbsBasePriors`` →
   ``GaussianGibbsPriors`` / ``BinaryGibbsPriors`` / ``REGibbsPriors``;
   standalone ``GibbsPriors``, ``NegBinGibbsPriors``,
-  ``FlowReducedGibbsPriors``).  Models build these internally in
+  ``CountGibbsPriors``).  Models build these internally in
   ``_fit_gibbs``; they are not part of the user-facing ``priors=`` API.
 """
 
@@ -850,35 +850,47 @@ class GaussianGibbsPriors:
 
 
 @dataclass
-class NegBinGibbsPriors:
-    """Prior hyperparameters for the negative binomial samplers.
+class NegBinGibbsPriors(GibbsBasePriors):
+    """Prior hyperparameters for the latent negative binomial samplers."""
 
-    The latent models use every field; the others only the ``alpha_*`` ones, in
-    the α step they share.
-    """
-
-    beta_mu: np.ndarray | float = 0.0
-    beta_sigma: np.ndarray | float = 1e6
     alpha_sigma: float = 2.5  # Half-Student-t scale for α
     alpha_nu: float = 3.0  # Half-Student-t degrees of freedom for α
     alpha_fixed: float | None = None  # hold α here instead of sampling it
-    rho_lower: float = -0.999
-    rho_upper: float = 0.999
-    beta_cov: np.ndarray | None = None  # full prior covariance; overrides beta_sigma
 
 
 @dataclass
-class FlowReducedGibbsPriors:
-    """Prior hyperparameters for the reduced-form flow NB sampler."""
+class CountGibbsPriors:
+    """Priors of the count models without a latent disturbance: the aspatial
+    panels and the flows.
 
-    beta_mu: np.ndarray | float = 0.0
-    beta_sigma: np.ndarray | float = 1e6
+    Parameters
+    ----------
+    beta_mu, beta_cov : ndarray
+        Mean and covariance of the coefficients' Normal prior.
+    beta_mu_zero, beta_cov_zero : ndarray, optional
+        The same for the zero part of a two-part model.
+    alpha_sigma, alpha_nu : float
+        Scale and degrees of freedom of α's half-Student-t prior.
+    alpha_fixed : float, optional
+        Hold α here instead of sampling it.
+    rho_bounds, rho_bounds_zero : (float, float)
+        Bounds of each part's spatial parameters.
+    """
+
+    beta_mu: np.ndarray
+    beta_cov: np.ndarray
+    beta_mu_zero: np.ndarray | None = None
+    beta_cov_zero: np.ndarray | None = None
     alpha_sigma: float = 2.5
     alpha_nu: float = 3.0
     alpha_fixed: float | None = None
-    rho_lower: float = -0.999
-    rho_upper: float = 0.999
-    beta_cov: np.ndarray | None = None  # full prior covariance; overrides beta_sigma
+    rho_bounds: tuple[float, float] = (-0.999, 0.999)
+    rho_bounds_zero: tuple[float, float] = (-0.999, 0.999)
+
+    @property
+    def alpha_start(self) -> float:
+        """α's starting value."""
+        return 1.0 if self.alpha_fixed is None else float(self.alpha_fixed)
 
 
 @dataclass
@@ -954,7 +966,7 @@ __all__ = [
     "GibbsBasePriors",
     "GaussianGibbsPriors",
     "NegBinGibbsPriors",
-    "FlowReducedGibbsPriors",
+    "CountGibbsPriors",
     "BinaryGibbsPriors",
     "REGibbsPriors",
     "PriorsLike",

@@ -98,9 +98,9 @@ class _TwoPartChain:
     zero: LatentBinaryChain
     count: LatentNegBinChain
 
-    def draw(self, store_latent: bool) -> dict:
-        out = {f"{k}_zero": v for k, v in self.zero.draw(store_latent).items()}
-        out.update(self.count.draw(store_latent))
+    def draw(self, pointwise: bool) -> dict:
+        out = {f"{k}_zero": v for k, v in self.zero.draw(pointwise).items()}
+        out.update(self.count.draw(pointwise))
         return out
 
     def summary(self) -> dict:
@@ -288,7 +288,7 @@ def make_chain(
     ``W`` and ``W_zero`` are a period's weights, ``logdet_fn`` and
     ``logdet_zero_fn`` a period's log-determinants.  Under :func:`~neighbayes.samplers._utils._sweeps.run_sweeps` its draws are
     ``rho_zero``, ``beta_zero``, ``rho``, ``beta`` and ``alpha``;
-    ``store_latent`` adds the utilities (``latent_zero``) and log-means
+    ``pointwise`` adds the utilities (``latent_zero``) and log-means
     (``latent``).  A panel's unit effects add ``unit_effect`` and
     ``unit_effect_sd`` (the hurdle's zero part's ``*_zero``); ``level_shift``
     and ``level_shift_zero`` are each part's time-effects term and

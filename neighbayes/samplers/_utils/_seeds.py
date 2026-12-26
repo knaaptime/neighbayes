@@ -55,3 +55,8 @@ def seed_sequence_to_int(seed: np.random.SeedSequence) -> int:
     val = int(seed.generate_state(2).view(np.uint64)[0])
     # Mask to 63 bits so it fits in np.int64 (JAX requirement).
     return val & ((1 << 63) - 1)
+
+
+def jax_chain_seeds(random_seed: int | None, chains: int) -> list[int]:
+    """:func:`spawn_chain_seeds` as the integers a JAX key takes."""
+    return [seed_sequence_to_int(s) for s in spawn_chain_seeds(random_seed, chains)]

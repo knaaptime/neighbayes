@@ -1,14 +1,91 @@
-"""The zero allocation and the pointwise likelihood of the ZINB samplers.
+r"""Pólya–Gamma Gibbs for the zero-inflated negative binomial.
 
-Every NumPy ZINB sweep, reduced-form or flow-structured, draws its allocation
-with :func:`_sample_z`; every backend stores :func:`_zinb_loglik_pointwise`.
+.. math::
+
+    z \sim \mathrm{Bernoulli}(\mathrm{logit}^{-1}(\eta^z)), \qquad
+    y \mid z = 1 \sim \mathrm{NB2}(e^{\eta + o}, \alpha), \quad y \mid z = 0 = 0,
+
+with one equation for each part.  The aspatial panel (:mod:`._panel`) builds them
+on materialized designs and the separable flow (:mod:`._flow_structured`) on
+``n × n`` solves; :class:`ZINBChain` sweeps either pair.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-from ..negbin._core import _nb_loglik_pointwise
+from .._utils._count_loglik import zinb_count_eta_loglik
+from .._utils._glm_equation import const_col
+from .._utils._polyagamma import logit_working_data
+from ..count_panel._core import like_eta
+from ..negbin._core import _nb_loglik_pointwise, _sample_alpha, _sample_omega
+
+
+class ZINBChain:
+    """One chain: the equations ``zero`` and ``count``, the allocation and ``α``.
+
+    ``offset`` adds to the count part's log mean; the zero part takes none.
+    """
+
+    def __init__(self, y, zero, count, priors, rng, offset=None):
+        self.zero, self.count = zero, count
+        self.y, self.offset = like_eta(y, count.eta), like_eta(offset, count.eta)
+        self.priors, self.rng = priors, rng
+        self.alpha = priors.alpha_start
+        coin = rng.binomial(1, 0.5, size=self.y.shape)
+        self.active = np.where(self.y > 0, 1, coin) == 1
+
+    @property
+    def log_mean(self) -> np.ndarray:
+        return self.count.eta + self.offset
+
+    def sweep(self, tuning: bool) -> None:
+        zero, count, rng, alpha = self.zero, self.count, self.rng, self.alpha
+        z, omega = logit_working_data(self.active, zero.eta, rng)
+        zero.update(None, z, omega, rng, tuning)
+        self.active = active = (
+            _sample_z(self.y, self.log_mean, zero.eta, alpha, rng=rng) == 1
+        )
+        if not active.any():
+            return
+        # The structural zeros are not in the count part's likelihood: it sees
+        # the active cells only.
+        y, off = self.y[active], self.offset[active]
+        omega = _sample_omega(y, alpha, self.log_mean[active] - np.log(alpha), rng=rng)
+        z = 0.5 * (y - alpha) / omega + np.log(alpha) - off
+        count.update(active, z, omega, rng, tuning)
+        count.exact_sd_move(
+            lambda eta: zinb_count_eta_loglik(
+                self.y, zero.eta, eta + self.offset, alpha
+            ),
+            rng,
+        )
+        self.alpha = _sample_alpha(
+            alpha, y, self.log_mean[active], self.priors, rng=rng
+        )
+
+    def draw(self, pointwise: bool) -> dict:
+        """Both equations' parameters, the zero part's as ``*_zero``, and ``alpha``;
+        ``pointwise`` adds ``log_lik``."""
+        out = {f"{name}_zero": value for name, value in self.zero.draw().items()}
+        out |= self.count.draw() | {"alpha": self.alpha}
+        if pointwise:
+            out["log_lik"] = _zinb_loglik_pointwise(
+                self.y, self.zero.eta, self.log_mean, self.alpha
+            ).ravel()
+        return out
+
+
+def start_gamma(y, Z) -> np.ndarray:
+    """Starting zero-part coefficients: 0, and the intercept at 1.5 times the share
+    of positive counts."""
+    share = float(np.clip((np.asarray(y) > 0).mean() * 1.5, 0.05, 0.95))
+    gamma = np.zeros(Z.shape[1])
+    j, value = const_col(Z)
+    if j is not None:
+        gamma[j] = np.log(share / (1.0 - share)) / value
+    return gamma
+
 
 # ---------------------------------------------------------------------------
 # expit helper (avoid scipy dependency)
@@ -60,7 +137,7 @@ def _sample_z(
         Binary indicators. z_i = 1 means observation i contributes
         to the count equation.
     """
-    z = np.ones(len(y), dtype=np.int8)
+    z = np.ones(y.shape, dtype=np.int8)
     zero_mask = y == 0
     if not np.any(zero_mask):
         return z

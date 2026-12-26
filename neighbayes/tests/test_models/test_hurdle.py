@@ -97,7 +97,7 @@ class TestDGP:
 def test_level_direction_shifts_eta(effects):
     from neighbayes.samplers._utils._glm_equation import MaterializedEquation
     from neighbayes.samplers._utils._group_effects import GroupEffects
-    from neighbayes.samplers.count_panel import CountPanelFE
+    from neighbayes.samplers.count_panel._core import CountPanelFE
     from neighbayes.samplers.count_panel._filters import NoFilter
 
     d = _panel()
@@ -115,7 +115,7 @@ def test_level_direction_shifts_eta(effects):
     c = rng.normal(size=N) if effects == "groups" else None
     eq = MaterializedEquation(
         X, NoFilter(), np.zeros(k), np.ones(k), fe,
-        theta=rng.normal(size=k), c=c, rng=rng,
+        theta=rng.normal(size=k), c=c,
     )  # fmt: skip
     v, log_prior, apply = eq.level_direction()
     before = eq.eta.copy()
@@ -315,31 +315,24 @@ def test_truncated_count_matches_quadrature(mu):
     ridge; the joint level/α slice is what lets the chain cover it.
     α's sd has a long right tail there and the widest Monte Carlo error.
     """
-    from neighbayes.samplers.count_panel import CountPanelFE
-    from neighbayes.samplers.hurdle._panel import HurdlePriors, run_chain
+    from neighbayes.models.priors import CountGibbsPriors
+    from neighbayes.samplers._utils._sweeps import run_sweep_chains
+    from neighbayes.samplers.count_panel._core import CountPanelFE
+    from neighbayes.samplers.hurdle._panel import hurdle_panel_chain
 
     rng = np.random.default_rng(42)
     y = truncated_negative_binomial(rng, np.full(200, mu), 2.0).astype(float)
     y = np.concatenate([y, np.zeros(50)])  # the binary half needs both outcomes
     one = np.ones((y.size, 1))
-    priors = HurdlePriors(
-        gamma_mu=np.zeros(1), gamma_sigma=np.full(1, 2.5),
-        theta_mu=np.zeros(1), theta_sigma=np.full(1, 2.5),
-    )  # fmt: skip
-    outs = [
-        run_chain(
-            y,
-            one,
-            one,
-            CountPanelFE(),
-            CountPanelFE(),
-            priors,
-            6000,
-            1500,
-            rng=np.random.default_rng(s),
-        )  # fmt: skip
-        for s in range(4)
-    ]
+    priors = CountGibbsPriors(*[np.zeros(1), np.diag([2.5**2])] * 2)
+    fe = CountPanelFE()
+    outs = run_sweep_chains(
+        lambda rng: hurdle_panel_chain(y, one, one, fe, fe, priors, 1500, rng),
+        seeds=range(4),
+        draws=6000,
+        tune=1500,
+        progressbar=False,
+    )
     b = np.concatenate([o["beta"][:, 0] for o in outs])
     a = np.concatenate([o["alpha"] for o in outs])
     (qb, sb), (qa, sa) = _quadrature(y[y > 0])

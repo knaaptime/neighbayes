@@ -9,8 +9,7 @@ P^{-1})` by undoing its fill-reducing permutation:
     x = m + P_{perm}^\top L^{-\top} z, \\quad z \\sim N(0, I).
 
 :func:`cg_solve` is the preconditioned conjugate-gradient solve the flow
-samplers use, and :func:`_series_radius` the safe radius of a Krylov series in
-:math:`\\Delta\rho`.
+samplers use.
 """
 
 from __future__ import annotations
@@ -235,44 +234,3 @@ def cg_solve(
         )
 
     return x
-
-
-# ---------------------------------------------------------------------------
-# Shift-invert Krylov basis for the precision matrix P(ρ)
-# ---------------------------------------------------------------------------
-
-
-# Safety factor applied to the estimated radius of convergence.
-_SERIES_RADIUS_SAFETY = 0.6
-
-
-def _series_radius(V_stack, safety: float = _SERIES_RADIUS_SAFETY) -> float:
-    r"""Estimate the usable ``|Δρ|`` from the Taylor coefficients themselves.
-
-    The series :math:`\sum_j \Delta\rho^j U_j` converges inside
-    :math:`|\Delta\rho| < R` with :math:`R^{-1} = \limsup_j \|U_j\|^{1/j}`
-    (Cauchy–Hadamard), so the coefficients already on the basis reveal the
-    radius at no extra cost.
-
-    The **root** test is used rather than the ratio ``‖U_j‖/‖U_{j+1}‖``: on
-    real problems consecutive norms oscillate hard (ratios seen swinging
-    between 0.1 and 1.9 within one basis), so any single ratio — the last
-    pair especially — is meaningless.  Taking the minimum over ``j`` of
-    :math:`(\|U_0\|/\|U_j\|)^{1/j}` is both stable and conservative.
-
-    This matters because the precision series' radius depends on ``ω`` as
-    well as ``ρ_c`` — ``P = diag(ω) + AᵀA/σ²`` approaches the singular
-    ``AᵀA`` as ``ω → 0``, pulling the nearest singularity toward the real
-    axis.  A fixed ``dmax`` cannot be safe across that range: at ``ω=0.02,
-    ρ_c=0.95`` a radius of 0.4 gives a relative solve error of 2e+04, while
-    the estimate below returns 0.097 and holds the error at 1e-03.
-    """
-    norms = np.array(
-        [float(np.linalg.norm(V_stack[j])) for j in range(V_stack.shape[0])]
-    )
-    if norms.size < 2:
-        return float("inf")
-    n0 = max(norms[0], 1e-300)
-    j = np.arange(1, norms.size)
-    radii = (n0 / np.maximum(norms[1:], 1e-300)) ** (1.0 / j)
-    return float(safety * np.min(radii))

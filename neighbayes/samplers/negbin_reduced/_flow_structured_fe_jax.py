@@ -83,15 +83,15 @@ def _invariant_columns(struct: FlowDesignStructure):
 
 
 def flow_equation(
-    W_csc, struct: FlowDesignStructure, beta_mu, beta_sigma, *, rho_bounds,
-    pair_effects=None, period_effects=None, beta_cov=None,
+    W_csc, struct: FlowDesignStructure, beta_mu, beta_cov, *, rho_bounds,
+    pair_effects=None, period_effects=None,
 ) -> tuple[EquationSpec, dict]:  # fmt: skip
     """One separable flow equation, as ``(spec, data)``.
 
     The arguments are :class:`._flow_structured_fe.StructuredEquation`'s.
     """
     n, T, k = struct.n, struct.T, struct.k
-    mu0, P0, _ = beta_prior_precision(beta_mu, beta_sigma, beta_cov, k)
+    mu0, P0, _ = beta_prior_precision(beta_mu, None, beta_cov, k)
     mu_tau, s_tau, n_tau = period_effects if period_effects is not None else (0, 1, 0)
     lu_solve, sar = sar_lu(W_csc)
     data = {
@@ -145,7 +145,7 @@ def flow_equation(
     return spec, data
 
 
-def start_state(spec: EquationSpec, d, beta, C, rho_d, rho_o, slice_width) -> dict:
+def start_state(spec: EquationSpec, d, beta, C, rho_d, rho_o) -> dict:
     """An equation's starting state, the period effects at their prior mean."""
     eq = {
         "beta": jnp.asarray(beta, dtype=jnp.float64),
@@ -154,8 +154,8 @@ def start_state(spec: EquationSpec, d, beta, C, rho_d, rho_o, slice_width) -> di
         "rho_d": jnp.float64(rho_d),
         "rho_o": jnp.float64(rho_o),
         "s_pair": d["s_pair"] if spec.has_pairs else jnp.float64(1.0),
-        "widths": (jnp.float64(slice_width),) * 2,  # centered, for ρ_d and ρ_o
-        "widths_nc": (jnp.float64(slice_width),) * 2,  # non-centered
+        "widths": (jnp.float64(0.4),) * 2,  # centered, for ρ_d and ρ_o
+        "widths_nc": (jnp.float64(0.4),) * 2,  # non-centered
         "cg_resid": jnp.float64(0.0),  # the largest so far
     }
     return eq | {"eta": _state_mean(spec, d, eq)}

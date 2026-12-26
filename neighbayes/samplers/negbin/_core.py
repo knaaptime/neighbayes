@@ -1,9 +1,11 @@
-"""Shared pieces of the Pólya–Gamma negative binomial samplers.
+r"""What the Pólya–Gamma negative binomial samplers share.
 
-The reduced-form, panel, ZINB, hurdle and flow NB samplers draw the dispersion
-α with :func:`_sample_alpha` (a slice on ``log α`` under the Half-Student-t
-prior), carrying η and α in :class:`GibbsState`, and store the pointwise
-log-likelihood with :func:`_nb_loglik_pointwise`.
+Given weights :math:`\omega_i \sim \mathrm{PG}(y_i + \alpha, \eta_i - \log\alpha)`
+(:func:`_sample_omega`) an NB2 count is Gaussian in its log mean, with
+precision :math:`\omega_i` and working response :math:`(y_i - \alpha)/(2\omega_i) +
+\log\alpha`.  The dispersion is drawn by a slice on :math:`\log\alpha`
+(:func:`_sample_alpha`), and :func:`pg_information_ratio` measures how much the
+augmentation slows the chain.
 
 References
 ----------
@@ -16,40 +18,102 @@ Neal, R. M. (2003). Slice sampling. *Annals of Statistics*, 31(3), 705–767.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import warnings
 
 import numpy as np
 
 from ...models.priors import NegBinGibbsPriors
+from .._utils._polyagamma import sample_polyagamma
 from .._utils._slice import slice_sample_1d
 
+#: Ratio of the Pólya–Gamma working precision to the negative binomial's
+#: Fisher information above which :func:`warn_pg_information` warns.
+PG_INFORMATION_RATIO_WARN = 10.0
 
-@dataclass
-class GibbsState:
-    """Mutable state carried through one Gibbs sweep (Python-loop path).
 
-    All arrays are numpy arrays; scalars are Python floats.  The reduced-form,
-    panel, ZINB and flow samplers carry their η and α in it to
-    :func:`_sample_alpha`.
+def pg_information_ratio(y, eta, alpha: float) -> float:
+    r"""``Σ E[ω | y, η] / Σ I(η)``: the PG working precision over the NB's information.
+
+    Given ``ω ~ PG(y + α, ψ)``, ``ψ = η − log α``, the working model's
+    precision for ``η_i`` is ``E ω_i = (y_i + α) tanh(ψ_i/2) / (2ψ_i)``; the
+    negative binomial's Fisher information is ``μ_i α / (μ_i + α)``.  Near one
+    when ``α`` is near the counts' scale, the ratio grows as ``α`` leaves it
+    in either direction, and with it the information the augmentation adds
+    and the sweeps it takes to mix.
     """
+    y = np.asarray(y, dtype=np.float64).ravel()
+    eta = np.asarray(eta, dtype=np.float64).ravel()
+    psi = np.clip(eta - np.log(alpha), -20.0, 20.0)
+    small = np.abs(psi) < 1e-6
+    tilt = np.where(small, 0.25, np.tanh(0.5 * psi) / (2.0 * np.where(small, 1.0, psi)))
+    mu = np.exp(np.clip(eta, -30.0, 30.0))
+    return float(np.sum((y + alpha) * tilt) / np.sum(mu * alpha / (mu + alpha)))
 
-    eta: np.ndarray  # (n,) latent index
-    beta: np.ndarray  # (k,) regression coefficients
-    rho: float  # spatial autoregressive parameter
-    alpha: float  # NB dispersion parameter
-    omega: np.ndarray  # (n,) PG auxiliary variables
+
+def warn_pg_information(ratios, alpha: float, mean_count: float) -> None:
+    """Warn when the chains' largest :func:`pg_information_ratio` is high."""
+    ratio = float(np.max(ratios))
+    if ratio <= PG_INFORMATION_RATIO_WARN:
+        return
+    warnings.warn(
+        f"The Pólya–Gamma augmentation carries {ratio:.0f} times the negative "
+        f"binomial's information about the log-means (at the last draw, "
+        f"alpha = {alpha:.3g} against a mean count of {mean_count:.3g}), so the "
+        "sampler will mix slowly.  The augmentation is tightest when alpha is "
+        "near the counts' scale: with alpha far above the mean (counts close "
+        "to Poisson) hold it with priors={'alpha_fixed': ...} at 10 to 20 times "
+        "the mean; far below, the latent model (the default) has no Pólya–Gamma "
+        "step.",
+        UserWarning,
+        stacklevel=3,
+    )
+
+
+def _sample_omega(
+    y: np.ndarray,
+    alpha: float,
+    psi: np.ndarray,
+    *,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Draw :math:`\\omega \\sim \\mathrm{PG}(y + \\alpha, \\psi)`.
+
+    Parameters
+    ----------
+    y : ndarray, shape (n,)
+        Integer responses.
+    alpha : float
+        NB dispersion parameter.
+    psi : ndarray, shape (n,)
+        Current tilting :math:`\\psi = \\eta - \\log\\alpha`.
+
+    Notes
+    -----
+    The shape parameter ``h = y + alpha`` is clamped to ``1e-3`` to avoid
+    the ``polyagamma`` ``"alternate"`` method's rejection of values
+    below :math:`\\sim 10^{-3}`.  The hybrid sampler (``method=None``)
+    automatically selects the saddle approximation for large ``h``,
+    which is O(1) per draw regardless of ``h`` magnitude.
+    """
+    h = np.maximum(y + alpha, 1e-3)
+    # Clamp psi to prevent the PG rejection sampler from
+    # hanging on extreme |z| values.  For |z| > 20 the tilting is
+    # saturated (tanh(z/2) ≈ 1), so clipping has negligible effect.
+    psi_clamped = np.clip(psi, -20.0, 20.0)
+    return sample_polyagamma(h, psi_clamped, rng=rng)
 
 
 def _sample_alpha(
-    state: GibbsState,
+    alpha: float,
     y: np.ndarray,
+    eta: np.ndarray,
     priors: NegBinGibbsPriors,
     *,
     rng: np.random.Generator,
     cell_mask: np.ndarray | None = None,
     y_tab: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> float:
-    """Block 6: Draw α | y, η — 1-D slice on log(α).
+    """Draw α | y, η by a slice on log(α), from its current value ``alpha``.
 
     Log-density on the log(α) scale:
         log p(log α | y, η) = log α + Σ_i log NB(y_i | exp(η_i), α) + log p(α)
@@ -62,10 +126,11 @@ def _sample_alpha(
 
     Parameters
     ----------
-    state : GibbsState
-        Current state (uses alpha, eta).
+    alpha : float
     y : ndarray of shape (n,)
-        Integer response vector.
+        Counts.
+    eta : ndarray of shape (n,)
+        Log means.
     priors : NegBinGibbsPriors
         Prior hyperparameters (alpha_sigma, alpha_nu).
     rng : numpy.random.Generator
@@ -88,8 +153,7 @@ def _sample_alpha(
         return float(fixed)
     alpha_sigma = priors.alpha_sigma
     alpha_nu = priors.alpha_nu
-    eta = state.eta
-    log_alpha = np.log(state.alpha)
+    log_alpha = np.log(alpha)
 
     # α-independent pieces of Σ log NB(y | μ, α), computed once per draw:
     #   Σ log NB = Σ gammaln(y+α) − N·gammaln(α) + Σ y·η − Σ (y+α)·log(μ+α)

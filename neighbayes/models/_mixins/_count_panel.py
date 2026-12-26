@@ -34,14 +34,19 @@ are not reported as effects.
 from __future__ import annotations
 
 import warnings
+from dataclasses import replace
 from typing import Optional
 
 import numpy as np
 
 from ..._lazy_deps import xr
+from .._base._nb import nb_alpha_fixed
+from ..priors import CountGibbsPriors
 
 #: Per-draw unit (pair) effects are kept when they fit in this many bytes.
 _GROUP_DRAWS_MAX_BYTES = 500 * 1024**2
+#: The effects a sampler reports only by their mean and sd when they do not fit.
+_LARGE_EFFECTS = ("group_effect", "group_effect_zero", "pair_effect")
 
 
 def _resolve_count_effects(effects) -> int:
@@ -128,6 +133,16 @@ def effects_design(M, names, n_groups: int, T: int, effects: int, mundlak, W=Non
     return M_new, names_new, (keep if absorbed.any() else None), mundlak_names, slopes
 
 
+def _pooled_moments(moments: np.ndarray, dims: list[str], coords: dict) -> xr.Dataset:
+    """One mean and sd from each of several equally long chains'.
+
+    ``moments`` has shape ``(chains, 2, ...)``, the mean and then the sd.
+    """
+    means, sds = moments[:, 0], moments[:, 1]
+    sd = np.sqrt((sds**2).mean(axis=0) + means.var(axis=0))
+    return xr.Dataset({"mean": (dims, means.mean(axis=0)), "sd": (dims, sd)}, coords)
+
+
 def carries_level(M: np.ndarray) -> bool:
     """Whether a design spans the constant: an intercept, or dummies summing to one."""
     M = np.asarray(M, dtype=np.float64)
@@ -168,6 +183,8 @@ class CountPanelFEMixin:
     _lee_yu: bool = False
     #: What the effects index: units here, pairs in the flow panels.
     _effect_index: str = "unit"
+    #: Whether a two-part model's zero part takes the effects too.
+    _zero_effects: bool = False
     #: Whether to warn of units with no count in any period; a binary panel's
     #: units that never change outcome are routine, and informed the same way.
     _warn_empty_groups: bool = True
@@ -350,14 +367,8 @@ class CountPanelFEMixin:
             row_group, n_groups, fp["effect_mu"], scale, sigma_scale=scale
         )
 
-    @staticmethod
-    def _pair_args(fp: dict):
-        """``(mu, sd start, sd scale)`` for the structured flow equations."""
-        scale = fp["effect_sd_scale"]
-        return (fp["effect_mu"], scale, scale)
-
     def _count_fe_spec(self):
-        from ...samplers.count_panel import CountPanelFE
+        from ...samplers.count_panel._core import CountPanelFE
 
         groups = None
         if self._fe_groups:
@@ -366,25 +377,18 @@ class CountPanelFEMixin:
             )
         return CountPanelFE(groups=groups, D_tau=self._D_tau)
 
-    def _store_group_draws(
-        self,
-        store: Optional[bool],
-        chains: int,
-        draws: int,
-        n_groups: Optional[int] = None,
-    ) -> bool:
-        """Whether to keep every draw of the unit (pair) effects.
+    @property
+    def _n_group_effects(self) -> int:
+        """How many unit (pair) effects a draw holds."""
+        return self._n_groups if self._fe_groups else 0
 
-        ``n_groups`` sizes effects held outside the count effects (the flows'
-        fixed pair levels); by default the count effects' groups.
-        """
-        if n_groups is None:
-            if not self._fe_groups:
-                return False
-            n_groups = self._n_groups
+    def _store_group_draws(
+        self, store: Optional[bool], chains: int, draws: int
+    ) -> bool:
+        """Whether to keep every draw of the unit (pair) effects."""
         if store is not None:
             return bool(store)
-        nbytes = 8 * n_groups * chains * draws
+        nbytes = 8 * self._n_group_effects * chains * draws
         if nbytes > _GROUP_DRAWS_MAX_BYTES:
             warnings.warn(
                 f"Per-draw {self._effect_index} effects would take "
@@ -397,174 +401,193 @@ class CountPanelFEMixin:
         return True
 
     # ------------------------------------------------------------------
+    # Priors
+    # ------------------------------------------------------------------
+
+    def _count_priors(self, live=None) -> CountGibbsPriors:
+        """The resolved priors, shared by NUTS and Gibbs.
+
+        ``beta`` gets the Gelman et al. (2008) default on the log scale
+        (:func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): the
+        intercept at average inputs has scale 10 about 0 and each slope scale
+        ``2.5 / (2 sd(x_j))``, a full covariance on the design's own
+        coefficients.  ``alpha`` gets a half-t(``alpha_nu``, ``alpha_sigma``),
+        default half-t(3, 2.5), unless ``alpha_fixed`` holds it
+        (:mod:`neighbayes.models._base._nb`).  The defaults read the rows of the
+        mask ``live`` only.
+        """
+        X, y = (self._X, None) if live is None else (self._X[live], self._y[live])
+        beta_mu, beta_cov = self._resolved_beta_cov(X, link="log", y=y)
+        p = self.priors
+        return CountGibbsPriors(
+            beta_mu=beta_mu,
+            beta_cov=beta_cov,
+            alpha_sigma=float(p.get("alpha_sigma", 2.5)),
+            alpha_nu=float(p.get("alpha_nu", 3.0)),
+            alpha_fixed=nb_alpha_fixed(p),
+            rho_bounds=self._rho_bounds(),
+            rho_bounds_zero=self._rho_bounds("_zero"),
+        )
+
+    def _rho_bounds(self, suffix: str = "") -> tuple[float, float]:
+        p = self.priors
+        return (
+            float(p.get(f"rho_lower{suffix}", -0.999)),
+            float(p.get(f"rho_upper{suffix}", 0.999)),
+        )
+
+    def _with_period_priors(self, priors: CountGibbsPriors) -> CountGibbsPriors:
+        """``priors`` with each part's period effects following its coefficients."""
+        from ...samplers._utils._beta_prior import append_independent
+
+        parts = [("", self._count_fe_priors())]
+        if self._zero_effects:
+            parts.append(("_zero", self._sel_fe_priors()))
+        new = {}
+        for suffix, fp in parts:
+            mu = np.full(self._n_tau, fp["time_effect_mu"])
+            sd = np.full(self._n_tau, fp["time_effect_sigma"])
+            at_mu, at_cov = f"beta_mu{suffix}", f"beta_cov{suffix}"
+            new[at_mu] = np.concatenate([getattr(priors, at_mu), mu])
+            new[at_cov] = append_independent(getattr(priors, at_cov), sd)
+        return replace(priors, **new)
+
+    # ------------------------------------------------------------------
     # Gibbs
     # ------------------------------------------------------------------
 
-    def _run_count_panel_gibbs(
+    def _count_filter(self):
+        """The spatial filter of a materialized design; none for the panels."""
+        from ...samplers.count_panel._filters import NoFilter
+
+        return NoFilter()
+
+    def _gibbs_data(self) -> dict:
+        """The counts, design and offset as the samplers take them."""
+        return {
+            "y": self._count_y().astype(np.float64),
+            "X": np.ascontiguousarray(self._X, dtype=np.float64),
+            "offset": getattr(self, "_offset", None),
+        }
+
+    def _run_count_chains(
         self,
-        filt,
+        make_chain,
         *,
-        beta_mu: np.ndarray,
-        beta_sigma: np.ndarray,
-        beta_cov: Optional[np.ndarray] = None,
-        alpha_sigma: float = 2.5,
-        alpha_nu: float = 3.0,
-        alpha_fixed: Optional[float] = None,
         draws: int,
         tune: int,
         chains: int,
         random_seed: Optional[int],
-        progressbar: bool,
-        n_jobs: int,
-        log_likelihood: bool,
-        store_effects: Optional[bool],
-        model_type: str,
+        n_jobs: int = -1,
+        progressbar: bool = True,
         thin: int = 1,
-    ) -> xr.DataTree:
-        """Run :func:`~neighbayes.samplers.count_panel.run_chain` over chains."""
-        from ...samplers._utils._beta_prior import append_independent
+        store_effects: Optional[bool] = None,
+        log_likelihood: bool = False,
+        finish=None,
+    ) -> list[dict]:
+        """Each chain's draws, from the NumPy chain objects ``make_chain(rng)`` builds."""
         from ...samplers._utils._seeds import spawn_chain_seeds
-        from ...samplers.count_panel import CountPanelPriors, run_chain
-        from ...samplers.gaussian._chain_runner import run_chains
+        from ...samplers._utils._sweeps import run_sweep_chains
 
-        fe = self._count_fe_spec()
-        fp = self._count_fe_priors()
-        n_tau = fe.n_tau
-        priors = CountPanelPriors(
-            theta_mu=np.concatenate(
-                [np.asarray(beta_mu, float), np.full(n_tau, fp["time_effect_mu"])]
-            ),
-            theta_sigma=np.concatenate(
-                [np.asarray(beta_sigma, float), np.full(n_tau, fp["time_effect_sigma"])]
-            ),
-            theta_cov=append_independent(
-                beta_cov, np.full(n_tau, fp["time_effect_sigma"])
-            ),
-            alpha_sigma=alpha_sigma,
-            alpha_nu=alpha_nu,
-            alpha_fixed=alpha_fixed,
-        )
-        keep_groups = self._store_group_draws(
-            store_effects, chains, draws // max(thin, 1)
-        )
-        y = self._count_y().astype(np.float64)
-        X = np.asarray(self._X, dtype=np.float64)
-
-        def _chain_fn(chain_id, seed, progress_manager=None, chain_id_kw=0):
-            return run_chain(
-                y,
-                X,
-                filt,
-                fe,
-                priors,
-                draws,
-                tune,
-                thin=thin,
-                rng=np.random.default_rng(seed),
-                chain_id=chain_id,
-                progress_manager=progress_manager,
-                store_log_lik=log_likelihood,
-                store_group_draws=keep_groups,
-                offset=getattr(self, "_offset", None),
-            )
-
-        seeds = (
-            spawn_chain_seeds(random_seed, chains) if random_seed is not None else None
-        )
-        results = run_chains(
-            chain_fn=_chain_fn,
-            n_chains=chains,
-            seeds=seeds,
-            n_jobs=n_jobs,
-            progressbar=progressbar,
-            parallel=n_jobs != 1,
+        keep = self._store_group_draws(store_effects, chains, draws // thin)
+        return run_sweep_chains(
+            make_chain,
+            seeds=spawn_chain_seeds(random_seed, chains),
             draws=draws,
             tune=tune,
-            model_type=model_type,
-            timeout=None,
+            thin=thin,
+            pointwise=log_likelihood,
+            summarize=() if keep else _LARGE_EFFECTS,
+            finish=finish,
+            n_jobs=n_jobs,
+            progressbar=progressbar,
+            model_type=type(self).__name__,
         )
-        from ...samplers.negbin_reduced._core import warn_pg_information
 
+    def _fit_negbin_gibbs(self, **run) -> xr.DataTree:
+        """Pólya–Gamma Gibbs on the materialized design
+        (:mod:`neighbayes.samplers.count_panel`); ``run`` as :meth:`_run_count_chains`."""
+        from ...samplers.count_panel._core import NegBinChain, count_equation
+        from ...samplers.negbin._core import warn_pg_information
+
+        data, filt, fe = self._gibbs_data(), self._count_filter(), self._count_fe_spec()
+        priors = self._with_period_priors(self._count_priors())
+        y, offset = data["y"], data["offset"]
+
+        def make_chain(rng):
+            eq = count_equation(**data, filt=filt, fe=fe, priors=priors, rng=rng)
+            return NegBinChain(y, eq, priors, rng, offset)
+
+        results = self._run_count_chains(
+            make_chain,
+            finish=lambda chain: {"pg_information_ratio": chain.information_ratio()},
+            **run,
+        )
         warn_pg_information(
             [r["pg_information_ratio"] for r in results],
-            float(np.median([r["alpha"][0] for r in results])),
+            float(np.median([r["alpha"][-1] for r in results])),
             float(np.mean(y)),
         )
-        return self._assemble_count_idata(
-            results, list(filt.names), keep_groups, log_likelihood
-        )
+        return self._assemble_count_idata(results)
 
-    def _assemble_count_idata(
-        self,
-        results: list[dict],
-        rho_names: list[str],
-        keep_groups: bool,
-        log_likelihood: bool,
-        extra: Optional[dict] = None,
-        sel_effects: bool = False,
-    ) -> xr.DataTree:
-        """Stack chain output into a DataTree (shared with the structured kernel).
+    def _effect_names(self) -> dict:
+        """The effects in the samplers' output: each one's posterior name and dimensions."""
+        index = self._effect_index
+        return {
+            "time_effect": ("time_effect", ["time"]),
+            "group_effect": (f"{index}_effect", [index]),
+        }
 
-        ``extra`` maps further vector variables to ``(dim, labels)`` (the zero
-        part's coefficients); scalar extras go in ``rho_names``.  With
-        ``sel_effects`` the zero part's period and unit (pair) effects
-        (``time_effect_zero``, ``unit_effect_zero``) are stored as well, on the
-        count part's layout (the hurdle panels).  The chains report the effects
-        under the samplers' keys (``group_effect``, ``sel_group_sd``, ...);
-        they are stored under the public names.
+    def _assemble_count_idata(self, results: list[dict]) -> xr.DataTree:
+        """Store the chains' draws as the model's posterior.
+
+        ``results`` are the draws of any of the count samplers, on either backend.
+        They hold each ρ, ``beta``, ``alpha``, the effects of
+        :meth:`_effect_names` with the sds (``{effect}_sd``) of those that are
+        learned, and ``log_lik`` if asked for; a zero part's names end in
+        ``_zero``.  An effect kept only as ``{effect}_moments`` goes to
+        ``{name}_summary``.
         """
         from ...samplers._utils._idata import gibbs_to_inference_data
 
-        stack = lambda key: np.stack([r[key] for r in results], axis=0)  # noqa: E731
-        post = {name: stack(name) for name in rho_names}
-        post["beta"] = stack("beta")
+        first, coords = results[0], self._model_coords()
+
+        def stack(key):
+            return np.stack([r[key] for r in results])
+
+        rhos = sorted(
+            (name for name in first if name.startswith("rho_")),
+            key=lambda name: (name.endswith("_zero"), name),
+        )
+        names = [*rhos, "beta", "beta_zero", "alpha"]
+        post = {name: stack(name) for name in names if name in first}
         dims = {"beta": ["coefficient"]}
-        coords = {"coefficient": list(self._feature_names)}
-        for name, (dim, labels) in (extra or {}).items():
-            post[name] = stack(name)
-            dims[name] = [dim]
-            coords[dim] = list(labels)
-        post["alpha"] = stack("alpha")
-        index = self._effect_index
-        parts = ((False, ""), (True, "sel_")) if sel_effects else ((False, ""),)
-        for zero, pre in parts:
-            if pre + "group_sd" in results[0]:
-                post[self._effect_name("_sd", zero)] = stack(pre + "group_sd")
-        for zero, pre in parts:
-            if self._fe_periods:
-                name = self._time_name(zero=zero)
-                post[name] = stack(pre + "time_effect")
-                dims[name] = ["time"]
-                coords["time"] = self._period_labels
-            if self._fe_groups and keep_groups:
-                name = self._effect_name(zero=zero)
-                post[name] = stack(pre + "group_effect")
-                dims[name] = [index]
-                coords[index] = list(range(self._n_groups))
-        ll = {"obs": stack("log_lik")} if log_likelihood else None
-        idata = gibbs_to_inference_data(
+        if "beta_zero" in first:
+            dims["beta_zero"] = ["coefficient_zero"]
+        summaries = {}
+        for zero in ("", "_zero"):
+            for key, (name, axes) in self._effect_names().items():
+                if f"{key}_sd{zero}" in first:
+                    post[f"{name}_sd{zero}"] = stack(f"{key}_sd{zero}")
+                if f"{key}{zero}" in first:
+                    post[f"{name}{zero}"] = stack(f"{key}{zero}")
+                    dims[f"{name}{zero}"] = axes
+                if f"{key}{zero}_moments" in first:
+                    summaries[f"{name}_summary{zero}"] = _pooled_moments(
+                        stack(f"{key}{zero}_moments"),
+                        axes,
+                        {axis: coords[axis] for axis in axes},
+                    )
+        self._idata = gibbs_to_inference_data(
             posterior_samples=post,
-            log_likelihood=ll,
+            log_likelihood={"obs": stack("log_lik")} if "log_lik" in first else None,
             observed_data={"obs": self._count_y()},
-            coords=coords,
+            coords={axis: coords[axis] for axes in dims.values() for axis in axes},
             dims=dims,
         )
-        if self._fe_groups and not keep_groups:
-            for zero, pre in parts:
-                # Pool the chains' running moments (equal draw counts per chain).
-                means = np.stack([r[pre + "group_effect_mean"] for r in results])
-                sds = np.stack([r[pre + "group_effect_sd"] for r in results])
-                mean = means.mean(axis=0)
-                var = (sds**2).mean(axis=0) + means.var(axis=0)
-                idata[self._effect_name("_summary", zero)] = xr.Dataset(
-                    {
-                        "mean": ((index,), mean),
-                        "sd": ((index,), np.sqrt(var)),
-                    },
-                    coords={index: np.arange(self._n_groups)},
-                )
-        self._idata = idata
-        return idata
+        for name, summary in summaries.items():
+            self._idata[name] = summary
+        return self._idata
 
     # ------------------------------------------------------------------
     # PyMC terms and posterior helpers

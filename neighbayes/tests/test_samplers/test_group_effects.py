@@ -186,7 +186,7 @@ def test_structured_jax_moments_match_numpy(pairs, n_tau_full):
         W,
         struct,
         np.zeros(k),
-        1.0 / np.sqrt(prec),
+        np.diag(1.0 / prec),
         rho_bounds=(-0.9, 0.9),
         pair_effects=(0.0, 1.3) if pairs else None,
         period_effects=(0.0, 2.0, n_tau),

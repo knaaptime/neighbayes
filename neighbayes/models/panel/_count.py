@@ -33,7 +33,7 @@ import pytensor.tensor as pt
 
 from ..._lazy_deps import pm, xr
 from ...samplers._registry import register
-from .._base._nb import nb_alpha_fixed, nb_alpha_rv
+from .._base._nb import nb_alpha_rv
 from .._base._shared import beta_prior_rv
 from .._mixins._count_panel import CountPanelFEMixin
 
@@ -50,62 +50,24 @@ class _CountPanel(CountPanelFEMixin):
     # Sampling
     # ------------------------------------------------------------------
 
-    def _fit_gibbs_panel(
-        self,
-        draws: int = 2000,
-        tune: int = 1000,
-        chains: int = 4,
-        random_seed: Optional[int] = None,
-        thin: int = 1,
-        n_jobs: int = -1,
-        progressbar: bool = True,
-        store_effects: Optional[bool] = None,
-        log_likelihood: bool = False,
-    ) -> xr.DataTree:
+    def _fit_gibbs_panel(self, **run) -> xr.DataTree:
         """Sample via Pólya–Gamma Gibbs (registry entry ``("count", "panel")``).
 
-        Reached through :meth:`SpatialModel.fit` with ``sampler="gibbs"``,
-        the default (``sampler="nuts"`` runs :meth:`_build_pymc_model`).  ``store_effects``
-        (a ``fit`` keyword) keeps every draw of the unit effects — by default
-        when they fit in about 500 MB — and otherwise their posterior mean and
-        sd in ``idata["unit_effect_summary"]``.
+        ``store_effects`` (a ``fit`` keyword) keeps every draw of the unit effects,
+        by default when they fit in about 500 MB, and otherwise their posterior
+        mean and sd in ``idata["unit_effect_summary"]``.
         """
-        from ...samplers.count_panel._filters import NoFilter
-
-        beta_mu, beta_cov = self._resolved_beta_cov(link="log")
-        return self._run_count_panel_gibbs(
-            NoFilter(),
-            beta_mu=beta_mu,
-            beta_sigma=np.sqrt(np.diag(beta_cov)),
-            beta_cov=beta_cov,
-            alpha_sigma=float(self.priors.get("alpha_sigma", 2.5)),
-            alpha_nu=float(self.priors.get("alpha_nu", 3.0)),
-            alpha_fixed=nb_alpha_fixed(self.priors),
-            draws=draws,
-            tune=tune,
-            chains=chains,
-            random_seed=random_seed,
-            thin=thin,
-            progressbar=progressbar,
-            n_jobs=n_jobs,
-            log_likelihood=log_likelihood,
-            store_effects=store_effects,
-            model_type=type(self).__name__,
-        )
+        return self._fit_negbin_gibbs(**run)
 
     def _build_pymc_model_panel(self) -> pm.Model:
         """The same model and priors in PyMC."""
-        beta_mu, beta_cov = self._resolved_beta_cov(link="log")
+        pr = self._count_priors()
         X_t = pt.as_tensor_variable(self._X.astype(np.float64))
         with pm.Model(coords=self._model_coords()) as model:
-            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
+            beta = beta_prior_rv("beta", pr.beta_mu, pr.beta_cov, dims="coefficient")
             inner, outer = self._pymc_fe_terms()
             eta = self._with_offset(pt.dot(X_t, beta) + inner + outer)
-            alpha = nb_alpha_rv(
-                nb_alpha_fixed(self.priors),
-                float(self.priors.get("alpha_nu", 3.0)),
-                float(self.priors.get("alpha_sigma", 2.5)),
-            )
+            alpha = nb_alpha_rv(pr.alpha_fixed, pr.alpha_nu, pr.alpha_sigma)
             pm.NegativeBinomial(
                 "obs", mu=pt.exp(eta), alpha=alpha, observed=self._y_int_vec
             )
@@ -158,41 +120,9 @@ class _CountPanel(CountPanelFEMixin):
         return self._sem_effects()
 
 
-def _run_count_panel(
-    model,
-    *,
-    draws,
-    tune,
-    chains,
-    random_seed,
-    thin,
-    n_jobs,
-    progressbar,
-    backend,
-    store_effects=None,
-    log_likelihood=False,
-):
-    """Registry runner for the NB count panels: a thin adapter over ``_fit_gibbs``.
-
-    NumPy-only, so ``backend`` is always ``"numpy"``.
-    """
-    return model._fit_gibbs(
-        draws=draws,
-        tune=tune,
-        chains=chains,
-        random_seed=random_seed,
-        thin=thin,
-        n_jobs=n_jobs,
-        progressbar=progressbar,
-        store_effects=store_effects,
-        log_likelihood=log_likelihood,
-    )
-
-
 register(
     "count",
     "panel",
-    run=_run_count_panel,
     backends={"numpy"},
     options={"store_effects"},
     skips_log_likelihood=True,

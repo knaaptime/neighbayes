@@ -53,16 +53,14 @@ import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve, solve_triangular
 
 from .._utils._beta_prior import beta_prior_precision
+from .._utils._glm_equation import const_col
 from .._utils._slice import (
     SliceWidthState,
     slice_sample_1d_adaptive,
     update_slice_width,
 )
 from .._utils._sparse_solve import make_sar_solver
-from ._flow_structured import (
-    FlowDesignStructure,
-    classify_flow_design,
-)
+from ._flow_structured import classify_flow_design
 
 #: Relative residual at which the pair-effect CG solve stops: far below the
 #: Monte Carlo error of any draw, so the draw is exact for practical purposes.
@@ -116,6 +114,18 @@ def _gram_block(Oms, Rs, cols_of, prec, prec_tau):
     return M, v, quad
 
 
+def _scatter(rows: np.ndarray, values: np.ndarray) -> np.ndarray:
+    """``values`` at the cells of the mask ``rows``, 0 elsewhere."""
+    out = np.zeros(rows.shape)
+    out[rows] = values
+    return out
+
+
+def jittered_rho(rng) -> dict:
+    """A start for ``(ρ_d, ρ_o)`` near 0."""
+    return {"rho_d": rng.uniform(-0.1, 0.1), "rho_o": rng.uniform(-0.1, 0.1)}
+
+
 class StructuredEquation:
     r"""One separable flow equation, sampled from Gaussian working data.
 
@@ -130,9 +140,8 @@ class StructuredEquation:
     ----------
     X : ndarray, shape (n²·T, k)
         Time-first stacked design.
-    beta_mu, beta_sigma
-        Normal prior on β; ``beta_cov``, when given, is its full covariance
-        and overrides ``beta_sigma``.
+    beta_mu, beta_cov
+        Mean and covariance of the Normal prior on β.
     init_beta, init_rho
         Starting β and ``{"rho_d": ., "rho_o": .}``.
     pair_effects : (mu, sigma) or (mu, sigma, scale) or None
@@ -153,28 +162,23 @@ class StructuredEquation:
         n: int,
         T: int,
         beta_mu,
-        beta_sigma,
+        beta_cov,
         *,
         init_beta,
         init_rho: dict,
         pair_effects: Optional[tuple[float, float]] = None,
         period_effects: Optional[tuple[float, float, int]] = None,
-        rho_lower: float = -0.999,
-        rho_upper: float = 0.999,
+        rho_bounds: tuple[float, float] = (-0.999, 0.999),
         C_init: Optional[np.ndarray] = None,
-        struct: Optional[FlowDesignStructure] = None,
-        beta_cov: Optional[np.ndarray] = None,
     ):
         self.n, self.T = n, T
-        self.struct = classify_flow_design(X, n, T) if struct is None else struct
+        self.struct = classify_flow_design(X, n, T)
+        self._level_col = const_col(np.asarray(X))
         st = self.struct
         self.k = st.k
         self.cc, self.fc = st.cheap_cols, st.full_cols
         self.k_c = len(self.cc)
-        # The prior precision: the full covariance when one is given.
-        self.mu0, self.P0, _ = beta_prior_precision(
-            beta_mu, beta_sigma, beta_cov, self.k
-        )
+        self.mu0, self.P0, _ = beta_prior_precision(beta_mu, None, beta_cov, self.k)
         self.mu_tau, s_tau, self.n_tau = (
             period_effects if period_effects is not None else (0, 1, 0)
         )
@@ -191,7 +195,7 @@ class StructuredEquation:
             if self.has_pairs and len(pair_effects) > 2 and pair_effects[2] is not None
             else None
         )
-        self.rho_lower, self.rho_upper = rho_lower, rho_upper
+        self.rho_lower, self.rho_upper = rho_bounds
         self.solve_o = make_sar_solver(W_csc)
         self.solve_d = make_sar_solver(W_csc)
         self.W = sp.csr_matrix(W_csc)
@@ -327,20 +331,20 @@ class StructuredEquation:
         self.C = mean + sd * ct
         self.eta = rest + sd * ct[None]
 
-    def level_direction(self, col: Optional[int] = None, value: float = 1.0):
+    def level_direction(self):
         """``(v, log_prior, apply)`` for a shift ``η → η + t·v`` of the level.
 
-        The level is carried by the constant design column ``col`` when there
-        is one (``value`` its entries; filtered column ``value ·
-        (L_o⁻¹1)(L_d⁻¹1)ᵀ``), else by period effects covering every period,
+        The level is carried by the constant design column when there is one
+        (filtered, ``(L_o⁻¹1)(L_d⁻¹1)ᵀ`` times its entries), else by period
+        effects covering every period,
         else by the pair effects (all shifted by ``t``, which moves ``C̃`` by
         ``tA⁻¹1``).  The intercept comes first: shifting pooled pair effects
         would move their mean off the prior's, which is what their sd is
         estimated from.  ``None`` when none of these is present.
         """
         n = self.n
-        if col is not None:
-            j = int(col)
+        j, value = self._level_col
+        if j is not None:
 
             def log_prior(t):
                 d = self.beta - self.mu0
@@ -517,9 +521,28 @@ class StructuredEquation:
 
     # --- one Gibbs update ------------------------------------------------
 
-    def update(self, Oms: np.ndarray, z: np.ndarray, rng, tuning: bool) -> None:
-        """Draw ``ρ``, then ``(β, τ)``, then the pair effects, from ``(T, n, n)``
-        working data."""
+    def draw(self) -> dict:
+        """The current parameters, named as :meth:`~.._utils._glm_equation.MaterializedEquation.draw`'s."""
+        rho_d, rho_o = self.rho["rho_d"], self.rho["rho_o"]
+        out = self.rho | {"rho_w": -rho_d * rho_o, "beta": self.beta}
+        if self.n_tau:
+            out["time_effect"] = self.tau
+        if self.has_pairs:
+            out["group_effect"] = self.effects().ravel()
+            if self.pair_sd_scale is not None:
+                out["group_effect_sd"] = self.s_pair
+        return out
+
+    def update(self, rows, z, omega, rng, tuning: bool) -> None:
+        """Draw ``ρ``, then ``(β, τ)``, then the pair effects, from working data.
+
+        ``rows`` is a ``(T, n, n)`` mask of the cells ``z`` and ``omega`` are given
+        on, ``None`` for all of them; the others get precision 0.
+        """
+        if rows is None:
+            Oms = omega
+        else:
+            z, Oms = (_scatter(rows, values) for values in (z, omega))
         n = self.n
 
         # Centered: C̃ held, its ρ-dependent prior in the density.

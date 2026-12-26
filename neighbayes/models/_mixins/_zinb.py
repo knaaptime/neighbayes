@@ -9,6 +9,7 @@ latent allocation.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Optional
 
 import numpy as np
@@ -30,6 +31,10 @@ class ZINBMixin(TwoPartMixin):
             mu_key="beta_mu_zero",
             sigma_key="beta_sigma_zero",
         )
+
+    def _count_priors(self, live=None):
+        mu, cov = self._zinb_gamma_cov()
+        return replace(super()._count_priors(live), beta_mu_zero=mu, beta_cov_zero=cov)
 
     def zero_attribution(self, draws: Optional[int] = _SUMMARY_DRAWS) -> dict:
         """Posterior split of each observed zero into structural and sampling.

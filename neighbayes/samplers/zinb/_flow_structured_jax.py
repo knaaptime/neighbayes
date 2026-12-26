@@ -22,7 +22,7 @@ from .._utils._jax_utils import cached_sweep, make_pg_draw, run_chains_chunked
 from .._utils._sparsax_lu import set_sparsax_lu_cache_size
 from ..negbin_reduced import _flow_structured_fe_jax as equation
 from ..negbin_reduced._flow_structured import classify_flow_design
-from ._core import _zinb_loglik_pointwise
+from ._core import _zinb_loglik_pointwise, start_gamma
 
 
 @dataclass(frozen=True)
@@ -137,11 +137,12 @@ def _make_sweep(spec: Spec):
             "rho_d": cnt["rho_d"],
             "rho_o": cnt["rho_o"],
             "beta": cnt["beta"],
-            "time_effect": cnt["tau"],
             "alpha": st["alpha"],
         }
+        if spec.cnt.n_tau:
+            draws["time_effect"] = cnt["tau"]
         if spec.cnt.learn_sd:
-            draws["group_sd"] = cnt["s_pair"]
+            draws["group_effect_sd"] = cnt["s_pair"]
         if spec.cnt.has_pairs:
             effects = equation.effects_of(d["cnt"], cnt)
             if spec.keep_group_draws:
@@ -157,27 +158,26 @@ def _make_sweep(spec: Spec):
 
 
 def _spec_and_data(
-    y, X, Z, W_csc, W_zero_csc, n, T, priors, *, pair_effects, period_effects,
+    y, X, Z, W, W_zero, T, priors, *, pair_effects, period_effects,
     keep_group_draws, store_eta, offset,
 ) -> tuple[Spec, dict]:  # fmt: skip
     """The sweep's static settings and the arrays it reads."""
+    n = W.shape[0]
     sel, sel_data = equation.flow_equation(
-        W_zero_csc,
+        W_zero,
         classify_flow_design(Z, n, T),
-        priors.gamma_mu,
-        priors.gamma_sigma,
-        rho_bounds=priors.lam_bounds,
-        beta_cov=getattr(priors, "gamma_cov", None),
+        priors.beta_mu_zero,
+        priors.beta_cov_zero,
+        rho_bounds=priors.rho_bounds_zero,
     )
     cnt, cnt_data = equation.flow_equation(
-        W_csc,
+        W,
         classify_flow_design(X, n, T),
         priors.beta_mu,
-        priors.beta_sigma,
+        priors.beta_cov,
         rho_bounds=priors.rho_bounds,
         pair_effects=pair_effects,
         period_effects=period_effects,
-        beta_cov=getattr(priors, "beta_cov", None),
     )
     shape = (T, n, n)
     data = {
@@ -202,35 +202,30 @@ def _spec_and_data(
     return spec, data
 
 
-def _start_states(spec, d, y, X, Z, offset, alpha_fixed, seeds, slice_width) -> list:
+def _start_states(spec, d, y, X, Z, offset, priors, seeds) -> list:
     """Jittered starts: the count's log-linear fit, the selection's observed share."""
     shape = spec.shape
     positive = y > 0
-    share = float(np.clip(positive.mean() * 1.5, 0.05, 0.95))
     rows = positive if positive.sum() > X.shape[1] else np.ones(y.size, bool)
     target = np.log(y + 0.5) - (0.0 if offset is None else np.ravel(offset))
     b0 = np.linalg.lstsq(X[rows], target[rows], rcond=None)[0]
-    const = np.flatnonzero(np.all(Z == Z[:1], axis=0) & (Z[0] != 0))
+    g0 = start_gamma(y, Z)
     C0 = np.zeros(shape[1:])
     if spec.cnt.has_pairs:
         C0 = np.log(y.reshape(shape).mean(axis=0) + 0.5) - np.log(y.mean() + 0.5)
 
     def start(seed):
         rng = np.random.default_rng(int(seed))
-        g0 = rng.normal(0.0, 0.1, size=Z.shape[1])
-        if const.size:
-            g0[const[0]] += np.log(share / (1.0 - share)) / Z[0, const[0]]
+        g = g0 + rng.normal(0.0, 0.1, size=g0.size)
         b = b0 + rng.normal(0.0, 0.1, size=b0.size)
         rho = rng.uniform(-0.1, 0.1, size=4)
         z = np.where(positive, 1.0, rng.binomial(1, 0.5, size=y.size))
         st = {
             "sel": equation.start_state(
-                spec.sel, d["sel"], g0, np.zeros(shape[1:]), *rho[:2], slice_width
+                spec.sel, d["sel"], g, np.zeros(shape[1:]), *rho[:2]
             ),
-            "cnt": equation.start_state(
-                spec.cnt, d["cnt"], b, C0, *rho[2:], slice_width
-            ),
-            "alpha": jnp.float64(1.0 if alpha_fixed is None else alpha_fixed),
+            "cnt": equation.start_state(spec.cnt, d["cnt"], b, C0, *rho[2:]),
+            "alpha": jnp.float64(priors.alpha_start),
             "z": jnp.asarray(z.reshape(shape)),
         }
         if spec.cnt.has_pairs and not spec.keep_group_draws:
@@ -240,48 +235,43 @@ def _start_states(spec, d, y, X, Z, offset, alpha_fixed, seeds, slice_width) -> 
     return [start(seed) for seed in seeds]
 
 
-def run_chains_jax_zinb_flow_structured(
+def run_chains_jax_zinb_flow(
     y,
     X,
     Z,
-    W_csc,
-    W_zero_csc,
-    n: int,
+    W,
+    W_zero,
     T: int,
     priors,
+    seeds,
     draws: int,
     tune: int,
     *,
     pair_effects=None,
     period_effects=None,
+    offset=None,
     keep_group_draws: bool = True,
-    jax_seeds,
-    slice_width: float = 0.4,
     store_log_lik: bool = False,
     progressbar=False,
-    offset=None,
 ):
-    """Run the structured separable ZINB flow sampler on JAX, one dict per chain.
+    """The chains of :func:`._flow_structured.zinb_flow_chain`, run on JAX.
 
-    ``offset`` (stacked like ``y``) adds to the count part's log mean after its
-    filter.  The keys are those of
-    :func:`~neighbayes.samplers.zinb._flow_structured.run_chain_zinb_flow_structured`.
+    Returns one dict per seed with the keys of :meth:`._core.ZINBChain.draw`;
+    without ``keep_group_draws`` the pair effects come back as
+    ``group_effect_moments``, their mean and sd stacked.
     """
     ensure_x64()
-    set_sparsax_lu_cache_size(max(32, 16 * len(jax_seeds)))
+    set_sparsax_lu_cache_size(max(32, 16 * len(seeds)))
     y = np.asarray(y, dtype=np.float64)
-    X, Z = np.asarray(X, dtype=np.float64), np.asarray(Z, dtype=np.float64)
     spec, data = _spec_and_data(
-        y, X, Z, W_csc, W_zero_csc, n, T, priors, pair_effects=pair_effects,
+        y, X, Z, W, W_zero, T, priors, pair_effects=pair_effects,
         period_effects=period_effects, keep_group_draws=keep_group_draws,
         store_eta=store_log_lik, offset=offset,
     )  # fmt: skip
     final, traces = run_chains_chunked(
         cached_sweep(("zinb_flow", spec), lambda: _make_sweep(spec)),
-        _start_states(
-            spec, data, y, X, Z, offset, priors.alpha_fixed, jax_seeds, slice_width
-        ),
-        jax_seeds,
+        _start_states(spec, data, y, X, Z, offset, priors, seeds),
+        seeds,
         tune=tune,
         draws=draws,
         progressbar=progressbar,
@@ -293,10 +283,8 @@ def run_chains_jax_zinb_flow_structured(
         trace["rho_w_zero"] = -trace["rho_d_zero"] * trace["rho_o_zero"]
         trace["rho_w"] = -trace["rho_d"] * trace["rho_o"]
         if "moments" in st:
-            mean, sd = equation.mean_and_sd(st["moments"])
-            trace["group_effect_mean"] = mean.ravel()
-            trace["group_effect_sd"] = sd.ravel()
-        trace["log_lik"] = None
+            moments = equation.mean_and_sd(st["moments"])
+            trace["group_effect_moments"] = np.reshape(moments, (2, -1))
         if store_log_lik:
             eta_sel = trace.pop("eta_sel").reshape(draws, -1)
             eta_cnt = trace.pop("eta_cnt").reshape(draws, -1)

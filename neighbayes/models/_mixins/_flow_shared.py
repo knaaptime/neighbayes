@@ -320,32 +320,6 @@ class FlowSharedMethods:
             "sigma2_beta": float(p.get("sigma2_beta", np.var(self._y))),
         }
 
-    def _flow_count_priors(self) -> dict:
-        """Resolved priors for the count flow models, shared by NUTS and Gibbs.
-
-        ``beta`` gets the Gelman et al. (2008) default on the log scale
-        (:func:`~neighbayes.models._base._shared.gelman_default_beta_cov`): the
-        intercept at average inputs has scale 10 about 0 and each slope scale
-        ``2.5 / (2 sd(x_j))``, carried as a full covariance on the design's
-        own coefficients (``beta_cov``; ``beta_sigma`` holds its marginal
-        sds).  The NB2 dispersion ``alpha`` gets a half-t(``alpha_nu``,
-        ``alpha_sigma``), default half-t(3, 2.5), unless ``alpha_fixed``
-        holds it (see :mod:`neighbayes.models._base._nb`).
-        """
-        from .._base._nb import nb_alpha_fixed
-
-        k = self._X.shape[1]
-        names = list(self._feature_names) or [f"x{j}" for j in range(k)]
-        mu, cov = self._resolved_beta_cov(self._X, names, link="log")
-        return {
-            "beta_mu": mu,
-            "beta_sigma": np.sqrt(np.diag(cov)),
-            "beta_cov": cov,
-            "alpha_sigma": float(self.priors.get("alpha_sigma", 2.5)),
-            "alpha_nu": float(self.priors.get("alpha_nu", 3.0)),
-            "alpha_fixed": nb_alpha_fixed(self.priors),
-        }
-
     def _flow_sigma(self, pv: dict):
         """``σ² ~ IG`` with ``σ`` recorded as a deterministic (inside a model)."""
         import pytensor.tensor as pt

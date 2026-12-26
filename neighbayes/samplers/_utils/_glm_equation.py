@@ -16,8 +16,10 @@ outside the subset do not enter the likelihood (a ZINB count on its active rows,
 a hurdle count on its positive rows); a group with no working rows draws its
 effect from the prior.
 
-The two-part samplers compose two of these, as the structured flow sweeps
-compose two :class:`~neighbayes.samplers.negbin_reduced._flow_structured_fe.StructuredEquation`.
+A count sampler's chain moves one equation, or two for the two-part models, through
+``eta``, ``update``, ``exact_sd_move``, ``level_direction`` and ``draw``.  The
+separable flows' :class:`~neighbayes.samplers.negbin_reduced._flow_structured_fe.StructuredEquation`
+has the same five, so each chain serves both.
 """
 
 from __future__ import annotations
@@ -35,38 +37,15 @@ from ._group_effects import (
 from ._slice import SliceWidthState, slice_sample_1d_adaptive, update_slice_width
 
 
-def slice_filter_params(filt, params, density, widths, rng, tuning):
-    """Slice each of ``filt``'s parameters in turn, updating ``params`` in place."""
-    for name in filt.names:
-        lo, hi = filt.bounds(name)
-
-        def log_density(v, _name=name):
-            cand = dict(params)
-            cand[_name] = float(v)
-            if not filt.admissible(cand):
-                return -np.inf
-            try:
-                return density(cand)
-            except (RuntimeError, ValueError, np.linalg.LinAlgError):
-                return -np.inf
-
-        new, _, sl, sr = slice_sample_1d_adaptive(
-            log_density,
-            params[name],
-            lower=lo,
-            upper=hi,
-            width_state=widths[name],
-            rng=rng,
-        )
-        if tuning:
-            update_slice_width(widths[name], sl, sr)
-        params[name] = float(new)
+def const_col(X) -> tuple[Optional[int], float]:
+    """``(index, value)`` of a design's constant column, ``(None, 1.0)`` without one."""
+    const = np.flatnonzero(np.all(X == X[:1], axis=0) & (X[0] != 0))
+    return (int(const[0]), float(X[0, const[0]])) if const.size else (None, 1.0)
 
 
-def init_from_counts(y, X, fe, rows: np.ndarray, rng, jitter: float = 0.1, offset=0.0):
-    """Least-squares start on ``log(y + ½) − offset`` over ``rows``; group effects
-    from the residual."""
-    target = np.log(np.asarray(y, dtype=np.float64) + 0.5) - offset
+def init_least_squares(target, X, fe, rows, rng, jitter: float = 0.1):
+    """``(θ, c)`` at least squares on ``target`` over ``rows``, ``θ`` jittered, the
+    group effects from the residual."""
     D = X if fe.D_tau is None else np.hstack([X, fe.D_tau])
     theta = (
         np.linalg.lstsq(D[rows], target[rows], rcond=None)[0]
@@ -74,15 +53,20 @@ def init_from_counts(y, X, fe, rows: np.ndarray, rng, jitter: float = 0.1, offse
         else np.zeros(0)
     )
     theta = theta + rng.normal(0.0, jitter, size=theta.size)
-    c = None
-    if fe.groups is not None:
-        g = fe.groups.row_group[rows]
-        resid = (target - D @ theta)[rows]
-        cnt = np.bincount(g, minlength=fe.groups.n_groups)
-        c = np.bincount(g, weights=resid, minlength=fe.groups.n_groups) / np.maximum(
-            cnt, 1
-        )
-    return theta, c
+    if fe.groups is None:
+        return theta, None
+    group, n = fe.groups.row_group[rows], fe.groups.n_groups
+    resid = (target - D @ theta)[rows]
+    count = np.maximum(np.bincount(group, minlength=n), 1)
+    return theta, np.bincount(group, weights=resid, minlength=n) / count
+
+
+def init_from_counts(y, X, fe, rows, rng, offset=None):
+    """:func:`init_least_squares` on ``log(y + ½) − offset``."""
+    target = np.log(np.asarray(y, dtype=np.float64) + 0.5)
+    if offset is not None:
+        target = target - offset
+    return init_least_squares(target, X, fe, rows, rng)
 
 
 class MaterializedEquation:
@@ -102,8 +86,7 @@ class MaterializedEquation:
     theta, c : ndarray
         Starting ``θ`` and group effects.
     params : dict, optional
-        Starting filter parameters; drawn by ``filt.init`` when omitted.
-    rng : numpy.random.Generator
+        Starting filter parameters (``filt.init`` draws some); none for ``NoFilter``.
     """
 
     def __init__(
@@ -117,7 +100,6 @@ class MaterializedEquation:
         theta,
         c: Optional[np.ndarray] = None,
         params: Optional[dict] = None,
-        rng: np.random.Generator,
     ):
         from ..count_panel._core import CountPanelFE
 
@@ -130,22 +112,21 @@ class MaterializedEquation:
         self._P0 = np.diag(P0) if P0.ndim == 1 else P0
         if self.mu0.size != self.X.shape[1] + self.fe.n_tau:
             raise ValueError("priors must cover the design columns and periods")
-        self.params = filt.init(rng) if params is None else dict(params)
+        self.params = {} if params is None else dict(params)
         self.theta = np.asarray(theta, dtype=np.float64).copy()
         self.c = None if c is None else np.asarray(c, dtype=np.float64).copy()
         self.widths = {name: SliceWidthState() for name in filt.names}
         groups = self.fe.groups
         self._g_idx = groups.row_group if groups is not None else None
-        self.U = self.design(self.params)
+        self.U = self._with_periods(filt.solve(self.params, self.X))
         self.eta = self._eta_of(self.U)
 
     @property
     def k(self) -> int:
         return self.X.shape[1]
 
-    def design(self, params: dict) -> np.ndarray:
-        """``[(I_T ⊗ A)⁻¹X, D_τ]`` at ``params``."""
-        U = self.filt.solve(params, self.X)
+    def _with_periods(self, U: np.ndarray) -> np.ndarray:
+        """``[U, D_τ]``, the design of ``θ``."""
         return U if self.fe.D_tau is None else np.hstack([U, self.fe.D_tau])
 
     def _eta_of(self, U: np.ndarray) -> np.ndarray:
@@ -199,9 +180,8 @@ class MaterializedEquation:
         when nothing carries a level.
         """
         k = self.k
-        const = np.flatnonzero(np.all(self.X == self.X[:1], axis=0) & (self.X[0] != 0))
-        if const.size:
-            j = int(const[0])
+        j, _ = const_col(self.X)
+        if j is not None:
 
             def log_prior(t):
                 d = self.theta - self.mu0
@@ -244,6 +224,32 @@ class MaterializedEquation:
 
         return v, log_prior, apply
 
+    def _slice_param(self, name, density, rng, tuning) -> None:
+        """Slice one filter parameter; ``density`` takes the filtered design."""
+        filt, params = self.filt, self.params
+        U_at = filt.path(params, name, self.X)  # at the others' current values
+
+        def log_density(v):
+            if not filt.admissible(params | {name: v}):
+                return -np.inf
+            try:
+                return density(U_at(v))
+            except (RuntimeError, ValueError, np.linalg.LinAlgError):
+                return -np.inf
+
+        lower, upper = filt.bounds(name)
+        new, _, left, right = slice_sample_1d_adaptive(
+            log_density,
+            params[name],
+            lower=lower,
+            upper=upper,
+            width_state=self.widths[name],
+            rng=rng,
+        )
+        if tuning:
+            update_slice_width(self.widths[name], left, right)
+        params[name] = float(new)
+
     def update(
         self,
         rows: Optional[np.ndarray],
@@ -260,13 +266,13 @@ class MaterializedEquation:
         take = (lambda U: U) if rows is None else (lambda U: U[rows])
         proj = self._projector(rows, omega)
 
-        def density(cand):
-            return collapsed_log_density(
-                take(self.design(cand)), z, omega, self.mu0, self.prec0, proj
-            )
+        def density(U):
+            U = take(self._with_periods(U))
+            return collapsed_log_density(U, z, omega, self.mu0, self.prec0, proj)
 
-        slice_filter_params(self.filt, self.params, density, self.widths, rng, tuning)
-        U = self.design(self.params)
+        for name in self.filt.names:
+            self._slice_param(name, density, rng, tuning)
+        U = self._with_periods(self.filt.solve(self.params, self.X))
         theta, c_new = draw_collapsed(
             take(U), z, omega, self.mu0, self.prec0, proj, rng
         )
@@ -292,7 +298,17 @@ class MaterializedEquation:
         self.U = U
         self.eta = self._eta_of(U)
 
-    @property
-    def group_sd(self) -> Optional[float]:
-        groups = self.fe.groups
-        return None if groups is None else float(groups.sigma)
+    def draw(self) -> dict:
+        """The current parameters: each ρ, ``beta``, and whatever effects there are.
+
+        ``time_effect``, ``group_effect`` and, when it is learned,
+        ``group_effect_sd``.
+        """
+        out = self.filt.named(self.params) | {"beta": self.theta[: self.k]}
+        if self.fe.n_tau:
+            out["time_effect"] = self.theta[self.k :]
+        if self.c is not None:
+            out["group_effect"] = self.c
+            if self.fe.groups.sigma_scale is not None:
+                out["group_effect_sd"] = self.fe.groups.sigma
+        return out

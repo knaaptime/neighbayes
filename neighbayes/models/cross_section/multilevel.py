@@ -1158,46 +1158,9 @@ class Multilevel(SpatialModel):
         return df
 
 
-# ---------------------------------------------------------------------------
-# Gibbs registry entry
-# ---------------------------------------------------------------------------
-
-
-def _run_multilevel(
-    model,
-    *,
-    draws,
-    tune,
-    chains,
-    random_seed,
-    thin,
-    n_jobs,
-    progressbar,
-    backend,
-    log_likelihood=False,
-    parametrization="collapsed",
-    store_theta=True,
-):
-    """Registry runner: NumPy (CHOLMOD) or JAX (compiled sweeps, sparsax)."""
-    return model._fit_gibbs(
-        draws=draws,
-        tune=tune,
-        chains=chains,
-        random_seed=random_seed,
-        thin=thin,
-        n_jobs=n_jobs,
-        progressbar=progressbar,
-        log_likelihood=log_likelihood,
-        parametrization=parametrization,
-        store_theta=store_theta,
-        backend=backend,
-    )
-
-
 register(
     "gaussian",
     "multilevel",
-    run=_run_multilevel,
     backends={"numpy", "jax"},
     options={"parametrization", "store_theta"},
     skips_log_likelihood=True,

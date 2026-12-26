@@ -34,7 +34,7 @@ from ..._lazy_deps import xr
 from ..._sparse_lu import CachedSparseSolver
 from ...samplers._utils._idata import gibbs_to_inference_data
 from ...samplers._utils._sparse_solve import _BATCH_BYTES, ResolventInterpolant
-from ...samplers._utils._sweeps import probe_sweep_midpoint, run_sweeps_with_midpoint
+from ...samplers._utils._sweeps import probe_sweep_midpoint, run_sweep_chains
 
 #: Disturbance vectors per posterior draw.  The effects average over the units,
 #: so their Monte Carlo error falls with ``n`` as the posterior sd does.  For the
@@ -285,7 +285,7 @@ class LatentMixin:
                     **chain_kw,
                 )
 
-            results = run_sweeps_with_midpoint(
+            results = run_sweep_chains(
                 make_chain,
                 seeds=seeds,
                 draws=draws,
@@ -294,7 +294,7 @@ class LatentMixin:
                 midpoint=None
                 if probes is None
                 else probe_sweep_midpoint([(probes, _chain_par, _set_chain_logdet)]),
-                store_latent=log_likelihood,
+                pointwise=log_likelihood,
                 n_jobs=n_jobs,
                 progressbar=progressbar,
                 model_type=type(self).__name__,

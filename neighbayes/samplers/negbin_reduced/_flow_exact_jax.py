@@ -24,7 +24,7 @@ import numpy as np
 from jax.scipy.special import gammaln, logsumexp
 
 from ..._jax_dispatch import ensure_x64
-from .._utils._beta_prior import priors_precision
+from .._utils._beta_prior import beta_prior_precision
 from .._utils._jax_draws import dispersion_draw, effects_sd_draw
 from .._utils._jax_slice import jax_slice_along
 from .._utils._jax_utils import cached_sweep, padded_value_counts, run_chains_chunked
@@ -113,8 +113,8 @@ def _spec_and_data(
     """
     n, T, k = struct.n, struct.T, struct.k
     k_e = len(struct.full_cols)
-    # The prior precision: the full covariance when the priors carry one.
-    mu0, P0, _ = priors_precision(priors, k)
+    mu0, P0, _ = beta_prior_precision(priors.beta_mu, None, priors.beta_cov, k)
+    lower, upper = priors.rho_bounds
     y_np = np.asarray(y, dtype=np.float64)
     live = live_cells(y_np, T, n, levels, cell_mask)
     y_vals, y_counts = padded_value_counts(y_np[live.ravel() > 0])
@@ -140,8 +140,8 @@ def _spec_and_data(
         "V": jnp.asarray(struct.V),
         "mu0": jnp.asarray(mu0),
         "P0": jnp.asarray(P0),
-        "ab_lo": jnp.float64(-np.log1p(-priors.rho_lower)),
-        "ab_hi": jnp.float64(-np.log1p(-priors.rho_upper)),
+        "ab_lo": jnp.float64(-np.log1p(-lower)),
+        "ab_hi": jnp.float64(-np.log1p(-upper)),
         "alpha_sigma": jnp.float64(priors.alpha_sigma),
         "alpha_nu": jnp.float64(priors.alpha_nu),
         "y_vals": jnp.asarray(y_vals),
@@ -600,16 +600,16 @@ def _make_sweep(spec: Spec):
     return sweep
 
 
-def start_state(spec: Spec, init, levels: FlowLevels):
-    """A chain's starting state from ``init`` (``beta``, ``rho_d``, ``rho_o``, ``alpha``)."""
+def start_state(spec: Spec, start: dict, levels: FlowLevels):
+    """A chain's starting state from ``start`` (:func:`._flow_exact.jittered_start`)."""
     n, T, k = spec.n, spec.T, spec.k
     shapes = {"origin": (n,), "destination": (n,), "pair": (n, n), "period": (T,)}
-    a, b = -np.log1p(-float(init.rho_d)), -np.log1p(-float(init.rho_o))
+    a, b = -np.log1p(-float(start["rho_d"])), -np.log1p(-float(start["rho_o"]))
     st = {
-        "theta": jnp.asarray(np.asarray(init.beta, float) * np.exp(a + b)),
+        "theta": jnp.asarray(start["beta"] * np.exp(a + b)),
         "a": jnp.float64(a),
         "b": jnp.float64(b),
-        "alpha": jnp.float64(float(init.alpha)),
+        "alpha": jnp.float64(start["alpha"]),
         "it": jnp.int32(0),
         "th_dirs": jnp.eye(k),
         "th_w": jnp.full(k, _THETA_WIDTH),
@@ -629,29 +629,30 @@ def start_state(spec: Spec, init, levels: FlowLevels):
 
 def run_chains_jax_flow_exact(
     y,
-    W_csc,
     struct: FlowDesignStructure,
+    W_csc,
     priors,
-    inits,
+    starts,
+    seeds,
     draws,
     tune,
     *,
-    jax_seeds,
-    store_log_lik=False,
-    progressbar=False,
     levels: FlowLevels | None = None,
     cell_mask=None,
-    keep_pair_draws=True,
     offset=None,
+    keep_pair_draws=True,
+    store_log_lik=False,
+    progressbar=False,
 ):
-    """Run the exact separable NB flow sampler on the JAX backend.
+    """The chains of :class:`._flow_exact.ExactFlowChain`, run on JAX.
 
-    ``y`` is stacked time-first over the periods of ``n²`` flows of ``struct``,
-    the classified design.  Returns one dict per chain, whose keys are those of
-    :func:`._flow_exact.run_chain_separable_exact`.
+    ``starts`` and ``seeds`` have one entry per chain.  Returns one dict per chain
+    with the keys of :meth:`._flow_exact.ExactFlowChain.draw`; without
+    ``keep_pair_draws`` the pair levels' is ``pair_effect_moments``, their mean
+    and sd stacked.
     """
     ensure_x64()
-    set_sparsax_lu_cache_size(max(32, 8 * len(inits)))
+    set_sparsax_lu_cache_size(max(32, 8 * len(seeds)))
     levels = FlowLevels(()) if levels is None else levels
     spec, data = _spec_and_data(
         y, W_csc, struct, priors, tune, levels, cell_mask, keep_pair_draws, offset,
@@ -659,8 +660,8 @@ def run_chains_jax_flow_exact(
     )  # fmt: skip
     final, traces = run_chains_chunked(
         cached_sweep(("nb_flow_exact", spec), lambda: _make_sweep(spec)),
-        [start_state(spec, init, levels) for init in inits],
-        jax_seeds,
+        [start_state(spec, start, levels) for start in starts],
+        seeds,
         tune=tune,
         draws=draws,
         progressbar=progressbar,
@@ -671,16 +672,12 @@ def run_chains_jax_flow_exact(
     live = np.asarray(data["live"])
     for st, trace in zip(final, traces):
         trace["rho_w"] = -trace["rho_d"] * trace["rho_o"]
-        trace["log_lik"] = None
         if store_log_lik:
             eta = np.clip(trace.pop("eta"), -30.0, 30.0)
             ll = _nb_loglik_pointwise(y, eta, trace["alpha"][:, None])
             trace["log_lik"] = np.where(live.ravel() > 0, ll, 0.0)
         if "moments" in st:
             seen = live.sum(axis=0) > 0
-            mean, sd = mean_and_sd(st["moments"])
-            trace["pair_effect_summary"] = {
-                "mean": np.where(seen, mean, np.nan),
-                "sd": np.where(seen, sd, np.nan),
-            }
+            moments = np.stack(mean_and_sd(st["moments"]))
+            trace["pair_effect_moments"] = np.where(seen, moments, np.nan)
     return traces

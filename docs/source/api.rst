@@ -104,8 +104,8 @@ Default Gibbs Priors
 
    GibbsBasePriors
    GaussianGibbsPriors
-   ReducedGibbsPriors
-   FlowReducedGibbsPriors
+   NegBinGibbsPriors
+   CountGibbsPriors
    BinaryGibbsPriors
    REGibbsPriors
 
@@ -276,9 +276,8 @@ and the decision-tree renderers.
    FLOW_SUITE
    FLOW_PANEL_SUITE
    LOGIT_SUITE
+   PROBIT_SUITE
    NEGBIN_SUITE
-   SAR_LOGIT_SUITE
-   SAR_NEGBIN_SUITE
 
 
 Bayesian Model Comparison

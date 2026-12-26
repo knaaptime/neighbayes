@@ -348,7 +348,7 @@ class LatentTwoPartMixin:
         else:
             from ...samplers._utils._sweeps import (
                 probe_sweep_midpoint,
-                run_sweeps_with_midpoint,
+                run_sweep_chains,
             )
             from ...samplers.two_part_latent._core import make_chain
 
@@ -374,14 +374,14 @@ class LatentTwoPartMixin:
                         (probes, _count_par, _set_count_logdet),
                     ]
                 )
-            results = run_sweeps_with_midpoint(
+            results = run_sweep_chains(
                 _make_chain,
                 seeds=seeds,
                 draws=draws,
                 tune=tune,
                 thin=thin,
                 midpoint=midpoint,
-                store_latent=log_likelihood,
+                pointwise=log_likelihood,
                 finish=_summary,
                 n_jobs=n_jobs,
                 progressbar=progressbar,
@@ -737,8 +737,8 @@ class LatentHurdleMixin(LatentTwoPartMixin):
 
     def _coefficient_priors(self):
         return (
-            self._hurdle_beta_cov(self._X, self._feature_names),
-            self._hurdle_gamma_cov(self._Z, self._sel_feature_names),
+            self._hurdle_beta_cov(),
+            self._hurdle_gamma_cov(),
         )
 
     def positive_mean(self, draws: Optional[int] = _SUMMARY_DRAWS) -> np.ndarray:

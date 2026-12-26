@@ -23,20 +23,18 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 
-from neighbayes.samplers.negbin_reduced._flow import (
-    FlowReducedGibbsPriors,
-    FlowReducedGibbsState,
-)
+from neighbayes.models.priors import CountGibbsPriors
+from neighbayes.samplers._utils._sweeps import run_sweeps
 from neighbayes.samplers.negbin_reduced._flow_exact import (
     ExactFlowChain,
     FlowLevels,
     LevelSet,
-    run_chain_separable_exact,
 )
 from neighbayes.samplers.negbin_reduced._flow_structured import classify_flow_design
 
 N = 3
 LO, HI = -0.5, 0.6
+BETA_SD = 0.5
 W3 = np.array([[0, 1, 1], [1, 0, 1], [1, 1, 0]], float) / 2.0
 #: The level designs the checks run.
 LEVELS = {
@@ -96,10 +94,9 @@ def _case(T, rng, levels=None):
     X = np.vstack(blocks)
     X = X[:, ~_absorbed(X, T, levels)]
     k = X.shape[1]
-    priors = FlowReducedGibbsPriors(
-        beta_mu=np.zeros(k), beta_sigma=np.full(k, 0.5), alpha_sigma=2.5,
-        alpha_nu=3.0, alpha_fixed=None, rho_lower=LO, rho_upper=HI,
-    )  # fmt: skip
+    priors = CountGibbsPriors(
+        beta_mu=np.zeros(k), beta_cov=BETA_SD**2 * np.eye(k), rho_bounds=(LO, HI)
+    )
     return X, classify_flow_design(X, N, T), priors
 
 
@@ -130,7 +127,7 @@ def _half_t(rng, scale):
 def _joint_params(rng, X, T, priors, levels):
     """The parameters from their priors, and the log-means."""
     p = {"rho_d": rng.uniform(LO, HI), "rho_o": rng.uniform(LO, HI)}
-    p["beta"] = priors.beta_mu + priors.beta_sigma * rng.standard_normal(X.shape[1])
+    p["beta"] = priors.beta_mu + BETA_SD * rng.standard_normal(X.shape[1])
     p["alpha"] = _half_t(rng, 2.5)
     p["lev"], p["tau"] = [], []
     shapes = {"origin": (N,), "destination": (N,), "pair": (N, N), "period": (T,)}
@@ -155,11 +152,8 @@ def _joint_draw(rng, X, T, priors, levels=None):
     raise AssertionError("the test priors let log-means overflow repeatedly")
 
 
-def _init(p, k):
-    return FlowReducedGibbsState(
-        beta=p.get("beta", np.zeros(k)), rho_d=p.get("rho_d", 0.0),
-        rho_o=p.get("rho_o", 0.0), rho_w=None, alpha=p.get("alpha", 1.0), omega=None,
-    )  # fmt: skip
+def _start(p, k):
+    return {"beta": np.zeros(k), "rho_d": 0.0, "rho_o": 0.0, "alpha": 1.0} | p
 
 
 #: Fixed slice directions off the axes, for the invariance checks.
@@ -197,7 +191,7 @@ def test_columns_and_eta_match_dense(T):
     X, struct, priors = _case(T, rng)
     p, y = _joint_draw(rng, X, T, priors)
     chain = ExactFlowChain(
-        y, struct, sp.csc_matrix(W3), priors, _init(p, X.shape[1]), 10, rng, LO, HI
+        y, struct, sp.csc_matrix(W3), priors, _start(p, X.shape[1]), 10, rng
     )
     rho_d, rho_o, beta = p["rho_d"], p["rho_o"], p["beta"]
     np.testing.assert_allclose(chain.eta, _eta(X, T, rho_d, rho_o, beta), atol=1e-12)
@@ -217,7 +211,7 @@ def test_levels_enter_outside_the_filter(levels):
     X, struct, priors = _case(3, rng, lv)
     p, y = _joint_draw(rng, X, 3, priors, lv)
     chain = ExactFlowChain(
-        y, struct, sp.csc_matrix(W3), priors, _init(p, X.shape[1]), 10, rng, LO, HI, lv
+        y, struct, sp.csc_matrix(W3), priors, _start(p, X.shape[1]), 10, rng, lv
     )
     chain.lev = [np.copy(v) for v in p["lev"]]
     eta = _eta(X, 3, p["rho_d"], p["rho_o"], p["beta"]) + _level_sum(3, lv, p["lev"])
@@ -233,50 +227,42 @@ def test_flat_levels_drop_units_without_counts():
     Y = y.reshape(3, N, N)
     Y[:, 0, 1] = 0.0
     chain = ExactFlowChain(
-        Y.ravel(), struct, sp.csc_matrix(W3), priors, _init({}, X.shape[1]), 10, rng,
-        LO, HI, flat,
+        Y.ravel(), struct, sp.csc_matrix(W3), priors, _start({}, X.shape[1]), 10, rng,
+        flat,
     )  # fmt: skip
     dead = Y.sum(axis=0) == 0
     assert np.array_equal(chain.live[0] == 0, dead)
     chain.sweep(tuning=True)
-    d = chain.draw()
+    d = chain.draw(pointwise=True)
     assert np.isnan(d["pair_effect"][0, 1])
     assert np.all(np.isfinite(d["pair_effect"][~dead]))
     assert d["period_effect"][0] == 0.0
-    assert np.all(chain.log_lik().reshape(3, N, N)[:, dead] == 0.0)
+    assert np.all(d["log_lik"].reshape(3, N, N)[:, dead] == 0.0)
 
 
-def _run(backend, y, struct, priors, levels, **kw):
+def _run(backend, y, struct, priors, levels, log_lik=False, keep_pairs=True):
     """Two chains of 20 + 30 sweeps on ``backend``."""
-    inits = [_init({}, struct.k) for _ in range(2)]
-    W = sp.csc_matrix(W3)
+    start, W = _start({}, struct.k), sp.csc_matrix(W3)
     if backend == "numpy":
         return [
-            run_chain_separable_exact(
-                y,
-                None,
-                W,
-                N,
-                priors,
-                i,
-                30,
-                20,
-                T=struct.T,
-                rho_lower=LO,
-                rho_upper=HI,
-                rng=np.random.default_rng(c),
-                struct=struct,
-                levels=levels,
-                **kw,
-            )  # fmt: skip
-            for c, i in enumerate(inits)
+            run_sweeps(
+                ExactFlowChain(
+                    y, struct, W, priors, start, 20, np.random.default_rng(c), levels
+                ),
+                draws=30,
+                tune=20,
+                pointwise=log_lik,
+                summarize=() if keep_pairs else ("pair_effect",),
+            )
+            for c in range(2)
         ]
     from neighbayes.samplers.negbin_reduced._flow_exact_jax import (
         run_chains_jax_flow_exact,
     )
 
     return run_chains_jax_flow_exact(
-        y, W, struct, priors, inits, 30, 20, jax_seeds=[1, 2], levels=levels, **kw
+        y, struct, W, priors, [start] * 2, [1, 2], 30, 20, levels=levels,
+        store_log_lik=log_lik, keep_pair_draws=keep_pairs,
     )  # fmt: skip
 
 
@@ -290,7 +276,7 @@ def test_runs_and_stores_the_pointwise_likelihood(backend, levels):
     X, struct, priors = _case(3, rng, lv)
     _, y = _joint_draw(rng, X, 3, priors, lv)
     k = X.shape[1]
-    out = _run(backend, y, struct, priors, lv, store_log_lik=True)
+    out = _run(backend, y, struct, priors, lv, log_lik=True)
     for r in out:
         assert r["beta"].shape == (30, k) and r["log_lik"].shape == (30, y.size)
         assert np.all(np.isfinite(r["log_lik"]))
@@ -312,18 +298,14 @@ def test_pair_summary_is_the_moments_of_the_draws(backend):
     X, struct, priors = _case(3, rng, lv)
     _, y = _joint_draw(rng, X, 3, priors, lv)
     full = _run(backend, y, struct, priors, lv)
-    summ = _run(backend, y, struct, priors, lv, keep_pair_draws=False)
+    summ = _run(backend, y, struct, priors, lv, keep_pairs=False)
     for f, s in zip(full, summ):
         assert "pair_effect" not in s
         np.testing.assert_allclose(s["beta"], f["beta"])
         np.testing.assert_allclose(s["period_effect"], f["period_effect"])
         draws = f["pair_effect"]
-        np.testing.assert_allclose(
-            s["pair_effect_summary"]["mean"], draws.mean(0), atol=1e-10
-        )
-        np.testing.assert_allclose(
-            s["pair_effect_summary"]["sd"], draws.std(0, ddof=1), atol=1e-10
-        )
+        moments = [draws.mean(0), draws.std(0, ddof=1)]
+        np.testing.assert_allclose(s["pair_effect_moments"], moments, atol=1e-10)
 
 
 @pytest.mark.validation
@@ -342,7 +324,7 @@ def test_sweep_is_invariant(T, levels):
     diffs = []
     for _ in range(30_000):
         p, y = _joint_draw(rng, X, T, priors, lv)
-        chain = ExactFlowChain(y, struct, W, priors, _init(p, k), 100, rng, LO, HI, lv)
+        chain = ExactFlowChain(y, struct, W, priors, _start(p, k), 100, rng, lv)
         if lv is not None:
             chain.lev = [np.copy(v) for v in p["lev"]]
             chain.tau = list(p["tau"])
@@ -386,7 +368,7 @@ def _jax_sweep_z(T, reps, seed, levels=None, prior_scale=1.0):
     pad = 128  # the padded distinct counts, one length for every draw
     in_data = {key: None for key in base}
     in_data.update(y=0, y_vals=0, y_counts=0)
-    template = start_state(spec, _init({}, k), lv_sets)
+    template = start_state(spec, _start({}, k), lv_sets)
     n_sets = len(template["lev"])
     in_state = {key: None for key in template}
     in_state.update(theta=0, a=0, b=0, alpha=0, lev=(0,) * n_sets, tau=(0,) * n_sets)

@@ -17,6 +17,7 @@ The impacts and probabilities are those of
 from __future__ import annotations
 
 import warnings
+from dataclasses import replace
 from typing import Optional
 
 import numpy as np
@@ -68,33 +69,33 @@ class HurdleMixin(TwoPartMixin):
     def _positive_share(self) -> float:
         return float(np.mean(np.asarray(self._y) > 0))
 
-    def _hurdle_beta_cov(self, X, names) -> tuple[np.ndarray, np.ndarray]:
+    def _hurdle_beta_cov(self) -> tuple[np.ndarray, np.ndarray]:
         """Count part's ``(mu, cov)``: Gelman et al.'s (2008) prior on the log
         scale."""
-        y = np.full(X.shape[0], self._positive_mean)
-        return self._resolved_beta_cov(X, names, link="log", y=y)
+        y = np.full(self._X.shape[0], self._positive_mean)
+        return self._resolved_beta_cov(link="log", y=y)
 
-    def _hurdle_gamma_cov(self, Z, names) -> tuple[np.ndarray, np.ndarray]:
+    def _hurdle_gamma_cov(self) -> tuple[np.ndarray, np.ndarray]:
         """Zero part's ``(mu, cov)``: Gelman et al.'s (2008) prior on the logit
         scale."""
-        d = (np.asarray(self._y) > 0).astype(np.float64)
         return self._resolved_beta_cov(
-            Z,
-            names,
+            self._Z,
+            self._sel_feature_names,
             link="logit",
-            y=d,
+            y=(np.asarray(self._y) > 0).astype(np.float64),
             mu_key="beta_mu_zero",
             sigma_key="beta_sigma_zero",
         )
 
-    def _hurdle_alpha(self) -> tuple[float, float, Optional[float]]:
-        """``(alpha_sigma, alpha_nu, alpha_fixed)`` of the truncated count."""
-        from .._base._nb import nb_alpha_fixed
-
-        return (
-            float(self.priors.get("alpha_sigma", 2.5)),
-            float(self.priors.get("alpha_nu", 3.0)),
-            nb_alpha_fixed(self.priors),
+    def _count_priors(self, live=None):
+        beta_mu, beta_cov = self._hurdle_beta_cov()
+        beta_mu_zero, beta_cov_zero = self._hurdle_gamma_cov()
+        return replace(
+            super()._count_priors(live),
+            beta_mu=beta_mu,
+            beta_cov=beta_cov,
+            beta_mu_zero=beta_mu_zero,
+            beta_cov_zero=beta_cov_zero,
         )
 
     # ------------------------------------------------------------------
@@ -162,8 +163,8 @@ class HurdleMixin(TwoPartMixin):
         return self._effect_priors(float(np.log(share / (1.0 - share))), zero=True)
 
     def _sel_fe_spec(self):
-        """The zero part's :class:`~neighbayes.samplers.count_panel.CountPanelFE`."""
-        from ...samplers.count_panel import CountPanelFE
+        """The zero part's :class:`~neighbayes.samplers.count_panel._core.CountPanelFE`."""
+        from ...samplers.count_panel._core import CountPanelFE
 
         groups = None
         if self._fe_groups:
@@ -183,23 +184,6 @@ class HurdleMixin(TwoPartMixin):
                 continue
             out.append(j)
         return out
-
-    def _effects_at(self, g: int, zero: bool) -> tuple[np.ndarray, np.ndarray]:
-        """One part's effects at draw ``g``, ``(inner, outer)`` (summary mean if
-        not stored): ``D_g c`` before the filter and ``D_τ τ`` after it."""
-        post = self._idata.posterior
-        inner = np.zeros(self._n_groups * self._T_count)
-        outer = np.zeros_like(inner)
-        if self._fe_groups:
-            name = self._effect_name(zero=zero)
-            if name in post.data_vars:
-                c = self._flat_draw(name)[g]
-            else:
-                c = self._idata[self._effect_name("_summary", zero)]["mean"].values
-            inner += np.asarray(c)[self._row_group]
-        if self._fe_periods:
-            outer += self._D_tau @ self._flat_draw(self._time_name(zero=zero))[g]
-        return inner, outer
 
     # ------------------------------------------------------------------
     # Posterior expectations and prediction

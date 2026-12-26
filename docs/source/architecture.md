@@ -200,22 +200,20 @@ know about it:
 
 `run`
 : The callable, which takes the model and resolved controls and returns a **finished**
-  `DataTree`. Returning finished output rather than raw chains is deliberate: it
-  lets class-based families keep their own `fit` and function-based families keep
-  `run_chains` + `gibbs_to_inference_data`. The registry unifies dispatch, not sampler
-  internals.
+  `DataTree`; by default the model's own `_fit_gibbs`. The registry unifies dispatch,
+  not sampler internals.
 
 `backends`
 : Which of `{"jax", "numpy"}` the family supports; `"auto"` takes JAX when the family
   supports it and the `backend` extra is installed. The JAX path solves with sparse
   factorizations (sparsax), compiles once per model structure, and draws Pólya–Gamma
   variables exactly (augax), where the NumPy path's draws carry a known bias in the
-  `polyagamma` package and warn. The random-effects, count-panel and hurdle families
-  are NumPy-only.
+  `polyagamma` package and warn. The random-effects panels and the count panels without
+  a latent disturbance are NumPy-only.
 
 `options`
 : The family-specific `fit` keywords this runner accepts, e.g. `slice_width`,
-  `krylov_degree`. The base `fit()` pops exactly these and raises on anything left over,
+  `store_effects`. The base `fit()` pops exactly these and raises on anything left over,
   replacing a silent `**kwargs` swallow — a misspelled tuning parameter is an error, not
   a setting that quietly did nothing.
 

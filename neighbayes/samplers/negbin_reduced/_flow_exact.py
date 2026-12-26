@@ -77,16 +77,14 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.special import expit, logsumexp
 
-from .._utils._beta_prior import priors_precision
+from ...models.priors import CountGibbsPriors
+from .._utils._beta_prior import beta_prior_precision
 from .._utils._slice import slice_along, slice_sample_1d
 from .._utils._sparse_solve import make_sar_solver
-from ..negbin._core import GibbsState as _StructuralState
 from ..negbin._core import _nb_loglik_pointwise, _sample_alpha
-from ._core import NegBinGibbsPriors
 from ._flow_structured import (
     FlowDesignStructure,
     _low_rank,
-    classify_flow_design,
 )
 
 #: Warmup sweeps between re-estimates of the θ directions (and the first few,
@@ -270,13 +268,25 @@ def _sd_draw(sigma, x, mu, scale, rng):
     return float(np.exp(ls))
 
 
+def jittered_start(priors: CountGibbsPriors, rng) -> dict:
+    """A chain's start: ``β`` and ``ρ`` near 0."""
+    return {
+        "beta": rng.normal(0.0, 0.1, size=len(priors.beta_mu)),
+        "rho_d": rng.uniform(-0.1, 0.1),
+        "rho_o": rng.uniform(-0.1, 0.1),
+        "alpha": priors.alpha_start,
+    }
+
+
 class ExactFlowChain:
     """One chain's state and sweep (see the module).
 
     ``y`` stacks ``T`` periods of ``n²`` flows time-first; ``struct`` is the
-    design's :func:`classify_flow_design`.  ``tune`` sets the warmup schedule
-    of the (a, b) directions; ``levels`` adds levels after the filter, and
-    ``cell_mask`` (``T × n × n``, True live) removes cells from the likelihood.
+    design's :func:`classify_flow_design`.  ``start`` holds the starting
+    ``rho_d``, ``rho_o``, ``beta`` and ``alpha`` (:func:`jittered_start`).
+    ``tune`` sets the warmup schedule of the (a, b) directions; ``levels`` adds
+    levels after the filter, and ``cell_mask`` (``T × n × n``, True live) removes
+    cells from the likelihood.
     """
 
     def __init__(
@@ -284,12 +294,10 @@ class ExactFlowChain:
         y: np.ndarray,
         struct: FlowDesignStructure,
         W_csc: sp.csc_matrix,
-        priors,
-        init,
+        priors: CountGibbsPriors,
+        start: dict,
         tune: int,
         rng: np.random.Generator,
-        rho_lower: float = -0.999,
-        rho_upper: float = 0.999,
         levels: Optional[FlowLevels] = None,
         cell_mask: Optional[np.ndarray] = None,
         offset: Optional[np.ndarray] = None,
@@ -304,21 +312,13 @@ class ExactFlowChain:
         self.struct = struct
         self.n, self.T, self.k = struct.n, struct.T, struct.k
         T, n = self.T, self.n
-        # The prior precision: the full covariance when the priors carry one.
-        self.mu0, self.P0, _ = priors_precision(priors, self.k)
-        self.core_priors = NegBinGibbsPriors(
-            beta_mu=priors.beta_mu,
-            beta_sigma=priors.beta_sigma,
-            alpha_sigma=priors.alpha_sigma,
-            alpha_nu=priors.alpha_nu,
-            alpha_fixed=getattr(priors, "alpha_fixed", None),
-            rho_lower=rho_lower,
-            rho_upper=rho_upper,
+        self.mu0, self.P0, _ = beta_prior_precision(
+            priors.beta_mu, None, priors.beta_cov, self.k
         )
-        self.rng = rng
+        self.priors, self.rng = priors, rng
         self.tune = int(tune)
         self.solve_o, self.solve_d = make_sar_solver(W_csc), make_sar_solver(W_csc)
-        self.ab_lo, self.ab_hi = -np.log1p(-rho_lower), -np.log1p(-rho_upper)
+        self.ab_lo, self.ab_hi = (-np.log1p(-rho) for rho in priors.rho_bounds)
         # Periods whose full-rank columns coincide share one sum and its solve.
         self.full_keys = [tuple(int(i) for i in struct.f_idx[t]) for t in range(T)]
         self.distinct_keys = sorted(set(self.full_keys))
@@ -335,10 +335,10 @@ class ExactFlowChain:
         self.tau = [st.scale if st.random else np.inf for st in sets]
         self.unit_live = [np.sum(M, axis=st.axes) > 0 for st in sets]
 
-        self.a = -np.log1p(-float(init.rho_d))
-        self.b = -np.log1p(-float(init.rho_o))
-        self.theta = np.asarray(init.beta, dtype=np.float64) * np.exp(self.a + self.b)
-        self.alpha = float(init.alpha)
+        self.a = -np.log1p(-float(start["rho_d"]))
+        self.b = -np.log1p(-float(start["rho_o"]))
+        self.theta = start["beta"] * np.exp(self.a + self.b)
+        self.alpha = float(start["alpha"])
         self.th_dirs, self.th_widths = np.eye(self.k), np.full(self.k, _THETA_WIDTH)
         self.ab_dirs, self.ab_widths = np.eye(2), np.full(2, _AB_WIDTH)
         self.ab_shear = np.zeros((self.k, 2))
@@ -583,13 +583,11 @@ class ExactFlowChain:
                 self.ab_widths = 2.0 * np.sqrt(np.maximum(lam, 1e-12))
 
         # 3. α | η, over the live cells.
-        state = _StructuralState(
-            eta=eta, beta=theta, rho=0.0, alpha=alpha, omega=np.empty(0)
-        )
         self.alpha = _sample_alpha(
-            state,
+            alpha,
             y,
-            self.core_priors,
+            eta,
+            self.priors,
             rng=rng,
             cell_mask=self.live_flat,
             y_tab=self.y_tab,
@@ -597,11 +595,12 @@ class ExactFlowChain:
         self.theta, self.eta = theta, eta
         self.it += 1
 
-    def draw(self) -> dict:
+    def draw(self, pointwise: bool = False) -> dict:
         """The current ``rho_d``, ``rho_o``, ``rho_w``, ``beta``, ``alpha`` and levels.
 
         Each level set adds ``{kind}_effect`` (NaN for dropped units) and, if
-        random, ``{kind}_effect_sd``.
+        random, ``{kind}_effect_sd``; ``pointwise`` adds ``log_lik``, 0 off the
+        live cells.
         """
         rho_d, rho_o = -np.expm1(-self.a), -np.expm1(-self.b)
         out = {
@@ -615,87 +614,7 @@ class ExactFlowChain:
             out[f"{st.kind}_effect"] = np.where(self.unit_live[i], self.lev[i], np.nan)
             if st.random:
                 out[f"{st.kind}_effect_sd"] = self.tau[i]
+        if pointwise:
+            log_lik = _nb_loglik_pointwise(self.y, self.eta, self.alpha)
+            out["log_lik"] = np.where(self.live_flat, log_lik, 0.0)
         return out
-
-    def log_lik(self) -> np.ndarray:
-        """Each cell's NB2 log-likelihood at the current state, 0 off the live cells."""
-        return np.where(
-            self.live_flat, _nb_loglik_pointwise(self.y, self.eta, self.alpha), 0.0
-        )
-
-
-def run_chain_separable_exact(
-    y: np.ndarray,
-    X: np.ndarray | None,
-    W_csc: sp.csc_matrix,
-    n: int,
-    priors,
-    init,
-    draws: int,
-    tune: int,
-    *,
-    T: int = 1,
-    rho_lower: float = -0.999,
-    rho_upper: float = 0.999,
-    thin: int = 1,
-    rng: np.random.Generator | None = None,
-    chain_id: int = 0,
-    progress_manager: object | None = None,
-    store_log_lik: bool = False,
-    struct: FlowDesignStructure | None = None,
-    levels: Optional[FlowLevels] = None,
-    cell_mask: Optional[np.ndarray] = None,
-    keep_pair_draws: bool = True,
-    offset: Optional[np.ndarray] = None,
-) -> dict[str, np.ndarray]:
-    """One chain of the exact separable NB flow sampler.  ``offset`` (stacked
-    like ``y``) adds to each log mean after the filter.
-
-    ``y`` and ``X`` are stacked time-first over ``T`` periods of ``n²`` flows.
-    Pass ``struct`` (from :func:`classify_flow_design`) to share the
-    classification across chains; ``X`` is then unused.  Returns ``rho_d,
-    rho_o, rho_w, beta, alpha, log_lik``, and each level set's draws
-    (:meth:`ExactFlowChain.draw`).  Without ``keep_pair_draws`` the pair
-    levels come back as ``pair_effect_summary``, their posterior ``{"mean",
-    "sd"}`` over every post-warmup sweep.
-    """
-    rng = np.random.default_rng() if rng is None else rng
-    struct = classify_flow_design(X, n, T) if struct is None else struct
-    chain = ExactFlowChain(
-        y, struct, W_csc, priors, init, tune, rng, rho_lower, rho_upper, levels,
-        cell_mask, offset,
-    )  # fmt: skip
-    n_keep = draws // thin if thin > 0 else draws
-    first = chain.draw()
-    summary = "pair_effect" if not keep_pair_draws and "pair_effect" in first else None
-    out = {
-        name: np.empty((n_keep,) + np.shape(value))
-        for name, value in first.items()
-        if name != summary
-    }
-    out["log_lik"] = np.empty((n_keep, chain.y.size)) if store_log_lik else None
-    if summary is not None:
-        mean, m2 = np.zeros_like(first[summary]), np.zeros_like(first[summary])
-    for it in range(tune + draws):
-        chain.sweep(tuning=it < tune)
-        if it >= tune:
-            d = chain.draw()
-            if summary is not None:
-                # Running moments over every post-warmup sweep (Welford).
-                v, cnt = d.pop(summary), it - tune + 1
-                delta = v - mean
-                mean = mean + delta / cnt
-                m2 = m2 + delta * (v - mean)
-            if (it - tune) % thin == 0 and (j := (it - tune) // thin) < n_keep:
-                for name, value in d.items():
-                    out[name][j] = value
-                if store_log_lik:
-                    out["log_lik"][j] = chain.log_lik()
-        if progress_manager is not None:
-            progress_manager.update(chain_id, it, tuning=it < tune)
-    if summary is not None:
-        out["pair_effect_summary"] = {
-            "mean": mean,
-            "sd": np.sqrt(m2 / max(draws - 1, 1)),
-        }
-    return out

@@ -686,47 +686,9 @@ class _SDEMRandomEffects(_RandomEffectsMixin):
         return direct_samples, indirect_samples, total_samples
 
 
-# ---------------------------------------------------------------------------
-# Gibbs registry entry
-# ---------------------------------------------------------------------------
-
-
-def _run_gaussian_re(
-    model,
-    *,
-    draws,
-    tune,
-    chains,
-    random_seed,
-    thin,
-    n_jobs,
-    progressbar,
-    backend,
-    log_likelihood=False,
-):
-    """Registry runner for Gaussian panel random-effects Gibbs.
-
-    Thin adapter over the per-class ``_fit_gibbs`` (SAR/SEM RE own their own
-    5-block sampler).  RE Gibbs is NumPy-only — there is no JAX kernel and no
-    ``slice_width`` option — so ``backend`` is always
-    ``"numpy"`` and no family options are threaded.
-    """
-    return model._fit_gibbs(
-        draws=draws,
-        tune=tune,
-        chains=chains,
-        random_seed=random_seed,
-        thin=thin,
-        n_jobs=n_jobs,
-        progressbar=progressbar,
-        log_likelihood=log_likelihood,
-    )
-
-
 register(
     "gaussian",
     "panel_re",
-    run=_run_gaussian_re,
     backends={"numpy"},
     skips_log_likelihood=True,
 )
