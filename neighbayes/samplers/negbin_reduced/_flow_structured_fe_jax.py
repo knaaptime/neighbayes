@@ -32,6 +32,7 @@ from .._utils._beta_prior import beta_prior_precision
 from .._utils._jax_draws import effects_sd_draw, gaussian_draw
 from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
 from .._utils._jax_utils import build_w_bcoo
+from .._utils._slice import start_inside
 from .._utils._sparsax_lu import bind_sar_solve, sar_lu
 from ._flow_structured import FlowDesignStructure
 
@@ -147,12 +148,13 @@ def flow_equation(
 
 def start_state(spec: EquationSpec, d, beta, C, rho_d, rho_o) -> dict:
     """An equation's starting state, the period effects at their prior mean."""
+    bounds = float(d["rho_lo"]), float(d["rho_hi"])
     eq = {
         "beta": jnp.asarray(beta, dtype=jnp.float64),
         "tau": jnp.full(spec.n_tau, d["mu_tau"]),
         "C": jnp.asarray(C, dtype=jnp.float64),
-        "rho_d": jnp.float64(rho_d),
-        "rho_o": jnp.float64(rho_o),
+        "rho_d": jnp.float64(start_inside(rho_d, *bounds)),
+        "rho_o": jnp.float64(start_inside(rho_o, *bounds)),
         "s_pair": d["s_pair"] if spec.has_pairs else jnp.float64(1.0),
         "widths": (jnp.float64(0.4),) * 2,  # centered, for ρ_d and ρ_o
         "widths_nc": (jnp.float64(0.4),) * 2,  # non-centered

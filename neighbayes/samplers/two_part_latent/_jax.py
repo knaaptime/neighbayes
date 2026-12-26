@@ -20,6 +20,7 @@ import scipy.sparse as sp
 from ..._jax_dispatch import ensure_x64
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
 from .._utils._latent_loglik import POISSON, TRUNCATED, UNOBSERVED
+from .._utils._slice import start_inside
 from .._utils._sparsax_lu import sar_lu
 from ..binary_latent import _jax as logit_jax
 from ..negbin_latent import _jax as nb_jax
@@ -177,7 +178,9 @@ def run_chains_jax_latent_two_part(
 
     m0 = np.sqrt(2.0 * np.pi) * np.log(2.0)
     start_z = {
-        "par": jnp.float64(0.0),
+        "par": jnp.float64(
+            start_inside(0.0, priors_zero.rho_lower, priors_zero.rho_upper)
+        ),
         "beta": jnp.asarray(data_z["b0"]),
         "ystar": jnp.asarray(0.5 * np.where(sign != 0, sign, 1.0)),
         "m": jnp.full(nT, m0),

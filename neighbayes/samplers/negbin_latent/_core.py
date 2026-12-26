@@ -113,6 +113,7 @@ from .._utils._slice import (
     slice_along,
     slice_sample_1d,
     slice_sample_1d_adaptive,
+    start_inside,
 )
 
 #: Degrees of freedom of the β proposal.
@@ -654,7 +655,7 @@ class LatentNegBinChain:
         self.ones_n = np.ones((T, n))
         self.width = SliceWidthState(w=slice_width)
 
-        self.par = 0.0
+        self.par = start_inside(0.0, self.lo, self.hi)
         eta, self.beta, self.alpha = initial_state(
             self.y.reshape(-1), X, self.off.reshape(-1)
         )

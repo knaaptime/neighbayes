@@ -78,7 +78,7 @@ from ..._logdet import Logdet
 from ..._sparse_lu import CachedSparseSolver
 from .._utils._beta_prior import beta_prior_precision
 from .._utils._group_effects import noncentered_effect_sd
-from .._utils._slice import SliceWidthState, slice_sample_1d_adaptive
+from .._utils._slice import SliceWidthState, slice_sample_1d_adaptive, start_inside
 from .._utils._spatial_normal import CholmodFactor, NotPositiveDefiniteError
 
 PROCESSES = ("lag", "error", "none")
@@ -445,7 +445,9 @@ def initialize(
     for ell, lv in enumerate(levels):
         if lv.spatial:
             half = 0.2 * min(abs(lv.rho_lower), abs(lv.rho_upper), 1.0)
-            rho[ell] = rng.uniform(-half, half)
+            rho[ell] = start_inside(
+                rng.uniform(-half, half), lv.rho_lower, lv.rho_upper
+            )
     sig2 = np.empty(L + 1)
     e0 = st.unit_resid(z, rho[0])
     sig2[0] = max(float(e0 @ e0) / len(e0), 1e-6 * max(np.var(st.y), 1e-12))

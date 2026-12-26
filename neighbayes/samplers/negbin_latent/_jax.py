@@ -45,6 +45,7 @@ from .._utils._jax_slice import (
 )
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
 from .._utils._latent_loglik import POISSON, TRUNCATED, UNOBSERVED
+from .._utils._slice import start_inside
 from .._utils._sparsax_lu import sar_lu
 from .._utils._sparse_solve import _symmetrizing_diagonal
 from ..binary_latent._jax import (
@@ -901,7 +902,7 @@ def start_state(y, X, T, priors, slice_width, unit_effects, axes, offset=None):
     if priors.alpha_fixed is not None:
         alpha0 = float(priors.alpha_fixed)
     start = {
-        "par": jnp.float64(0.0),
+        "par": jnp.float64(start_inside(0.0, priors.rho_lower, priors.rho_upper)),
         "beta": jnp.asarray(beta0),
         "alpha": jnp.float64(alpha0),
         "eta": jnp.asarray(eta0).reshape(T, n),

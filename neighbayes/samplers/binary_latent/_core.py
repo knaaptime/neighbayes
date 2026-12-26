@@ -69,7 +69,12 @@ import scipy.sparse as sp
 from ...models.priors import BinaryGibbsPriors
 from .._utils._beta_prior import priors_precision
 from .._utils._kolmogorov import ks_scale_sample
-from .._utils._slice import SliceWidthState, slice_sample_1d, slice_sample_1d_adaptive
+from .._utils._slice import (
+    SliceWidthState,
+    slice_sample_1d,
+    slice_sample_1d_adaptive,
+    start_inside,
+)
 from ..negbin_latent._core import UnitEffects, _unit_sd_step
 
 
@@ -216,7 +221,7 @@ class LatentBinaryChain:
         # Start: the utilities on their side of zero, the scales at the
         # logit's prior mean (E[2K] = sqrt(2 pi) log 2) or the probit's 1, no
         # dependence.
-        self.par = 0.0
+        self.par = start_inside(0.0, self.lo, self.hi)
         self.beta = self.b0.copy()
         self.ystar = 0.5 * np.where(self.sign != 0, self.sign, 1).astype(np.float64)
         self.m = np.full(n, np.sqrt(2.0 * np.pi) * np.log(2.0) if self.logit else 1.0)
@@ -259,7 +264,7 @@ class LatentBinaryChain:
         off = (abs(self.S1) + abs(self.S2)).tocsr()
         dom = 1.0 + np.asarray(off.sum(axis=1)).ravel()
         self.factor_c = CholmodFactor((sp.diags(dom) + off).tocsc())
-        self.lam_c = 0.0
+        self.lam_c = start_inside(0.0, self.fx.lam_lower, self.fx.lam_upper)
         self.width_c = SliceWidthState(w=slice_width)
 
     def _effects_quad(self, c: np.ndarray) -> float:

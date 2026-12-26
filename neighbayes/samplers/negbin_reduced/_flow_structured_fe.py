@@ -57,6 +57,7 @@ from .._utils._glm_equation import const_col
 from .._utils._slice import (
     SliceWidthState,
     slice_sample_1d_adaptive,
+    start_inside,
     update_slice_width,
 )
 from .._utils._sparse_solve import make_sar_solver
@@ -205,10 +206,7 @@ class StructuredEquation:
         self.width = {"rho_d": SliceWidthState(), "rho_o": SliceWidthState()}
         self.width_nc = {"rho_d": SliceWidthState(), "rho_o": SliceWidthState()}
         self.beta = np.asarray(init_beta, dtype=np.float64).copy()
-        self.rho = {
-            "rho_d": float(init_rho["rho_d"]),
-            "rho_o": float(init_rho["rho_o"]),
-        }
+        self.rho = {k: start_inside(v, *rho_bounds) for k, v in init_rho.items()}
         self.tau = np.full(self.n_tau, float(self.mu_tau))
         self.C = np.zeros((n, n)) if C_init is None or not self.has_pairs else C_init
         self.order = np.concatenate([self.cc, self.fc]).astype(int)

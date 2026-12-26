@@ -17,6 +17,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from ..._sparse_lu import CachedSparseSolver
+from .._utils._slice import start_inside
 from .._utils._sparse_solve import make_sar_solver
 
 #: Terms of :meth:`FlowUnrestrictedFilter.path`'s series after the first, and
@@ -92,7 +93,10 @@ class FlowSeparableFilter:
         return self.path(rho, "rho_d", X)(rho["rho_d"])
 
     def init(self, rng: np.random.Generator) -> dict:
-        return {name: float(rng.uniform(-0.1, 0.1)) for name in self.names}
+        return {
+            name: start_inside(rng.uniform(-0.1, 0.1), *self._bounds)
+            for name in self.names
+        }
 
     def named(self, rho: dict) -> dict:
         return rho | {"rho_w": -rho["rho_d"] * rho["rho_o"]}
@@ -118,7 +122,7 @@ class FlowUnrestrictedFilter:
         self.Nf = Wd.shape[0]
         self.T = int(T)
         self.positive = bool(positive)
-        self._bounds = (0.0 if positive else float(lower), float(upper))
+        self._bounds = (max(lower, 0.0) if positive else lower, upper)
         self.corners = spectrum_corners(W)
         self._lu = CachedSparseSolver([Wd, Wo, Ww], self.Nf)
 
@@ -175,11 +179,10 @@ class FlowUnrestrictedFilter:
         return at
 
     def init(self, rng: np.random.Generator) -> dict:
-        lo = 0.0 if self.positive else -0.1
+        lo = 0.0 if self.positive else -1.0
         return {
-            "rho_d": float(rng.uniform(lo, 0.1)),
-            "rho_o": float(rng.uniform(lo, 0.1)),
-            "rho_w": float(rng.uniform(0.0 if self.positive else -0.05, 0.05)),
+            name: start_inside(rng.uniform(lo * width, width), *self._bounds)
+            for name, width in zip(self.names, (0.1, 0.1, 0.05))
         }
 
     def named(self, rho: dict) -> dict:

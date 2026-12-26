@@ -79,7 +79,7 @@ from scipy.special import expit, logsumexp
 
 from ...models.priors import CountGibbsPriors
 from .._utils._beta_prior import beta_prior_precision
-from .._utils._slice import slice_along, slice_sample_1d
+from .._utils._slice import slice_along, slice_sample_1d, start_inside
 from .._utils._sparse_solve import make_sar_solver
 from ..negbin._core import _nb_loglik_pointwise, _sample_alpha
 from ._flow_structured import (
@@ -272,8 +272,8 @@ def jittered_start(priors: CountGibbsPriors, rng) -> dict:
     """A chain's start: ``β`` and ``ρ`` near 0."""
     return {
         "beta": rng.normal(0.0, 0.1, size=len(priors.beta_mu)),
-        "rho_d": rng.uniform(-0.1, 0.1),
-        "rho_o": rng.uniform(-0.1, 0.1),
+        "rho_d": start_inside(rng.uniform(-0.1, 0.1), *priors.rho_bounds),
+        "rho_o": start_inside(rng.uniform(-0.1, 0.1), *priors.rho_bounds),
         "alpha": priors.alpha_start,
     }
 

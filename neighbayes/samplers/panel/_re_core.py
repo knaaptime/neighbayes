@@ -106,6 +106,7 @@ from .._utils._beta_prior import priors_precision
 from .._utils._slice import (
     SliceWidthState,
     slice_sample_1d_adaptive,
+    start_inside,
 )
 from .._utils._spatial_normal import CholmodFactor, NotPositiveDefiniteError
 
@@ -712,15 +713,12 @@ def _initialize_re_gibbs(
     # Random effects variance
     sigma_alpha2_init = max(np.var(alpha_init), 1e-6)
 
-    # Start ρ/λ at 0 (no spatial dependence)
-    rho_init = 0.0
-
     return REGibbsState(
         beta=beta_ols.copy(),
         sigma2=max(sigma2_ols, 1e-6),
         alpha=alpha_init.copy(),
         sigma_alpha2=sigma_alpha2_init,
-        rho=rho_init,
+        rho=start_inside(0.0, priors.rho_lower, priors.rho_upper),
         # a | σ_α² is drawn before it is used, so any positive start works.
         sigma_alpha_aux=priors.unit_effect_sd_scale**2,
     )

@@ -56,6 +56,7 @@ from .._utils._beta_prior import priors_precision
 from .._utils._slice import (
     SliceWidthState,
     slice_sample_1d_adaptive,
+    start_inside,
 )
 from ._loglik import _eps_log_density
 
@@ -555,13 +556,10 @@ def _initialize_gaussian_gibbs(
     beta_ols = cho_solve(XtX_cho, X.T @ y)
     resid = y - X @ beta_ols
     sigma2_ols = np.dot(resid, resid) / len(y)
-    # Start ρ/λ at 0 (no spatial dependence)
-    rho_init = 0.0
-
     return GaussianGibbsState(
         beta=beta_ols.copy(),
         sigma2=max(sigma2_ols, 1e-6),
-        rho=rho_init,
+        rho=start_inside(0.0, priors.rho_lower, priors.rho_upper),
     )
 
 

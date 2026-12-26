@@ -41,6 +41,7 @@ from .._utils._beta_prior import priors_precision
 from .._utils._jax_draws import effects_sd_draw
 from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
+from .._utils._slice import start_inside
 from ..negbin_latent._core import filter_columns
 
 
@@ -655,10 +656,11 @@ def run_chains_jax_latent_binary(
             "sigma_c": jnp.float64(fx.sd_scale),
         }
         if spatial:
-            start.update(lam_c=jnp.float64(0.0), width_c=jnp.float64(slice_width))
+            lam_c = start_inside(0.0, fx.lam_lower, fx.lam_upper)
+            start.update(lam_c=jnp.float64(lam_c), width_c=jnp.float64(slice_width))
     states = [
         {
-            "par": jnp.float64(0.0),
+            "par": jnp.float64(start_inside(0.0, priors.rho_lower, priors.rho_upper)),
             "beta": jnp.asarray(data["b0"]),
             "ystar": jnp.asarray(0.5 * sign),
             "m": jnp.full(n, m0),
