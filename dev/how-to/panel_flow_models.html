@@ -1488,12 +1488,6 @@ constructor arguments are in <a class="reference internal" href="../models.html"
 </code></pre></div>
 </div>
 </div>
-<div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/home/runner/micromamba/envs/test/lib/python3.14/site-packages/tqdm/auto.py:21: TqdmWarning: IProgress not found. Please update jupyter and ipywidgets. See https://ipywidgets.readthedocs.io/en/stable/user_install.html
-  from .autonotebook import tqdm as notebook_tqdm
-</code></pre></div>
-</div>
-</div>
 </div>
 <h2 id="fit-continuous-flows">Fit continuous flows<a class="headerlink" href="#fit-continuous-flows" title="Link to this heading">¶</a></h2>
 <p>The DGP returns lognormal flows, so the model gets <code class="docutils literal notranslate"><span class="pre">log(y)</span></code>. Without
@@ -1662,18 +1656,18 @@ outright. Same data, same draws.</p>
   <tbody>
     <tr>
       <th>SARFlow panel (3 free rho)</th>
-      <td>4.381</td>
+      <td>4.295</td>
       <td>0.199</td>
-      <td>0.240</td>
+      <td>0.24</td>
       <td>204.840</td>
       <td>1.028</td>
     </tr>
     <tr>
       <th>SARFlow panel (separable)</th>
-      <td>7.190</td>
-      <td>0.230</td>
-      <td>0.272</td>
-      <td>2117.493</td>
+      <td>7.063</td>
+      <td>0.228</td>
+      <td>0.27</td>
+      <td>2118.452</td>
       <td>1.002</td>
     </tr>
   </tbody>
@@ -1774,7 +1768,7 @@ none.</p>
   <tbody>
     <tr>
       <th>SARNegBinFlow panel</th>
-      <td>23.78</td>
+      <td>13.108</td>
       <td>0.127</td>
       <td>0.134</td>
       <td>1208.808</td>
@@ -1782,7 +1776,7 @@ none.</p>
     </tr>
     <tr>
       <th>SARNegBinFlow panel (separable)</th>
-      <td>2.53</td>
+      <td>2.726</td>
       <td>0.184</td>
       <td>-0.223</td>
       <td>1099.079</td>
@@ -1851,7 +1845,7 @@ accordingly — the count flow models want thousands of flows per period before
   <tbody>
     <tr>
       <th>Gaussian, 3 free rho</th>
-      <td>4.381</td>
+      <td>4.295</td>
       <td>0.199</td>
       <td>0.240</td>
       <td>204.840</td>
@@ -1859,15 +1853,15 @@ accordingly — the count flow models want thousands of flows per period before
     </tr>
     <tr>
       <th>Gaussian, separable</th>
-      <td>7.190</td>
-      <td>0.230</td>
-      <td>0.272</td>
-      <td>2117.493</td>
+      <td>7.063</td>
+      <td>0.228</td>
+      <td>0.270</td>
+      <td>2118.452</td>
       <td>1.002</td>
     </tr>
     <tr>
       <th>NegBin, 3 free rho</th>
-      <td>23.780</td>
+      <td>13.108</td>
       <td>0.127</td>
       <td>0.134</td>
       <td>1208.808</td>
@@ -1875,7 +1869,7 @@ accordingly — the count flow models want thousands of flows per period before
     </tr>
     <tr>
       <th>NegBin, separable</th>
-      <td>2.530</td>
+      <td>2.726</td>
       <td>0.184</td>
       <td>-0.223</td>
       <td>1099.079</td>

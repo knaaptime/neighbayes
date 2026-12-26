@@ -1695,7 +1695,7 @@ GM_Error
 Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (4 chains in 2 jobs)
 NUTS: [beta, sigma2]
-Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws total) took 7 seconds.
+Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws total) took 6 seconds.
 </code></pre></div>
 </div>
 </div>
@@ -2524,10 +2524,6 @@ Impacts computed using the 'simple' method.
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/home/runner/micromamba/envs/test/lib/python3.14/site-packages/tqdm/auto.py:21: TqdmWarning: IProgress not found. Please update jupyter and ipywidgets. See https://ipywidgets.readthedocs.io/en/stable/user_install.html
-  from .autonotebook import tqdm as notebook_tqdm
-</code></pre></div>
-</div>
 <div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Gibbs sampling <span style="font-weight: bold">(</span>sar<span style="font-weight: bold">)</span>: <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> chains for <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">1</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> tune and <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draw iterations <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> x <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">3</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> = <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">12</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draws total<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">/home/runner/micromamba/envs/test/lib/python3.14/site-packages/rich/live.py:260: UserWarning: install "ipywidgets" 
@@ -2535,7 +2531,7 @@ for Jupyter support
   warnings.warn('install "ipywidgets" for Jupyter support')
 </pre>
 </div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 2s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">7</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">088</span> draws/s<span style="font-weight: bold">)</span>
+</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 2s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">7</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">183</span> draws/s<span style="font-weight: bold">)</span>
 </pre>
 </div><div class="output text_html"><div>
 <style scoped>
@@ -2569,63 +2565,63 @@ for Jupyter support
   <tbody>
     <tr>
       <th>rho</th>
-      <td>0.487666</td>
-      <td>0.028158</td>
-      <td>0.442334</td>
-      <td>0.532181</td>
-      <td>7569.444428</td>
-      <td>6053.650556</td>
-      <td>1.000185</td>
-      <td>0.000324</td>
-      <td>0.000310</td>
+      <td>0.463829</td>
+      <td>0.030221</td>
+      <td>0.415544</td>
+      <td>0.512325</td>
+      <td>7295.710105</td>
+      <td>5530.006624</td>
+      <td>1.000609</td>
+      <td>0.000354</td>
+      <td>0.000329</td>
     </tr>
     <tr>
       <th>sigma</th>
-      <td>1.036504</td>
-      <td>0.018150</td>
-      <td>1.007858</td>
-      <td>1.065817</td>
-      <td>7370.319016</td>
-      <td>7866.151611</td>
-      <td>1.000287</td>
-      <td>0.000212</td>
-      <td>0.000142</td>
+      <td>1.022809</td>
+      <td>0.018245</td>
+      <td>0.994397</td>
+      <td>1.052614</td>
+      <td>7631.119518</td>
+      <td>7535.021613</td>
+      <td>1.000145</td>
+      <td>0.000209</td>
+      <td>0.000144</td>
     </tr>
     <tr>
       <th>sigma2</th>
-      <td>1.074671</td>
-      <td>0.037645</td>
-      <td>1.015777</td>
-      <td>1.135966</td>
-      <td>7370.319016</td>
-      <td>7866.151611</td>
-      <td>1.000282</td>
-      <td>0.000439</td>
-      <td>0.000296</td>
+      <td>1.046471</td>
+      <td>0.037353</td>
+      <td>0.988826</td>
+      <td>1.107995</td>
+      <td>7631.119518</td>
+      <td>7535.021613</td>
+      <td>1.000153</td>
+      <td>0.000428</td>
+      <td>0.000297</td>
     </tr>
     <tr>
       <th>Intercept</th>
-      <td>0.990090</td>
-      <td>0.060787</td>
-      <td>0.892589</td>
-      <td>1.088023</td>
-      <td>7556.630843</td>
-      <td>6269.855431</td>
-      <td>1.000254</td>
-      <td>0.000699</td>
-      <td>0.000611</td>
+      <td>1.113972</td>
+      <td>0.068547</td>
+      <td>1.002546</td>
+      <td>1.224122</td>
+      <td>7378.748395</td>
+      <td>6061.441744</td>
+      <td>1.000219</td>
+      <td>0.000798</td>
+      <td>0.000710</td>
     </tr>
     <tr>
       <th>X_1</th>
-      <td>-1.039930</td>
-      <td>0.026020</td>
-      <td>-1.081864</td>
-      <td>-0.998846</td>
-      <td>7919.538153</td>
-      <td>8069.920242</td>
-      <td>0.999823</td>
-      <td>0.000292</td>
-      <td>0.000206</td>
+      <td>-1.033668</td>
+      <td>0.026159</td>
+      <td>-1.075080</td>
+      <td>-0.991457</td>
+      <td>8123.315173</td>
+      <td>7613.039116</td>
+      <td>0.999837</td>
+      <td>0.000290</td>
+      <td>0.000210</td>
     </tr>
   </tbody>
 </table>
@@ -2688,17 +2684,17 @@ for Jupyter support
   <tbody>
     <tr>
       <th>X_1</th>
-      <td>-1.083981</td>
-      <td>-1.13766</td>
-      <td>-1.03144</td>
+      <td>-1.072472</td>
+      <td>-1.126295</td>
+      <td>-1.018066</td>
       <td>0.0</td>
-      <td>-0.951635</td>
-      <td>-1.176888</td>
-      <td>-0.756859</td>
+      <td>-0.861405</td>
+      <td>-1.083503</td>
+      <td>-0.672371</td>
       <td>0.0</td>
-      <td>-2.035617</td>
-      <td>-2.27977</td>
-      <td>-1.81688</td>
+      <td>-1.933877</td>
+      <td>-2.179762</td>
+      <td>-1.720972</td>
       <td>0.0</td>
     </tr>
   </tbody>
@@ -2736,29 +2732,29 @@ SUMMARY OF OUTPUT: SPATIAL TWO STAGE LEAST SQUARES
 Data set            :     unknown
 Weights matrix      :     unknown
 Dependent Variable  :           y                Number of Observations:        1600
-Mean dependent var  :      1.9752                Number of Variables   :           3
-S.D. dependent var  :      1.5832                Degrees of Freedom    :        1597
-Pseudo R-squared    :      0.5728
-Spatial Pseudo R-squared:  0.5077
+Mean dependent var  :      2.1112                Number of Variables   :           3
+S.D. dependent var  :      1.5200                Degrees of Freedom    :        1597
+Pseudo R-squared    :      0.5480
+Spatial Pseudo R-squared:  0.4881
 
 ------------------------------------------------------------------------------------
             Variable     Coefficient       Std.Error     z-Statistic     Probability
 ------------------------------------------------------------------------------------
-            CONSTANT         0.99789         0.09656        10.33397         0.00000
-                 X_1        -1.04031         0.02644       -39.34274         0.00000
-                 W_y         0.48359         0.04723        10.23878         0.00000
+            CONSTANT         1.14138         0.11810         9.66470         0.00000
+                 X_1        -1.03426         0.02635       -39.24528         0.00000
+                 W_y         0.45085         0.05474         8.23683         0.00000
 ------------------------------------------------------------------------------------
 Instrumented: W_y
 Instruments: W_X_1
 
 DIAGNOSTICS FOR SPATIAL DEPENDENCE
 TEST                              DF         VALUE           PROB
-Anselin-Kelejian Test             1          0.004           0.9503
+Anselin-Kelejian Test             1          0.016           0.9001
 
 SPATIAL LAG MODEL IMPACTS
 Impacts computed using the 'simple' method.
             Variable         Direct        Indirect          Total
-                 X_1        -1.0403         -0.9742         -2.0145
+                 X_1        -1.0343         -0.8491         -1.8834
 ================================ END OF REPORT =====================================
 </code></pre></div>
 </div>

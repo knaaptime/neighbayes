@@ -1,0 +1,6 @@
+﻿neighbayes.logdet.jax\_evaluator
+================================
+
+.. currentmodule:: neighbayes.logdet
+
+.. autofunction:: jax_evaluator

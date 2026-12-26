@@ -1,0 +1,41 @@
+﻿neighbayes.logdet.ChebyshevLogdet
+=================================
+
+.. currentmodule:: neighbayes.logdet
+
+.. autoclass:: ChebyshevLogdet
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~ChebyshevLogdet.__init__
+      ~ChebyshevLogdet.gradient
+      ~ChebyshevLogdet.jax_params
+      ~ChebyshevLogdet.jax_value
+      ~ChebyshevLogdet.repeated
+      ~ChebyshevLogdet.symbolic
+      ~ChebyshevLogdet.value
+      ~ChebyshevLogdet.values
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~ChebyshevLogdet.T
+      ~ChebyshevLogdet.err_est
+      ~ChebyshevLogdet.kind
+      ~ChebyshevLogdet.order
+      ~ChebyshevLogdet.coeffs
+      ~ChebyshevLogdet.rho_min
+      ~ChebyshevLogdet.rho_max
+   
+   

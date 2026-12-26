@@ -1481,12 +1481,6 @@ and also has a NUTS path. Equations and constructor arguments are in
 </code></pre></div>
 </div>
 </div>
-<div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/home/runner/micromamba/envs/test/lib/python3.14/site-packages/tqdm/auto.py:21: TqdmWarning: IProgress not found. Please update jupyter and ipywidgets. See https://ipywidgets.readthedocs.io/en/stable/user_install.html
-  from .autonotebook import tqdm as notebook_tqdm
-</code></pre></div>
-</div>
-</div>
 </div>
 <h2 id="simulate-a-known-process">Simulate a known process<a class="headerlink" href="#simulate-a-known-process" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">simulate_sar_negbin</span></code> builds a square grid of side <code class="docutils literal notranslate"><span class="pre">n</span></code>, so <code class="docutils literal notranslate"><span class="pre">n=25</span></code> gives 625
@@ -1766,16 +1760,13 @@ additional options; anything else raises <code class="docutils literal notransla
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">init_jitter</span></code></p></td>
 <td><p>dispersion of the chain starting points around the GLM warm start</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">n_rho_omega_cycles</span></code></p></td>
-<td><p>how many ρ/ω sub-sweeps per iteration</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">krylov_degree</span></code>, <code class="docutils literal notranslate"><span class="pre">krylov_dmax</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">krylov_degree</span></code>, <code class="docutils literal notranslate"><span class="pre">krylov_dmax</span></code></p></td>
 <td><p>shift-invert Krylov basis for the ρ conditional</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">krylov_reuse</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">krylov_reuse</span></code></p></td>
 <td><p>reuse that basis across draws</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">timeout</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">timeout</span></code></p></td>
 <td><p>abort a run exceeding this many seconds</p></td>
 </tr>
 </tbody>
@@ -1801,7 +1792,7 @@ additional options; anything else raises <code class="docutils literal notransla
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>rho = 0.383, ess = 956
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>rho = 0.381, ess = 908
 </code></pre></div>
 </div>
 </div>

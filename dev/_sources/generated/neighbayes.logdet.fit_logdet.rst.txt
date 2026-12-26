@@ -1,0 +1,6 @@
+﻿neighbayes.logdet.fit\_logdet
+=============================
+
+.. currentmodule:: neighbayes.logdet
+
+.. autofunction:: fit_logdet

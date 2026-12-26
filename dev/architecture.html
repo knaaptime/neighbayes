@@ -1632,7 +1632,7 @@ belongs to the wider PyData ecosystem, not to this package.</p>
   priors.py      frozen dataclasses, inheritance mirrors the models
 samplers/        Gibbs runners, one per (likelihood, structure)
   _registry.py   dispatch: (likelihood, structure) -&gt; runner
-_logdet/         log|I - rho W|: methods, factories, auto-selection
+_logdet/         log|I - rho W|: methods, fits, auto-selection
 _ops/            sparse/dense linear algebra, Kronecker helpers, backends
 diagnostics/     LM tests, decision trees, effects, Bayes factors, spatial CV
 dgp/             a simulator for every model
@@ -1696,9 +1696,6 @@ depend on that layout are isolated in the <code class="docutils literal notransl
 <td><p>the <code class="docutils literal notranslate"><span class="pre">(N·T)×(N·T)</span></code> block <code class="docutils literal notranslate"><span class="pre">I_T</span> <span class="pre">⊗</span> <span class="pre">W</span></code>, so one multiply lags a stacked panel; <code class="docutils literal notranslate"><span class="pre">W</span></code>
 itself in a cross-section</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">logdet_W_operand()</span></code></p></td>
-<td><p>the sparse <code class="docutils literal notranslate"><span class="pre">W</span></code> handed to the log-determinant factory</p></td>
-</tr>
 </tbody>
 </table>
 <p>Everything else is behavior-identical across the two, so panel models inherit the
@@ -1718,57 +1715,66 @@ keyword.</p>
 <p>The Jacobian <span class="math notranslate nohighlight">\(\log|I - \rho W|\)</span> is evaluated at every <span class="math notranslate nohighlight">\(\rho\)</span> the sampler proposes, which
 makes it the dominant cost in a spatial fit and the reason <code class="docutils literal notranslate"><span class="pre">_logdet</span></code> is a subsystem
 rather than a function. Three design decisions shape it.</p>
-<p><strong>Precompute once, evaluate many times.</strong> Every method splits into a <code class="docutils literal notranslate"><span class="pre">*_precompute</span></code>
-step that does the expensive linear algebra and an <code class="docutils literal notranslate"><span class="pre">*_eval</span></code> step that answers a single
-<span class="math notranslate nohighlight">\(\rho\)</span>. The sampler pays the setup once per model and then evaluates in microseconds.
-This is what makes exact interpolation competitive: <code class="docutils literal notranslate"><span class="pre">cheb</span></code> on <code class="docutils literal notranslate"><span class="pre">chol</span></code> factorizes at a
-handful of Chebyshev nodes and then costs ~1.3 μs per <span class="math notranslate nohighlight">\(\rho\)</span> via Clenshaw recurrence;
-<code class="docutils literal notranslate"><span class="pre">aaa</span></code> factorizes on an adaptive coarse grid, selects ~7 support points, and costs ~5 μs.
-Both are accurate to near machine precision, and both need far fewer factorizations than
-the common practice of factorizing a dense grid and splining between the results.</p>
-<p><strong>One term, several computational dialects.</strong> The same log-determinant has to be
-available as a plain Python float (for the NumPy Gibbs sampler), as a vectorized array
-operation, as a gradient, as a PyTensor symbolic expression (for PyMC and NUTS), and
-under JAX. The factories in
-<a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/_logdet/_factories.py"><code class="docutils literal notranslate"><span class="pre">_logdet/_factories.py</span></code></a>
-emit each of these from the same precomputed data:</p>
+<p><strong>Fit once, evaluate many times.</strong> Fitting does the expensive linear algebra, and
+evaluating a single <span class="math notranslate nohighlight">\(\rho\)</span> afterward takes a few microseconds. This is what makes
+exact interpolation competitive: <code class="docutils literal notranslate"><span class="pre">cheb</span></code> on <code class="docutils literal notranslate"><span class="pre">chol</span></code> factorizes at the Chebyshev nodes and
+then sums a series; <code class="docutils literal notranslate"><span class="pre">aaa</span></code> factorizes at 14 to 18 values of <span class="math notranslate nohighlight">\(\rho\)</span> and keeps about eight
+support points. Both need far fewer factorizations than the common practice of
+factorizing a dense grid and splining between the results.</p>
+<p><strong>One object, several computational dialects.</strong> The same log-determinant has to be
+available as a plain Python float (for the NumPy Gibbs sampler), over an array of draws,
+as a gradient, as a PyTensor symbolic expression (for PyMC and NUTS), and under JAX. A
+fit is one of four classes in
+<a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/_logdet/_representations.py"><code class="docutils literal notranslate"><span class="pre">_logdet/_representations.py</span></code></a>,
+one for each kind of array a method ends in (eigenvalues, a Chebyshev series, a rational
+function, a cubic spline), and each class evaluates its arrays in every dialect:</p>
 <table class="docutils data align-default">
 <colgroup>
-<col style="width: 45.0%" />
-<col style="width: 55.0%" />
+<col style="width: 30.0%" />
+<col style="width: 70.0%" />
 </colgroup>
 <thead>
-<tr class="row-odd"><th class="head"><p>factory</p></th>
+<tr class="row-odd"><th class="head"><p>method</p></th>
 <th class="head"><p>returns</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">make_logdet_numpy_fn</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(rho:</span> <span class="pre">float)</span> <span class="pre">-&gt;</span> <span class="pre">float</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">value(rho)</span></code></p></td>
+<td><p>a float</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">make_logdet_numpy_vec_fn</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(rho_arr)</span> <span class="pre">-&gt;</span> <span class="pre">ndarray</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">values(rho)</span></code></p></td>
+<td><p>an array, one value per draw</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">make_logdet_grad_numpy_fn</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(rho:</span> <span class="pre">float)</span> <span class="pre">-&gt;</span> <span class="pre">float</span></code>, the derivative</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">gradient(rho)</span></code></p></td>
+<td><p>an array of derivatives, one per draw</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">make_logdet_fn</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(rho)</span> <span class="pre">-&gt;</span> <span class="pre">pytensor</span></code> symbolic expression</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">symbolic(rho)</span></code></p></td>
+<td><p>a PyTensor expression</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">jax_params()</span></code></p></td>
+<td><p>the arrays, for the function <code class="docutils literal notranslate"><span class="pre">jax_evaluator</span></code> returns</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">repeated(T)</span></code></p></td>
+<td><p>the same fit counted <code class="docutils literal notranslate"><span class="pre">T</span></code> times, a panel’s Jacobian</p></td>
 </tr>
 </tbody>
 </table>
-<p>The gradient factory matters beyond sampling: the direct-effects computation rides the
+<p>JAX samplers take the arrays as an argument instead of closing over them, so one
+compiled sweep serves every fit of the same shape, including a refit partway through
+warmup.</p>
+<p>The gradient matters beyond sampling: the direct-effects computation rides the
 resolvent identity <span class="math notranslate nohighlight">\(\operatorname{tr}(S)/n = 1 - (\rho/n)\,g\)</span> with
 <span class="math notranslate nohighlight">\(g = \tfrac{d}{d\rho}\log|I-\rho W|\)</span> and <span class="math notranslate nohighlight">\(S = (I-\rho W)^{-1}\)</span>, so the effects
 decomposition needs no <span class="math notranslate nohighlight">\(O(n^3)\)</span> eigendecomposition either.</p>
-<p>Built callables are cached by a signature of <span class="math notranslate nohighlight">\(W\)</span> and the resolved bounds
-(<code class="docutils literal notranslate"><span class="pre">get_cached_logdet_fn</span></code>), so refitting a model, or fitting several models on the same
-graph, reuses the setup.</p>
+<p>The latest 64 fits are cached by a signature of <span class="math notranslate nohighlight">\(W\)</span>, the method and the interval, so
+refitting a model, or fitting several models on the same graph, reuses the setup.
+<a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/logdet.py"><code class="docutils literal notranslate"><span class="pre">neighbayes.logdet</span></code></a>
+exposes the classes and the fitting function for use outside the models.</p>
 <p><strong>Auto-selection from the shape of the problem.</strong> A model names its log-determinant
 by <code class="docutils literal notranslate"><span class="pre">logdet_method</span></code> (the approximation over ρ) and <code class="docutils literal notranslate"><span class="pre">logdet_decomp</span></code> (what supplies exact
-values), and <code class="docutils literal notranslate"><span class="pre">logdet_key</span></code> resolves the pair to one internal key that the factories
-and samplers dispatch on. Left to auto, <code class="docutils literal notranslate"><span class="pre">resolve_logdet_method</span></code> picks from the size
-and symmetry of <span class="math notranslate nohighlight">\(W\)</span>: <code class="docutils literal notranslate"><span class="pre">exact</span></code> on <code class="docutils literal notranslate"><span class="pre">eig</span></code> below <span class="math notranslate nohighlight">\(n=500\)</span>; <code class="docutils literal notranslate"><span class="pre">aaa</span></code> on <code class="docutils literal notranslate"><span class="pre">chol</span></code> for undirected <span class="math notranslate nohighlight">\(W\)</span>
+values), and <code class="docutils literal notranslate"><span class="pre">logdet_key</span></code> resolves the pair to one internal key that the fitting
+function and the samplers dispatch on. Left to auto, <code class="docutils literal notranslate"><span class="pre">resolve_logdet_method</span></code> picks from the size
+and symmetry of <span class="math notranslate nohighlight">\(W\)</span>: <code class="docutils literal notranslate"><span class="pre">eigenvalue</span></code> below <span class="math notranslate nohighlight">\(n=500\)</span>; <code class="docutils literal notranslate"><span class="pre">aaa</span></code> on <code class="docutils literal notranslate"><span class="pre">chol</span></code> for undirected <span class="math notranslate nohighlight">\(W\)</span>
 and on <code class="docutils literal notranslate"><span class="pre">lu</span></code> for directed <span class="math notranslate nohighlight">\(W\)</span> (KNN, travel time, migration flows) up to <span class="math notranslate nohighlight">\(n=60{,}000\)</span>; and
 <code class="docutils literal notranslate"><span class="pre">stochastic</span></code> above it, where factorization fill-in stops being affordable. The
 symmetry test uses <code class="docutils literal notranslate"><span class="pre">Graph.asymmetry(intrinsic=False)</span></code> for libpysal graphs and never
@@ -1830,17 +1836,15 @@ working default rather than an error:</p>
 family prefers it, NumPy otherwise. Requesting <code class="docutils literal notranslate"><span class="pre">&quot;jax&quot;</span></code> explicitly without JAX
 installed raises, because a silent downgrade of an explicit request would be
 misleading.</p></li>
-<li><p><strong>Sparse solves</strong> use KLU or UMFPACK (both from <code class="docutils literal notranslate"><span class="pre">scikit-sparse</span></code> and <code class="docutils literal notranslate"><span class="pre">sparsax</span></code>), chosen
-for each sparsity pattern by the work per factor entry of its factorization: KLU on
-the sparse graphs of contiguity and few-neighbor KNN weights, UMFPACK once the
-factor’s fronts grow dense. The choice depends on the pattern alone, never on a
-timing, so a fixed seed reproduces the same draws. Without <code class="docutils literal notranslate"><span class="pre">scikit-sparse</span></code> they fall
-back to SciPy’s SuperLU, with a one-time advisory warning so the performance loss is
-visible.</p></li>
+<li><p><strong>Sparse solves</strong> go through <code class="docutils literal notranslate"><span class="pre">scikit-sparse</span></code> in NumPy code, which never imports JAX,
+and through <code class="docutils literal notranslate"><span class="pre">sparsax</span></code> in JAX code. Either way KLU or UMFPACK does the LU, chosen for
+each sparsity pattern by the work per factor entry of its factorization: KLU on the
+sparse graphs of contiguity and few-neighbor KNN weights, UMFPACK once the factor’s
+fronts grow dense. The choice depends on the pattern alone, never on a timing, so a
+fixed seed reproduces the same draws.</p></li>
 <li><p><strong>A dense LAPACK fast path</strong> handles small problems: below <code class="docutils literal notranslate"><span class="pre">NEIGHBAYES_KRON_DENSE_MAX</span></code>
-(512), <code class="docutils literal notranslate"><span class="pre">lu_factor</span></code> on a dense <span class="math notranslate nohighlight">\(I - \rho W\)</span> beats <code class="docutils literal notranslate"><span class="pre">splu</span></code>, because SuperLU spends most of
-its time in symbolic-factorization overhead at that size while <code class="docutils literal notranslate"><span class="pre">dgetrf</span></code> is a single
-BLAS-3 kernel. One factorization serves both the forward and adjoint solves.</p></li>
+(512), the PyTensor operators solve with <code class="docutils literal notranslate"><span class="pre">lu_factor</span></code> on a dense <span class="math notranslate nohighlight">\(I - \rho W\)</span>. Dense or
+sparse, one factorization serves both the forward and adjoint solves.</p></li>
 </ul>
 <p>Heavy dependencies load lazily. PyMC and ArviZ together cost roughly three seconds to
 import and are needed only when a model is <em>fit</em>, never when a model class is
@@ -1887,15 +1891,12 @@ without touching model code:</p>
 <td><p>largest <code class="docutils literal notranslate"><span class="pre">n</span></code> auto-routed to a factorization (default 60000)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NEIGHBAYES_SPARSE_BACKEND</span></code></p></td>
-<td><p>force a sparse solver instead of auto-detecting</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">klu</span></code> or <code class="docutils literal notranslate"><span class="pre">umfpack</span></code> for every sparse LU, instead of choosing by the pattern</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NEIGHBAYES_SPARSE_STRICT</span></code></p></td>
-<td><p>raise instead of falling back when the requested backend is unavailable</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NEIGHBAYES_KRON_DENSE_MAX</span></code></p></td>
+<td><p>largest <code class="docutils literal notranslate"><span class="pre">n</span></code> for which the PyTensor operators use dense LAPACK (default 512)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NEIGHBAYES_KRON_DENSE_MAX</span></code></p></td>
-<td><p>largest <code class="docutils literal notranslate"><span class="pre">n</span></code> using dense LAPACK over SuperLU (default 512)</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NEIGHBAYES_OP_INSTRUMENT</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NEIGHBAYES_OP_INSTRUMENT</span></code></p></td>
 <td><p>record per-operation timings for profiling</p></td>
 </tr>
 </tbody>

@@ -38,7 +38,7 @@ models/          SAR, SDM, panel FE, flow …  — thin, declarative
   priors.py      frozen dataclasses, inheritance mirrors the models
 samplers/        Gibbs runners, one per (likelihood, structure)
   _registry.py   dispatch: (likelihood, structure) -> runner
-_logdet/         log|I - rho W|: methods, factories, auto-selection
+_logdet/         log|I - rho W|: methods, fits, auto-selection
 _ops/            sparse/dense linear algebra, Kronecker helpers, backends
 diagnostics/     LM tests, decision trees, effects, Bayes factors, spatial CV
 dgp/             a simulator for every model
@@ -102,8 +102,6 @@ depend on that layout are isolated in the `SpatialStructure` of
 * - `W_sparse_NT()`
   - the `(N·T)×(N·T)` block `I_T ⊗ W`, so one multiply lags a stacked panel; `W`
     itself in a cross-section
-* - `logdet_W_operand()`
-  - the sparse `W` handed to the log-determinant factory
 :::
 
 Everything else is behavior-identical across the two, so panel models inherit the
@@ -128,52 +126,60 @@ The Jacobian $\log|I - \rho W|$ is evaluated at every $\rho$ the sampler propose
 makes it the dominant cost in a spatial fit and the reason `_logdet` is a subsystem
 rather than a function. Three design decisions shape it.
 
-**Precompute once, evaluate many times.** Every method splits into a `*_precompute`
-step that does the expensive linear algebra and an `*_eval` step that answers a single
-$\rho$. The sampler pays the setup once per model and then evaluates in microseconds.
-This is what makes exact interpolation competitive: `cheb` on `chol` factorizes at a
-handful of Chebyshev nodes and then costs ~1.3 μs per $\rho$ via Clenshaw recurrence;
-`aaa` factorizes on an adaptive coarse grid, selects ~7 support points, and costs ~5 μs.
-Both are accurate to near machine precision, and both need far fewer factorizations than
-the common practice of factorizing a dense grid and splining between the results.
+**Fit once, evaluate many times.** Fitting does the expensive linear algebra, and
+evaluating a single $\rho$ afterward takes a few microseconds. This is what makes
+exact interpolation competitive: `cheb` on `chol` factorizes at the Chebyshev nodes and
+then sums a series; `aaa` factorizes at 14 to 18 values of $\rho$ and keeps about eight
+support points. Both need far fewer factorizations than the common practice of
+factorizing a dense grid and splining between the results.
 
-**One term, several computational dialects.** The same log-determinant has to be
-available as a plain Python float (for the NumPy Gibbs sampler), as a vectorized array
-operation, as a gradient, as a PyTensor symbolic expression (for PyMC and NUTS), and
-under JAX. The factories in
-[`_logdet/_factories.py`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/_logdet/_factories.py)
-emit each of these from the same precomputed data:
+**One object, several computational dialects.** The same log-determinant has to be
+available as a plain Python float (for the NumPy Gibbs sampler), over an array of draws,
+as a gradient, as a PyTensor symbolic expression (for PyMC and NUTS), and under JAX. A
+fit is one of four classes in
+[`_logdet/_representations.py`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/_logdet/_representations.py),
+one for each kind of array a method ends in (eigenvalues, a Chebyshev series, a rational
+function, a cubic spline), and each class evaluates its arrays in every dialect:
 
 :::{list-table}
 :header-rows: 1
-:widths: 45 55
+:widths: 30 70
 
-* - factory
+* - method
   - returns
-* - `make_logdet_numpy_fn`
-  - `(rho: float) -> float`
-* - `make_logdet_numpy_vec_fn`
-  - `(rho_arr) -> ndarray`
-* - `make_logdet_grad_numpy_fn`
-  - `(rho: float) -> float`, the derivative
-* - `make_logdet_fn`
-  - `(rho) -> pytensor` symbolic expression
+* - `value(rho)`
+  - a float
+* - `values(rho)`
+  - an array, one value per draw
+* - `gradient(rho)`
+  - an array of derivatives, one per draw
+* - `symbolic(rho)`
+  - a PyTensor expression
+* - `jax_params()`
+  - the arrays, for the function `jax_evaluator` returns
+* - `repeated(T)`
+  - the same fit counted `T` times, a panel's Jacobian
 :::
 
-The gradient factory matters beyond sampling: the direct-effects computation rides the
+JAX samplers take the arrays as an argument instead of closing over them, so one
+compiled sweep serves every fit of the same shape, including a refit partway through
+warmup.
+
+The gradient matters beyond sampling: the direct-effects computation rides the
 resolvent identity $\operatorname{tr}(S)/n = 1 - (\rho/n)\,g$ with
 $g = \tfrac{d}{d\rho}\log|I-\rho W|$ and $S = (I-\rho W)^{-1}$, so the effects
 decomposition needs no $O(n^3)$ eigendecomposition either.
 
-Built callables are cached by a signature of $W$ and the resolved bounds
-(`get_cached_logdet_fn`), so refitting a model, or fitting several models on the same
-graph, reuses the setup.
+The latest 64 fits are cached by a signature of $W$, the method and the interval, so
+refitting a model, or fitting several models on the same graph, reuses the setup.
+[`neighbayes.logdet`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/logdet.py)
+exposes the classes and the fitting function for use outside the models.
 
 **Auto-selection from the shape of the problem.** A model names its log-determinant
 by `logdet_method` (the approximation over ρ) and `logdet_decomp` (what supplies exact
-values), and `logdet_key` resolves the pair to one internal key that the factories
-and samplers dispatch on. Left to auto, `resolve_logdet_method` picks from the size
-and symmetry of $W$: `exact` on `eig` below $n=500$; `aaa` on `chol` for undirected $W$
+values), and `logdet_key` resolves the pair to one internal key that the fitting
+function and the samplers dispatch on. Left to auto, `resolve_logdet_method` picks from the size
+and symmetry of $W$: `eigenvalue` below $n=500$; `aaa` on `chol` for undirected $W$
 and on `lu` for directed $W$ (KNN, travel time, migration flows) up to $n=60{,}000$; and
 `stochastic` above it, where factorization fill-in stops being affordable. The
 symmetry test uses `Graph.asymmetry(intrinsic=False)` for libpysal graphs and never
@@ -245,17 +251,15 @@ working default rather than an error:
   family prefers it, NumPy otherwise. Requesting `"jax"` explicitly without JAX
   installed raises, because a silent downgrade of an explicit request would be
   misleading.
-- **Sparse solves** use KLU or UMFPACK (both from `scikit-sparse` and `sparsax`), chosen
-  for each sparsity pattern by the work per factor entry of its factorization: KLU on
-  the sparse graphs of contiguity and few-neighbor KNN weights, UMFPACK once the
-  factor's fronts grow dense. The choice depends on the pattern alone, never on a
-  timing, so a fixed seed reproduces the same draws. Without `scikit-sparse` they fall
-  back to SciPy's SuperLU, with a one-time advisory warning so the performance loss is
-  visible.
+- **Sparse solves** go through `scikit-sparse` in NumPy code, which never imports JAX,
+  and through `sparsax` in JAX code. Either way KLU or UMFPACK does the LU, chosen for
+  each sparsity pattern by the work per factor entry of its factorization: KLU on the
+  sparse graphs of contiguity and few-neighbor KNN weights, UMFPACK once the factor's
+  fronts grow dense. The choice depends on the pattern alone, never on a timing, so a
+  fixed seed reproduces the same draws.
 - **A dense LAPACK fast path** handles small problems: below `NEIGHBAYES_KRON_DENSE_MAX`
-  (512), `lu_factor` on a dense $I - \rho W$ beats `splu`, because SuperLU spends most of
-  its time in symbolic-factorization overhead at that size while `dgetrf` is a single
-  BLAS-3 kernel. One factorization serves both the forward and adjoint solves.
+  (512), the PyTensor operators solve with `lu_factor` on a dense $I - \rho W$. Dense or
+  sparse, one factorization serves both the forward and adjoint solves.
 
 Heavy dependencies load lazily. PyMC and ArviZ together cost roughly three seconds to
 import and are needed only when a model is *fit*, never when a model class is
@@ -303,11 +307,9 @@ without touching model code:
 * - `NEIGHBAYES_LOGDET_FACTOR_MAX_N`
   - largest `n` auto-routed to a factorization (default 60000)
 * - `NEIGHBAYES_SPARSE_BACKEND`
-  - force a sparse solver instead of auto-detecting
-* - `NEIGHBAYES_SPARSE_STRICT`
-  - raise instead of falling back when the requested backend is unavailable
+  - `klu` or `umfpack` for every sparse LU, instead of choosing by the pattern
 * - `NEIGHBAYES_KRON_DENSE_MAX`
-  - largest `n` using dense LAPACK over SuperLU (default 512)
+  - largest `n` for which the PyTensor operators use dense LAPACK (default 512)
 * - `NEIGHBAYES_OP_INSTRUMENT`
   - record per-operation timings for profiling
 :::

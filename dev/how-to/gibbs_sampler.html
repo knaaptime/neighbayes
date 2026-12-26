@@ -1693,20 +1693,20 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
   <tbody>
     <tr>
       <th>Gibbs</th>
-      <td>2.668</td>
+      <td>2.529</td>
       <td>7917.566</td>
-      <td>2967.844</td>
+      <td>3130.651</td>
       <td>6241.114</td>
-      <td>2339.438</td>
+      <td>2467.773</td>
       <td>1.000</td>
     </tr>
     <tr>
       <th>NUTS</th>
-      <td>8.754</td>
+      <td>8.259</td>
       <td>4420.872</td>
-      <td>505.011</td>
+      <td>535.272</td>
       <td>4294.017</td>
-      <td>490.520</td>
+      <td>519.912</td>
       <td>1.001</td>
     </tr>
   </tbody>
@@ -1785,20 +1785,20 @@ path’s vectorized chains.</p>
   <tbody>
     <tr>
       <th>numpy</th>
-      <td>1.611</td>
+      <td>1.357</td>
       <td>7848.297</td>
-      <td>4870.724</td>
+      <td>5782.034</td>
       <td>6878.536</td>
-      <td>4268.882</td>
+      <td>5067.587</td>
       <td>1.0</td>
     </tr>
     <tr>
       <th>jax</th>
-      <td>0.094</td>
+      <td>0.081</td>
       <td>7917.566</td>
-      <td>84628.518</td>
+      <td>98218.325</td>
       <td>6241.114</td>
-      <td>66709.422</td>
+      <td>77421.746</td>
       <td>1.0</td>
     </tr>
   </tbody>
@@ -1834,11 +1834,11 @@ sampler adapts from there during warmup.</p>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>draws kept per chain with thin=2: 1000
 </code></pre></div>
 </div>
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>seconds             1.765
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>seconds             1.496
 ess rho          4012.957
-ess/sec rho      2273.278
+ess/sec rho      2681.941
 ess sigma        3738.547
-ess/sec sigma    2117.829
+ess/sec sigma    2498.547
 max rhat            1.000
 Name: slice_width=0.25, thin=2, dtype: float64
 </code></pre></div>
@@ -1931,21 +1931,21 @@ On a small problem the exact answer is free, so there is no excuse not to.</p>
       <th>eigenvalue</th>
       <td>0.4003</td>
       <td>0.1281</td>
-      <td>0.0815</td>
+      <td>0.0751</td>
       <td>7917.5656</td>
     </tr>
     <tr>
       <th>cheb on chol</th>
       <td>0.3636</td>
       <td>0.1255</td>
-      <td>1.8917</td>
+      <td>1.7006</td>
       <td>6976.9588</td>
     </tr>
     <tr>
       <th>stochastic</th>
       <td>0.3997</td>
       <td>0.1283</td>
-      <td>2.0380</td>
+      <td>1.9081</td>
       <td>7986.2878</td>
     </tr>
   </tbody>

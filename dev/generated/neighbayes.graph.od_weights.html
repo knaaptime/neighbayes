@@ -14,7 +14,7 @@
         <link rel="prev" href="neighbayes.graph.origin_weights.html">
       
       
-        <link rel="next" href="neighbayes.config.checkpoints.html">
+        <link rel="next" href="neighbayes.logdet.fit_logdet.html">
       
       
       <link rel="icon" href="../_static/pysal_favicon.ico">
@@ -1481,6 +1481,30 @@
   
   
     <li class="md-nav__item">
+      <a href="../api.html#log-determinants" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Log-<wbr>Determinants</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../api.html#runtime-configuration" class="md-nav__link">
         
   
@@ -1897,7 +1921,7 @@
 <h1 id="neighbayes-graph-od-weights">neighbayes.graph.od_weights<a class="headerlink" href="#neighbayes-graph-od-weights" title="Link to this heading">¶</a></h1>
 <dl class="py function objdesc">
 <dt class="sig sig-object highlight py" id="neighbayes.graph.od_weights">
-<span class="sig-prename descclassname"><span class="pre">neighbayes.graph.</span></span><span class="sig-name descname"><span class="pre">od_weights</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.graph.od_weights.G" title="neighbayes.graph.od_weights.G (Python parameter) — Row-standardized libpysal.graph.Graph of shape n×n."><span class="n"><span class="pre">G</span></span></a></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/graph.py#L127-L145"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.graph.od_weights" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">neighbayes.graph.</span></span><span class="sig-name descname"><span class="pre">od_weights</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.graph.od_weights.G" title="neighbayes.graph.od_weights.G (Python parameter) — Row-standardized libpysal.graph.Graph of shape n×n."><span class="n"><span class="pre">G</span></span></a></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/graph.py#L116-L134"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.graph.od_weights" title="Link to this definition">¶</a></dt>
 <dd><p>Build the N×N origin–destination weight matrix <span class="math notranslate nohighlight">\(W_w = W \otimes W\)</span>.</p>
 <p>Captures joint origin-destination neighborhood structure: a non-zero
 entry at <span class="math notranslate nohighlight">\((i \cdot n + j,\; k \cdot n + l)\)</span> indicates that

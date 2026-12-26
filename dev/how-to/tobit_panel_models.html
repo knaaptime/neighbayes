@@ -1498,12 +1498,10 @@ model the shape with <code class="docutils literal notranslate"><span class="pre
 censored at 0 : 19.2%
 </code></pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/home/runner/micromamba/envs/test/lib/python3.14/site-packages/tqdm/auto.py:21: TqdmWarning: IProgress not found. Please update jupyter and ipywidgets. See https://ipywidgets.readthedocs.io/en/stable/user_install.html
-  from .autonotebook import tqdm as notebook_tqdm
-Initializing NUTS using jitter+adapt_diag...
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (4 chains in 2 jobs)
 NUTS: [rho, beta, sigma2, y_cens_gap]
-Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws total) took 6 seconds.
+Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws total) took 7 seconds.
 </code></pre></div>
 </div>
 <div class="output text_html"><div>
@@ -1538,13 +1536,13 @@ Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws 
   <tbody>
     <tr>
       <th>rho</th>
-      <td>0.328</td>
+      <td>0.329</td>
       <td>0.039</td>
-      <td>0.266</td>
-      <td>0.389</td>
-      <td>3328.803</td>
-      <td>2753.418</td>
-      <td>1.001</td>
+      <td>0.265</td>
+      <td>0.390</td>
+      <td>2884.265</td>
+      <td>2575.031</td>
+      <td>1.000</td>
       <td>0.001</td>
       <td>0.001</td>
     </tr>
@@ -1552,10 +1550,10 @@ Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws 
       <th>beta[x0]</th>
       <td>0.985</td>
       <td>0.070</td>
-      <td>0.875</td>
+      <td>0.873</td>
       <td>1.098</td>
-      <td>3297.410</td>
-      <td>2997.726</td>
+      <td>2969.058</td>
+      <td>2559.160</td>
       <td>1.000</td>
       <td>0.001</td>
       <td>0.001</td>
@@ -1563,23 +1561,23 @@ Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws 
     <tr>
       <th>beta[x1]</th>
       <td>1.410</td>
-      <td>0.044</td>
-      <td>1.340</td>
+      <td>0.043</td>
+      <td>1.342</td>
       <td>1.480</td>
-      <td>4056.670</td>
-      <td>2916.843</td>
-      <td>1.003</td>
+      <td>3048.941</td>
+      <td>2852.587</td>
+      <td>1.001</td>
       <td>0.001</td>
       <td>0.001</td>
     </tr>
     <tr>
       <th>sigma</th>
       <td>0.801</td>
-      <td>0.029</td>
-      <td>0.757</td>
-      <td>0.849</td>
-      <td>4499.272</td>
-      <td>2992.895</td>
+      <td>0.028</td>
+      <td>0.758</td>
+      <td>0.847</td>
+      <td>3725.531</td>
+      <td>3051.083</td>
       <td>1.001</td>
       <td>0.000</td>
       <td>0.000</td>
@@ -1659,17 +1657,17 @@ the cross-sectional <a class="reference internal" href="tobit_models.html"><span
   <tbody>
     <tr>
       <th>x1</th>
-      <td>1.456</td>
-      <td>1.366</td>
-      <td>1.543</td>
+      <td>1.457</td>
+      <td>1.369</td>
+      <td>1.544</td>
       <td>0.0</td>
-      <td>0.649</td>
-      <td>0.454</td>
-      <td>0.87</td>
+      <td>0.65</td>
+      <td>0.448</td>
+      <td>0.877</td>
       <td>0.0</td>
-      <td>2.105</td>
-      <td>1.873</td>
-      <td>2.365</td>
+      <td>2.106</td>
+      <td>1.858</td>
+      <td>2.378</td>
       <td>0.0</td>
     </tr>
   </tbody>
@@ -1752,23 +1750,23 @@ Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws 
     <tr>
       <th>lam</th>
       <td>0.311</td>
-      <td>0.067</td>
-      <td>0.202</td>
-      <td>0.418</td>
-      <td>4439.984</td>
-      <td>2964.657</td>
-      <td>1.000</td>
+      <td>0.065</td>
+      <td>0.207</td>
+      <td>0.414</td>
+      <td>4129.040</td>
+      <td>3254.196</td>
+      <td>1.001</td>
       <td>0.001</td>
       <td>0.001</td>
     </tr>
     <tr>
       <th>beta[x0]</th>
-      <td>0.868</td>
-      <td>0.057</td>
-      <td>0.776</td>
-      <td>0.958</td>
-      <td>4476.130</td>
-      <td>3265.070</td>
+      <td>0.867</td>
+      <td>0.058</td>
+      <td>0.773</td>
+      <td>0.960</td>
+      <td>3782.244</td>
+      <td>2380.937</td>
       <td>1.000</td>
       <td>0.001</td>
       <td>0.001</td>
@@ -1777,25 +1775,25 @@ Sampling 4 chains for 1_000 tune and 1_000 draw iterations (4_000 + 4_000 draws 
       <th>beta[x1]</th>
       <td>1.390</td>
       <td>0.049</td>
-      <td>1.311</td>
-      <td>1.469</td>
-      <td>2630.967</td>
-      <td>2880.344</td>
-      <td>1.001</td>
+      <td>1.312</td>
+      <td>1.468</td>
+      <td>2687.274</td>
+      <td>3046.360</td>
+      <td>1.000</td>
       <td>0.001</td>
       <td>0.001</td>
     </tr>
     <tr>
       <th>sigma</th>
       <td>0.810</td>
-      <td>0.032</td>
-      <td>0.760</td>
-      <td>0.864</td>
-      <td>4552.370</td>
-      <td>2968.672</td>
-      <td>1.001</td>
+      <td>0.031</td>
+      <td>0.762</td>
+      <td>0.862</td>
+      <td>5335.674</td>
+      <td>3431.581</td>
+      <td>1.003</td>
       <td>0.000</td>
-      <td>0.001</td>
+      <td>0.000</td>
     </tr>
   </tbody>
 </table>
@@ -1859,11 +1857,11 @@ matter. Any at all are worth chasing down before you read the posterior.</p>
     <tr>
       <th>SARTobit panel</th>
       <td>rho</td>
-      <td>0.328</td>
+      <td>0.329</td>
       <td>0.35</td>
       <td>0</td>
-      <td>1087.486</td>
-      <td>1.006</td>
+      <td>1750.308</td>
+      <td>1.004</td>
     </tr>
     <tr>
       <th>SEMTobit panel</th>
@@ -1871,8 +1869,8 @@ matter. Any at all are worth chasing down before you read the posterior.</p>
       <td>0.311</td>
       <td>0.35</td>
       <td>0</td>
-      <td>1866.606</td>
-      <td>1.005</td>
+      <td>1257.522</td>
+      <td>1.003</td>
     </tr>
   </tbody>
 </table>

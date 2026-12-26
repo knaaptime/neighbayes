@@ -1,0 +1,43 @@
+﻿neighbayes.logdet.RationalLogdet
+================================
+
+.. currentmodule:: neighbayes.logdet
+
+.. autoclass:: RationalLogdet
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~RationalLogdet.__init__
+      ~RationalLogdet.gradient
+      ~RationalLogdet.jax_params
+      ~RationalLogdet.jax_value
+      ~RationalLogdet.repeated
+      ~RationalLogdet.symbolic
+      ~RationalLogdet.value
+      ~RationalLogdet.values
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~RationalLogdet.T
+      ~RationalLogdet.err_est
+      ~RationalLogdet.kind
+      ~RationalLogdet.order
+      ~RationalLogdet.support_points
+      ~RationalLogdet.support_values
+      ~RationalLogdet.weights
+      ~RationalLogdet.rho_min
+      ~RationalLogdet.rho_max
+   
+   
