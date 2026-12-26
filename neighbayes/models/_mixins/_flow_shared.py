@@ -4,7 +4,6 @@ r"""Shared methods of the flow models (:class:`~neighbayes.models.flow.FlowModel
 * ``_posterior_var_names`` — filter free_RVs / deterministics
 * ``spatial_diagnostics_decision`` — decision tree
 * ``_attach_complete_log_likelihood`` — Jacobian-corrected log-likelihood
-* ``_attach_flow_log_abs_det`` — diagnostic log-determinant in sample_stats
 * ``_A_solver`` / ``_solve_A`` — sparse flow filter solves
 * ``_compute_jacobian_log_det`` — default ``None`` (subclasses override)
 * ``_fitted_mean_from_posterior`` — default ``NotImplementedError``
@@ -361,45 +360,6 @@ class FlowSharedMethods:
 
         new_da = xr.DataArray(ll_array, dims=("chain", "draw", "obs_dim"), name="obs")
         idata["log_likelihood"] = xr.Dataset({"obs": new_da})
-
-    def _attach_flow_log_abs_det(self, idata, *, n_probes: int = 16, n_quad: int = 6):
-        """Record per-draw ``T·log|A(ρ)|`` in ``idata.sample_stats`` as a diagnostic.
-
-        Used by the count (NB) flow models: the discrete likelihood carries no
-        ``|A|`` change-of-variables term (so it must not enter the LOO
-        ``log_likelihood``), but the spatial-filter log-determinant is still
-        exposed for inspection, scaled by the panel length ``T``.  Separable
-        classes use the closed form :math:`n\\log|L_o| + n\\log|L_d|`; the
-        unrestricted classes use the scalable resolvent value estimator.
-        """
-        import xarray as xr
-
-        T = int(getattr(self, "_T", 1))
-        ld = self._separable_logdet
-        if self._flow_filter == "separable" and ld is not None:
-            # log|L_o ⊗ L_d| = n log|L_o| + n log|L_d|: n × n work, exact up to
-            # the single-W logdet method.  The resolvent route below would
-            # factor the N × N system, which runs out of memory at metro scale.
-            post = idata.posterior
-            rd, ro = post["rho_d"].values, post["rho_o"].values
-            vals = (ld.values(rd.ravel()) + ld.values(ro.ravel())).reshape(rd.shape)
-            da = xr.DataArray(T * vals, dims=("chain", "draw"), name="log_abs_det")
-            if "sample_stats" in idata.children:
-                idata.sample_stats["log_abs_det"] = da
-            else:
-                idata["sample_stats"] = xr.DataTree(xr.Dataset({"log_abs_det": da}))
-            return idata
-
-        from ...samplers.flow._gaussian import attach_flow_log_abs_det
-
-        attach_flow_log_abs_det(
-            idata,
-            self._W_sparse,
-            T=T,
-            n_probes=n_probes,
-            n_quad=n_quad,
-        )
-        return idata
 
     # ------------------------------------------------------------------
     # Internal helpers — sparse flow filter A = I - ρ_d W_d - ρ_o W_o - ρ_w W_w

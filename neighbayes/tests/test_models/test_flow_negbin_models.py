@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from neighbayes.models import (
@@ -495,15 +496,42 @@ class TestFlowGibbsBackend:
 
 
 @pytest.mark.parametrize("separable", [False, True])
+@pytest.mark.parametrize("T", [1, 3])
+def test_recorded_log_abs_det_is_the_filters(separable, T):
+    """``sample_stats["log_abs_det"]`` is ``T·log|A(ρ)|`` at every draw, and a count
+    model's ``log_likelihood`` does not have it."""
+    import arviz as az
+
+    data = _small_negbin_flow(seed=4)
+    y, X = np.tile(data["y_vec"], T), np.tile(data["X"], (T, 1))
+    model = SARNegBinFlow(y, X, data["G"], T=T, separable=separable)
+    rd = np.array([[0.3, 0.1, -0.2], [0.25, 0.0, 0.4]])
+    ro = np.array([[0.2, -0.3, 0.15], [0.05, 0.35, -0.1]])
+    rw = -rd * ro if separable else np.full((2, 3), 0.1)
+    idata = az.from_dict({"posterior": {"rho_d": rd, "rho_o": ro, "rho_w": rw}})
+    model._record_log_abs_det(idata)
+    assert "log_likelihood" not in idata.children
+    lam = np.linalg.eigvals(model._W_sparse.toarray())
+    a, b = lam[:, None], lam[None, :]
+    exact = [
+        T * np.log(np.abs(1.0 - o * a - d * b - w * a * b)).sum()
+        for d, o, w in zip(rd.ravel(), ro.ravel(), rw.ravel())
+    ]
+    np.testing.assert_allclose(
+        idata.sample_stats["log_abs_det"], np.reshape(exact, (2, 3)), atol=1e-4
+    )
+
+
+@pytest.mark.parametrize("separable", [False, True])
 def test_failing_log_abs_det_diagnostic_keeps_the_posterior(monkeypatch, separable):
     """The diagnostic runs after the chains: its failure warns, once, and the
     finished posterior is returned without ``log_abs_det``."""
     import warnings
 
-    def fail(self, idata):
+    def fail(self, posterior):
         raise RuntimeError("out of memory in the symbolic factorization")
 
-    monkeypatch.setattr(SARNegBinFlow, "_attach_flow_log_abs_det", fail)
+    monkeypatch.setattr(SARNegBinFlow, "_logdet_draws", fail)
     data = _small_negbin_flow(seed=2)
     model = SARNegBinFlow(data["y_vec"], data["X"], data["G"], separable=separable)
     with warnings.catch_warnings(record=True) as caught:

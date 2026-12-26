@@ -164,15 +164,18 @@ class _FlowCount(CountPanelFEMixin):
     _effect_index = "pair"
     _robust_nuts = False
 
-    def _attach_log_abs_det_or_warn(self, idata) -> None:
-        """Record the ``log|A|`` diagnostic without risking the finished posterior.
+    def _record_log_abs_det(self, idata) -> None:
+        """Record ``T·log|A(ρ)|`` at every draw in ``sample_stats["log_abs_det"]``.
 
-        It runs after the chains; a failure (out of memory, a solver or XLA
-        runtime error, a singular or invalid system) warns and leaves
-        ``sample_stats`` without ``log_abs_det``.
+        A count likelihood has no ``|A|`` term, so this is for inspection and never
+        enters ``log_likelihood``.  It runs after the chains: a failure warns, and
+        the posterior is returned without it.
         """
+        if self._flow_filter is None or self.logdet_method == "none":
+            return
+        post = idata.posterior
         try:
-            self._attach_flow_log_abs_det(idata)
+            values = self._T * self._logdet_draws(post)
         except (MemoryError, RuntimeError, ValueError) as exc:
             warnings.warn(
                 f"The log|A| diagnostic failed ({type(exc).__name__}: {exc}); the "
@@ -180,6 +183,11 @@ class _FlowCount(CountPanelFEMixin):
                 UserWarning,
                 stacklevel=3,
             )
+            return
+        draws = values.reshape(post.sizes["chain"], post.sizes["draw"])
+        if "sample_stats" not in idata.children:
+            idata["sample_stats"] = xr.DataTree()
+        idata.sample_stats["log_abs_det"] = xr.DataArray(draws, dims=("chain", "draw"))
 
     def _finish_count_init(
         self,
@@ -695,8 +703,7 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
         term on either path.  With ``attach_log_abs_det`` (default) the per-draw
         spatial-filter Jacobian ``T·log|A(ρ)|`` is recorded in
         ``sample_stats["log_abs_det"]`` for diagnostics (never folded into
-        ``log_likelihood``); set it ``False`` to skip the per-draw resolvent cost
-        at very large ``N``.
+        ``log_likelihood``).
 
         ``backend="auto"`` (default) takes JAX when the ``backend`` extra is installed and the
         configuration has a JAX kernel, else NumPy; NUTS takes ``"pymc"`` (its
@@ -741,7 +748,7 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
                 **sample_kwargs,
             )
         if attach_log_abs_det:
-            self._attach_log_abs_det_or_warn(idata)
+            self._record_log_abs_det(idata)
         return idata
 
     def _fit_unrestricted_jax(
@@ -847,7 +854,7 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
                 **sample_kwargs,
             )
         if attach_log_abs_det:
-            self._attach_log_abs_det_or_warn(idata)
+            self._record_log_abs_det(idata)
         return idata
 
     def _fit_exact_gibbs(

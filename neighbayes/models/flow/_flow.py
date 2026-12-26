@@ -687,15 +687,11 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         """``log|A(ρ)|`` and its gradient, fit once."""
         return FlowAAALogdet(self._W_sparse, self.logdet_decomp)
 
-    def _jacobian_unrestricted(self, posterior) -> np.ndarray:
-        """Per-draw Jacobian term of the unrestricted filter."""
-        ld = self._unrestricted_logdet
-        d, o, w = self._spatial_draws(posterior)
-        logdet = np.array([ld(*r)[0] for r in zip(d, o, w)])
-        return self._flow_jacobian(logdet, 1 - d - o - w, np)
-
-    def _jacobian_separable(self, posterior) -> np.ndarray:
-        """Per-draw Jacobian term of the separable filter, ``n log|L_d| + n log|L_o|``."""
+    def _logdet_draws(self, posterior) -> np.ndarray:
+        """``log|A(ρ)|`` of one period's filter at every draw, chains end to end."""
+        if self._flow_filter == "unrestricted":
+            draws = zip(*self._spatial_draws(posterior))
+            return np.array([self._unrestricted_logdet(*rho)[0] for rho in draws])
         ld = self._separable_logdet
         if ld is None:
             raise RuntimeError(
@@ -703,8 +699,19 @@ class FlowModel(FlowSharedMethods, SpatialModel):
                 "Initialize with a separable logdet_method (None/auto, "
                 "eigenvalue, cheb, aaa, spline, or stochastic)."
             )
+        # log|L_o ⊗ L_d| = n log|L_o| + n log|L_d|
         d, o = self._spatial_draws(posterior, "do")
-        return self._flow_jacobian(ld.values(d) + ld.values(o), (1 - d) * (1 - o), np)
+        return ld.values(d) + ld.values(o)
+
+    def _jacobian_unrestricted(self, posterior) -> np.ndarray:
+        """Per-draw Jacobian term of the unrestricted filter."""
+        d, o, w = self._spatial_draws(posterior)
+        return self._flow_jacobian(self._logdet_draws(posterior), 1 - d - o - w, np)
+
+    def _jacobian_separable(self, posterior) -> np.ndarray:
+        """Per-draw Jacobian term of the separable filter."""
+        d, o = self._spatial_draws(posterior, "do")
+        return self._flow_jacobian(self._logdet_draws(posterior), (1 - d) * (1 - o), np)
 
 
 class _Aspatial:
