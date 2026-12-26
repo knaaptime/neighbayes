@@ -201,6 +201,8 @@ def compile_count():
     """A callable returning the number of XLA compilations so far."""
     import jax.monitoring
 
+    # An earlier test in this process may have compiled the same program.
+    jax.clear_caches()
     events = []
 
     def listener(name, _secs, **_kw):

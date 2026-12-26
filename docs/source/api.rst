@@ -411,8 +411,6 @@ Graph Utilities
 
    FlowDesignMatrix
    flow_design_matrix
-   flow_design_matrix_asymmetric
-   flow_design_matrix_with_orig
    flow_weight_matrices
    destination_weights
    origin_weights

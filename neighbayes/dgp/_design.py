@@ -82,13 +82,15 @@ def simulator(route):
         params = [
             p
             for name, p in sig.parameters.items()
-            if p.kind is not p.VAR_KEYWORD and name not in _RETIRED
+            if p.kind is not p.VAR_KEYWORD
+            and name not in _RETIRED
+            and name not in route.accepts
         ]
         var_kw = [p for p in sig.parameters.values() if p.kind is p.VAR_KEYWORD]
         extra = [
             inspect.Parameter(k, inspect.Parameter.KEYWORD_ONLY, default=_DESIGN[k])
             for k in _DESIGN
-            if k in route.accepts and k not in sig.parameters
+            if k in route.accepts
         ]
         public.__signature__ = sig.replace(parameters=params + extra + var_kw)
         return public
@@ -320,46 +322,36 @@ def count(fn, design, kw):
 # Flows
 # ---------------------------------------------------------------------------
 
-# Per simulator: the pair-effects treatment its panels take, and the targets by
-# (separable, panel); None means the wrapped function itself.
+# Per simulator: the pair effects its panels take, and the (separable, panel)
+# designs it draws.
+_UNRESTRICTED, _SEPARABLE = (False, False), (True, False)
+_UNRESTRICTED_PANEL, _SEPARABLE_PANEL = (False, True), (True, True)
+_ALL = {_UNRESTRICTED, _SEPARABLE, _UNRESTRICTED_PANEL, _SEPARABLE_PANEL}
 _FLOW = {
-    "simulate_sar_flow": (
-        "fixed",
-        {
-            (False, False): None,
-            (True, False): "_simulate_sar_flow_separable",
-            (False, True): "_simulate_sar_flow_panel_fe",
-            (True, True): "_simulate_sar_flow_separable_panel_fe",
-        },
-    ),
-    "simulate_sem_flow": (
-        "fixed",
-        {
-            (False, False): None,
-            (True, False): "_simulate_sem_flow_separable",
-            (False, True): "_simulate_sem_flow_panel_fe",
-            (True, True): "_simulate_sem_flow_separable_panel_fe",
-        },
-    ),
-    "simulate_sar_negbin_flow": (
-        "random",
-        {
-            (False, False): None,
-            (True, False): "_simulate_sar_negbin_flow_separable",
-            (False, True): "_simulate_sar_negbin_flow_panel_re",
-            (True, True): "_simulate_sar_negbin_flow_separable_panel_re",
-        },
-    ),
-    "simulate_sar_poisson_flow": (
-        None,
-        {(False, False): None, (True, False): "_simulate_sar_poisson_flow_separable"},
-    ),
-    "simulate_sar_zinb_flow": ("random", {(True, False): None, (True, True): None}),
-    "simulate_sar_hurdle_negbin_flow": (
-        "random",
-        {(True, False): None, (True, True): None},
-    ),
+    "simulate_sar_flow": ("fixed", _ALL),
+    "simulate_sem_flow": ("fixed", _ALL),
+    "simulate_sar_negbin_flow": ("random", _ALL),
+    "simulate_sar_poisson_flow": (None, {_UNRESTRICTED, _SEPARABLE}),
+    "simulate_sar_zinb_flow": ("random", {_SEPARABLE, _SEPARABLE_PANEL}),
+    "simulate_sar_hurdle_negbin_flow": ("random", {_SEPARABLE, _SEPARABLE_PANEL}),
 }
+
+
+def _restrict(fn, kw):
+    """Set the network parameter of a separable flow, ``r_w = −r_d·r_o``."""
+    params = inspect.signature(fn).parameters
+    d, o, w = (
+        ("lam_d", "lam_o", "lam_w")
+        if "lam_d" in params
+        else ("rho_d", "rho_o", "rho_w")
+    )
+    if w not in params:  # a separable-only simulator restricts itself
+        return
+    if w in kw:
+        raise TypeError(
+            f"{fn.__name__}: separable=True sets {w} to -{d}*{o}; leave it out."
+        )
+    kw[w] = -kw.get(d, params[d].default) * kw.get(o, params[o].default)
 
 
 @accepts(
@@ -368,7 +360,7 @@ _FLOW = {
 def flow(fn, design, kw):
     """Flow simulators: the separable restriction, flow panels, and pair effects."""
     name = fn.__name__
-    pairs, targets = _FLOW[name]
+    pairs, designs = _FLOW[name]
     pair, time, _ = _validate(design, index="pair_effects")
     separable = design.get("separable", False)
     if not isinstance(separable, bool):
@@ -383,19 +375,20 @@ def flow(fn, design, kw):
         _scale(design, "time_effect_sd", False, "time_effects")
     if panel and pair is not None and pair != pairs:
         raise NotImplementedError(f"{name} panels take no {pair} pair effects.")
-    if (separable, panel) not in targets:
+    if (separable, panel) not in designs:
         what = ("the separable" if separable else "the unrestricted") + (
             " panel" if panel else " cross-section"
         )
-        hint = " (pass separable=True)" if (True, panel) in targets else ""
+        hint = " (pass separable=True)" if (True, panel) in designs else ""
         raise NotImplementedError(f"{name} is not implemented as {what}{hint}.")
-    private = targets[(separable, panel)]
-    target = fn if private is None else _private("flows", private)
+    if separable:
+        _restrict(fn, kw)
     if panel:
-        sd = _scale(design, "pair_effect_sd", pair is not None, "pair_effects")
-        kw["sigma_alpha" if pairs == "fixed" else "pair_effect_sd"] = sd
+        kw["pair_effect_sd"] = _scale(
+            design, "pair_effect_sd", pair is not None, "pair_effects"
+        )
         kw["time_effect_sd"] = _scale(design, "time_effect_sd", time, "time_effects")
-    return target, kw
+    return fn, kw
 
 
 def aspatial(spatial, zeros, *, panel_only=False, xs_random=True):

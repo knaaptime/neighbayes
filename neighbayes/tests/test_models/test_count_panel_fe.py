@@ -484,11 +484,11 @@ def test_place_dgp_draws_the_effects_inside_the_filter():
 
 @pytest.mark.parametrize("separable", [False, True])
 def test_flow_dgp_draws_pair_effects_inside_the_filter(separable):
-    from neighbayes.dgp.flows import _flow_system
+    from neighbayes.dgp.flows import _FlowFilter
 
     T = 3
     d = simulate_sar_negbin_flow(n=4, T=T, seed=0, separable=separable, pair_effects="random", pair_effect_sd=0.5, time_effects=True, time_effect_sd=0.3)  # fmt: skip
-    A = _flow_system(d["G"], d["rho_d"], d["rho_o"], d["rho_w"])
+    A = _FlowFilter(d["G"], d["rho_d"], d["rho_o"], d["rho_w"])
     c = d["pair_effect"]
     eta = np.log(d["lambda"]).reshape(T, c.size) - d["time_effect"][:, None]
 

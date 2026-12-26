@@ -158,7 +158,6 @@ def test_information_is_the_scores_expected_outer_product(design):
 def test_suites_hold_their_size_at_their_null(effects):
     """Mean LM/df near one at the OLSFlow null with a large intercept."""
     from neighbayes.dgp import simulate_sar_flow
-    from neighbayes.dgp.flows import _simulate_sar_flow_panel_fe
     from neighbayes.models.flow import OLSFlow
 
     stats = []
@@ -170,16 +169,16 @@ def test_suites_hold_their_size_at_their_null(effects):
             )  # fmt: skip
             m = OLSFlow(d["y_vec"], d["X"], d["G"], col_names=d["col_names"])
         else:
-            d = _simulate_sar_flow_panel_fe(
-                n=8, T=4, rho_d=0.0, rho_o=0.0, rho_w=0.0, distribution="normal",
-                sigma_alpha=0.5 if effects in (1, 3) else 0.0,
-                time_effect_sd=1.0 if effects in (2, 3) else 0.0, seed=seed,
+            design = {
+                "T": 4,
+                "pair_effects": "fixed" if effects in (1, 3) else None,
+                "time_effects": effects in (2, 3),
+            }
+            d = simulate_sar_flow(
+                n=8, rho_d=0.0, rho_o=0.0, rho_w=0.0, distribution="normal",
+                time_effect_sd=1.0 if effects in (2, 3) else None, seed=seed, **design,
             )  # fmt: skip
-            m = OLSFlow(
-                d["y"], d["X"], d["G"], T=4, col_names=d["col_names"],
-                pair_effects="fixed" if effects in (1, 3) else None,
-                time_effects=effects in (2, 3),
-            )  # fmt: skip
+            m = OLSFlow(d["y"], d["X"], d["G"], col_names=d["col_names"], **design)
         m.fit(
             draws=400, tune=400, chains=1, progressbar=False, random_seed=seed, cores=1
         )

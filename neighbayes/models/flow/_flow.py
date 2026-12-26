@@ -296,8 +296,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
     is the cross-section.
 
     The model accepts a full O-D design matrix *X* of shape ``(N T, p)``,
-    typically produced by :func:`~neighbayes.graph.flow_design_matrix` or
-    :func:`~neighbayes.graph.flow_design_matrix_with_orig`.
+    typically produced by :func:`~neighbayes.graph.flow_design_matrix`.
 
     Parameters
     ----------
@@ -344,7 +343,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         If ``None`` (default), the destination and origin design blocks are
         compared and symmetry is auto-detected.  Set explicitly to override
         the heuristic — for example, when using
-        :func:`~neighbayes.graph.flow_design_matrix_with_orig` with distinct
+        :func:`~neighbayes.graph.flow_design_matrix` with distinct
         attributes for the origin and destination sides.  Controls the default
         behavior of :meth:`impacts` when ``mode="auto"``.
     effects : int, default 0
@@ -434,14 +433,10 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         # Infer k_d and k_o (number of regional attribute columns) for effects computation.
         # Standard LeSage layout: [intercept, intra_indicator, dest_*, orig_*, intra_*, (dist)]
         if k is not None:
-            self._k: int = int(k)
-            self._k_d: int = int(k)
-            self._k_o: int = int(k)
+            self._k_d = self._k_o = int(k)
         else:
             self._k_d = sum(n.startswith("dest_") for n in self._feature_names)
             self._k_o = sum(n.startswith("orig_") for n in self._feature_names)
-            # 0 when there are no destination columns: no effects breakdown.
-            self._k = self._k_d
 
         # Locate β_intra slice (Thomas-Agnan & LeSage 2014, §83.4): coefficients
         # on the `intra_*` block contribute to the intraregional shock.  When
@@ -686,7 +681,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
 
         if self._idata is None:
             raise RuntimeError("Model has not been fit yet.  Call fit() first.")
-        if self._k == 0:
+        if self._k_d == 0:
             raise RuntimeError(
                 "Cannot compute impacts: no `dest_*` columns detected "
                 "in the design matrix.  Pass `k=` explicitly when constructing "

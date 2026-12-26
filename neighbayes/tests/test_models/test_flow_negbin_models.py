@@ -102,7 +102,7 @@ def _check_beta_recovery(
 ):
     """Assert beta coefficient recovery for flow models.
 
-    Design matrix layout (flow_design_matrix_with_orig, k_d=k_o=k):
+    Design matrix layout (flow_design_matrix, k_d=k_o=k):
       [0] intercept      → DGP true = 0
       [1] intra indicator→ DGP true = 0
       [2:2+k] beta_d     → checked here

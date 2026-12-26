@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import scipy.sparse as sp
 
-from neighbayes.graph import flow_design_matrix_with_orig
+from neighbayes.graph import flow_design_matrix
 from neighbayes.samplers.negbin_reduced._flow_structured import classify_flow_design
 from neighbayes.tests.helpers import make_rook_W
 
@@ -25,7 +25,7 @@ def _design(T=1, seed=0):
     xy = np.column_stack(np.divmod(np.arange(n), N_SIDE)).astype(float)
     dist = np.sqrt(((xy[:, None] - xy[None, :]) ** 2).sum(-1))
     blocks = [
-        flow_design_matrix_with_orig(
+        flow_design_matrix(
             rng.standard_normal((n, 2)),
             rng.standard_normal((n, 2)),
             col_names=["a", "b"],
