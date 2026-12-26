@@ -43,9 +43,25 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import jax
+import jax.numpy as jnp
 import numpy as np
+import sparsax
+from jax.experimental import sparse as jsparse
+from jax.scipy.linalg import cho_solve, solve_triangular
+from sparsax import MODE_A
 
-from ._core import MultilevelGibbsPriors, MultilevelStructure, initialize
+from ..._jax_dispatch import ensure_x64
+from ..._logdet import jax_evaluator
+from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
+from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
+from .._utils._sparsax_lu import bind_sar_solve, sar_lu, set_sparsax_lu_cache_size
+from ._core import (
+    PARAMETRIZATIONS,
+    MultilevelGibbsPriors,
+    MultilevelStructure,
+    initialize,
+)
 
 _EDGE = 1e-6  # fraction of a ρ support kept clear of each end
 # Largest top block handled as a dense Schur complement.  At n = 20,736 (a
@@ -54,37 +70,40 @@ _EDGE = 1e-6  # fraction of a ρ support kept clear of each end
 SCHUR_MAX = 400
 
 
-@dataclass
-class _Static:
-    """The structure the compiled sweep closes over — nothing data-dependent."""
+@dataclass(frozen=True)
+class Spec:
+    """The structure a compiled sweep closes over, nothing data-dependent.
+
+    The tuples run over the levels from the units, level 0, up.
+    """
 
     L: int
     J: tuple
     k: tuple
-    off_b: tuple  # (ℓ, offset) pairs
-    off_t: tuple
+    off_b: tuple  # where each level's coefficients start in z
+    off_t: tuple  # where each level's effects start, None for the units
     dim: int
     procs: tuple
     schur: bool
     nb0: int  # first index of the top block (β_L, θ_L) in z
-    ld_kinds: tuple  # per level: the log-determinant's kind, or None
-    lu_solves: tuple  # per level: sparsax's LU solve (a module function) or None
+    ld_kinds: tuple  # the log-determinants' kinds, None where not spatial
+    lu_solves: tuple  # sparsax's LU solves (module functions), or None
 
-    def key(self, *flags) -> tuple:
-        return (
-            self.L, self.J, self.k, self.off_b, self.off_t, self.dim, self.procs,
-            self.schur, self.nb0, self.ld_kinds, self.lu_solves,
-            *flags,
-        )  # fmt: skip
+    def spatial(self, ell: int) -> bool:
+        return self.procs[ell] in ("lag", "error")
+
+    def beta(self, z, ell: int):
+        return z[self.off_b[ell] : self.off_b[ell] + self.k[ell]]
+
+    def theta_slice(self, ell: int) -> slice:
+        return slice(self.off_t[ell], self.off_t[ell] + self.J[ell])
+
+    def theta(self, z, ell: int):
+        return z[self.theta_slice(ell)]
 
 
-def _consts_and_static(st: MultilevelStructure, priors: MultilevelGibbsPriors):
+def _consts_and_spec(st: MultilevelStructure, priors: MultilevelGibbsPriors):
     """Data arrays (passed to the compiled chunk) and the static structure."""
-    import jax.numpy as jnp
-    from jax.experimental import sparse as jsparse
-
-    from .._utils._sparsax_lu import sar_lu
-
     P = st.pattern
     rows = P.indices
     cols = np.repeat(np.arange(P.shape[0]), np.diff(P.indptr))
@@ -138,10 +157,12 @@ def _consts_and_static(st: MultilevelStructure, priors: MultilevelGibbsPriors):
         if levels[ell].spatial:
             solves[ell], lu[ell] = sar_lu(levels[ell].W)
     c["lu"] = tuple(lu)
-    c["prior"] = jnp.asarray(
-        [priors.sigma2_alpha, priors.sigma2_beta, priors.sigma_nu, priors.sigma_scale],
-        dtype=jnp.float64,
-    )
+    c["prior"] = {
+        "a0": jnp.float64(priors.sigma2_alpha),
+        "b0": jnp.float64(priors.sigma2_beta),
+        "nu": jnp.float64(priors.sigma_nu),
+        "scale": jnp.float64(priors.sigma_scale),
+    }
     c["lo"] = jnp.asarray([lv.rho_lower for lv in levels], dtype=jnp.float64)
     c["hi"] = jnp.asarray([lv.rho_upper for lv in levels], dtype=jnp.float64)
     c["ld"] = tuple(lv.logdet.jax_params() if lv.spatial else None for lv in levels)
@@ -171,12 +192,12 @@ def _consts_and_static(st: MultilevelStructure, priors: MultilevelGibbsPriors):
             else jnp.asarray(M.tocsr()[nb0:, nb0:].toarray())
             for M in st._level_terms[L]
         )
-    static = _Static(
+    spec = Spec(
         L=L,
         J=tuple(st.J),
         k=tuple(st.k),
-        off_b=tuple(sorted(st.off_b.items())),
-        off_t=tuple(sorted(st.off_t.items())),
+        off_b=tuple(st.off_b.get(ell) for ell in range(L + 1)),
+        off_t=tuple(st.off_t.get(ell) for ell in range(L + 1)),
         dim=st.dim,
         procs=tuple(procs),
         schur=schur,
@@ -184,461 +205,490 @@ def _consts_and_static(st: MultilevelStructure, priors: MultilevelGibbsPriors):
         ld_kinds=tuple(lv.logdet.kind if lv.spatial else None for lv in levels),
         lu_solves=tuple(solves),
     )
-    return c, static
+    return c, spec
+
+
+# ---------------------------------------------------------------------------
+# The model's pieces.  ``c`` is :func:`_consts_and_spec`'s arrays, ``st`` a
+# chain's state.
+# ---------------------------------------------------------------------------
+
+
+def _logdet(spec, c, ell, r):
+    """``log|I − rW_ℓ|``."""
+    return jax_evaluator(spec.ld_kinds[ell])(r, c["ld"][ell])
+
+
+def _filter_solve(spec, c, ell, r, rhs):
+    """``(I − rW_ℓ)⁻¹ rhs``."""
+    return bind_sar_solve(spec.lu_solves[ell], c["lu"][ell])(r, rhs)
+
+
+def _precision(spec, c, rho, sig2):
+    """``P``'s values on the union pattern's upper triangle."""
+    u0, u1, u2 = c["u"]
+    unit = u0 + rho[0] * (u1 + rho[0] * u2) if spec.procs[0] == "error" else u0
+    vals = c["lam"] + unit / sig2[0]
+    for ell in range(1, spec.L + 1):
+        v0, v1, v2 = c["v"][ell - 1]
+        r = rho[ell]
+        term = v0 + r * (v1 + r * v2) if spec.spatial(ell) else v0
+        vals = vals + term / sig2[ell]
+    return vals
+
+
+def _linear_term(spec, c, r0, s0):
+    """``q``, the linear term of ``z``'s Gaussian conditional."""
+    if spec.procs[0] == "lag":
+        Ct = c["Cty"] - r0 * c["Ctw"]
+    elif spec.procs[0] == "error":
+        Ct = c["Cty"] - r0 * c["c1"] + r0 * r0 * c["c2"]
+    else:
+        Ct = c["Cty"]
+    return c["q_mu"] + Ct / s0
+
+
+def _solve_logdet(spec, c, vals, rhs):
+    """``P⁻¹`` applied to each of ``rhs``, and ``log|P|``, from one factorization."""
+    return sparsax.factor_solve(
+        c["Ai"], c["Aj"], vals, [(b, MODE_A) for b in rhs], want_logdet=True, n=spec.dim
+    )
+
+
+def _marginal(spec, c, q, rho, sig2):
+    """``−½log|P| + ½qᵀP⁻¹q``: what integrating ``z`` out leaves of the density."""
+    (sol,), ld = _solve_logdet(spec, c, _precision(spec, c, rho, sig2), [q])
+    return -0.5 * ld + 0.5 * (q @ sol)
+
+
+def _unit_resid(spec, c, z, r0):
+    """The units' disturbances ``e_0``."""
+    u = c["y"] - spec.theta(z, 1)[c["par"][0]]
+    if spec.k[0]:
+        u = u - c["X"][0] @ spec.beta(z, 0)
+    if spec.procs[0] == "lag":
+        return u - r0 * c["Wy"]
+    if spec.procs[0] == "error":
+        return u - r0 * (c["W"][0] @ u)
+    return u
+
+
+def _level_mean(spec, c, z, ell):
+    """Level ℓ's regression and parent effects, the mean its effects are drawn about."""
+    mean = jnp.zeros(spec.J[ell])
+    if spec.k[ell]:
+        mean = mean + c["X"][ell] @ spec.beta(z, ell)
+    if ell < spec.L:
+        mean = mean + spec.theta(z, ell + 1)[c["par"][ell]]
+    return mean
+
+
+def _level_parts(spec, c, z, ell):
+    """``(p, s)`` with level ℓ's disturbances ``p + ρ_ℓ s``; ``s`` ``None`` if iid."""
+    p = spec.theta(z, ell)
+    if spec.k[ell]:
+        p = p - c["X"][ell] @ spec.beta(z, ell)
+    if ell < spec.L:
+        p = p - spec.theta(z, ell + 1)[c["par"][ell]]
+    if spec.procs[ell] == "lag":
+        return p, -(c["W"][ell] @ spec.theta(z, ell))
+    if spec.procs[ell] == "error":
+        return p, -(c["W"][ell] @ p)
+    return p, None
+
+
+def _resid(spec, c, z, ell, rho):
+    """Level ℓ's disturbances."""
+    if ell == 0:
+        return _unit_resid(spec, c, z, rho[0])
+    p, s = _level_parts(spec, c, z, ell)
+    return p if s is None else p + rho[ell] * s
+
+
+# ---------------------------------------------------------------------------
+# The top block (β_L, θ_L) as a dense Schur complement
+# ---------------------------------------------------------------------------
+
+
+def _top_term(c, r, s2):
+    """The top level's own contribution to its block of ``P``."""
+    V0, V1, V2 = c["Vb"]
+    return (V0 + r * (V1 + r * V2)) / s2
+
+
+def _top_block(spec, c, st, q):
+    """Factor the rest of ``P`` once; return the pieces of the top block's marginal."""
+    a, b = spec.nb0, spec.dim - spec.nb0
+    vals = _precision(spec, c, st["rho"], st["sig2"])
+    v_aa = vals[c["aa_idx"]]
+    Pab = jnp.zeros((a, b)).at[c["ab_r"], c["ab_c"]].add(vals[c["ab_idx"]])
+    qa, qb = q[:a], q[a:]
+    (G, g), ld_aa = sparsax.factor_solve(
+        c["Ai_aa"], c["Aj_aa"], v_aa, [(Pab, MODE_A), (qa, MODE_A)],
+        want_logdet=True, n=a,
+    )  # fmt: skip
+    M = jnp.zeros((b, b)).at[c["bb_r"], c["bb_c"]].add(vals[c["bb_idx"]])
+    Pbb = M + M.T - jnp.diag(jnp.diag(M))
+    own = _top_term(c, st["rho"][spec.L], st["sig2"][spec.L])
+    return {
+        "S0": Pbb - own - Pab.T @ G,
+        "r": qb - Pab.T @ g,
+        "base": -0.5 * ld_aa + 0.5 * (qa @ g),
+        "v_aa": v_aa,
+        "Pab": Pab,
+        "qa": qa,
+    }
+
+
+def _top_marginal(c, top, r, s2):
+    """:func:`_marginal` at the top level's ``(ρ_L, σ_L²)``, by a dense Cholesky."""
+    Lc = jnp.linalg.cholesky(top["S0"] + _top_term(c, r, s2))
+    u = solve_triangular(Lc, top["r"], lower=True)
+    val = top["base"] - jnp.sum(jnp.log(jnp.diag(Lc))) + 0.5 * (u @ u)
+    return jnp.where(jnp.isfinite(val), val, -jnp.inf)
+
+
+def _draw_z(spec, c, st, q, top, key):
+    """4. ``z | everything``, the top block first when ``top`` holds its pieces."""
+    rho, sig2 = st["rho"], st["sig2"]
+    if top is None:
+        noise = jax.random.normal(key, (spec.dim,))
+        vals = _precision(spec, c, rho, sig2)
+        z, _ = sparsax.sample_gaussian(c["Ai"], c["Aj"], vals, q, noise)
+        return z
+    k_b, k_a = jax.random.split(key)
+    Lc = jnp.linalg.cholesky(top["S0"] + _top_term(c, rho[spec.L], sig2[spec.L]))
+    noise = jax.random.normal(k_b, (spec.dim - spec.nb0,))
+    z_b = cho_solve((Lc, True), top["r"]) + solve_triangular(Lc.T, noise, lower=False)
+    z_a, _ = sparsax.sample_gaussian(
+        c["Ai_aa"], c["Aj_aa"], top["v_aa"], top["qa"] - top["Pab"] @ z_b,
+        jax.random.normal(k_a, (spec.nb0,)),
+    )  # fmt: skip
+    return jnp.concatenate([z_a, z_b])
+
+
+# ---------------------------------------------------------------------------
+# The steps, numbered as in :mod:`._core`.  ``keys`` is the sweep's key iterator.
+# ---------------------------------------------------------------------------
+
+
+def _set(st, name, ell, value):
+    """``st`` with level ℓ's entry of ``name`` replaced."""
+    return st | {name: st[name].at[ell].set(value)}
+
+
+def _slice_rho(c, st, ell, log_density, key, tuning, width="w_rho", f0=None):
+    """A slice on ``ρ_ℓ``, a hair inside its support; returns the density there too."""
+    lo, hi = c["lo"][ell], c["hi"][ell]
+    pad = _EDGE * (hi - lo)
+    w = st[width][ell]
+    r, f, left, right = jax_slice_sample_1d(
+        log_density, st["rho"][ell], lo + pad, hi - pad,
+        key=key, w=w, return_steps=True, log_density_x0=f0,
+    )  # fmt: skip
+    st = _set(st, width, ell, adapt_slice_width(w, left, right, tuning))
+    return _set(st, "rho", ell, r), f
+
+
+def _slice_log_sd(c, st, ell, log_density, start, key, tuning, width="w_sig", f0=None):
+    """A slice on ``log σ_ℓ`` from ``start``; the caller sets ``σ_ℓ²``."""
+    w = st[width][ell]
+    ls, f, left, right = jax_slice_sample_1d(
+        log_density, start, *_log_sd_bounds(c),
+        key=key, w=w, return_steps=True, log_density_x0=f0,
+    )  # fmt: skip
+    return _set(st, width, ell, adapt_slice_width(w, left, right, tuning)), ls, f
+
+
+def _log_sd_bounds(c):
+    log_scale = jnp.log(c["prior"]["scale"])
+    return log_scale - 10.0, log_scale + 5.0
+
+
+def _log_t(c, v):
+    """The half-*t* prior's log kernel on a sd whose square is ``v``."""
+    nu, A = c["prior"]["nu"], c["prior"]["scale"]
+    return -0.5 * (nu + 1.0) * jnp.log1p(v / (nu * A * A))
+
+
+def _known(f, value, fallback):
+    """``value`` when the slice returned a finite density ``f``, else ``fallback()``."""
+    return jax.lax.cond(jnp.isfinite(f), lambda _: value, lambda _: fallback(), None)
+
+
+def _unit_variance_step(spec, c, st, key):
+    """1. ``σ_0² | z, ρ_0``."""
+    e = _unit_resid(spec, c, st["z"], st["rho"][0])
+    g = jax.random.gamma(key, c["prior"]["a0"] + 0.5 * spec.J[0])
+    return _set(st, "sig2", 0, (c["prior"]["b0"] + 0.5 * (e @ e)) / g)
+
+
+def _unit_lag_step(spec, c, st, key, tuning):
+    """2. ``ρ_0`` of a lag with ``z`` integrated out; returns :func:`_marginal` there.
+
+    The density is a quadratic in ``ρ_0`` plus the log-determinant, from one
+    factorization.
+    """
+    s0 = st["sig2"][0]
+    a = c["q_mu"] + c["Cty"] / s0
+    b = c["Ctw"] / s0
+    vals = _precision(spec, c, st["rho"], st["sig2"])
+    (Pa, Pb), ld_P = _solve_logdet(spec, c, vals, [a, b])
+    c0 = -0.5 * c["yy"] / s0 + 0.5 * (a @ Pa)
+    c1 = c["yWy"] / s0 - (a @ Pb)
+    c2 = -0.5 * c["WyWy"] / s0 + 0.5 * (b @ Pb)
+
+    def log_density(r):
+        return _logdet(spec, c, 0, r) + c0 + r * (c1 + r * c2)
+
+    st, _ = _slice_rho(c, st, 0, log_density, key, tuning)
+    r = st["rho"][0]
+    quad = (a @ Pa) - 2.0 * r * (a @ Pb) + r * r * (b @ Pb)
+    return st, -0.5 * ld_P + 0.5 * quad
+
+
+def _unit_error_step(spec, c, st, key, tuning):
+    """2. ``λ_0`` of an error process, as :func:`_unit_lag_step`: one factorization each."""
+    sig2, s0 = st["sig2"], st["sig2"][0]
+
+    def yy_filtered(lam):
+        return c["yy"] - 2.0 * lam * c["yWy"] + lam * lam * c["WyWy"]
+
+    def log_density(lam):
+        q = _linear_term(spec, c, lam, s0)
+        vals = _precision(spec, c, st["rho"].at[0].set(lam), sig2)
+        (sol,), ld = _solve_logdet(spec, c, vals, [q])
+        return (
+            _logdet(spec, c, 0, lam)
+            - 0.5 * ld
+            - 0.5 * yy_filtered(lam) / s0
+            + 0.5 * (q @ sol)
+        )
+
+    new, f = _slice_rho(c, st, 0, log_density, key, tuning)
+    lam = new["rho"][0]
+    q = _linear_term(spec, c, lam, s0)
+    return new, _known(
+        f,
+        f - _logdet(spec, c, 0, lam) + 0.5 * yy_filtered(lam) / s0,
+        lambda: _marginal(spec, c, q, new["rho"], sig2),
+    )
+
+
+def _collapsed_step(spec, c, st, ell, q, marg, keys, tuning):
+    """3. ``ρ_ℓ`` and ``σ_ℓ`` with ``z`` integrated out.
+
+    ``marg`` is :func:`_marginal` at the current state; returned updated.
+    """
+    if spec.spatial(ell):
+        old = st
+
+        def log_density_rho(r):
+            rho = old["rho"].at[ell].set(r)
+            return _logdet(spec, c, ell, r) + _marginal(spec, c, q, rho, old["sig2"])
+
+        st, f = _slice_rho(
+            c, st, ell, log_density_rho, next(keys), tuning,
+            f0=_logdet(spec, c, ell, st["rho"][ell]) + marg,
+        )  # fmt: skip
+        rho = st["rho"]
+        marg = _known(
+            f,
+            f - _logdet(spec, c, ell, rho[ell]),
+            lambda: _marginal(spec, c, q, rho, old["sig2"]),
+        )
+
+    rho, sig2 = st["rho"], st["sig2"]
+
+    def log_density_sd(ls):
+        moved = sig2.at[ell].set(jnp.exp(2.0 * ls))
+        return _collapsed_sd_prior(spec, c, ell, ls) + _marginal(spec, c, q, rho, moved)
+
+    start = jnp.clip(0.5 * jnp.log(sig2[ell]), *_log_sd_bounds(c))
+    st, ls, f = _slice_log_sd(
+        c, st, ell, log_density_sd, start, next(keys), tuning,
+        f0=_collapsed_sd_prior(spec, c, ell, start) + marg,
+    )  # fmt: skip
+    st = _set(st, "sig2", ell, jnp.exp(2.0 * ls))
+    marg = _known(
+        f,
+        f - _collapsed_sd_prior(spec, c, ell, ls),
+        lambda: _marginal(spec, c, q, rho, st["sig2"]),
+    )
+    return st, marg
+
+
+def _collapsed_sd_prior(spec, c, ell, ls):
+    """``log σ_ℓ``'s prior and the ``σ_ℓ^{−J}`` that ``P`` leaves out."""
+    return -spec.J[ell] * ls + _log_t(c, jnp.exp(2.0 * ls)) + ls
+
+
+def _collapsed_top_step(spec, c, st, top, keys, tuning):
+    """3. ``ρ_L`` and ``σ_L`` through the dense Schur complement."""
+    L = spec.L
+    if spec.spatial(L):
+        s2 = st["sig2"][L]
+        st, _ = _slice_rho(
+            c, st, L,
+            lambda r: _logdet(spec, c, L, r) + _top_marginal(c, top, r, s2),
+            next(keys), tuning,
+        )  # fmt: skip
+    r = st["rho"][L]
+
+    def log_density_sd(ls):
+        prior = _collapsed_sd_prior(spec, c, L, ls)
+        return prior + _top_marginal(c, top, r, jnp.exp(2.0 * ls))
+
+    start = jnp.clip(0.5 * jnp.log(st["sig2"][L]), *_log_sd_bounds(c))
+    st, ls, _ = _slice_log_sd(c, st, L, log_density_sd, start, next(keys), tuning)
+    return _set(st, "sig2", L, jnp.exp(2.0 * ls))
+
+
+def _centered_step(spec, c, st, ell, keys, tuning):
+    """5. ``σ_ℓ`` and ``ρ_ℓ`` given ``z``."""
+    nu, A = c["prior"]["nu"], c["prior"]["scale"]
+    p, s = _level_parts(spec, c, st["z"], ell)
+    e = p if s is None else p + st["rho"][ell] * s
+    # The half-t is a scale mixture of inverse gammas, ``aux`` the mixing scale.
+    aux = (nu / st["sig2"][ell] + 1.0 / A**2) / jax.random.gamma(
+        next(keys), 0.5 * (nu + 1.0)
+    )
+    s2 = (0.5 * (e @ e) + nu / aux) / jax.random.gamma(
+        next(keys), 0.5 * (spec.J[ell] + nu)
+    )
+    st = _set(_set(st, "aux", ell, aux), "sig2", ell, s2)
+    if s is None:
+        return st
+    pp, ps, ss = p @ p, p @ s, s @ s
+
+    def log_density(r):
+        return _logdet(spec, c, ell, r) - 0.5 * (pp + r * (2.0 * ps + r * ss)) / s2
+
+    return _slice_rho(c, st, ell, log_density, next(keys), tuning)[0]
+
+
+def _noncentered_step(spec, c, st, ell, keys, tuning):
+    """6. ``ρ_ℓ`` and ``σ_ℓ`` given the standardized disturbances ``ε̃_ℓ``.
+
+    The effects ``θ_ℓ = a(ρ) + σ b(ρ)`` follow; what they enter is the level
+    below, ``m``, whose Gaussian log-likelihood is ``−½(‖Gθ‖² − 2hᵀθ)/σ_m²``.
+    """
+    m, proc = ell - 1, spec.procs[ell]
+    z, rho = st["z"], st["rho"]
+    par, r_m, s2 = c["par"][m], rho[m], st["sig2"][m]
+    sd = jnp.sqrt(st["sig2"][ell])
+    eps = _resid(spec, c, z, ell, rho) / sd
+    mean = _level_mean(spec, c, z, ell)
+
+    def G(theta):
+        g = theta[par]
+        return g - r_m * (c["W"][m] @ g) if spec.procs[m] == "error" else g
+
+    def Gt(v):
+        if spec.procs[m] == "error":
+            v = v - r_m * (c["Wt"][m] @ v)
+        return jax.ops.segment_sum(v, par, num_segments=spec.J[ell])
+
+    h = Gt(_resid(spec, c, z, m, rho) + G(spec.theta(z, ell)))
+
+    def solve(r, v):
+        return _filter_solve(spec, c, ell, r, v)
+
+    if spec.spatial(ell):
+
+        def log_density_rho(r):
+            if proc == "lag":
+                theta = solve(r, mean + sd * eps)
+            else:
+                theta = mean + sd * solve(r, eps)
+            g = G(theta)
+            return -0.5 * ((g @ g) - 2.0 * (h @ theta)) / s2
+
+        st, _ = _slice_rho(
+            c, st, ell, log_density_rho, next(keys), tuning, width="w_nc"
+        )
+    r = st["rho"][ell]
+    a = solve(r, mean) if proc == "lag" else mean
+    b = solve(r, eps) if spec.spatial(ell) else eps
+    Ga, Gb = G(a), G(b)
+    P_s = (Gb @ Gb) / s2
+    h_s = ((h @ b) - (Ga @ Gb)) / s2
+
+    def log_density_sd(ls):
+        v = jnp.exp(ls)
+        return -0.5 * P_s * v * v + h_s * v + _log_t(c, v * v) + ls
+
+    start = jnp.clip(jnp.log(sd), *_log_sd_bounds(c))
+    st, ls, _ = _slice_log_sd(
+        c, st, ell, log_density_sd, start, next(keys), tuning, width="w_snc"
+    )
+    sd = jnp.exp(ls)
+    z = z.at[spec.theta_slice(ell)].set(a + sd * b)
+    return _set(st, "sig2", ell, sd * sd) | {"z": z}
+
+
+def _unit_loglik(spec, c, st):
+    """The units' pointwise log-likelihood and the joint one.
+
+    With a spatial unit level each unit is conditioned on the others
+    (:func:`._core.unit_loglik_pointwise`).
+    """
+    r, s0 = st["rho"][0], st["sig2"][0]
+    e = _unit_resid(spec, c, st["z"], r)
+    own = -0.5 * e * e / s0 - 0.5 * jnp.log(2.0 * jnp.pi * s0)
+    joint = jnp.sum(own)
+    if spec.spatial(0):
+        joint = joint + _logdet(spec, c, 0, r)
+        g = (e - r * (c["Wt"][0] @ e)) / s0
+        q = (1.0 - 2.0 * r * c["Wdiag0"] + r**2 * c["Wsq0"]) / s0
+        own = -0.5 * jnp.log(2.0 * jnp.pi) + 0.5 * jnp.log(q) - 0.5 * g * g / q
+    return own, joint
 
 
 def _make_sweep(
-    static: _Static,
-    parametrization: str,
-    store_theta: bool,
-    store_log_lik: bool,
+    spec: Spec, parametrization: str, store_theta: bool, store_log_lik: bool
 ):
-    """``sweep(state, key, tuning, consts) -> (state, trace)`` for one chain.
-
-    Closes over ``static`` only; every data-dependent value comes from
-    ``consts``.
-    """
-    import jax
-    import jax.numpy as jnp
-    import sparsax
-
-    from ..._logdet import jax_evaluator
-    from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
-    from .._utils._sparsax_lu import bind_sar_solve
-
-    S = static
-    L, J, k, procs = S.L, S.J, S.k, S.procs
-    off_b, off_t = dict(S.off_b), dict(S.off_t)
-    MODE_A = sparsax.MODE_A
-    collapsed = parametrization == "collapsed"
-    centered = parametrization in ("interweave", "centered")
-    noncentered = parametrization in ("interweave", "noncentered")
-    spatial = [p in ("lag", "error") for p in procs]
-
-    def beta(z, ell):
-        return z[off_b[ell] : off_b[ell] + k[ell]]
-
-    def theta(z, ell):
-        return z[off_t[ell] : off_t[ell] + J[ell]]
-
-    def bounds(c, ell):
-        lo, hi = c["lo"][ell], c["hi"][ell]
-        pad = _EDGE * (hi - lo)
-        return lo + pad, hi - pad
-
-    logdets = [kind and jax_evaluator(kind) for kind in S.ld_kinds]
-
-    def logdet_at(c, ell, r):
-        """``log|I − rW_ℓ|`` from the level's parameters."""
-        return logdets[ell](r, c["ld"][ell])
-
-    def slice1(logf, x0, lo, hi, w, key, f0=None):
-        x, ld, left, right = jax_slice_sample_1d(
-            logf, x0, lo, hi, key=key, w=w, return_steps=True, log_density_x0=f0
-        )
-        return x, ld, left, right
-
-    def known(ld, value, fallback):
-        """``value`` when the slice returned a finite density, else ``fallback()``."""
-        return jax.lax.cond(
-            jnp.isfinite(ld), lambda _: value, lambda _: fallback(), None
-        )
-
-    # -- the top block as a dense Schur complement ----------------------------
-
-    nb0, db = S.nb0, S.dim - S.nb0
-
-    def dense_sym(c, vals):
-        M = jnp.zeros((db, db)).at[c["bb_r"], c["bb_c"]].add(vals)
-        return M + M.T - jnp.diag(jnp.diag(M))
-
-    def top_term(c, r, s2):
-        V0, V1, V2 = c["Vb"]
-        return (V0 + r * (V1 + r * V2)) / s2
-
-    def schur_setup(c, rho, sig2, q):
-        """Factor P_aa once; return the pieces of the top block's marginal."""
-        vals = P_vals(c, rho, sig2)
-        v_aa = vals[c["aa_idx"]]
-        Pab = jnp.zeros((nb0, db)).at[c["ab_r"], c["ab_c"]].add(vals[c["ab_idx"]])
-        qa, qb = q[:nb0], q[nb0:]
-        (G, g), ld_aa = sparsax.factor_solve(
-            c["Ai_aa"], c["Aj_aa"], v_aa, [(Pab, MODE_A), (qa, MODE_A)],
-            want_logdet=True, n=nb0,
-        )  # fmt: skip
-        S0 = dense_sym(c, vals[c["bb_idx"]]) - top_term(c, rho[L], sig2[L]) - Pab.T @ G
-        return {
-            "S0": S0,
-            "r": qb - Pab.T @ g,
-            "base": -0.5 * ld_aa + 0.5 * (qa @ g),
-            "v_aa": v_aa,
-            "Pab": Pab,
-            "qa": qa,
-        }
-
-    def top_marg(sc, c, r, s2):
-        Sm = sc["S0"] + top_term(c, r, s2)
-        Lc = jnp.linalg.cholesky(Sm)
-        u = jax.scipy.linalg.solve_triangular(Lc, sc["r"], lower=True)
-        val = sc["base"] - jnp.sum(jnp.log(jnp.diag(Lc))) + 0.5 * (u @ u)
-        return jnp.where(jnp.isfinite(val), val, -jnp.inf)
-
-    def schur_draw(sc, c, rho, sig2, key):
-        k_b, k_a = jax.random.split(key)
-        Lc = jnp.linalg.cholesky(sc["S0"] + top_term(c, rho[L], sig2[L]))
-        mean_b = jax.scipy.linalg.cho_solve((Lc, True), sc["r"])
-        z_b = mean_b + jax.scipy.linalg.solve_triangular(
-            Lc.T, jax.random.normal(k_b, (db,)), lower=False
-        )
-        z_a, _ = sparsax.sample_gaussian(
-            c["Ai_aa"], c["Aj_aa"], sc["v_aa"], sc["qa"] - sc["Pab"] @ z_b,
-            jax.random.normal(k_a, (nb0,)),
-        )  # fmt: skip
-        return jnp.concatenate([z_a, z_b])
-
-    # -- the precision and the linear term --------------------------------
-
-    def P_vals(c, rho, sig2):
-        u0, u1, u2 = c["u"]
-        unit = u0 + rho[0] * (u1 + rho[0] * u2) if procs[0] == "error" else u0
-        vals = c["lam"] + unit / sig2[0]
-        for ell in range(1, L + 1):
-            v0, v1, v2 = c["v"][ell - 1]
-            r = rho[ell]
-            term = v0 + r * (v1 + r * v2) if spatial[ell] else v0
-            vals = vals + term / sig2[ell]
-        return vals
-
-    def q_unit(c, r0, s0):
-        if procs[0] == "lag":
-            Ct = c["Cty"] - r0 * c["Ctw"]
-        elif procs[0] == "error":
-            Ct = c["Cty"] - r0 * c["c1"] + r0 * r0 * c["c2"]
-        else:
-            Ct = c["Cty"]
-        return c["q_mu"] + Ct / s0
-
-    def solve_logdet(c, Ax, rhs):
-        sols, ld = sparsax.factor_solve(
-            c["Ai"], c["Aj"], Ax, [(b, MODE_A) for b in rhs], want_logdet=True, n=S.dim
-        )
-        return sols, ld
-
-    # -- residuals ----------------------------------------------------------
-
-    def unit_resid(c, z, r0):
-        u = c["y"] - theta(z, 1)[c["par"][0]]
-        if k[0]:
-            u = u - c["X"][0] @ beta(z, 0)
-        if procs[0] == "lag":
-            return u - r0 * c["Wy"]
-        if procs[0] == "error":
-            return u - r0 * (c["W"][0] @ u)
-        return u
-
-    def level_parts(c, z, ell):
-        p = theta(z, ell)
-        if k[ell]:
-            p = p - c["X"][ell] @ beta(z, ell)
-        if ell < L:
-            p = p - theta(z, ell + 1)[c["par"][ell]]
-        if procs[ell] == "lag":
-            return p, -(c["W"][ell] @ theta(z, ell))
-        if procs[ell] == "error":
-            return p, -(c["W"][ell] @ p)
-        return p, None
-
-    def resid(c, z, ell, rho):
-        if ell == 0:
-            return unit_resid(c, z, rho[0])
-        p, s = level_parts(c, z, ell)
-        return p if s is None else p + rho[ell] * s
-
-    def filter_solve(c, ell, r, rhs):
-        return bind_sar_solve(S.lu_solves[ell], c["lu"][ell])(r, rhs)
-
-    # -- the sweep ----------------------------------------------------------
-
-    def sweep(state, key, tuning, c):
-        z, rho, sig2, aux = state["z"], state["rho"], state["sig2"], state["aux"]
-        w_rho, w_nc = state["w_rho"], state["w_nc"]
-        w_sig, w_snc = state["w_sig"], state["w_snc"]
-        keys = iter(jax.random.split(key, 4 + 8 * (L + 1)))
-        a0, b0, nu, A = c["prior"][0], c["prior"][1], c["prior"][2], c["prior"][3]
-        lsd_lo, lsd_hi = jnp.log(A) - 10.0, jnp.log(A) + 5.0
-
-        # 1. σ_0² | z, ρ_0
-        e0 = unit_resid(c, z, rho[0])
-        g = jax.random.gamma(next(keys), a0 + 0.5 * J[0])
-        sig2 = sig2.at[0].set((b0 + 0.5 * (e0 @ e0)) / g)
-        s0 = sig2[0]
-
-        # 2. ρ_0 with z integrated out
-        if procs[0] == "lag":
-            a = c["q_mu"] + c["Cty"] / s0
-            b = c["Ctw"] / s0
-            (Pa, Pb), ld_P = solve_logdet(c, P_vals(c, rho, sig2), [a, b])
-            c0 = -0.5 * c["yy"] / s0 + 0.5 * (a @ Pa)
-            c1 = c["yWy"] / s0 - (a @ Pb)
-            c2 = -0.5 * c["WyWy"] / s0 + 0.5 * (b @ Pb)
-
-            def logf0(r):
-                return logdet_at(c, 0, r) + c0 + r * (c1 + r * c2)
-
-        elif procs[0] == "error":
-
-            def logf0(lam):
-                q = q_unit(c, lam, s0)
-                (sol,), ld = solve_logdet(c, P_vals(c, rho.at[0].set(lam), sig2), [q])
-                Ay2 = c["yy"] - 2.0 * lam * c["yWy"] + lam * lam * c["WyWy"]
-                return (
-                    logdet_at(c, 0, lam) - 0.5 * ld - 0.5 * Ay2 / s0 + 0.5 * (q @ sol)
-                )
-
-        marg_cur = None  # −½log|P| + ½qᵀP⁻¹q at the current state, when known
-        if spatial[0]:
-            lo, hi = bounds(c, 0)
-            r0, ld0, sl, sr = slice1(logf0, rho[0], lo, hi, w_rho[0], next(keys))
-            rho = rho.at[0].set(r0)
-            w_rho = w_rho.at[0].set(adapt_slice_width(w_rho[0], sl, sr, tuning))
-            if procs[0] == "lag":
-                marg_cur = -0.5 * ld_P + 0.5 * (
-                    (a @ Pa) - 2.0 * r0 * (a @ Pb) + r0 * r0 * (b @ Pb)
-                )
-            else:
-                Ay2 = c["yy"] - 2.0 * r0 * c["yWy"] + r0 * r0 * c["WyWy"]
-
-                def direct(r0=r0):
-                    q0 = q_unit(c, r0, s0)
-                    (sol,), ld = solve_logdet(c, P_vals(c, rho, sig2), [q0])
-                    return -0.5 * ld + 0.5 * (q0 @ sol)
-
-                marg_cur = known(
-                    ld0, ld0 - logdet_at(c, 0, r0) + 0.5 * Ay2 / s0, direct
-                )
-
-        # 3. collapsed ρ_ℓ, σ_ℓ (z integrated out)
-        q = q_unit(c, rho[0], sig2[0])
-        sc = None
-        if collapsed:
-
-            def marg(rr, ss):
-                (sol,), ld = solve_logdet(c, P_vals(c, rr, ss), [q])
-                return -0.5 * ld + 0.5 * (q @ sol)
-
-            def sd_prior(ls, ell):
-                v = jnp.exp(2.0 * ls)
-                return (
-                    -J[ell] * ls - 0.5 * (nu + 1.0) * jnp.log1p(v / (nu * A * A)) + ls
-                )
-
-            # Levels below the top (and the top when it is large): full P.
-            for ell in range(1, L if S.schur else L + 1):
-                if marg_cur is None:
-                    marg_cur = marg(rho, sig2)
-                if spatial[ell]:
-
-                    def logf_r(r, ell=ell, rho=rho, sig2=sig2):
-                        return logdet_at(c, ell, r) + marg(rho.at[ell].set(r), sig2)
-
-                    lo, hi = bounds(c, ell)
-                    r_new, ld, sl, sr = slice1(
-                        logf_r, rho[ell], lo, hi, w_rho[ell], next(keys),
-                        f0=logdet_at(c, ell, rho[ell]) + marg_cur,
-                    )  # fmt: skip
-                    rho = rho.at[ell].set(r_new)
-                    w_rho = w_rho.at[ell].set(
-                        adapt_slice_width(w_rho[ell], sl, sr, tuning)
-                    )
-                    marg_cur = known(
-                        ld,
-                        ld - logdet_at(c, ell, r_new),
-                        lambda rho=rho, sig2=sig2: marg(rho, sig2),
-                    )
-
-                def logf_s(ls, ell=ell, rho=rho, sig2=sig2):
-                    return sd_prior(ls, ell) + marg(
-                        rho, sig2.at[ell].set(jnp.exp(2.0 * ls))
-                    )
-
-                ls0 = jnp.clip(0.5 * jnp.log(sig2[ell]), lsd_lo, lsd_hi)
-                ls_new, ld, sl, sr = slice1(
-                    logf_s, ls0, lsd_lo, lsd_hi, w_sig[ell], next(keys),
-                    f0=sd_prior(ls0, ell) + marg_cur,
-                )  # fmt: skip
-                sig2 = sig2.at[ell].set(jnp.exp(2.0 * ls_new))
-                w_sig = w_sig.at[ell].set(adapt_slice_width(w_sig[ell], sl, sr, tuning))
-                marg_cur = known(
-                    ld,
-                    ld - sd_prior(ls_new, ell),
-                    lambda rho=rho, sig2=sig2: marg(rho, sig2),
-                )
-
-            # The top level through its dense Schur complement.
-            if S.schur:
-                sc = schur_setup(c, rho, sig2, q)
-                if spatial[L]:
-
-                    def logf_rt(r, s2=sig2[L]):
-                        return logdet_at(c, L, r) + top_marg(sc, c, r, s2)
-
-                    lo, hi = bounds(c, L)
-                    r_new, _, sl, sr = slice1(
-                        logf_rt, rho[L], lo, hi, w_rho[L], next(keys)
-                    )
-                    rho = rho.at[L].set(r_new)
-                    w_rho = w_rho.at[L].set(adapt_slice_width(w_rho[L], sl, sr, tuning))
-
-                def logf_st(ls, r=rho[L]):
-                    return sd_prior(ls, L) + top_marg(sc, c, r, jnp.exp(2.0 * ls))
-
-                ls0 = jnp.clip(0.5 * jnp.log(sig2[L]), lsd_lo, lsd_hi)
-                ls_new, _, sl, sr = slice1(
-                    logf_st, ls0, lsd_lo, lsd_hi, w_sig[L], next(keys)
-                )
-                sig2 = sig2.at[L].set(jnp.exp(2.0 * ls_new))
-                w_sig = w_sig.at[L].set(adapt_slice_width(w_sig[L], sl, sr, tuning))
-
-        # 4. z | everything
-        if sc is not None:
-            z = schur_draw(sc, c, rho, sig2, next(keys))
-        else:
-            draw = jax.random.normal(next(keys), (S.dim,))
-            z, _ = sparsax.sample_gaussian(
-                c["Ai"], c["Aj"], P_vals(c, rho, sig2), q, draw
-            )
-
-        # 5. centered ρ_ℓ, σ_ℓ given z
-        if centered:
-            for ell in range(1, L + 1):
-                p, s = level_parts(c, z, ell)
-                e = p if s is None else p + rho[ell] * s
-                a_new = (nu / sig2[ell] + 1.0 / A**2) / jax.random.gamma(
-                    next(keys), 0.5 * (nu + 1.0)
-                )
-                aux = aux.at[ell].set(a_new)
-                sig2 = sig2.at[ell].set(
-                    (0.5 * (e @ e) + nu / a_new)
-                    / jax.random.gamma(next(keys), 0.5 * (J[ell] + nu))
-                )
-                if s is None:
-                    continue
-                pp, ps, ss, s2 = p @ p, p @ s, s @ s, sig2[ell]
-
-                def logf_c(r, ell=ell, pp=pp, ps=ps, ss=ss, s2=s2):
-                    return (
-                        logdet_at(c, ell, r) - 0.5 * (pp + r * (2.0 * ps + r * ss)) / s2
-                    )
-
-                lo, hi = bounds(c, ell)
-                r_new, _, sl, sr = slice1(
-                    logf_c, rho[ell], lo, hi, w_rho[ell], next(keys)
-                )
-                rho = rho.at[ell].set(r_new)
-                w_rho = w_rho.at[ell].set(adapt_slice_width(w_rho[ell], sl, sr, tuning))
-
-        # 6. non-centered ρ_ℓ, σ_ℓ given ε̃_ℓ
-        if noncentered:
-            for ell in range(1, L + 1):
-                m = ell - 1
-                sd = jnp.sqrt(sig2[ell])
-                eps = resid(c, z, ell, rho) / sd
-                mean = jnp.zeros(J[ell])
-                if k[ell]:
-                    mean = mean + c["X"][ell] @ beta(z, ell)
-                if ell < L:
-                    mean = mean + theta(z, ell + 1)[c["par"][ell]]
-                par, r_m = c["par"][m], rho[m]
-
-                def GD(th, par=par, r_m=r_m, m=m):
-                    g = th[par]
-                    return g - r_m * (c["W"][m] @ g) if procs[m] == "error" else g
-
-                def GDt(v, par=par, r_m=r_m, m=m, ell=ell):
-                    if procs[m] == "error":
-                        v = v - r_m * (c["Wt"][m] @ v)
-                    return jax.ops.segment_sum(v, par, num_segments=J[ell])
-
-                h = GDt(resid(c, z, m, rho) + GD(theta(z, ell)))
-                s2 = sig2[m]
-
-                def parts(r, ell=ell, mean=mean, eps=eps):
-                    if procs[ell] == "lag":
-                        return filter_solve(c, ell, r, mean), filter_solve(
-                            c, ell, r, eps
-                        )
-                    if procs[ell] == "error":
-                        return mean, filter_solve(c, ell, r, eps)
-                    return mean, eps
-
-                if spatial[ell]:
-
-                    def logf_n(r, ell=ell, mean=mean, eps=eps, sd=sd, h=h, s2=s2):
-                        if procs[ell] == "lag":
-                            th = filter_solve(c, ell, r, mean + sd * eps)
-                        else:
-                            th = mean + sd * filter_solve(c, ell, r, eps)
-                        gth = GD(th)
-                        return -0.5 * ((gth @ gth) - 2.0 * (h @ th)) / s2
-
-                    lo, hi = bounds(c, ell)
-                    r_new, _, sl, sr = slice1(
-                        logf_n, rho[ell], lo, hi, w_nc[ell], next(keys)
-                    )
-                    rho = rho.at[ell].set(r_new)
-                    w_nc = w_nc.at[ell].set(
-                        adapt_slice_width(w_nc[ell], sl, sr, tuning)
-                    )
-
-                a_, b_ = parts(rho[ell])
-                Ga, Gb = GD(a_), GD(b_)
-                P_s = (Gb @ Gb) / s2
-                h_s = ((h @ b_) - (Ga @ Gb)) / s2
-
-                def logf_sd(ls, P_s=P_s, h_s=h_s):
-                    v = jnp.exp(ls)
-                    return (
-                        -0.5 * P_s * v * v
-                        + h_s * v
-                        - 0.5 * (nu + 1.0) * jnp.log1p(v * v / (nu * A * A))
-                        + ls
-                    )
-
-                ls0 = jnp.clip(jnp.log(sd), lsd_lo, lsd_hi)
-                ls_new, _, sl, sr = slice1(
-                    logf_sd, ls0, lsd_lo, lsd_hi, w_snc[ell], next(keys)
-                )
-                w_snc = w_snc.at[ell].set(adapt_slice_width(w_snc[ell], sl, sr, tuning))
-                sd_new = jnp.exp(ls_new)
-                sig2 = sig2.at[ell].set(sd_new * sd_new)
-                z = z.at[off_t[ell] : off_t[ell] + J[ell]].set(a_ + sd_new * b_)
-
-        new_state = dict(
-            z=z, rho=rho, sig2=sig2, aux=aux,
-            w_rho=w_rho, w_nc=w_nc, w_sig=w_sig, w_snc=w_snc,
-        )  # fmt: skip
+    """``sweep(state, key, tuning, consts) -> (state, trace)`` for one chain."""
+    levels = range(1, spec.L + 1)
+
+    def sweep(st, key, tuning, c):
+        keys = iter(jax.random.split(key, 4 + 8 * (spec.L + 1)))
+        st = _unit_variance_step(spec, c, st, next(keys))
+        marg = None  # _marginal at the current state, when a step has left it
+        if spec.spatial(0):
+            step = _unit_lag_step if spec.procs[0] == "lag" else _unit_error_step
+            st, marg = step(spec, c, st, next(keys), tuning)
+
+        q = _linear_term(spec, c, st["rho"][0], st["sig2"][0])
+        top = None
+        if parametrization == "collapsed":
+            for ell in levels[:-1] if spec.schur else levels:
+                if marg is None:
+                    marg = _marginal(spec, c, q, st["rho"], st["sig2"])
+                st, marg = _collapsed_step(spec, c, st, ell, q, marg, keys, tuning)
+            if spec.schur:
+                top = _top_block(spec, c, st, q)
+                st = _collapsed_top_step(spec, c, st, top, keys, tuning)
+
+        st = st | {"z": _draw_z(spec, c, st, q, top, next(keys))}
+        if parametrization in ("interweave", "centered"):
+            for ell in levels:
+                st = _centered_step(spec, c, st, ell, keys, tuning)
+        if parametrization in ("interweave", "noncentered"):
+            for ell in levels:
+                st = _noncentered_step(spec, c, st, ell, keys, tuning)
+
+        z = st["z"]
         trace = {
-            "rho": rho,
-            "sigma": jnp.sqrt(sig2),
-            "beta": tuple(beta(z, ell) for ell in range(L + 1)),
+            "rho": st["rho"],
+            "sigma": jnp.sqrt(st["sig2"]),
+            "beta": tuple(spec.beta(z, ell) for ell in range(spec.L + 1)),
         }
         if store_theta:
-            trace["theta"] = tuple(theta(z, ell) for ell in range(1, L + 1))
+            trace["theta"] = tuple(spec.theta(z, ell) for ell in levels)
         if store_log_lik:
-            e = unit_resid(c, z, rho[0])
-            own = -0.5 * e * e / sig2[0] - 0.5 * jnp.log(2.0 * jnp.pi * sig2[0])
-            joint = jnp.sum(own)
-            if spatial[0]:
-                # Each unit given the others and the effects (unit_loglik_pointwise).
-                joint = joint + logdet_at(c, 0, rho[0])
-                g = (e - rho[0] * (c["Wt"][0] @ e)) / sig2[0]
-                q = (1.0 - 2.0 * rho[0] * c["Wdiag0"] + rho[0] ** 2 * c["Wsq0"]) / sig2[
-                    0
-                ]
-                own = -0.5 * jnp.log(2.0 * jnp.pi) + 0.5 * jnp.log(q) - 0.5 * g * g / q
-            trace["log_lik"] = own
-            trace["log_joint"] = joint
-        return new_state, trace
+            trace["log_lik"], trace["log_joint"] = _unit_loglik(spec, c, st)
+        return st, trace
 
     return sweep
 
@@ -665,27 +715,19 @@ def run_multilevel_jax(
     stochastic log-determinant halfway through warmup; that level's
     ``logdet`` must be the one it starts from.
     """
-    import jax
-    import jax.numpy as jnp
-
-    from ..._jax_dispatch import ensure_x64
-    from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
-    from .._utils._sparsax_lu import set_sparsax_lu_cache_size
-    from ._core import PARAMETRIZATIONS
-
     if parametrization not in PARAMETRIZATIONS:
         raise ValueError(
             f"parametrization must be one of {PARAMETRIZATIONS}, got {parametrization!r}"
         )
     ensure_x64()
     set_sparsax_lu_cache_size(max(32, 6 * chains))
-    consts, static = _consts_and_static(st, priors)
+    consts, spec = _consts_and_spec(st, priors)
     sweep = cached_sweep(
-        ("multilevel", static.key(parametrization, store_theta, store_log_lik)),
-        lambda: _make_sweep(static, parametrization, store_theta, store_log_lik),
+        ("multilevel", spec, parametrization, store_theta, store_log_lik),
+        lambda: _make_sweep(spec, parametrization, store_theta, store_log_lik),
     )
 
-    L = static.L
+    L = spec.L
     states, warm_keys, draw_keys = [], [], []
     for seed in seeds:
         rng = np.random.default_rng(seed)
@@ -742,7 +784,7 @@ def run_multilevel_jax(
             "sigma": np.asarray(traces["sigma"][ch])[sl][:n_keep],
         }
         for ell in range(L + 1):
-            if static.k[ell]:
+            if spec.k[ell]:
                 res[f"beta_{ell}"] = np.asarray(traces["beta"][ell][ch])[sl][:n_keep]
             if ell >= 1 and store_theta:
                 res[f"theta_{ell}"] = np.asarray(traces["theta"][ell - 1][ch])[sl][
