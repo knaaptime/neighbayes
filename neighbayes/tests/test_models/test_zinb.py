@@ -1,9 +1,9 @@
 """Zero-inflated NB models: SARZINB, the ZINB panels and the flow ZINB.
 
-Fast tests pin construction, the bugs fixed on 2026-10-03 (prior keys rejected,
-the DGP's selection noise, the JAX α support), ``alpha_fixed`` on every sampler,
-and the API of every class on short chains.  The ``slow`` tests check the Gibbs
-samplers against NUTS and against each other.
+Fast tests pin construction, prior keys, the simulators' selection equation,
+``alpha_fixed`` on every sampler, and the API of every class on short chains.
+The ``slow`` tests check the Gibbs samplers against NUTS and against each
+other.  ``test_latent_two_part.py`` has the latent model's own tests.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ A = 23.0
 
 
 def _xs(n_side=7, seed=0):
-    return dgp.simulate_sar_zinb(n_side=n_side, seed=seed, latent=False)
+    return dgp.simulate_sar_zinb(n_side=n_side, seed=seed)
 
 
 def _panel(seed=1):
@@ -59,7 +59,7 @@ def _agree(a, b, var, mean_tol=0.2, sd_tol=0.15):
 
 
 # ---------------------------------------------------------------------------
-# Bugs fixed 2026-10-03
+# Priors and simulators
 # ---------------------------------------------------------------------------
 
 
@@ -82,42 +82,24 @@ class TestFixes:
             X_zero=d["X_zero"],
             W=d["W_graph"],
             priors=priors,
-            latent=False,
         )
-        pv = m._zinb_priors()
-        assert pv.lam_lower == -0.5 and pv.alpha_fixed == A
-        assert np.allclose(pv.gamma_sigma, 2.0)
+        count, zero = m._latent_two_part_priors()
+        assert (count.rho_lower, zero.rho_lower, zero.rho_upper) == (-0.5, -0.5, 0.9)
+        assert (count.alpha_sigma, count.alpha_nu, count.alpha_fixed) == (1.5, 4.0, A)
+        assert np.allclose(zero.beta_sigma, 2.0)
 
-    def test_zinb_dgp_selection_is_reduced_form(self):
+    def test_reduced_form_selection(self):
         from neighbayes.dgp.utils import spatial_filter_factor
 
-        d = dgp.simulate_sar_zinb(n_side=6, seed=3, rho_zero=0.3, latent=False)
-        expected = spatial_filter_factor(d["W_sparse"], 0.3)(
-            d["X_zero"] @ d["params_true"]["beta_zero"]
-        )
+        d = dgp.simulate_sar_zinb(n_side=6, T=2, seed=3, rho_zero=0.5, latent=False)
+        eta = (d["X_zero"] @ d["params_true"]["beta_zero"]).reshape(2, 36)
+        filtered = spatial_filter_factor(d["W_zero_sparse"], 0.5)
+        expected = np.concatenate([filtered(e) for e in eta])
         np.testing.assert_allclose(d["eta_zero"], expected, atol=1e-10)
-
-    def test_logit_dgp_reduced_form_option(self):
-        from neighbayes.dgp.utils import spatial_filter_factor
-
-        d = dgp.simulate_sar_logit(n_side=6, seed=4, rho=0.3, latent=False)
-        expected = spatial_filter_factor(d["W_sparse"], 0.3)(
-            d["X"] @ d["params_true"]["beta"]
-        )
-        np.testing.assert_allclose(d["eta_true"], expected, atol=1e-10)
 
     def test_target_pi_reports_the_generating_gamma(self):
-        """``target_pi`` once shifted η by a constant but γ₀ inside the filter."""
+        """``target_pi`` shifts the intercept inside the filter, and reports it."""
         from neighbayes.dgp.flows import _graph_to_csr
-        from neighbayes.dgp.utils import spatial_filter_factor
-
-        d = dgp.simulate_sar_zinb(
-            n_side=6, seed=3, rho_zero=0.5, target_pi=0.4, latent=False
-        )
-        expected = spatial_filter_factor(d["W_zero_sparse"], 0.5)(
-            d["X_zero"] @ d["params_true"]["beta_zero"]
-        )
-        np.testing.assert_allclose(d["eta_zero"], expected, atol=1e-10)
 
         f = dgp.simulate_sar_zinb_flow(
             n=6,
@@ -140,10 +122,8 @@ class TestFixes:
     def test_jax_alpha_support_matches_numpy(self):
         """The JAX α slice once stopped at e⁴ ≈ 55; near-Poisson data needs more."""
         rng = np.random.default_rng(5)
-        d = dgp.simulate_sar_zinb(n_side=15, seed=5, alpha=400.0, rng=rng, latent=False)
-        m = SARZINB(
-            y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_graph"], latent=False
-        )
+        d = dgp.simulate_sar_zinb(n_side=15, seed=5, alpha=400.0, rng=rng)
+        m = SARZINB(y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_graph"])
         idata = m.fit(draws=600, tune=600, chains=2, progressbar=False, backend="jax")
         assert float(idata.posterior["alpha"].max()) > 60.0
 
@@ -159,7 +139,6 @@ class TestSARZINB:
         [
             dict(backend="numpy", n_jobs=1),
             pytest.param(dict(backend="jax"), marks=pytest.mark.requires_jax),
-            dict(sampler="nuts"),
         ],
     )
     def test_alpha_fixed_on_every_sampler(self, kw):
@@ -170,29 +149,16 @@ class TestSARZINB:
             X_zero=d["X_zero"],
             W=d["W_graph"],
             priors={"alpha_fixed": A},
-            latent=False,
         )
         assert np.allclose(m.fit(**QUICK, **kw).posterior["alpha"].values, A)
-
-    def test_nuts_model(self):
-        d = _xs()
-        m = SARZINB(
-            y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_graph"], latent=False
-        )
-        model = m._build_pymc_model()
-        assert {"rho_zero", "beta_zero", "rho", "beta", "alpha", "obs"} <= set(
-            model.named_vars
-        )
 
     def test_selection_names_and_formula(self):
         d = _xs()
         Zdf = pd.DataFrame(d["X_zero"], columns=["Intercept", "zq"])
-        m = SARZINB(y=d["y"], X=d["X"], X_zero=Zdf, W=d["W_graph"], latent=False)
+        m = SARZINB(y=d["y"], X=d["X"], X_zero=Zdf, W=d["W_graph"])
         assert m._sel_feature_names == ["Intercept", "zq"]
         frame = pd.DataFrame({"y": d["y"], "x": d["X"][:, 1], "zq": d["X_zero"][:, 1]})
-        m2 = SARZINB(
-            "y ~ x", data=frame, W=d["W_graph"], formula_zero="~ zq", latent=False
-        )
+        m2 = SARZINB("y ~ x", data=frame, W=d["W_graph"], formula_zero="~ zq")
         assert m2._sel_feature_names == ["Intercept", "zq"]
         np.testing.assert_allclose(m2._Z, d["X_zero"])
         with pytest.raises(ValueError, match="not both"):
@@ -202,25 +168,7 @@ class TestSARZINB:
                 W=d["W_graph"],
                 X_zero=d["X_zero"],
                 formula_zero="~ zq",
-                latent=False,
             )
-
-    def test_posterior_summaries(self):
-        d = _xs()
-        m = SARZINB(
-            y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_graph"], latent=False
-        )
-        m.fit(backend="numpy", n_jobs=1, **QUICK)
-        n = d["y"].size
-        pp = m.posterior_predictive(n_draws=4, random_seed=0)
-        assert pp.shape == (4, n) and np.all(pp >= 0)
-        pi = m.activation_probabilities(draws=5)
-        assert pi.shape == (n,) and np.all((pi > 0) & (pi < 1))
-        za = m.zero_attribution(draws=5)
-        n0 = int(np.sum(d["y"] == 0))
-        assert za["structural_prob"].shape == (n0,)
-        np.testing.assert_allclose(za["structural_prob"] + za["sampling_prob"], 1.0)
-        assert m.impacts(equation="zero").shape[0] == 1
 
 
 # ---------------------------------------------------------------------------
@@ -364,76 +312,6 @@ def test_flow_zinb_guards():
 # ---------------------------------------------------------------------------
 # Slow: exactness
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.validation
-@pytest.mark.parametrize(
-    "backend", ["numpy", pytest.param("jax", marks=pytest.mark.requires_jax)]
-)
-@pytest.mark.parametrize("alpha_fixed", [None, 15.0])
-def test_sarzinb_gibbs_matches_nuts(backend, alpha_fixed):
-    d = dgp.simulate_sar_zinb(n_side=14, seed=3, rho=0.4, rho_zero=0.3, latent=False)
-    priors = None if alpha_fixed is None else {"alpha_fixed": alpha_fixed}
-    m = SARZINB(
-        y=d["y"],
-        X=d["X"],
-        X_zero=d["X_zero"],
-        W=d["W_graph"],
-        priors=priors,
-        latent=False,
-    )
-    g = m.fit(
-        draws=3000, tune=1000, chains=4, progressbar=False, random_seed=1,
-        backend=backend, n_jobs=4,
-    ).posterior  # fmt: skip
-    n = m.fit(
-        sampler="nuts", draws=1500, tune=1500, chains=4, progressbar=False,
-        random_seed=2,
-    ).posterior  # fmt: skip
-    for var in ("rho", "rho_zero", "beta", "beta_zero", "alpha"):
-        if var == "alpha" and alpha_fixed is not None:
-            continue
-        _agree(g, n, var)
-
-
-@pytest.mark.validation
-def test_generic_kernel_matches_sarzinb():
-    from neighbayes.samplers.count_panel import CountPanelFE
-    from neighbayes.samplers.count_panel._filters import SARFilter
-    from neighbayes.samplers.zinb._generic import ZINBPriors, run_chain
-
-    d = dgp.simulate_sar_zinb(n_side=14, seed=3, rho=0.4, rho_zero=0.3, latent=False)
-    m = SARZINB(y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_graph"], latent=False)
-    ref = m.fit(
-        draws=3000, tune=1000, chains=4, progressbar=False, random_seed=1, n_jobs=4
-    ).posterior
-    pv = m._zinb_priors()
-    pri = ZINBPriors(
-        gamma_mu=pv.gamma_mu,
-        gamma_sigma=pv.gamma_sigma,
-        theta_mu=pv.beta_mu,
-        theta_sigma=pv.beta_sigma,
-    )
-    W = m._W_sparse
-    outs = [
-        run_chain(
-            m._y,
-            m._X,
-            m._Z,
-            SARFilter(W, 1, pv.rho_lower, pv.rho_upper),
-            SARFilter(W, 1, pv.lam_lower, pv.lam_upper),
-            CountPanelFE(),
-            pri,
-            3000,
-            1000,
-            rng=np.random.default_rng(s),
-        )  # fmt: skip
-        for s in range(4)
-    ]
-    for var in ("rho", "rho_zero", "beta", "beta_zero", "alpha"):
-        x = np.concatenate([o[var] for o in outs])
-        r = ref[var].values.reshape(-1, *ref[var].shape[2:])
-        assert np.all(np.abs(x.mean(0) - r.mean(0)) < 0.2 * r.std(0)), var
 
 
 @pytest.mark.validation

@@ -183,7 +183,7 @@ class TestConstruction:
 
     def test_unit_effects_need_two_periods(self):
         """``T=1`` is the cross-section, which takes no unit effects."""
-        d = simulate_sar_negbin(N=16, T=1, n_side=4, seed=0, latent=False)
+        d = simulate_sar_negbin(n_side=4, seed=0)
         with pytest.raises(NotImplementedError, match="only in a panel"):
             _place(NegBin, d, 16, 1, effects=1)
 

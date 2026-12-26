@@ -54,7 +54,7 @@ class SDEMNegBin(CountDesigns, LatentNegBinMixin, SpatialModel):
     row-standardized ``W``).
     """
 
-    _DESIGNS = {"static": {}}
+    _DESIGNS = {"latent": {}}
     _priors_cls = SEMNegBinPriors
     _spatial_params: tuple[str, ...] = ("lam",)
     _lag_terms: tuple[str, ...] = ("WX",)
@@ -64,15 +64,7 @@ class SDEMNegBin(CountDesigns, LatentNegBinMixin, SpatialModel):
     _gibbs_key: tuple[str, str] | None = ("count_latent", "cross_section")
     _latent_process = "sem"
 
-    # The one design is the latent SDEM.
-    _fit_gibbs_static = LatentNegBinMixin._fit_gibbs_latent
-    _build_pymc_model_static = LatentNegBinMixin._build_pymc_model_latent
-    _fitted_mean_from_posterior_static = (
-        LatentNegBinMixin._fitted_mean_from_posterior_latent
-    )
-    _posterior_predictive_static = LatentNegBinMixin._posterior_predictive_latent
-
-    def _compute_impacts_posterior_static(
+    def _compute_impacts_posterior_latent(
         self,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Direct ``beta``, indirect ``theta`` on the log-mean (as SLX/SDEM)."""

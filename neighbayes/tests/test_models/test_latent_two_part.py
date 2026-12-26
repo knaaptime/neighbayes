@@ -40,7 +40,8 @@ def test_designs(which):
     assert m._design == "latent"
     assert m._gibbs_key == (f"{which}_latent", "cross_section")
     assert cls(y=d["y"], X=d["X"], W=d["W_sparse"])._design == "latent"
-    assert cls(y=d["y"], X=d["X"], W=d["W_sparse"], latent=False)._design == "static"
+    with pytest.raises(NotImplementedError, match="panels only"):
+        cls(y=d["y"], X=d["X"], W=d["W_sparse"], latent=False)
     panel = dict(y=np.r_[d["y"], d["y"]], X=np.r_[d["X"], d["X"]], W=d["W_sparse"])
     assert cls(**panel, N=25, T=2, latent=True)._design == "latent"
     with pytest.raises(NotImplementedError, match="Gibbs sampling"):
@@ -168,8 +169,8 @@ def test_fit_and_summaries(which, backend):
 
 def test_reduced_form_reports_the_link_scale_only():
     cls, sim = MODELS["hurdle"]
-    d = sim(n_side=5, seed=1, latent=False)
-    m = cls(y=d["y"], X=d["X"], W=d["W_sparse"], latent=False)
+    d = sim(n_side=5, T=3, seed=1, latent=False)
+    m = cls(y=d["y"], X=d["X"], W=d["W_sparse"], N=25, T=3, latent=False)
     m.fit(**QUICK)
     assert m.impacts(equation="zero", scale="logodds").attrs["scale"] == "logodds"
     with pytest.raises(NotImplementedError, match="link scale"):
@@ -177,12 +178,12 @@ def test_reduced_form_reports_the_link_scale_only():
 
 
 def test_hurdle_zero_part_is_the_latent_logit():
-    """The hurdle's parts share nothing: its zero part is SARLogit(latent=True) on d."""
+    """The hurdle's parts share nothing: its zero part is SARLogit on d."""
     d, m = _model("hurdle", n_side=8, seed=5)
     kw = dict(draws=1500, tune=500, chains=2, progressbar=False, backend="numpy")
     hurdle = m.fit(**kw, random_seed=0).posterior
     logit = (
-        M.SARLogit(y=d["d"], X=d["X_zero"], W=d["W_sparse"], latent=True)
+        M.SARLogit(y=d["d"], X=d["X_zero"], W=d["W_sparse"])
         .fit(**kw, random_seed=1)
         .posterior
     )

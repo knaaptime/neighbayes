@@ -124,13 +124,6 @@ def test_panels(cls, effects):
             X=np.ones((50, 1)),
             priors={"alpha_fixed": A},
         ),
-        lambda: SARNegBin(
-            latent=False,
-            y=_cross_section()[0]["y"],
-            X=_cross_section()[0]["X"],
-            W=_cross_section()[1],
-            priors={"alpha_fixed": A},
-        ),
         lambda: SARNegBinFlow(
             _flow()["y_vec"],
             _flow()["X"],

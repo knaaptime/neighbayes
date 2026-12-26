@@ -38,46 +38,28 @@ def simulate_sar_zinb(
     err_hetero: bool = False,
     create_gdf: bool = False,
     geometry_type: str = "polygon",
-    latent: bool = True,
     offset: np.ndarray | None = None,
 ) -> dict:
-    r"""Simulate data from a zero-inflated SAR-NB DGP.
+    r"""Simulate the latent zero-inflated SAR negative binomial :class:`SARZINB` fits.
 
-    Two-part model:
-
-    **Zero part** (unit activity — reduced-form SAR logit):
-
-    .. math::
-
-        d_i \sim \text{Bernoulli}(\text{logit}^{-1}(\eta_{z,i})),
-        \quad \eta_z = (I - \rho_z W_z)^{-1} X_z\beta_z,
-
-    the reduced-form zero part :class:`~neighbayes.models.SARZINB` fits.  (Until
-    2026-10-03 a latent ``ν ~ N(0, I)`` was added inside the filter, a random
-    effect the model does not have, which attenuated the ``β_z`` estimates.)
-
-    **Count part** (volume — reduced-form SAR-NB):
+    Each part propagates its own disturbance.  A unit is active, :math:`d_i =
+    \mathbf 1(u_i > 0)`, where
 
     .. math::
 
-        y_i \mid d_i = 1 \sim \text{NegBin}(\exp(\eta^{\text{cnt}}_i), \alpha),
-        \quad \eta^{\text{cnt}} = (I - \rho W_{\text{cnt}})^{-1} X\beta
+        u = (I - \rho_z W_z)^{-1}(X_z\beta_z + \varepsilon_z), \qquad
+        \varepsilon_{z,i} \sim \mathrm{Logistic}(0, 1),
 
-    **Observation:**
+    and an active unit's count is :math:`y_i \sim \mathrm{Poisson}(e^{\eta_i})`,
 
     .. math::
 
-        y_i = 0 \text{ if } d_i = 0, \quad
-        y_i \sim \text{NegBin}(\cdot) \text{ if } d_i = 1
+        \eta = (I - \rho W)^{-1}(X\beta + \varepsilon), \qquad
+        \varepsilon_i = \log\gamma_i, \;
+        \gamma_i \sim \mathrm{Gamma}(\alpha, \alpha);
 
-    With ``latent=True``, the default, it draws the latent model the unmarked
-    ``SARZINB`` fits, each part's own disturbance propagated: :math:`d_i = \mathbf 1(u_i >
-    0)`, :math:`u = (I - \rho_z W_z)^{-1}(X_z\beta_z + \varepsilon_z)` with
-    :math:`\varepsilon_z` logistic, and :math:`y_i \mid d_i = 1 \sim
-    \mathrm{Poisson}(e^{\eta_i})`, :math:`\eta = (I - \rho W)^{-1}(X\beta +
-    \varepsilon)` with :math:`\varepsilon_i = \log\gamma_i`,
-    :math:`\gamma_i \sim \mathrm{Gamma}(\alpha, \alpha)`; ``eta_zero`` and
-    ``eta_cnt`` are then the drawn ``u`` and ``eta``.
+    an inactive unit's is zero.  With ``T`` (and ``N``) it draws the panel, or
+    with ``latent=False`` the panel's reduced form.
 
     Parameters
     ----------
@@ -117,8 +99,8 @@ def simulate_sar_zinb(
     contiguity : str, default "queen"
         Neighbor rule used when W is built from ``gdf``.
     target_pi : float, optional
-        If given, an intercept shift is solved so that the marginal
-        activation probability ``mean(pi) == target_pi``.
+        If given, an intercept shift is solved so that the mean activation
+        probability ``P(u > 0)`` is ``target_pi``.
         The shift is added to ``beta_zero[0]`` (inside the filter, so the
         reported ``beta_zero`` generates ``eta_zero``).
     err_hetero : bool, default False
@@ -138,7 +120,7 @@ def simulate_sar_zinb(
     dict
         Keys: ``y``, ``d``, ``X``, ``X_zero``, ``eta_cnt``, ``eta_zero``,
         ``W_sparse``, ``W_graph``, ``W_zero_sparse``, ``W_zero_graph``,
-        ``params_true``.
+        ``params_true``; ``eta_zero`` holds the drawn ``u``.
     """
     if alpha <= 0:
         raise ValueError("alpha must be strictly positive.")
@@ -187,62 +169,12 @@ def simulate_sar_zinb(
     _check_rho_stability(rho_zero, name="rho_zero")
     off = resolve_offset(offset, nobs)
 
-    if latent:
-        eta_sel, eta_cnt, beta_zero = _latent_parts(
-            rng, Ws, W_zero_s, X, X_zero, beta, beta_zero, rho, rho_zero, alpha,
-            target_pi,
-        )  # fmt: skip
-        d = (eta_sel > 0).astype(np.float64)
-        mu = np.exp(np.clip(eta_cnt + off, -30.0, 30.0))
-        y = np.where(d == 1, rng.poisson(mu), 0).astype(np.float64)
-        return _zinb_output(
-            y, d, X, X_zero, eta_cnt, eta_sel, Ws, Wg, W_zero_s, W_zero_g,
-            rho, rho_zero, beta, beta_zero, alpha, gdf, create_gdf, geometry_type,
-            offset if offset is None else off,
-        )  # fmt: skip
-
-    # --- Selection equation: SAR-logit ---
-    # Reduced form, as the model: eta_sel = (I - lam * W_zero)^{-1} Z gamma.
-    solve_sel = spatial_filter_factor(W_zero_s, rho_zero)
-    eta_sel = solve_sel(X_zero @ beta_zero)
-
-    # Apply target_pi shift if requested.  The shift moves gamma[0] inside the
-    # filter, so eta_sel moves by c·(I − λW_zero)⁻¹Z[:, 0], not by c.
-    if target_pi is not None:
-        if not 0.0 < float(target_pi) < 1.0:
-            raise ValueError(f"target_pi must lie in (0, 1); got {target_pi!r}")
-        a0 = np.asarray(solve_sel(X_zero[:, 0]), dtype=float)
-
-        def _mean_pi(c: float) -> float:
-            return float(np.mean(1.0 / (1.0 + np.exp(-(eta_sel + c * a0)))))
-
-        lo, hi = -50.0, 50.0
-        for _ in range(60):
-            mid = 0.5 * (lo + hi)
-            if _mean_pi(mid) < target_pi:
-                lo = mid
-            else:
-                hi = mid
-        c = 0.5 * (lo + hi)
-        eta_sel = eta_sel + c * a0
-        beta_zero = beta_zero.copy()
-        beta_zero[0] = beta_zero[0] + c
-
-    # Binary unit activity
-    pi = 1.0 / (1.0 + np.exp(-eta_sel))
-    d = rng.binomial(1, pi).astype(np.float64)
-
-    # --- Count equation: reduced-form SAR-NB ---
-    # eta_cnt = (I - rho * W)^{-1} X @ beta
-    eta_cnt = spatial_filter_factor(Ws, rho)(X @ beta)
-
-    # --- ZINB observation ---
+    eta_sel, eta_cnt, beta_zero = _latent_parts(
+        rng, Ws, W_zero_s, X, X_zero, beta, beta_zero, rho, rho_zero, alpha, target_pi
+    )
+    d = (eta_sel > 0).astype(np.float64)
     mu = np.exp(np.clip(eta_cnt + off, -30.0, 30.0))
-    p_nb = alpha / (alpha + mu)
-    y_nb = rng.negative_binomial(alpha, p_nb).astype(np.float64)
-
-    # Combine: y = 0 where d=0, y = NB draw where d=1
-    y = np.where(d == 1, y_nb, 0.0)
+    y = np.where(d == 1, rng.poisson(mu), 0).astype(np.float64)
     return _zinb_output(
         y, d, X, X_zero, eta_cnt, eta_sel, Ws, Wg, W_zero_s, W_zero_g,
         rho, rho_zero, beta, beta_zero, alpha, gdf, create_gdf, geometry_type,

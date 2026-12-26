@@ -1,4 +1,4 @@
-"""The latent SAR logit (``SARLogit(latent=True)``), SEM logit and SDEM logit.
+"""The latent SAR logit, SEM logit and SDEM logit.
 
 The sampler is exact, so at ``n = 3`` its posterior must match the exact one,
 computed by product Gauss–Legendre quadrature over the latent utilities (the
@@ -25,8 +25,8 @@ QUICK = dict(draws=40, tune=40, chains=1, progressbar=False, random_seed=0, n_jo
 
 @pytest.fixture(scope="module")
 def sar_fit():
-    d = dgp.simulate_sar_logit(n_side=8, rho=0.4, seed=1, latent=True)
-    m = SARLogit(y=d["y"], X=d["X"], W=d["W_sparse"], latent=True)
+    d = dgp.simulate_sar_logit(n_side=8, rho=0.4, seed=1)
+    m = SARLogit(y=d["y"], X=d["X"], W=d["W_sparse"])
     m.fit(**QUICK)
     return m
 
@@ -49,23 +49,13 @@ def sdem_fit():
 
 def test_designs():
     d = dgp.simulate_sar_logit(n_side=4, seed=0)
-    latent = SARLogit(y=d["y"], X=d["X"], W=d["W_sparse"], latent=True)
-    assert latent._design == "latent"
-    assert latent._gibbs_key == ("binary_latent", "cross_section")
-    assert SARLogit(y=d["y"], X=d["X"], W=d["W_sparse"])._design == "latent"
-    reduced = SARLogit(y=d["y"], X=d["X"], W=d["W_sparse"], latent=False)
-    assert reduced._design == "static"
-    sem = SEMLogit(y=d["y"], X=d["X"], W=d["W_sparse"])
-    assert sem._gibbs_key == ("binary_latent", "cross_section")
-    with pytest.raises(NotImplementedError, match="latent SEM already"):
-        SEMLogit(y=d["y"], X=d["X"], W=d["W_sparse"], latent=True)
+    for cls in (SARLogit, SEMLogit):
+        m = cls(y=d["y"], X=d["X"], W=d["W_sparse"])
+        assert m._design == "latent"
+        assert m._gibbs_key == ("binary_latent", "cross_section")
     sdem = SDEMLogit(y=d["y"], X=d["X"], W=d["W_sparse"])
     assert sdem._gibbs_key == ("binary_latent", "cross_section")
     assert sdem._latent_design[0].shape == (16, 3)
-    with pytest.raises(NotImplementedError, match="latent SDEM already"):
-        SDEMLogit(y=d["y"], X=d["X"], W=d["W_sparse"], latent=True)
-    with pytest.raises(ValueError, match="latent must be True or False"):
-        SARLogit(y=d["y"], X=d["X"], W=d["W_sparse"], latent="yes")
     with pytest.raises(NotImplementedError, match="a panel"):
         SEMLogit(
             y=np.r_[d["y"], d["y"]], X=np.r_[d["X"], d["X"]], W=d["W_sparse"], N=16, T=2
@@ -73,7 +63,7 @@ def test_designs():
 
 
 def test_simulators_draw_the_latent_forms():
-    d = dgp.simulate_sar_logit(n_side=5, seed=3, latent=True)
+    d = dgp.simulate_sar_logit(n_side=5, seed=3)
     assert set(np.unique(d["y"])) <= {0.0, 1.0}
     np.testing.assert_array_equal(d["y"], (d["eta_true"] > 0).astype(float))
     e = dgp.simulate_sem_logit(n_side=5, seed=3)
@@ -222,7 +212,7 @@ def test_posterior_is_exact_at_n3(process, backend):
     if process == "sar":
         priors.update(rho_lower=-BOUND, rho_upper=BOUND)
         model, name = (
-            SARLogit(y=Y3, X=X3[:, None], W=W, latent=True, priors=priors),
+            SARLogit(y=Y3, X=X3[:, None], W=W, priors=priors),
             "rho",
         )
     else:
@@ -263,10 +253,8 @@ BETA = np.array([0.3, 1.0])
 def test_recovery(process, truth):
     coef = BETA
     if process == "sar":
-        d = dgp.simulate_sar_logit(
-            n_side=30, rho=truth, beta=BETA, seed=101, latent=True
-        )
-        model, name = SARLogit(y=d["y"], X=d["X"], W=d["W_sparse"], latent=True), "rho"
+        d = dgp.simulate_sar_logit(n_side=30, rho=truth, beta=BETA, seed=101)
+        model, name = SARLogit(y=d["y"], X=d["X"], W=d["W_sparse"]), "rho"
     elif process == "sem":
         d = dgp.simulate_sem_logit(n_side=30, lam=truth, beta=BETA, seed=205)
         model, name = SEMLogit(y=d["y"], X=d["X"], W=d["W_sparse"]), "lam"
@@ -297,12 +285,6 @@ def test_recovery(process, truth):
             "Logit",
         ),
         (
-            lambda: dgp.simulate_sar_logit(
-                n_side=30, rho=0.6, beta=BETA, seed=10, latent=False
-            ),
-            "SARLogit(latent=False)",
-        ),
-        (
             lambda: dgp.simulate_sem_logit(n_side=30, lam=0.6, beta=BETA, seed=10),
             "SEMLogit",
         ),
@@ -313,7 +295,7 @@ def test_recovery(process, truth):
             "SDEMLogit",
         ),
     ],
-    ids=["null", "reduced SAR", "latent SEM", "SDEM"],
+    ids=["null", "latent SEM", "SDEM"],
 )
 def test_decision_tree_names_the_generating_form(simulate, leaf):
     d = simulate()

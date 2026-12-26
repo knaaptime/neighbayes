@@ -50,13 +50,11 @@ def test_designs():
     assert latent._design == "latent"
     assert latent._gibbs_key == ("count_latent", "cross_section")
     assert SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"])._design == "latent"
-    reduced = SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], latent=False)
-    assert reduced._design == "static"
-    for cls, name in ((SEMNegBin, "SEM"), (SDEMNegBin, "SDEM")):
+    with pytest.raises(NotImplementedError, match="panels only"):
+        SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], latent=False)
+    for cls in (SEMNegBin, SDEMNegBin):
         m = cls(y=d["y"], X=d["X"], W=d["W_sparse"])
         assert m._gibbs_key == ("count_latent", "cross_section")
-        with pytest.raises(NotImplementedError, match=f"latent {name} already"):
-            cls(y=d["y"], X=d["X"], W=d["W_sparse"], latent=True)
     assert SDEMNegBin(y=d["y"], X=d["X"], W=d["W_sparse"])._latent_design[0].shape == (
         16,
         3,
@@ -345,12 +343,6 @@ def test_recovery(process, truth):
             "NegBin",
         ),
         (
-            lambda: dgp.simulate_sar_negbin(
-                n_side=30, rho=0.5, beta=BETA, seed=10, latent=False
-            ),
-            "SARNegBin(latent=False)",
-        ),
-        (
             lambda: dgp.simulate_sar_negbin(n_side=30, rho=0.5, beta=BETA, seed=10),
             "SARNegBin",
         ),
@@ -365,7 +357,7 @@ def test_recovery(process, truth):
             "SDEMNegBin",
         ),
     ],
-    ids=["null", "reduced SAR", "latent SAR", "latent SEM", "SDEM"],
+    ids=["null", "latent SAR", "latent SEM", "SDEM"],
 )
 def test_decision_tree_names_the_generating_form(simulate, leaf):
     from neighbayes.models import NegBin
@@ -714,19 +706,15 @@ def test_jax_sweep_is_invariant(process):
         chebyshev_coeffs_dct1,
         chebyshev_gauss_nodes,
     )
+    from neighbayes.samplers._utils._sparsax_lu import sar_lu
     from neighbayes.samplers.negbin_latent import _jax as nb_jax
-    from neighbayes.samplers.negbin_reduced._jax import (
-        _build_sparse_ctx,
-        _sparse_solve_parts,
-    )
 
     ensure_x64()
     rng = np.random.default_rng(21)
     X, Wd, priors, sar, T, fx, shift, case = _joint_setup(process, rng)
     n, R = Wd.shape[0], 10_000
     W = sp.csr_matrix(Wd)
-    lu_solve, arrays = _sparse_solve_parts(_build_sparse_ctx(W, n))
-    arrays = {key: arrays[key] for key in ("Ai", "Aj", "eye", "w")}
+    lu_solve, arrays = sar_lu(W)
     logdet = fit_key(W, "eigenvalue", 0.0, 0.6)
     consts = nb_jax._latent_data(np.ones(n), X, W, priors, logdet.jax_params(), arrays)
     sweep = nb_jax._make_sweep(

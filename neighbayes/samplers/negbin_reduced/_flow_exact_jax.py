@@ -57,7 +57,7 @@ def _exact_parts(
     import jax.numpy as jnp
 
     from .._utils._jax_utils import padded_value_counts
-    from ._flow_jax import _sar_solver_parts
+    from .._utils._sparsax_lu import sar_lu
 
     n, T, k = struct.n, struct.T, struct.k
     k_e = len(struct.full_cols)
@@ -69,7 +69,7 @@ def _exact_parts(
     live = live_cells(y_np, T, n, levels, cell_mask)
     y_vals, y_counts = padded_value_counts(y_np[live.ravel() > 0])
     keys = sorted({tuple(int(i) for i in struct.f_idx[t]) for t in range(T)})
-    lu_solve, sar = _sar_solver_parts(W_csc, n)
+    lu_solve, sar = sar_lu(W_csc)
     sets = levels.sets
     data = {
         "y": jnp.asarray(y_np),
@@ -137,8 +137,8 @@ def _exact_fns(
     from jax.scipy.special import gammaln
 
     from .._utils._jax_slice import jax_slice_along, jax_slice_sample_1d
+    from .._utils._sparsax_lu import bind_sar_solve
     from ._flow_exact import _LEVEL_AXES
-    from ._flow_jax import _bind_sar_solver
     from ._flow_structured_fe_jax import welford_update
 
     cc = np.asarray(cc_t, dtype=np.int32)
@@ -161,7 +161,7 @@ def _exact_fns(
         Mf = M.ravel()
         Y = y.reshape(T, n, n)
         n_obs = data["n_obs"]
-        solve = _bind_sar_solver(lu_solve, data["sar"])
+        solve = bind_sar_solve(lu_solve, data["sar"])
 
         def solve_left(rho, stack, extra):
             """``L⁻¹ S_i`` for every ``n × n`` slice of ``stack`` plus ``L⁻¹ extra``."""

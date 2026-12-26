@@ -279,18 +279,6 @@ def _tn_standard(a, u, key, active):
     )
 
 
-def signed_utilities(key, mean, side):
-    """``z ~ N(mean, 1)`` truncated to the side of zero ``side`` (``±1``) gives."""
-    import jax
-    import jax.numpy as jnp
-
-    u = jax.random.uniform(key, mean.shape)
-    t = _tn_standard(
-        -side * mean, u, jax.random.fold_in(key, 1), jnp.ones(mean.shape, bool)
-    )
-    return mean + side * t
-
-
 def _make_sweep(
     n,
     k,

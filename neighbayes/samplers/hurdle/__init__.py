@@ -6,7 +6,7 @@ spatial NB2 on the cells with ``y > 0``.  With unlinked halves the likelihood
 factorizes; the samplers draw both halves in one sweep.
 
 * :mod:`._generic` — materialized ``U = A⁻¹X`` for any filter pair, unit and
-  period effects in both halves (place-based cross-sections and panels).
+  period effects in both halves (place-based panels).
 * :mod:`._flow_structured` / :mod:`._flow_structured_jax` — the separable flow
   hurdle on ``n × n`` solves, pair and period effects in both halves.
 * :mod:`._truncated` — the zero-truncated NB2 pieces they share.
@@ -43,13 +43,6 @@ def _run_hurdle_gibbs(
     )
 
 
-register(
-    "hurdle",
-    "cross_section",
-    run=_run_hurdle_gibbs,
-    backends={"numpy"},
-    skips_log_likelihood=True,
-)
 register(
     "hurdle",
     "panel",

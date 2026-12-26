@@ -60,14 +60,7 @@ class SDEMLogit(BinaryDesigns, LatentLogitMixin, SpatialModel):
     _model_type: str = "sdem_logit"
     _gibbs_key: tuple[str, str] | None = ("binary_latent", "cross_section")
     _latent_process = "sem"
-
-    # The one design is the latent SDEM.
-    _fit_gibbs_static = LatentLogitMixin._fit_gibbs_latent
-    _build_pymc_model_static = LatentLogitMixin._build_pymc_model_latent
-    _fitted_probabilities_static = LatentLogitMixin._fitted_probabilities_latent
-    _fitted_mean_from_posterior_static = (
-        LatentLogitMixin._fitted_mean_from_posterior_latent
-    )
+    _DESIGNS = {"latent": {}}
 
     def _compute_impacts_posterior(
         self,

@@ -63,10 +63,10 @@ def run_chains_jax_latent_two_part(
     import jax.numpy as jnp
 
     from ..._jax_dispatch import ensure_x64
+    from .._utils._sparsax_lu import sar_lu
     from ..binary_latent import _jax as logit_jax
     from ..negbin_latent import _jax as nb_jax
     from ..negbin_latent._core import joint_axes
-    from ..negbin_reduced._jax import _build_sparse_ctx, _sparse_solve_parts
 
     ensure_x64()
     y = np.asarray(y, dtype=np.float64)
@@ -113,8 +113,7 @@ def run_chains_jax_latent_two_part(
     # or, set each sweep, the active units' (ZINB).
     W = sp.csr_matrix(W, dtype=np.float64)
     eval_c = jax_evaluator(logdet.kind)
-    lu_solve, sparse_arrays = _sparse_solve_parts(_build_sparse_ctx(W, n))
-    sparse_arrays = {key: sparse_arrays[key] for key in ("Ai", "Aj", "eye", "w")}
+    lu_solve, sparse_arrays = sar_lu(W)
     kind = np.where(pos, TRUNCATED, UNOBSERVED) if not zinb else None
     data_c = nb_jax._latent_data(
         y,

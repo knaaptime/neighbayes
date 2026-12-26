@@ -14,6 +14,7 @@ from collections.abc import Callable
 from typing import NamedTuple
 
 import numpy as np
+import scipy.sparse as sp
 
 _BACKENDS = ("klu", "umfpack")
 
@@ -118,3 +119,44 @@ def sparsax_lu(Ai, Aj, n: int, *, backend: str | None = None) -> SparsaxLU:
     rows = np.asarray(Ai, dtype=np.int64)
     cols = np.asarray(Aj, dtype=np.int64)
     return _functions(route(rows, cols, int(n), SOLVE_THRESHOLD))
+
+
+def sar_lu(W: sp.spmatrix) -> tuple[Callable, dict]:
+    """``(lu_solve, arrays)`` for ``I − ρW``, whose pattern is the same at every ρ.
+
+    ``arrays`` holds the COO pattern ``Ai``, ``Aj`` of ``I`` and ``W`` together and
+    two value vectors on it, ``eye`` and ``w``, with ``eye − ρ·w`` the values of
+    ``I − ρW``; the symbolic analysis is then done once per pattern.  A sweep
+    takes the arrays as data and closes over ``lu_solve`` only, a module-level
+    function with a stable identity, so its compiled program is reused.
+    """
+    import jax.numpy as jnp
+
+    n = W.shape[0]
+    eye, W = sp.eye(n, format="coo"), W.tocoo()
+    rows, cols = np.concatenate([eye.row, W.row]), np.concatenate([eye.col, W.col])
+
+    def on_pattern(values):
+        A = sp.coo_matrix((np.concatenate(values), (rows, cols)), shape=(n, n))
+        A.sum_duplicates()  # sorts, so every value vector gets the same order
+        return A
+
+    I_n = on_pattern([np.ones(n), np.zeros(W.nnz)])
+    arrays = {
+        "Ai": jnp.asarray(I_n.row, jnp.int32),
+        "Aj": jnp.asarray(I_n.col, jnp.int32),
+        "eye": jnp.asarray(I_n.data, jnp.float64),
+        "w": jnp.asarray(on_pattern([np.zeros(n), W.data]).data, jnp.float64),
+    }
+    return sparsax_lu(arrays["Ai"], arrays["Aj"], n).solve, arrays
+
+
+def bind_sar_solve(lu_solve: Callable, arrays: dict) -> Callable:
+    """``solve(rho, rhs)``: ``(I − ρW)⁻¹ rhs`` over the arrays of :func:`sar_lu`."""
+
+    def solve(rho, rhs):
+        return lu_solve(
+            arrays["Ai"], arrays["Aj"], arrays["eye"] - rho * arrays["w"], rhs
+        )
+
+    return solve

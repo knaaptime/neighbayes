@@ -40,7 +40,7 @@ Two independent families live here:
   the numpy/JAX kernels consume (``GibbsBasePriors`` →
   ``GaussianGibbsPriors`` / ``BinaryGibbsPriors`` / ``REGibbsPriors``;
   standalone ``GibbsPriors``, ``ReducedGibbsPriors``,
-  ``FlowReducedGibbsPriors``, ``ZINBGibbsPriors``).  Models build these internally in
+  ``FlowReducedGibbsPriors``).  Models build these internally in
   ``_fit_gibbs``; they are not part of the user-facing ``priors=`` API.
 """
 
@@ -881,31 +881,6 @@ class FlowReducedGibbsPriors:
 
 
 @dataclass
-class ZINBGibbsPriors:
-    """Prior hyperparameters for the ZINB Gibbs sampler.
-
-    No σ² parameter in either equation: the logit link absorbs the
-    error scale, and the reduced-form NB has no latent noise term.
-    """
-
-    # Selection equation
-    gamma_mu: np.ndarray | float = 0.0
-    gamma_sigma: np.ndarray | float = 1e6
-    lam_lower: float = -0.999
-    lam_upper: float = 0.999
-    # Count equation
-    beta_mu: np.ndarray | float = 0.0
-    beta_sigma: np.ndarray | float = 10.0
-    rho_lower: float = -0.999
-    rho_upper: float = 0.999
-    alpha_sigma: float = 2.5
-    alpha_nu: float = 3.0
-    alpha_fixed: float | None = None  # hold α here instead of sampling it
-    gamma_cov: np.ndarray | None = None  # full prior covariances; override the sigmas
-    beta_cov: np.ndarray | None = None
-
-
-@dataclass
 class BinaryGibbsPriors(GibbsBasePriors):
     """Prior hyperparameters for the SAR-logit Gibbs sampler.
 
@@ -979,7 +954,6 @@ __all__ = [
     "GaussianGibbsPriors",
     "ReducedGibbsPriors",
     "FlowReducedGibbsPriors",
-    "ZINBGibbsPriors",
     "BinaryGibbsPriors",
     "REGibbsPriors",
     "PriorsLike",

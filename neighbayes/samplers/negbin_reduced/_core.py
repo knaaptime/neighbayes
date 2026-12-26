@@ -10,7 +10,7 @@ Krylov basis that evaluates :math:`(I - \rho W)^{-1}X` near a factored
 :math:`\rho`, and the flow sampler's draw of :math:`\beta`.
 
 The place-based NumPy sweep is :mod:`..count_panel._core`; the flow sweep is
-:mod:`._flow`, and the JAX sweeps are :mod:`._jax` and :mod:`._flow_jax`.
+:mod:`._flow`, and its JAX form :mod:`._flow_jax`.
 """
 
 from __future__ import annotations

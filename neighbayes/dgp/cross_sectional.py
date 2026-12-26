@@ -252,33 +252,21 @@ def simulate_sar_negbin(
     contiguity: str = "queen",
     create_gdf: bool = False,
     geometry_type: str = "polygon",
-    latent: bool = True,
     offset: np.ndarray | None = None,
 ) -> dict:
-    r"""Simulate data from the reduced-form SAR-NB2 that :class:`SARNegBin` fits.
-
-    .. math::
-
-        \eta = (I - \rho W)^{-1} X\beta, \quad \mu = \exp(\eta)
-
-    With ``T`` (and ``N``) it draws the :class:`SARNegBin` panel, whose random
-    unit effects (``unit_effects="random"``) enter inside the filter.  With
-    ``latent=True``, the default, it draws the latent SAR that the unmarked
-    ``SARNegBin`` fits, whose filter propagates the negative binomial's gamma
-    disturbance:
+    r"""Simulate the latent SAR negative binomial that :class:`SARNegBin` fits.
 
     .. math::
 
         \eta = (I - \rho W)^{-1}(X\beta + \varepsilon), \quad
         \varepsilon_i = \log\gamma_i,\; \gamma_i \sim \mathrm{Gamma}(\alpha,
-        \alpha), \quad y_i \sim \mathrm{Poisson}(e^{\eta_i}).
+        \alpha), \quad y_i \sim \mathrm{Poisson}(e^{\eta_i}),
 
-    Counts are sampled as NB2:
-
-    .. math::
-
-        y_i \sim \mathrm{NegBin}(\mu_i, \alpha),
-        \;\;\mathrm{Var}(y_i)=\mu_i+\mu_i^2/\alpha.
+    the filter propagating the negative binomial's own gamma disturbance, so that
+    ``rho = 0`` draws the NB2 of :class:`NegBin`, with :math:`\mathrm{Var}(y_i) =
+    \mu_i + \mu_i^2/\alpha`.  With ``T`` (and ``N``) it draws the panel, whose
+    random unit effects (``unit_effects="random"``) enter inside the filter, or
+    with ``latent=False`` the panel's reduced form.
 
     Parameters
     ----------
@@ -299,13 +287,11 @@ def simulate_sar_negbin(
     alpha : float, default 2.0
         NB2 dispersion parameter. Must be strictly positive.
     err_hetero : bool, default False
-        Scale the latent SAR's disturbances by the norm of each row of ``X``.
+        Scale the disturbances by the norm of each row of ``X``.
     offset : ndarray, optional
         Added to the log mean outside the filter, ``mu = exp(offset + eta)``:
         log exposure, such as log population.  Returned as ``offset``, to pass
         to the model; ``eta_true`` stays the linear predictor without it.
-        The reduced form has no disturbance, so it ignores the flag with a
-        warning.
     rng : numpy.random.Generator, optional
         Random number generator.
     seed : int, optional
@@ -316,69 +302,18 @@ def simulate_sar_negbin(
         Whether to attach a GeoDataFrame to the output.
     geometry_type : str, default "polygon"
         Type of geometry for the GeoDataFrame.
-    latent : bool, default True
-        The latent SAR, whose ``eta_true`` is the log-mean; ``False`` draws the
-        reduced form.
 
     Returns
     -------
     dict
         Dictionary with keys ``y``, ``X``, ``mu``, ``W_sparse``,
-        ``W_graph``, and ``params_true`` (and ``eta_true`` when latent).
+        ``W_graph``, ``eta_true`` (the log-mean less the ``offset``) and
+        ``params_true``.
     """
-
-    if alpha <= 0:
-        raise ValueError("alpha must be strictly positive.")
-    if latent:
-        return _simulate_latent_negbin(
-            "sar", n_side, W, gdf, rho, beta, None, alpha, err_hetero, rng, seed,
-            contiguity, create_gdf, geometry_type, offset,
-        )  # fmt: skip
-    if err_hetero:
-        warnings.warn(
-            "err_hetero is ignored by the reduced form, which has no disturbance.",
-            stacklevel=2,
-        )
-
-    rng = ensure_rng(rng, seed)
-    Ws, Wg = resolve_weights(W=W, gdf=gdf, n_side=n_side, contiguity=contiguity)
-    nobs = Ws.shape[0]
-
-    if beta is None:
-        beta = np.array([1.0, 0.6], dtype=float)
-    beta = np.asarray(beta, dtype=float)
-
-    X = make_design_matrix(rng, nobs, k=max(len(beta) - 1, 0), add_intercept=True)
-    _check_rho_stability(rho, name="rho")
-
-    solve = spatial_filter_factor(Ws, rho)
-
-    eta = solve(X @ beta)
-    off = resolve_offset(offset, nobs)
-
-    mu = np.exp(np.clip(eta + off, -30.0, 30.0))
-
-    p = alpha / (alpha + mu)
-    y = rng.negative_binomial(alpha, p).astype(np.float64)
-
-    params_true = {"rho": rho, "beta": beta, "alpha": alpha}
-
-    out = {
-        "y": y,
-        "X": X,
-        "mu": mu,
-        "W_sparse": Ws,
-        "W_graph": Wg,
-        "params_true": params_true,
-    }
-    if offset is not None:
-        out["offset"] = off
-    return _attach_optional_gdf(
-        out,
-        source_gdf=gdf,
-        create_gdf=create_gdf,
-        geometry_type=geometry_type,
-    )
+    return _simulate_latent_negbin(
+        "sar", n_side, W, gdf, rho, beta, None, alpha, err_hetero, rng, seed,
+        contiguity, create_gdf, geometry_type, offset,
+    )  # fmt: skip
 
 
 def _simulate_latent_negbin(
@@ -453,8 +388,7 @@ def simulate_sem_negbin(
         \alpha), \quad y_i \sim \mathrm{Poisson}(e^{\eta_i})
 
     so that ``lam = 0`` draws the NB2 of :class:`NegBin`.  Parameters as for
-    :func:`simulate_sar_negbin` with ``latent=True``, the spatial parameter
-    being ``lam``; ``eta_true`` is the log-mean less the ``offset``.
+    :func:`simulate_sar_negbin`, the spatial parameter being ``lam``; ``eta_true`` is the log-mean less the ``offset``.
     """
     return _simulate_latent_negbin(
         "sem", n_side, W, gdf, lam, beta, None, alpha, err_hetero, rng, seed,

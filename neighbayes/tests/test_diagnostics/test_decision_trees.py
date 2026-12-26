@@ -195,7 +195,7 @@ class TestGetSpec:
         "significant, leaf",
         [
             ((), "{f}"),
-            (("Robust-LM-Lag",), "SAR{f}(latent=False)"),
+            (("Robust-LM-Lag",), "SAR{f}"),
             (("Robust-LM-Lag", "LM-Error"), "SAR{f}"),
             (("Robust-LM-Lag", "LM-Error", "Robust-LM-Error"), "SDEM{f}"),
             (("LM-Error", "Robust-LM-Error"), "SEM{f}"),

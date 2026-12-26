@@ -82,8 +82,6 @@ def test_refusals():
     kw = dict(data=df, W=W, unit_col="unit", time_col="t")
     with pytest.raises(NotImplementedError, match="not fixed ones"):
         SARProbit("y ~ x", unit_effects="fixed", **kw)
-    with pytest.raises(NotImplementedError, match="cross-section only"):
-        SARProbit("y ~ x", unit_effects="random", latent=False, **kw)
     with pytest.raises(NotImplementedError, match="not implemented with a panel"):
         X = np.column_stack([np.ones(len(df)), df["x"]])
         SEMProbit(y=df["y"].to_numpy(), X=X, W=W, N=W.shape[0], T=4)

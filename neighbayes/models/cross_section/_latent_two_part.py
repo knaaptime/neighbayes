@@ -19,7 +19,7 @@ effects inside its filter, period effects as columns of ``X``); the hurdle's
 zero part takes its own, the zero-inflated model's none, as in their reduced
 forms.
 
-The link-scale impacts are the reduced form's formulas, since
+The link-scale impacts are those of a filter on the mean, since
 :math:`\partial E u / \partial z' = S_z\gamma` and :math:`\partial E\eta /
 \partial x' = S\beta`.  Probabilities, means and predictions are posterior
 expectations: each posterior draw's are averaged over fresh disturbances, and
@@ -39,7 +39,9 @@ from ..._sparse_lu import CachedSparseSolver
 from ...samplers import two_part_latent as _two_part_latent  # noqa: F401
 from ...samplers._utils._idata import gibbs_to_inference_data
 from ...samplers._utils._latent_loglik import log_gamma_noise
+from .._base._nb import nb_alpha_fixed
 from .._mixins._two_part import _SUMMARY_DRAWS, PART_SCALES
+from ..priors import BinaryGibbsPriors, ReducedGibbsPriors
 from ._latent import _OUTCOME_SIMS, period_columns, stacked_columns
 
 #: Fresh disturbance vectors per posterior draw in the simulated summaries.
@@ -124,22 +126,44 @@ class LatentTwoPartMixin:
 
     The host sets ``_two_part`` (``"hurdle"`` or ``"zinb"``) and
     ``_zero_effects`` (whether a panel's zero part takes effects), and
-    implements :meth:`_latent_two_part_priors`.
+    implements :meth:`_coefficient_priors`.
     """
 
     _two_part: str
     _zero_effects: bool
 
+    def _coefficient_priors(self):
+        """``((mean, covariance), (mean, covariance))`` of the count and zero parts."""
+        raise NotImplementedError
+
     def _latent_two_part_priors(self):
         """``(count priors, zero priors)`` for the sampler."""
-        raise NotImplementedError
+        (beta_mu, beta_cov), (gamma_mu, gamma_cov) = self._coefficient_priors()
+        (lo, hi), (lo_z, hi_z) = self._bounds(), self._bounds(zero=True)
+        count = ReducedGibbsPriors(
+            beta_mu=beta_mu,
+            beta_sigma=np.sqrt(np.diag(beta_cov)),
+            beta_cov=beta_cov,
+            alpha_sigma=float(self.priors.get("alpha_sigma", 2.5)),
+            alpha_nu=float(self.priors.get("alpha_nu", 3.0)),
+            alpha_fixed=nb_alpha_fixed(self.priors),
+            rho_lower=lo,
+            rho_upper=hi,
+        )
+        zero = BinaryGibbsPriors(
+            beta_mu=gamma_mu,
+            beta_sigma=np.sqrt(np.diag(gamma_cov)),
+            beta_cov=gamma_cov,
+            rho_lower=lo_z,
+            rho_upper=hi_z,
+        )
+        return count, zero
 
     def _build_pymc_model_latent(self):
         raise NotImplementedError(
             f"{type(self).__name__}'s latent model is fitted by Gibbs sampling: its "
             "likelihood integrates both parts' propagated disturbances over all n "
-            "locations at once, which no NUTS model evaluates.  Pass latent=False "
-            "for the reduced form, which NUTS fits."
+            "locations at once, which no NUTS model evaluates."
         )
 
     # ------------------------------------------------------------------
@@ -719,32 +743,10 @@ class LatentHurdleMixin(LatentTwoPartMixin):
     _two_part = "hurdle"
     _zero_effects = True
 
-    def _latent_two_part_priors(self):
-        from ..priors import BinaryGibbsPriors, ReducedGibbsPriors
-
-        beta_mu, beta_cov = self._hurdle_beta_cov(self._X, self._feature_names)
-        gamma_mu, gamma_cov = self._hurdle_gamma_cov(self._Z, self._sel_feature_names)
-        a_sigma, a_nu, a_fixed = self._hurdle_alpha()
-        lo, hi = self._bounds()
-        lo_z, hi_z = self._bounds(zero=True)
+    def _coefficient_priors(self):
         return (
-            ReducedGibbsPriors(
-                beta_mu=beta_mu,
-                beta_sigma=np.sqrt(np.diag(beta_cov)),
-                beta_cov=beta_cov,
-                alpha_sigma=a_sigma,
-                alpha_nu=a_nu,
-                alpha_fixed=a_fixed,
-                rho_lower=lo,
-                rho_upper=hi,
-            ),
-            BinaryGibbsPriors(
-                beta_mu=gamma_mu,
-                beta_sigma=np.sqrt(np.diag(gamma_cov)),
-                beta_cov=gamma_cov,
-                rho_lower=lo_z,
-                rho_upper=hi_z,
-            ),
+            self._hurdle_beta_cov(self._X, self._feature_names),
+            self._hurdle_gamma_cov(self._Z, self._sel_feature_names),
         )
 
     def positive_mean(self, draws: Optional[int] = _SUMMARY_DRAWS) -> np.ndarray:
@@ -767,29 +769,8 @@ class LatentZINBMixin(LatentTwoPartMixin):
     _two_part = "zinb"
     _zero_effects = False
 
-    def _latent_two_part_priors(self):
-        from ..priors import BinaryGibbsPriors, ReducedGibbsPriors
-
-        p = self._zinb_priors()
-        return (
-            ReducedGibbsPriors(
-                beta_mu=p.beta_mu,
-                beta_sigma=p.beta_sigma,
-                beta_cov=p.beta_cov,
-                alpha_sigma=p.alpha_sigma,
-                alpha_nu=p.alpha_nu,
-                alpha_fixed=p.alpha_fixed,
-                rho_lower=p.rho_lower,
-                rho_upper=p.rho_upper,
-            ),
-            BinaryGibbsPriors(
-                beta_mu=p.gamma_mu,
-                beta_sigma=p.gamma_sigma,
-                beta_cov=p.gamma_cov,
-                rho_lower=p.lam_lower,
-                rho_upper=p.lam_upper,
-            ),
-        )
+    def _coefficient_priors(self):
+        return self._resolved_beta_cov(link="log"), self._gamma_cov()
 
     def zero_attribution(self, draws: Optional[int] = _SUMMARY_DRAWS) -> dict:
         """Posterior split of each observed zero into structural and sampling.

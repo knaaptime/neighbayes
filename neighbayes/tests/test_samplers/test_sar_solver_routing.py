@@ -158,13 +158,15 @@ from neighbayes import dgp, models
 runs = [
     ("SAR", dgp.simulate_sar, {}),
     ("SARLogit", dgp.simulate_sar_logit, {}),
-    ("SARNegBin", dgp.simulate_sar_negbin, {"latent": False}),
-    ("SARNegBin", dgp.simulate_sar_negbin, {"latent": True}),
-    ("SARZINB", dgp.simulate_sar_zinb, {"latent": False}),
+    ("SARNegBin", dgp.simulate_sar_negbin, {}),
+    ("SARZINB", dgp.simulate_sar_zinb, {}),
+    ("SARNegBin", dgp.simulate_sar_negbin, {"T": 2, "latent": False}),
 ]
 for name, simulate, design in runs:
     d = simulate(n_side=6, seed=1, **design)
-    model = getattr(models, name)(y=d["y"], X=d["X"], W=d["W_sparse"], **design)
+    model = getattr(models, name)(
+        y=d["y"], X=d["X"], W=d["W_sparse"], N=36 if design else None, **design
+    )
     model.fit(draws=20, tune=20, chains=1, backend="numpy", progressbar=False)
     model.impacts()
     # Not "jax": arviz puts an unloaded lazy module of that name in sys.modules.

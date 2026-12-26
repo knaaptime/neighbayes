@@ -240,7 +240,6 @@ _GIBBS_PRIOR_STRUCTS = {
     "GaussianGibbsPriors",
     "ReducedGibbsPriors",
     "FlowReducedGibbsPriors",
-    "ZINBGibbsPriors",
     "BinaryGibbsPriors",
     "REGibbsPriors",
 }

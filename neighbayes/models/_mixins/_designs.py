@@ -21,28 +21,26 @@ The count families (NegBin, SARNegBin, SEMNegBin, SDEMNegBin, ZINB, SARZINB,
 HurdleNegBin, SARHurdleNegBin), :class:`CountDesigns`:
 
 ``"static"``
-    The cross-section: the reduced form of the SAR classes
-    (``SARNegBin(latent=False)``), and the latent SEM of SEMNegBin and
-    SDEMNegBin.
+    The aspatial NegBin's cross-section.
 ``"latent"``
-    The latent SAR, which propagates the negative binomial's gamma disturbance
-    (:mod:`..cross_section._latent_negbin`), cross-section or panel: the
-    unmarked ``SARNegBin``, ``SARZINB`` and ``SARHurdleNegBin`` (ADR 0004).
+    The latent SAR, SEM or SDEM, whose filter propagates the negative
+    binomial's gamma disturbance (:mod:`..cross_section._latent_negbin`,
+    :mod:`..cross_section._latent_two_part`); the SARs are panels too.
 ``"panel"``
-    The reduced-form panel, pooled or with random unit effects and fixed time
-    effects (:mod:`..panel._count`, :mod:`..panel._zinb`, :mod:`..panel._hurdle`).
+    The aspatial panel and, with ``latent=False``, the reduced-form SAR panel,
+    pooled or with random unit effects and fixed time effects
+    (:mod:`..panel._count`, :mod:`..panel._zinb`, :mod:`..panel._hurdle`).
 
 The binary families (Logit, SARLogit, SEMLogit, SDEMLogit, Probit, SARProbit,
 SEMProbit, SDEMProbit), :class:`BinaryDesigns`:
 
 ``"static"``
-    The cross-section: the reduced form, ``SARLogit(latent=False)`` and
-    ``SARProbit(latent=False)``, and the latent SEM of the SEM and SDEM classes
-    (a SEM has no reduced form to distinguish, ADR 0003).
+    The aspatial Logit and Probit.
 ``"latent"``
-    The latent SAR, which propagates the link's own disturbance
-    (:mod:`..cross_section._latent_binary`): the unmarked ``SARLogit`` and
-    ``SARProbit`` (ADR 0004).
+    The latent SAR, SEM or SDEM, whose filter propagates the link's own
+    disturbance (:mod:`..cross_section._latent_binary`); the SARs are panels too.
+``"random"``
+    ``SEMProbit(unit_effects="random")``, repeated observations of each unit.
 
 The flow families, :class:`FlowDesigns` (OLSFlow, SARFlow, SEMFlow) and
 :class:`FlowCountDesigns` (NegBinFlow, SARNegBinFlow, SARPoissonFlow,
@@ -72,23 +70,6 @@ from .._design import (
 )
 from ..base import SpatialModel
 from ._flow_shared import FlowSharedMethods
-
-
-def _latent_flag(cls, latent, suffix: str) -> bool:
-    """Validate ``latent=``: ``True`` only where the class implements the design."""
-    if not isinstance(latent, bool):
-        raise ValueError(f"latent must be True or False; got {latent!r}.")
-    if latent and "latent" not in cls._DESIGNS:
-        name = cls.__name__
-        raise NotImplementedError(
-            f"{name} has no latent=True design"
-            + (
-                f" (it is the latent {name.removesuffix(suffix)} already)."
-                if hasattr(cls, "_latent_process")
-                else "."
-            )
-        )
-    return latent
 
 
 def _by_design(name: str):
@@ -233,16 +214,13 @@ class BinaryDesigns(DesignDispatch):
     (``unit_effects="random"``) or spatially correlated ones
     (``unit_effects="spatial"``, a SAR on the effects), time effects, and
     Mundlak terms (``mundlak=True`` for the unit means, ``"durbin"`` for the
-    means and their spatial lag).  ``latent=True`` selects the latent SAR
-    where the class implements it; ``latent=None`` takes the class's
-    ``_latent_default``, the form its unmarked name means (ADR 0004).
+    means and their spatial lag).
     """
 
     _likelihood: str = "binary"
     #: The link, ``"logit"`` or ``"probit"``, which the class or its latent
     #: mixin sets.
     _link: str
-    _latent_default: bool = False
     #: Whether the class's latent SAR is implemented as a panel too.
     _binary_panel: bool = False
     #: Units that never change outcome are routine in a binary panel.
@@ -260,7 +238,6 @@ class BinaryDesigns(DesignDispatch):
         time_effects=False,
         dynamic=False,
         mundlak=False,
-        latent=None,
         **kwargs,
     ):
         design, kwargs = self._resolve_design(
@@ -269,7 +246,6 @@ class BinaryDesigns(DesignDispatch):
                 unit_effects=unit_effects,
                 time_effects=time_effects,
                 dynamic=dynamic,
-                latent=latent,
             )
         )
         panel = "effects" in kwargs
@@ -311,17 +287,9 @@ class BinaryDesigns(DesignDispatch):
         """The design the arguments describe, and the base class's arguments."""
         name = cls.__name__
         unit, time, dynamic = _pop_design(kw, spatial=cls._binary_panel)
-        latent = kw.pop("latent", None)
-        if latent is None:
-            latent = cls._latent_default
-        latent = _latent_flag(cls, latent, cls._link.title())
         if _is_panel(kw):
             if not cls._binary_panel:
                 raise NotImplementedError(f"{name} is not implemented with a panel.")
-            if not latent:
-                raise NotImplementedError(
-                    f"{name}(latent=False) is implemented for the cross-section only."
-                )
             if dynamic:
                 raise NotImplementedError(f"{name} has no dynamic panel.")
             if unit == "fixed":
@@ -336,7 +304,7 @@ class BinaryDesigns(DesignDispatch):
         if unit is not None:
             # One draw per observation is a disturbance, not a unit effect.
             raise NotImplementedError(f"{name} takes no unit effects.")
-        return ("latent" if latent else "static"), kw
+        return ("latent" if "latent" in cls._DESIGNS else "static"), kw
 
     _build_pymc_model = _by_design("_build_pymc_model")
     _fit_gibbs = _by_design("_fit_gibbs")
@@ -357,13 +325,11 @@ class CountDesigns(DesignDispatch):
     The response is validated as counts for every design; a two-part family
     (``_zero_part``) also takes the zero part's design and weights, which it
     builds before the panel's effects drop the columns they absorb.
-    ``latent=True`` selects the latent SAR where the class implements it;
-    ``latent=None`` takes the class's ``_latent_default``, the form its
-    unmarked name means (ADR 0004).
+    A class with the latent design is latent; ``latent=False`` asks a panel for
+    the reduced form instead.
     """
 
     _likelihood: str = "count"
-    _latent_default: bool = False
     #: Whether the class's latent design is implemented as a panel too.
     _latent_panel: bool = False
     #: Whether the family has a zero part (ZINB, hurdle).
@@ -485,12 +451,13 @@ class CountDesigns(DesignDispatch):
         unit, time, dynamic = _pop_design(kw)
         latent = kw.pop("latent", None)
         if latent is None:
-            latent = cls._latent_default
-        latent = _latent_flag(cls, latent, "NegBin")
+            latent = "latent" in cls._DESIGNS
+        elif latent not in (True, False):
+            raise ValueError(f"latent must be True or False; got {latent!r}.")
+        elif latent and "latent" not in cls._DESIGNS:
+            raise NotImplementedError(f"{name} has no latent design.")
         if latent and _is_panel(kw) and not cls._latent_panel:
-            raise NotImplementedError(
-                f"{name}(latent=True) is implemented for the cross-section only."
-            )
+            raise NotImplementedError(f"{name} is not implemented with a panel.")
         if not _is_panel(kw):
             _cross_section_only(name, time, dynamic)
             if unit is not None:
@@ -498,11 +465,15 @@ class CountDesigns(DesignDispatch):
                 raise NotImplementedError(
                     f"{name} takes unit effects only in a panel (pass time_col or T)."
                 )
-            if "static" not in cls._DESIGNS:
+            design = "latent" if latent else "static"
+            if design not in cls._DESIGNS:
+                if "panel" not in cls._DESIGNS:
+                    raise NotImplementedError(f"{name} has only the latent design.")
+                form = f"{name}(latent=False)" if "latent" in cls._DESIGNS else name
                 raise NotImplementedError(
-                    f"{name} is implemented for panels only (pass time_col or T)."
+                    f"{form} is implemented for panels only (pass time_col or T)."
                 )
-            return ("latent" if latent else "static"), kw
+            return design, kw
         if dynamic:
             raise NotImplementedError(f"{name} has no dynamic panel.")
         if unit == "fixed":

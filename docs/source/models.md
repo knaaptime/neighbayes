@@ -262,12 +262,9 @@ A binary outcome is the sign of a latent utility, $y_i = \mathbf{1}[y_i^* > 0]$.
 The latent SAR propagates the link's own disturbance through the multiplier,
 standard logistic for the logit and standard normal for the probit, so its
 $\rho = 0$ member is the aspatial model and no scale parameter is pinned: the
-link fixes it. The reduced form propagates only the covariates. The unmarked SAR
-class is the latent SAR in both links, as in every family (ADR 0004):
-`SARProbit` and `SARLogit`, with `latent=False` fitting the reduced form. The
-SEM and SDEM classes are latent too and take no `latent` argument.
+link fixes it. The SEM and SDEM are latent too.
 
-The latent models share one exact Gibbs sweep: the utilities from their
+These models share one exact Gibbs sweep: the utilities from their
 truncated normal conditionals (Albert and Chib 1993), one at a time on NumPy or a
 color class at a time on JAX (the default), then $\rho$ or $\lambda$ with
 $\beta$ integrated out, then $\beta$, and a scale move on $(y^*, \beta)$. The
@@ -278,19 +275,11 @@ observation's utility out of its likelihood, given the others', for LOO.
 Impacts are on the latent index (`scale="index"` for the probit, `"logodds"` for
 the logit) or on $P(y_i = 1)$ (`scale="probability"`).
 
-#### SARProbit (latent SAR)
+#### SARProbit
 
 $$y^* = (I - \rho W)^{-1}(X\beta + \varepsilon), \quad \varepsilon \sim \mathcal{N}(0, I)$$
 
 The textbook SAR probit (McMillen 1992; LeSage and Pace 2009, §10.1).
-
-#### SARProbit, reduced form (`latent=False`)
-
-$$y_i \sim \operatorname{Bernoulli}(\Phi(\eta_i)), \quad \eta = (I - \rho W)^{-1} X\beta$$
-
-Sampled as the reduced `SARLogit` is, with Albert–Chib utilities in place of
-its Pólya–Gamma step: $\beta$ conjugate given the utilities, $\rho$ by a slice
-with $\beta$ integrated out, where the log-determinant cancels.
 
 #### SEMProbit
 
@@ -408,13 +397,7 @@ Both classes default to Gibbs; `sampler="nuts"` runs the PyMC model. `priors={"a
 (10-20 times the typical mean count) gives an essentially Poisson model that
 keeps the exact Pólya–Gamma sampler.
 
-### SARNegBin, reduced form (`latent=False`)
-
-$$y_i \sim \operatorname{NegBin}(\mu_i, \alpha), \quad \mu = \exp(\eta), \quad \eta = (I - \rho W)^{-1} X\beta$$
-
-No disturbance propagates — spatial dependence enters only through the mean propagator. Supports both NUTS and Pólya–Gamma Gibbs sampling. Unit effects need a panel (above): in a cross-section one draw per observation is a disturbance, not a unit effect.
-
-### SARNegBin (latent SAR)
+### SARNegBin
 
 $$y_i \sim \operatorname{Poisson}(e^{\eta_i}), \quad (I - \rho W)\eta = X\beta + \varepsilon, \quad \varepsilon_i = \log\gamma_i,\ \gamma_i \sim \operatorname{Gamma}(\alpha, \alpha)$$
 
@@ -443,8 +426,11 @@ value out given the others, $p(y_i \mid \theta, \eta_{-i}) = \int p(y_i \mid
 integral over the equations the column of $I - \rho W$ touches. That is the
 integrated importance sampling of Li, Qiu, Zhang and Feng (2016), whose weights
 PSIS-LOO handles; the likelihood conditional on $\eta_i$ would give degenerate
-ones (Merkle, Furr and Rabe-Hesketh 2019). It is comparable with the reduced
-form's: both estimate $\sum_i \log p(y_i \mid y_{-i})$.
+ones (Merkle, Furr and Rabe-Hesketh 2019). It is comparable with the aspatial
+`NegBin`'s: both estimate $\sum_i \log p(y_i \mid y_{-i})$.
+
+A cross-section takes no unit effects: with one draw per observation, a unit
+effect is a disturbance.
 
 As a panel (`T`), it takes random unit effects and period effects, both
 inside the filter as in the Gaussian SAR with random effects,
@@ -467,8 +453,8 @@ S(\rho)\varepsilon$ and $m = S(\rho)X\beta$,
 
 $$\mathbb{E}\,y_i = e^{m_i}\prod_j \frac{\Gamma(\alpha + S_{ij})}{\Gamma(\alpha)\,\alpha^{S_{ij}}}, \qquad \frac{\partial\,\mathbb{E}\,y_i}{\partial x_{jk}} = \mathbb{E}\,y_i\,S_{ij}\beta_k,$$
 
-the reduced form's count-scale impact with each row scaled by the mean of the
-propagated heterogeneity. The product needs every entry of $S$, but depends on
+so each row of $S$ is scaled by its unit's expected count, propagated
+heterogeneity included. The product needs every entry of $S$, but depends on
 the parameters only through $(\rho, \alpha)$, so it is computed at a few values
 of those and interpolated across the draws, in $\operatorname{atanh}\rho$ and
 $\log\alpha$, with no factorization per draw beyond $m$. It is not simulated:
@@ -487,7 +473,7 @@ $$y_i \sim \operatorname{Poisson}(e^{\eta_i}), \quad \eta = X\beta + (I - \lambd
 
 The latent SEM, sampled as the latent SAR is, with $\beta$ shifted so that the
 disturbances keep their level as $\lambda$ moves; $\lambda = 0$ is `NegBin` and
-the GLM suite's LM-Error is its score test. It takes no `latent` switch.
+the GLM suite's LM-Error is its score test.
 
 ### SDEMNegBin
 
@@ -497,18 +483,30 @@ $$y_i \sim \operatorname{Poisson}(e^{\eta_i}), \quad \eta = X\beta + WX\theta + 
 $\beta$ and indirect $\theta$ (times the mean row sum of $W$), or with
 `scale="count"` on the expected count.
 
-### SARZINB, reduced form (`latent=False`)
+### SARZINB
 
-$$y_i \sim \operatorname{ZINB}(\mu_i, \alpha, \pi_i), \quad \log \boldsymbol{\mu} = (I - \rho W)^{-1} X\beta, \quad \operatorname{logit} \boldsymbol{\pi} = (I - \rho_z W_z)^{-1} X_z\beta_z$$
+$$y_i = 0 \text{ if } u_i \le 0, \quad y_i \mid u_i > 0 \sim \operatorname{Poisson}(e^{\eta_i}), \quad (I - \rho_z W_z)u = X_z\beta_z + \varepsilon_z, \quad (I - \rho W)\eta = X\beta + \varepsilon$$
 
-Zero-inflated negative binomial: a spatial-lag logit zero part (is the unit
-active?) and a spatial-lag NB count part, both reduced-form SARs. The zero
-part's parameters are the count part's names with a `_zero` suffix: `rho_zero`
-and `beta_zero` in the posterior, `X_zero`, `formula_zero` and `W_zero` in the
-constructor, and `beta_mu_zero`, `rho_lower_zero` and so on in the priors. Pólya–Gamma Gibbs
-by default; `sampler="nuts"` fits the same model in PyMC. Activation
-probabilities, zero attribution and fitted means are posterior expectations;
-`posterior_predictive` simulates the zero process too.
+Zero-inflated negative binomial: the zero part says whether a unit is active,
+the count part how large an active unit's count is. Each is a latent SAR with
+its own disturbance: the zero part is `SARLogit` ($\varepsilon_z$ logistic; a
+unit is active when its utility is positive), the count part `SARNegBin`
+($\varepsilon_i = \log\gamma_i$, $\gamma_i \sim \operatorname{Gamma}(\alpha,
+\alpha)$). The zero part's parameters are the count part's names with a `_zero`
+suffix: `rho_zero` and `beta_zero` in the posterior, `X_zero`, `formula_zero`
+and `W_zero` in the constructor, and `beta_mu_zero`, `rho_lower_zero` and so on
+in the priors.
+
+The sweep is the two latent samplers in turn, coupled through the
+zero counts: a zero leaves its unit's activation unknown, so its utility's
+side of zero is drawn given the count part, the active side weighted by
+$P(y_i = 0 \mid \text{active}) = e^{-e^{\eta_i}}$, and the count part then
+observes the active units only. `zero_attribution` is the sampler's
+Rao–Blackwellized probability that each zero is structural.
+`log_likelihood` integrates both latent values out of each observation, for
+LOO. `impacts(equation, scale=...)` reports each part on its link scale (the
+default) or its outcome scale: `"probability"` of activation, and `"count"`,
+the expected count of an active unit. NumPy or `backend="jax"`.
 
 **Identification.** Only the shape of the count distribution separates
 structural zeros from sampling zeros. When active units average about one
@@ -521,36 +519,16 @@ versus none" questions on sparse counts, use a hurdle model
 ({ref}`below <hurdle-models>`), whose zero part is fit to the observed
 zeros.
 
-### SARZINB (latent)
-
-$$y_i = 0 \text{ if } u_i \le 0, \quad y_i \mid u_i > 0 \sim \operatorname{Poisson}(e^{\eta_i}), \quad (I - \rho_z W_z)u = X_z\beta_z + \varepsilon_z, \quad (I - \rho W)\eta = X\beta + \varepsilon$$
-
-Each part is a latent SAR with its own disturbance: the zero part is the
-latent SAR logit ($\varepsilon_z$ logistic; a unit is active when its utility
-is positive), the count part the latent SAR negative binomial
-($\varepsilon_i = \log\gamma_i$, $\gamma_i \sim \operatorname{Gamma}(\alpha,
-\alpha)$). The sweep is the two latent samplers in turn, coupled through the
-zero counts: a zero leaves its unit's activation unknown, so its utility's
-side of zero is drawn given the count part, the active side weighted by
-$P(y_i = 0 \mid \text{active}) = e^{-e^{\eta_i}}$, and the count part then
-observes the active units only. `zero_attribution` is the sampler's
-Rao–Blackwellized probability that each zero is structural.
-`log_likelihood` integrates both latent values out of each observation, for
-LOO. `impacts(equation, scale=...)` reports each part on its link scale (the
-default) or its outcome scale: `"probability"` of activation, and `"count"`,
-the expected count of an active unit. The identification caveat above applies
-unchanged. As a panel ($T$ periods stacked time-first, each filter acting
-within a period) the count part takes random unit effects inside its filter
-and period effects (`unit_effects="random"`, `time_effects=True`), as the
-latent `SARNegBin` panel does; the zero part takes none, as in the reduced
-form. NumPy or `backend="jax"`.
-
 ### ZINB panels (`SARZINB`, `ZINB`)
 
 The same two parts per period, $T$ periods stacked time-first, with
-per-period structural zeros and unit and period effects on the count part
-(`unit_effects="random"`, `time_effects=True`, as for the NB panels). The
-zero part's design `X_zero` may vary over time.
+per-period structural zeros and unit and period effects on the count part,
+inside its filter (`unit_effects="random"`, `time_effects=True`, as for the NB
+panels); the zero part takes none. Its design `X_zero` may vary over time.
+With `latent=False` both parts are reduced-form SARs,
+$\log\boldsymbol{\mu}_t = (I - \rho W)^{-1}(X_t\beta + c) + \tau_t$ and
+$\operatorname{logit}\boldsymbol{\pi}_t = (I - \rho_z W_z)^{-1} X_{z,t}\beta_z$,
+sampled by Pólya–Gamma Gibbs or, with `sampler="nuts"`, as a PyMC model.
 
 ### Flow ZINB (`SARZINBFlow`, separable)
 
@@ -566,21 +544,18 @@ with pair effects, or the flow hurdle.
 (hurdle-models)=
 ### Hurdle models (SARHurdleNegBin and family)
 
-$$P(y > 0) = \operatorname{logit}^{-1}(\eta_z), \quad y \mid y > 0 \sim \operatorname{NB}(\mu, \alpha) \text{ truncated at } 0, \quad \eta_z = (I - \rho_z W_z)^{-1} X_z\beta_z, \quad \log \boldsymbol{\mu} = (I - \rho W)^{-1} X\beta$$
+$$y_i > 0 \text{ if } u_i > 0, \quad y_i \mid u_i > 0 \sim \operatorname{Poisson}(e^{\eta_i}) \text{ truncated at } 0, \quad (I - \rho_z W_z)u = X_z\beta_z + \varepsilon_z, \quad (I - \rho W)\eta = X\beta + \varepsilon$$
 
 A hurdle separates *whether* a count is positive from *how large* it is when
-it is. In the reduced form (`latent=False`) both parts are reduced-form SARs:
-the spatial lag acts on the linear predictor and no latent disturbance enters,
-so neither part has a Jacobian. The unmarked `SARHurdleNegBin` is the latent
-model (below).
-The zero part is named as in SARZINB (`rho_zero`, `beta_zero`, `X_zero`,
-`W_zero`).
+it is. Each part is a latent SAR with its own disturbance, $\varepsilon_z$
+logistic and $\varepsilon_i = \log\gamma_i$, $\gamma_i \sim
+\operatorname{Gamma}(\alpha, \alpha)$. The truncation conditions on $\eta_i$, as
+in hurdle models with random effects. The zero part is named as in SARZINB
+(`rho_zero`, `beta_zero`, `X_zero`, `W_zero`).
 
-**Hurdle or ZINB.** Both give positive counts the same zero-truncated NB
-distribution; they differ only in the probability of a positive count. The
-hurdle models it directly, $P(y > 0) = \pi$. ZINB splits it into an
-activation probability and the NB's own chance of a positive count,
-$\pi\,(1 - \operatorname{NB}(0))$, and so can call a zero structural. The data
+**Hurdle or ZINB.** The hurdle models the probability of a positive count
+directly. ZINB splits it into an activation probability and an active unit's
+own chance of a positive count, and so can call a zero structural. The data
 see that split only through the shape of the positive counts, which on sparse
 counts barely constrains it (see SARZINB). The hurdle's zero part is fit to
 the observed zeros, so it is identified however sparse the counts are. What it
@@ -589,12 +564,11 @@ whether a unit is "open". Use the hurdle when the question is "any versus none",
 and ZINB, in a panel with unit or pair effects, when the question is
 "structurally closed versus open but quiet".
 
-**Sampling.** The zero part is a Pólya–Gamma logit. In the count part the
-truncation is augmented exactly: each positive cell gets a geometric count of
-the zeros the truncation hid, after which the cell is Pólya–Gamma conjugate.
-When the positive counts are mostly ones, the count level and α trade off along
-a ridge, so they are drawn jointly by a slice sampler that moves along it.
-`sampler="nuts"` fits the same model in PyMC (`HurdleNegativeBinomial`).
+**Sampling.** The parts share nothing: the zero part is `SARLogit` fitted to
+$\mathbf 1(y > 0)$, the count part `SARNegBin` observing the positive counts
+only, and a sweep is one sweep of each. LOO and impacts work as for `SARZINB`,
+the count part's outcome being the expected positive count. NumPy or
+`backend="jax"`.
 
 - **SARHurdleNegBin**: cross-section, with separate `X_zero` (or `formula_zero`)
   and `W_zero` for the zero part.
@@ -613,23 +587,17 @@ a ridge, so they are drawn jointly by a slice sampler that moves along it.
   sweep (NumPy or `backend="jax"`), with pair and period effects in both
   parts.
 
-The halves share no parameters, so the posterior factorizes. Linking them
-through correlated unit (pair) effects is a planned extension.
+With `latent=False` a panel's parts are reduced-form SARs, as in the ZINB
+panels. The zero part is then a Pólya–Gamma logit. In the count part the
+truncation is augmented exactly: each positive cell gets a geometric count of
+the zeros the truncation hid, after which the cell is Pólya–Gamma conjugate.
+When the positive counts are mostly ones, the count level and α trade off along
+a ridge, so they are drawn jointly by a slice sampler that moves along it.
+`sampler="nuts"` fits the same model in PyMC (`HurdleNegativeBinomial`). The
+flow hurdle and `HurdleNegBin` have this form too.
 
-**Latent (the unmarked `SARHurdleNegBin`).** Each part is a latent SAR with its
-own disturbance: a count is positive when the utility
-$u = (I - \rho_z W_z)^{-1}(X_z\beta_z + \varepsilon_z)$, $\varepsilon_z$
-logistic, is positive, and is then $\operatorname{Poisson}(e^{\eta_i})$
-truncated at zero, $\eta = (I - \rho W)^{-1}(X\beta + \varepsilon)$,
-$\varepsilon_i = \log\gamma_i$. The truncation conditions on $\eta_i$, as in
-hurdle models with random effects. The parts still share nothing: the zero
-part is the latent `SARLogit` fitted to $\mathbf 1(y > 0)$, the count part
-the latent SAR NB observing the positive counts only, and a sweep is one sweep
-of each. LOO and impacts work as for the latent SARZINB, the count part's
-outcome being the expected positive count. As a panel both parts take random
-unit effects and period effects, each inside its own filter; given the
-logistic's normal scales the zero part's unit effects are Gaussian. NumPy or
-`backend="jax"`.
+Linking the parts through correlated unit (pair) effects is a planned
+extension.
 
 ### Logit
 
@@ -643,21 +611,7 @@ $$y_i \sim \operatorname{NegBin}(\mu_i, \alpha), \quad \log \boldsymbol{\mu} = X
 
 Non-spatial negative binomial baseline.
 
-### SARLogit, reduced form (`latent=False`)
-
-$$y_i \sim \operatorname{Bernoulli}(p_i), \quad \eta = (I - \rho W)^{-1}X\beta$$
-
-The reduced form: the spatial multiplier acts on the mean of the log-odds.
-Pólya–Gamma Gibbs sampler only — no NUTS path. Binary outcomes pin $\rho$
-slowly: expect to need about 900 units or more.
-
-There is no spatial logit with random effects. In a cross-section the effects'
-sd trades off against $\beta$ (the logit's attenuation) and against $\rho$ or
-$\lambda$, and binary outcomes barely constrain the trade: on 1,225 units with
-effects of sd 2, an SEM logit with such effects had its $\lambda$ near 0.3
-against 0.5 and the effects' sd at 6 ± 6, held only by its prior.
-
-### SARLogit (latent SAR)
+### SARLogit
 
 $$y_i = \mathbf 1\{y^*_i > 0\}, \quad (I - \rho W) y^* = X\beta + \varepsilon, \quad \varepsilon_i \sim \operatorname{Logistic}(0, 1)$$
 
@@ -676,7 +630,14 @@ $I - \rho W$ are conditionally independent), and on NumPy one at a time. There
 is no NUTS path (the likelihood is an orthant probability). Its pointwise
 log-likelihood integrates each utility out as the negative binomial's does, the
 observation's term being the probability that the utility falls on the observed
-side of zero.
+side of zero. Binary outcomes pin $\rho$ slowly: expect to need about 900 units
+or more.
+
+There is no spatial logit with random effects in a cross-section. The effects'
+sd trades off against $\beta$ (the logit's attenuation) and against $\rho$ or
+$\lambda$, and binary outcomes barely constrain the trade: on 1,225 units with
+effects of sd 2, an SEM logit with such effects had its $\lambda$ near 0.3
+against 0.5 and the effects' sd at 6 ± 6, held only by its prior.
 
 Impacts are on the latent index by default; `impacts(scale="probability")` gives
 them on $P(y_i = 1) = P(u_i > -m_i)$, with $u = S(\rho)\varepsilon$ and $m =
@@ -692,9 +653,7 @@ the same scale.
 $$y_i = \mathbf 1\{y^*_i > 0\}, \quad y^* = X\beta + (I - \lambda W)^{-1}\varepsilon, \quad \varepsilon_i \sim \operatorname{Logistic}(0, 1)$$
 
 The latent SEM, sampled as the latent SAR is; $\lambda = 0$ is the logit and
-the GLM suite's LM-Error is its score test. A SEM whose error process carried no
-disturbance would be the aspatial logit, so the SEM logit takes no `latent`
-switch.
+the GLM suite's LM-Error is its score test.
 
 ### SDEMLogit
 
@@ -948,10 +907,10 @@ p-value. The SDM and SDEM read their one test. The trees name
 SARAR and GNS where the tests point, though neighbayes does not fit them; panel
 and Tobit models follow the same trees.
 
-### Logit and negative binomial
+### Logit, probit and negative binomial
 
-At the GLM null (`Logit`, `NegBin`) the tests are the score tests of the latent
-SAR, $\eta = S(\rho)(X\beta + \varepsilon)$ with $\varepsilon$ the family's own
+At the GLM null (`Logit`, `Probit`, `NegBin`) the tests are the score tests of
+the latent SAR, $\eta = S(\rho)(X\beta + \varepsilon)$ with $\varepsilon$ the family's own
 disturbance. Its score at $\rho = 0$ splits into a spillover term
 $s = \tilde e^\top W X\beta$ and an error term $q = \tilde e^\top W h$, with
 $\tilde e$ the score residual and $h = E[\varepsilon \mid y]$ the predicted
@@ -962,18 +921,14 @@ information, using the Fisher weights.
 |------|-----------|---------------|----|
 | LM-Lag | $(s + q)^2 / (I_s + V_q)$ | latent SAR | 1 |
 | LM-Error | $q^2 / V_q$ | latent SEM, $\eta = X\beta + S(\lambda)\varepsilon$ | 1 |
-| Robust LM-Lag | $s^2 / I_s$ | reduced-form SAR, $\eta = S(\rho)X\beta$ | 1 |
+| Robust LM-Lag | $s^2 / I_s$ | spillover alone, $\eta = S(\rho)X\beta + \varepsilon$ | 1 |
 | Robust LM-Error | $(I_s q - V_q s)^2 / ((I_s + V_q) I_s V_q)$ | error beyond one $\rho$ | 1 |
 | LM-SARMA | $s^2/I_s + q^2/V_q$ | both | 2 |
 
 The suites also carry LM-WX and Moran-Working, a Moran diagnostic on the
-Pólya–Gamma working residuals that is not the score test of a fitted model. At
-a reduced-form SAR null (`SARLogit(latent=False)`, `SARNegBin(latent=False)`)
-the suites are LM-Error, the
-score of a latent error process added to the fitted model, and LM-WX; both are
-uncorrelated with the other scores there, so their robust forms are the same
-statistics. A fitted latent SAR, the default, has no such suite yet: the tests
-with the latent SAR as their null are not derived.
+working residuals that is not the score test of a fitted model. A fitted
+spatial model has no suite: the tests with a latent SAR or SEM as their null
+are not derived.
 
 `Logit.spatial_diagnostics_decision()` and `NegBin.spatial_diagnostics_decision()`
 read the tests as a pair (the table names the logit's classes; the negative
@@ -983,15 +938,17 @@ measures the departure from that proportion.
 
 | Robust LM-Lag | LM-Error | Robust LM-Error | Recommendation |
 |---|---|---|---|
-| significant | not | — | `SARLogit(latent=False)` |
-| significant | significant | not | `SARLogit` |
-| significant | significant | significant | `SDEMLogit` |
+| significant | — | not | `SARLogit` |
+| significant | — | significant | `SDEMLogit` |
 | not | significant | significant | `SEMLogit` |
 | not | significant | not | `SEMLogit` or `SARLogit` |
 | not | not | — | `Logit` |
 
-The last but one row is ambiguous by construction: without a spillover term to
-compare it against, an error term alone cannot say whether one $\rho$ moved it.
+A spillover that moves without its share of the error term leads to the SDEM,
+which gives each its own parameter; its $\lambda$ near zero then says the
+disturbance does not propagate. The last but one row is ambiguous by
+construction: without a spillover term to compare it against, an error term
+alone cannot say whether one $\rho$ moved it.
 
 The GLM scores are orthogonalized and the statistic taken at the
 posterior-mean parameters as for the Gaussian tests.
@@ -1045,9 +1002,9 @@ suite; neither, yet, do the count flows.
 otherwise.** For SAR/SEM/SDM/SDEM, the count families, the ZINB model and the
 Gaussian panel families, that means Gibbs unless you ask for something else.
 
-NUTS is not universally available. `SARLogit` (in both forms), `SEMLogit`,
-`SDEMLogit`, the latent `SARNegBin`, `SEMNegBin`, `SDEMNegBin` and the
-auxiliary-mixture Poisson flow classes build no PyMC graph at all, and
+NUTS is not universally available. The latent models (the SAR, SEM and SDEM
+logits, probits and negative binomials, `SARZINB` and `SARHurdleNegBin`) and
+the auxiliary-mixture Poisson flow classes build no PyMC graph at all, and
 `fit(sampler="nuts")` raises `NotImplementedError`. Robust (Student-t) SAR/SEM/SDM/SDEM and
 Gaussian panel FE models keep Gibbs: the Student-t error is sampled as a
 normal scale mixture with the same fixed `nu` the NUTS path uses. Robust
@@ -1099,16 +1056,9 @@ The family accepts one option beyond the shared `fit()` arguments:
 `slice_width`, the initial slice interval for ρ/λ. See the
 [Gibbs sampler how-to](how-to/gibbs_sampler.ipynb) for details.
 
-### Gibbs Sampler (SAR Negative Binomial)
+### Gibbs Sampler (reduced-form count panels)
 
-`SARNegBin` (reduced form) supports a Pólya–Gamma Gibbs sampler via `sampler="gibbs"` (the default):
-
-```python
-model = SARNegBin(y=y_int, X=X, W=W)
-idata = model.fit(draws=2000, tune=1000, chains=4)
-```
-
-The reduced form has no latent σ² — spatial dependence enters only through the mean propagator $(I - \rho W)^{-1}$:
+The `NegBin` and `SARNegBin(latent=False)` panels sample by Pólya–Gamma Gibbs:
 
 | Block | Full conditional | Update |
 |---|---|---|
@@ -1117,7 +1067,8 @@ The reduced form has no latent σ² — spatial dependence enters only through t
 | ρ \| ω, y | 1-D non-conjugate | Adaptive slice sampling (β marginalized) |
 | α \| y, η | 1-D non-conjugate | Slice sampling on log(α) |
 
-`SARNegBin(unit_effects="random")` adds η and σ² blocks via a separate Gibbs sampler in `neighbayes.samplers.negbin`.
+Unit effects, when present, are integrated out of the ρ update and drawn after
+β. The latent samplers are described with their models above.
 
 ### Gibbs Sampler (NB flow models)
 

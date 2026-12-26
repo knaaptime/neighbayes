@@ -878,7 +878,7 @@ def run_chains_jax_latent_negbin(
 
     from ..._jax_dispatch import ensure_x64
     from ..._logdet import jax_evaluator
-    from ..negbin_reduced._jax import _build_sparse_ctx, _sparse_solve_parts
+    from .._utils._sparsax_lu import sar_lu
 
     ensure_x64()
     nT, k = X.shape
@@ -888,8 +888,7 @@ def run_chains_jax_latent_negbin(
     n_groups = 0 if unit_effects is None else int(unit_effects.n_groups)
     W = sp.csr_matrix(W, dtype=np.float64)
     logdet_eval, ld_params = jax_evaluator(logdet.kind), logdet.jax_params()
-    lu_solve, sparse_arrays = _sparse_solve_parts(_build_sparse_ctx(W, n))
-    sparse_arrays = {key: sparse_arrays[key] for key in ("Ai", "Aj", "eye", "w")}
+    lu_solve, sparse_arrays = sar_lu(W)
     data = _latent_data(
         y,
         X,

@@ -1,9 +1,9 @@
-"""Reduced-form SAR hurdle NB: SARHurdleNegBin, the hurdle panels and the flow hurdle.
+"""Hurdle NB models: SARHurdleNegBin, the hurdle panels and the flow hurdle.
 
 Fast tests pin the truncated-NB pieces, the DGPs, construction, and the API
 of every class on short chains.  The ``slow`` tests check the augmentation
-against quadrature, the binary half against ``SARLogit`` fit on ``d``, and
-the Gibbs samplers against NUTS and against each other.
+against quadrature, and the Gibbs samplers against NUTS and against each
+other.  ``test_latent_two_part.py`` has the latent model's own tests.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ QUICK = dict(draws=20, tune=20, chains=1, progressbar=False, random_seed=0)
 
 
 def _xs(n_side=8, seed=0, **kw):
-    return dgp.simulate_sar_hurdle_negbin(n_side=n_side, seed=seed, **kw, latent=False)
+    return dgp.simulate_sar_hurdle_negbin(n_side=n_side, seed=seed, **kw)
 
 
 def _panel(seed=1, **kw):
@@ -74,13 +74,13 @@ class TestTruncated:
 
 
 class TestDGP:
-    def test_cross_section(self):
+    def test_reduced_form_zero_part(self):
         from neighbayes.dgp.utils import spatial_filter_factor
 
-        d = _xs(rho_zero=0.5, target_pi=0.6)
-        expected = spatial_filter_factor(d["W_zero_sparse"], 0.5)(
-            d["X_zero"] @ d["params_true"]["beta_zero"]
-        )
+        d = _xs(T=2, latent=False, rho_zero=0.5)
+        eta = (d["X_zero"] @ d["params_true"]["beta_zero"]).reshape(2, -1)
+        filtered = spatial_filter_factor(d["W_zero_sparse"], 0.5)
+        expected = np.concatenate([filtered(e) for e in eta])
         np.testing.assert_allclose(d["eta_zero"], expected, atol=1e-10)
         assert np.all((d["y"] > 0) == (d["d"] == 1))
 
@@ -140,41 +140,19 @@ def test_level_direction_shifts_eta(effects):
 
 
 class TestSARHurdleNB:
-    def test_api(self):
+    def test_alpha_fixed(self):
         d = _xs()
         m = SARHurdleNegBin(
-            y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_graph"], latent=False
+            y=d["y"], X=d["X"], W=d["W_graph"], priors={"alpha_fixed": 7.0}
         )
-        idata = m.fit(idata_kwargs={"log_likelihood": True}, **QUICK)
-        assert {"rho", "rho_zero", "beta", "beta_zero", "alpha"} <= set(
-            idata.posterior.data_vars
-        )
-        assert idata["log_likelihood"]["obs"].shape[-1] == d["y"].size
-        assert m.activation_probabilities(draws=5).shape == d["y"].shape
-        assert np.all(m.positive_mean(draws=5) >= 1.0)
-        pp = m.posterior_predictive(n_draws=4, random_seed=0)
-        assert pp.shape == (4, d["y"].size) and pp.min() >= 0
-        for eq in ("count", "zero"):
-            assert len(m.impacts(eq)) == 1
-
-    @pytest.mark.parametrize("sampler", ["gibbs", "nuts"])
-    def test_alpha_fixed(self, sampler):
-        d = _xs()
-        m = SARHurdleNegBin(
-            y=d["y"],
-            X=d["X"],
-            W=d["W_graph"],
-            priors={"alpha_fixed": 7.0},
-            latent=False,
-        )
-        post = m.fit(sampler=sampler, **QUICK).posterior
+        post = m.fit(**QUICK).posterior
         assert np.all(post["alpha"].values == 7.0)
 
     def test_names_and_formula(self):
         d = _xs()
         df = pd.DataFrame({"y": d["y"], "x1": d["X"][:, 1], "z1": d["X_zero"][:, 1]})
         m = SARHurdleNegBin(
-            formula="y ~ x1", data=df, formula_zero="~ z1", W=d["W_graph"], latent=False
+            formula="y ~ x1", data=df, formula_zero="~ z1", W=d["W_graph"]
         )
         assert m._sel_feature_names == ["Intercept", "z1"]
         post = m.fit(**QUICK).posterior
@@ -186,11 +164,9 @@ class TestSARHurdleNB:
     def test_guards(self):
         d = _xs()
         with pytest.raises(ValueError, match="positive count"):
-            SARHurdleNegBin(
-                y=np.zeros_like(d["y"]), X=d["X"], W=d["W_graph"], latent=False
-            )
+            SARHurdleNegBin(y=np.zeros_like(d["y"]), X=d["X"], W=d["W_graph"])
         with pytest.raises(ValueError, match="integer"):
-            SARHurdleNegBin(y=d["y"] + 0.5, X=d["X"], W=d["W_graph"], latent=False)
+            SARHurdleNegBin(y=d["y"] + 0.5, X=d["X"], W=d["W_graph"])
 
 
 # ---------------------------------------------------------------------------
@@ -255,7 +231,6 @@ def test_hurdle_panel_registry_and_storage():
     from neighbayes.samplers._registry import resolve
 
     assert resolve("hurdle", "panel") is not None
-    assert resolve("hurdle", "cross_section") is not None
     d = _panel()
     m = SARHurdleNegBin(
         unit_effects="random",
@@ -387,58 +362,6 @@ def test_truncated_count_matches_quadrature(mu):
     (qb, sb), (qa, sa) = _quadrature(y[y > 0])
     assert abs(b.mean() - qb) < 0.1 * sb and abs(b.std() / sb - 1) < 0.1
     assert abs(a.mean() - qa) < 0.1 * sa and abs(a.std() / sa - 1) < 0.2
-
-
-@pytest.mark.validation
-def test_binary_half_matches_sar_logit():
-    """With unlinked halves the binary half is exactly SARLogit fit on d."""
-    from neighbayes.models import SARLogit
-
-    d = _xs(n_side=15, seed=3, rho_zero=0.4)
-    m = SARHurdleNegBin(
-        y=d["y"], X=d["X"], X_zero=d["X_zero"], W=d["W_graph"], latent=False
-    )
-    lo, hi = m._bounds("rho_zero")
-    h = m.fit(draws=3000, tune=1000, chains=4, progressbar=False, random_seed=1)
-    logit = SARLogit(
-        y=d["d"],
-        X=d["X_zero"],
-        W=d["W_graph"],
-        priors={"rho_lower": lo, "rho_upper": hi},
-        latent=False,
-    )
-    r = logit.fit(draws=3000, tune=1000, chains=4, progressbar=False, random_seed=2)
-    hp, rp = h.posterior, r.posterior
-    x, ref = hp["rho_zero"].values.ravel(), rp["rho"].values.ravel()
-    assert abs(x.mean() - ref.mean()) < 0.15 * ref.std()
-    np.testing.assert_allclose(x.std(), ref.std(), rtol=0.15)
-    g, gr = hp["beta_zero"].values.reshape(-1, 2), rp["beta"].values.reshape(-1, 2)
-    assert np.all(np.abs(g.mean(0) - gr.mean(0)) < 0.15 * gr.std(0))
-    np.testing.assert_allclose(g.std(0), gr.std(0), rtol=0.15)
-
-
-@pytest.mark.validation
-@pytest.mark.parametrize("alpha_fixed", [None, 5.0])
-def test_sarhurdle_gibbs_matches_nuts(alpha_fixed):
-    d = _xs(n_side=10, seed=4)
-    priors = {} if alpha_fixed is None else {"alpha_fixed": alpha_fixed}
-    m = SARHurdleNegBin(
-        y=d["y"],
-        X=d["X"],
-        X_zero=d["X_zero"],
-        W=d["W_graph"],
-        priors=priors,
-        latent=False,
-    )
-    g = m.fit(draws=4000, tune=1000, chains=4, progressbar=False, random_seed=1)
-    n = m.fit(
-        sampler="nuts", draws=2000, tune=1500, chains=4, progressbar=False,
-        random_seed=2, target_accept=0.95,
-    )  # fmt: skip
-    for var in ("rho", "rho_zero", "beta", "beta_zero") + (
-        ("alpha",) if alpha_fixed is None else ()
-    ):
-        _agree(g.posterior, n.posterior, var)
 
 
 @pytest.mark.validation

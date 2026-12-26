@@ -89,7 +89,7 @@ def _equation_parts(
     """
     import jax.numpy as jnp
 
-    from ._flow_jax import _sar_solver_parts
+    from .._utils._sparsax_lu import sar_lu
 
     n, T, k = struct.n, struct.T, struct.k
     cc = np.asarray(struct.cheap_cols, dtype=np.int32)
@@ -109,7 +109,7 @@ def _equation_parts(
         else None
     )
     mu_tau, s_tau, n_tau = period_effects if period_effects is not None else (0, 1, 0)
-    lu_solve, sar = _sar_solver_parts(W_csc, n)
+    lu_solve, sar = sar_lu(W_csc)
     ld_kind, ti_J, ti_recipes = None, (), ()
     pair_raw = {}
     if has_pairs:
@@ -169,7 +169,7 @@ def _equation_fns(
 
     from ..._logdet import jax_evaluator
     from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
-    from ._flow_jax import _bind_sar_solver
+    from .._utils._sparsax_lu import bind_sar_solve
 
     cc = np.asarray(cc_t, dtype=np.int32)
     fc = np.asarray(fc_t, dtype=np.int32)
@@ -192,7 +192,7 @@ def _equation_fns(
         prec_tau = jnp.ones(n_tau) / s_tau**2
         in_tau = jnp.asarray(np.arange(T) >= t0)
         ui, vi, f_idx = pre("ui"), pre("vi"), pre("f_idx")
-        solve = _bind_sar_solver(lu_solve, pre("sar"))
+        solve = bind_sar_solve(lu_solve, pre("sar"))
         periods = jnp.arange(T)
 
         def solve_left(rho, stack, extra):

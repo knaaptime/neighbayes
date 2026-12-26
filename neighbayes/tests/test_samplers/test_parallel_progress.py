@@ -309,8 +309,8 @@ def _latent_logit():
     from neighbayes import dgp
     from neighbayes.models import SARLogit
 
-    d = dgp.simulate_sar_logit(n_side=5, seed=1, latent=True)
-    return SARLogit(y=d["y"], X=d["X"], W=d["W_sparse"], latent=True)
+    d = dgp.simulate_sar_logit(n_side=5, seed=1)
+    return SARLogit(y=d["y"], X=d["X"], W=d["W_sparse"])
 
 
 def _separable_negbin_flow():

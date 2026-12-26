@@ -1,13 +1,4 @@
-r"""Hurdle NB DGPs: a reduced-form spatial logit for ``y > 0`` and a truncated NB.
-
-.. math::
-
-    P(y > 0) = \mathrm{logit}^{-1}(\eta^{\mathrm{b}}), \qquad
-    y \mid y > 0 \sim \mathrm{NB2}(e^{\eta^{\mathrm{c}}}, \alpha)
-    \text{ truncated at } 0,
-
-matching :class:`~neighbayes.models.SARHurdleNegBin` and the hurdle panels.
-"""
+"""Hurdle negative binomial simulators: the models of :class:`~neighbayes.models.SARHurdleNegBin`."""
 
 from __future__ import annotations
 
@@ -87,24 +78,19 @@ def simulate_sar_hurdle_negbin(
     err_hetero: bool = False,
     create_gdf: bool = False,
     geometry_type: str = "polygon",
-    latent: bool = True,
     offset: np.ndarray | None = None,
 ) -> dict:
-    r"""Simulate a reduced-form SAR hurdle NB cross-section.
+    r"""Simulate the latent SAR hurdle negative binomial :class:`SARHurdleNegBin` fits.
 
     .. math::
 
-        \eta_z = (I - \rho_z W_z)^{-1} X_z\beta_z, \qquad
-        \eta^{\mathrm{c}} = (I - \rho W)^{-1} X\beta,
+        u = (I - \rho_z W_z)^{-1}(X_z\beta_z + \varepsilon_z), \qquad
+        \eta = (I - \rho W)^{-1}(X\beta + \varepsilon),
 
-    ``d ~ Bernoulli(logit⁻¹(η_z))`` and ``y = d · tNB(e^{η^c}, α)``.
-
-    With ``latent=True``, the default, it draws the latent hurdle the unmarked
-    ``SARHurdleNegBin`` fits, each part's own disturbance propagated: ``d = 1(u > 0)``,
-    ``u = (I − ρ_z W_z)⁻¹(X_z β_z + ε_z)`` with ``ε_z`` logistic, and
-    ``y | d = 1`` Poisson(``e^η``) truncated at zero, ``η = (I − ρW)⁻¹(Xβ + ε)``
-    with ``ε = log γ``, ``γ ~ Gamma(α, α)``; ``eta_zero`` and ``eta_cnt`` are
-    then the drawn ``u`` and ``η``.
+    with :math:`\varepsilon_z` logistic and :math:`\varepsilon = \log\gamma`,
+    :math:`\gamma \sim \mathrm{Gamma}(\alpha, \alpha)`: a count is positive where
+    ``u > 0``, and then ``Poisson(e^η)`` truncated at zero.  With ``T`` (and ``N``)
+    it draws the panel, or with ``latent=False`` the panel's reduced form.
 
     Parameters
     ----------
@@ -117,7 +103,7 @@ def simulate_sar_hurdle_negbin(
         NB2 dispersion of the count part.
     target_pi : float, optional
         Shift the zero part's intercept (inside the filter) so
-        ``mean P(y > 0)`` equals ``target_pi``; ``params_true["beta_zero"]``
+        ``mean P(u > 0)`` equals ``target_pi``; ``params_true["beta_zero"]``
         reports the shifted coefficients.
     err_hetero : bool, default False
         Accepted for API parity; the count variance is set by the mean and
@@ -130,7 +116,8 @@ def simulate_sar_hurdle_negbin(
     -------
     dict
         ``y``, ``d``, ``X``, ``X_zero``, ``eta_zero``, ``eta_cnt``, ``W_sparse``,
-        ``W_graph``, ``W_zero_sparse``, ``W_zero_graph``, ``params_true``.
+        ``W_graph``, ``W_zero_sparse``, ``W_zero_graph``, ``params_true``;
+        ``eta_zero`` holds the drawn ``u``.
     """
     if alpha <= 0:
         raise ValueError("alpha must be strictly positive.")
@@ -162,43 +149,16 @@ def simulate_sar_hurdle_negbin(
     _check_rho_stability(rho, name="rho")
     _check_rho_stability(rho_zero, name="rho_zero")
     off = resolve_offset(offset, n)
-    given = None if offset is None else off
 
-    if latent:
-        eta_bin, eta_cnt, beta_zero = _latent_parts(
-            rng, Ws, W_zero_s, X, X_zero, beta, beta_zero, rho, rho_zero, alpha,
-            target_pi,
-        )  # fmt: skip
-        d = (eta_bin > 0).astype(np.int64)
-        y = np.where(d == 1, truncated_poisson(rng, eta_cnt + off), 0)
-        return _hurdle_output(
-            y, d, X, X_zero, eta_bin, eta_cnt, Ws, Wg, W_zero_s, W_zero_g,
-            rho, rho_zero, beta, beta_zero, alpha, gdf, create_gdf, geometry_type,
-            given,
-        )  # fmt: skip
-
-    solve_b = spatial_filter_factor(W_zero_s, rho_zero)
-    eta_bin = solve_b(X_zero @ beta_zero)
-    if target_pi is not None:
-        if not 0.0 < float(target_pi) < 1.0:
-            raise ValueError(f"target_pi must lie in (0, 1); got {target_pi!r}")
-        a0 = np.asarray(solve_b(np.ascontiguousarray(X_zero[:, 0])), dtype=float)
-        s = _intercept_shift(eta_bin, a0, float(target_pi))
-        eta_bin = eta_bin + s * a0
-        beta_zero = beta_zero.copy()
-        beta_zero[0] += s
-    d = rng.binomial(1, 1.0 / (1.0 + np.exp(-eta_bin)))
-    eta_cnt = spatial_filter_factor(Ws, rho)(X @ beta)
-    y = np.zeros(n, dtype=np.int64)
-    pos = d == 1
-    if pos.any():
-        y[pos] = truncated_negative_binomial(
-            rng, np.exp(np.clip(eta_cnt[pos] + off[pos], -30.0, 30.0)), alpha
-        )
+    eta_bin, eta_cnt, beta_zero = _latent_parts(
+        rng, Ws, W_zero_s, X, X_zero, beta, beta_zero, rho, rho_zero, alpha, target_pi
+    )
+    d = (eta_bin > 0).astype(np.int64)
+    y = np.where(d == 1, truncated_poisson(rng, eta_cnt + off), 0)
     return _hurdle_output(
         y, d, X, X_zero, eta_bin, eta_cnt, Ws, Wg, W_zero_s, W_zero_g,
         rho, rho_zero, beta, beta_zero, alpha, gdf, create_gdf, geometry_type,
-        given,
+        None if offset is None else off,
     )  # fmt: skip
 
 

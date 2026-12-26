@@ -31,6 +31,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from .._utils._beta_prior import priors_precision
+from ..negbin._core import _nb_loglik_pointwise
 from ._core import _KRYLOV_DEGREE_DEFAULT, _KRYLOV_DMAX_DEFAULT
 
 
@@ -78,36 +79,6 @@ def build_flow_pattern(
         "wo_vals": np.asarray(wo_c.data, dtype=np.float64),
         "ww_vals": np.asarray(ww_c.data, dtype=np.float64),
         "N": int(N),
-    }
-
-
-def build_sar_pattern(W: sp.spmatrix, n: int) -> dict:
-    """Build the shared COO pattern of ``I - ρW`` (single-ρ reduced-form SAR).
-
-    The single-ρ analogue of :func:`build_flow_pattern`: returns ``Ai, Aj``
-    (int32 COO of the structural union of ``I`` and ``W``) plus aligned value
-    vectors ``eye_vals`` (1 on the diagonal) and ``w_vals``, so that
-    ``Ax(ρ) = eye_vals - ρ·w_vals`` is exactly ``I - ρW`` on that pattern.
-    Never densifies ``W``.
-    """
-    eye = sp.eye(n, format="coo")
-    Wc = W.tocoo()
-    rows = np.concatenate([eye.row, Wc.row])
-    cols = np.concatenate([eye.col, Wc.col])
-
-    def _slot(parts: list[np.ndarray]) -> sp.coo_matrix:
-        c = sp.coo_matrix((np.concatenate(parts), (rows, cols)), shape=(n, n))
-        c.sum_duplicates()
-        return c
-
-    eye_c = _slot([np.ones(eye.nnz), np.zeros(Wc.nnz)])
-    w_c = _slot([np.zeros(eye.nnz), Wc.data])
-    return {
-        "Ai": np.asarray(eye_c.row, dtype=np.int32),
-        "Aj": np.asarray(eye_c.col, dtype=np.int32),
-        "eye_vals": np.asarray(eye_c.data, dtype=np.float64),
-        "w_vals": np.asarray(w_c.data, dtype=np.float64),
-        "N": int(n),
     }
 
 
@@ -186,18 +157,97 @@ def _flow_data(y, X, ctx, priors, krylov_dmax, offset=None):
     return lu_solve, data
 
 
+#: Share of the Krylov series' estimated radius of convergence it is used within.
+_RADIUS_SAFETY = 0.6
+#: No solve is asked for beyond this |ρ|, where ``A`` is numerically singular.
+_RHO_EDGE = 0.995
+
+
+def _krylov_basis(solve, X, W_k, degree):
+    """``V_0 = A⁻¹X``, ``V_{j+1} = A⁻¹W_kV_j``, so ``(A − δW_k)⁻¹X = Σ_j δʲV_j``."""
+    import jax.numpy as jnp
+
+    V = [solve(X)]
+    for _ in range(degree):
+        V.append(solve(W_k @ V[-1]))
+    return jnp.stack(V)
+
+
+def _eval_basis(V, step):
+    """``Σ_j stepʲ V_j`` by Horner's rule."""
+    U = V[-1]
+    for j in range(V.shape[0] - 2, -1, -1):
+        U = V[j] + step * U
+    return U
+
+
+def _series_radius(V):
+    """The ``|step|`` within which :func:`_eval_basis` is accurate, by the root test.
+
+    The JAX form of :func:`.._utils._spatial_normal._series_radius`.  Near the
+    edge of stability the radius falls far below any fixed step.
+    """
+    import jax.numpy as jnp
+
+    norms = jnp.maximum(jnp.sqrt(jnp.sum(V * V, axis=(1, 2))), 1e-300)
+    j = jnp.arange(1, V.shape[0], dtype=jnp.float64)
+    return _RADIUS_SAFETY * jnp.min((norms[0] / norms[1:]) ** (1.0 / j))
+
+
+def _rho_log_density(rho, U, z, omega, V0_inv, mu0):
+    """``log p(ρ | ω, z)`` with β integrated out, given the filtered design ``U``.
+
+    ``−½ log|M| − ½(r'Ωr − v'M⁻¹v)`` with ``M = V₀⁻¹ + U'ΩU``, ``r = z − Uμ₀`` and
+    ``v = U'Ωr``.  ``log|A|`` cancels when β is integrated out.
+    """
+    import jax.numpy as jnp
+    from jax.scipy.linalg import solve_triangular
+
+    M = U.T @ (omega[:, None] * U) + V0_inv + 1e-10 * jnp.eye(U.shape[1])
+    L = jnp.linalg.cholesky(M)
+    r = z - U @ mu0
+    q = solve_triangular(L, U.T @ (omega * r), lower=True)
+    density = -jnp.sum(jnp.log(jnp.diag(L))) - 0.5 * (r @ (omega * r) - q @ q)
+    return jnp.where(jnp.abs(rho) > _RHO_EDGE, -jnp.inf, density)
+
+
+def _draw_alpha(eta, y, alpha, sigma, nu, key):
+    """Slice draw of ``log α`` on the NB likelihood under the half-t prior.
+
+    The target and support are those of the NumPy sampler,
+    :func:`..negbin._core._sample_alpha`.
+    """
+    import jax.numpy as jnp
+    from jax.scipy.special import gammaln
+
+    from .._utils._jax_slice import jax_slice_sample_1d
+
+    mu, y_eta = jnp.exp(eta), y @ eta
+
+    def density(log_a):
+        a = jnp.exp(log_a)
+        loglik = (
+            jnp.sum(gammaln(y + a) - (y + a) * jnp.log(mu + a))
+            + y_eta
+            + y.size * (a * log_a - gammaln(a))
+        )
+        return log_a + loglik - 0.5 * (nu + 1.0) * jnp.log1p((a / sigma) ** 2 / nu)
+
+    log_alpha, _ = jax_slice_sample_1d(density, jnp.log(alpha), -10.0, 10.0, key=key)
+    return jnp.exp(log_alpha)
+
+
 def _flow_sweep(
-    n, k, lu_solve, krylov_degree, positive, n_cycles, has_alpha_fixed, store_log_lik
+    k, lu_solve, krylov_degree, positive, n_cycles, has_alpha_fixed, store_log_lik
 ):
     """The unrestricted-flow NB sweep (ω → 3×ρ → β → α) for one structure.
 
     ``sweep(state, key, tuning, data) -> (state, trace)``; the trace is
     ``(ρ_d, ρ_o, ρ_w, β, α[, η])``.  Each ρ slice adapts its width in warmup.
 
-    Reuses the reduced-form cross-section blocks: sampling one ρ_k (holding the
-    other two fixed) is ``(A_0 − Δρ_k W_k)⁻¹X``, structurally identical to the
-    single-ρ SAR slice, so the same shift-invert Krylov basis + slice sampler
-    apply with ``W_k`` as the direction and the current ``A_0`` as the base.
+    With the other two held fixed, one ρ_k's filtered design is
+    ``(A_0 − Δρ_k W_k)⁻¹X``, a power series in ``Δρ_k`` at the current ``A_0``
+    (:func:`_krylov_basis`).
     The joint stability wall ``|ρ_d|+|ρ_o|+|ρ_w| < ρ_upper`` is enforced through
     the per-ρ_k slice bounds.  W is never densified.  The sweep closes over
     the structure only, so it compiles once per structure.
@@ -206,13 +256,8 @@ def _flow_sweep(
     import jax.numpy as jnp
     from jax.scipy.linalg import cho_solve, solve_triangular
 
-    from .._utils._jax_slice import adapt_slice_width
+    from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
     from .._utils._jax_utils import make_pg_draw
-    from ._jax import (
-        _build_krylov_basis_jax,
-        _sample_alpha_jax_reduced,
-        _slice_sample_rho_jax,
-    )
 
     _draw_pg = make_pg_draw()
     _pos = bool(positive)
@@ -269,41 +314,28 @@ def _flow_sweep(
         depends on all three, and reusing one evaluated the density at stale
         values of the other two, which biased the posterior.
         """
-        solve = _solver(data)
-        W_k = data["W" + wkey]
-        V_stack = _build_krylov_basis_jax(
-            lambda rhs: solve(rd, ro, rw, rhs),
-            data["X"],
-            lambda v: W_k @ v,
-            n,
-            k,
-            krylov_degree,
+        solve, X = _solver(data), data["X"]
+        V = _krylov_basis(
+            lambda rhs: solve(rd, ro, rw, rhs), X, data["W" + wkey], krylov_degree
         )
+        radius = jnp.minimum(data["dmax"], _series_radius(V))
+        z = 0.5 * (data["y"] - alpha) / omega + jnp.log(alpha) - data["off"]
 
-        def _with_candidate(v):
-            """(ρ_d, ρ_o, ρ_w) with the candidate ``v`` in ρ_k's slot."""
-            return {"d": (v, ro, rw), "o": (rd, v, rw), "w": (rd, ro, v)}[wkey]
+        def direct(v):
+            v = jnp.clip(v, -_RHO_EDGE, _RHO_EDGE)
+            at = {"d": (v, ro, rw), "o": (rd, v, rw), "w": (rd, ro, v)}[wkey]
+            return solve(*at, X)
+
+        def density(v):
+            step = v - rho_k
+            U = jax.lax.cond(
+                jnp.abs(step) <= radius, lambda: _eval_basis(V, step), lambda: direct(v)
+            )
+            return _rho_log_density(v, U, z, omega, data["V0_inv"], data["mu0"])
 
         lo, hi = _wall_bounds(other_abs, data)
-        rho_new, steps_left, steps_right = _slice_sample_rho_jax(
-            rho_current=rho_k,
-            V_stack=V_stack,
-            rho_basis=rho_k,
-            omega=omega,
-            y_jax=data["y"],
-            alpha=alpha,
-            V0_inv=data["V0_inv"],
-            mu0=data["mu0"],
-            intercept_col=-1,
-            rho_lower=lo,
-            rho_upper=hi,
-            krylov_dmax=data["dmax"],
-            slice_width=width,
-            key=key,
-            X_jax=data["X"],
-            solve_at=lambda v, rhs: solve(*_with_candidate(v), rhs),
-            return_steps=True,
-            off=data["off"],
+        rho_new, _, steps_left, steps_right = jax_slice_sample_1d(
+            density, rho_k, lo, hi, key=key, w=width, return_steps=True
         )
         return rho_new, (steps_left, steps_right)
 
@@ -319,7 +351,7 @@ def _flow_sweep(
         key, kpg = jax.random.split(key)
         omega = _draw_omega(y, alpha, eta, kpg)
 
-        no_steps = (jnp.float64(0.0), jnp.float64(0.0))
+        no_steps = (0, 0)
         steps_d = steps_o = steps_w = no_steps
         for cyc in range(n_cycles):
             key, kd, ko, kw, kb = jax.random.split(key, 5)
@@ -350,7 +382,7 @@ def _flow_sweep(
 
         key, ka = jax.random.split(key)
         if not has_alpha_fixed:
-            alpha = _sample_alpha_jax_reduced(
+            alpha = _draw_alpha(
                 eta, y, alpha, data["alpha_sigma"], data["alpha_nu"], ka
             )
         else:
@@ -416,7 +448,6 @@ def run_chains_jax_flow(
     """
     import jax
     import jax.numpy as jnp
-    from scipy.special import gammaln
 
     from ..._jax_dispatch import ensure_x64
     from .._utils._jax_utils import cached_sweep, run_chains_chunked
@@ -427,10 +458,10 @@ def run_chains_jax_flow(
     ctx = build_flow_ctx(Wd, Wo, Ww, N)
     lu_solve, data = _flow_data(y, X, ctx, priors, krylov_dmax, offset)
     static = (
-        N, k, lu_solve, int(krylov_degree), bool(positive), int(n_cycles),
+        k, lu_solve, int(krylov_degree), bool(positive), int(n_cycles),
         getattr(priors, "alpha_fixed", None) is not None, bool(store_log_lik),
     )  # fmt: skip
-    sweep = cached_sweep(("nb_flow", *static), lambda: _flow_sweep(*static))
+    sweep = cached_sweep(("nb_flow", N, *static), lambda: _flow_sweep(*static))
 
     chains = len(inits)
     if jax_seeds is None:
@@ -484,14 +515,8 @@ def run_chains_jax_flow(
         alpha_s = alpha_all[c]
         log_lik = None
         if store_log_lik:
-            mu = np.exp(np.clip(eta_all[c], -30.0, 30.0))  # (n_keep, N)
-            a = alpha_s[:, None]
-            log_lik = (
-                gammaln(y_np + a)
-                - gammaln(a)
-                - gammaln(y_np + 1.0)
-                + y_np * np.log(np.maximum(mu / (mu + a), 1e-300))
-                + a * np.log(np.maximum(a / (mu + a), 1e-300))
+            log_lik = _nb_loglik_pointwise(
+                y_np, np.clip(eta_all[c], -30.0, 30.0), alpha_s[:, None]
             )
         results.append(
             {
@@ -504,42 +529,3 @@ def run_chains_jax_flow(
             }
         )
     return results
-
-
-# ---------------------------------------------------------------------------
-# n × n filter solver (used by the structured separable sampler)
-# ---------------------------------------------------------------------------
-
-
-def _sar_solver_parts(W_csc, n):
-    """Host side of the ``I − ρW`` solve: ``(lu_solve, arrays)``.
-
-    ``lu_solve`` is sparsax's KLU or UMFPACK solve, as
-    :func:`.._utils._sparsax_lu.sparsax_lu` routes the pattern — a
-    module-level function, so a sweep closing over it keeps a stable identity.
-    The arrays reach the sweep as data (:func:`_bind_sar_solver`).
-    """
-    import jax.numpy as jnp
-
-    from .._utils._sparsax_lu import sparsax_lu
-
-    pat = build_sar_pattern(W_csc.tocsr(), n)
-    arrays = {
-        "Ai": jnp.asarray(pat["Ai"], jnp.int32),
-        "Aj": jnp.asarray(pat["Aj"], jnp.int32),
-        "eye": jnp.asarray(pat["eye_vals"]),
-        "w": jnp.asarray(pat["w_vals"]),
-    }
-    lu_solve = sparsax_lu(arrays["Ai"], arrays["Aj"], n).solve
-    return lu_solve, arrays
-
-
-def _bind_sar_solver(lu_solve, arrays):
-    """``solve(rho, rhs)``: ``(I − ρW)⁻¹ rhs`` over the arrays of :func:`_sar_solver_parts`."""
-
-    def solve(rho, rhs):
-        return lu_solve(
-            arrays["Ai"], arrays["Aj"], arrays["eye"] - rho * arrays["w"], rhs
-        )
-
-    return solve

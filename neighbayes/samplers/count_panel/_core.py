@@ -46,7 +46,6 @@ import numpy as np
 
 from .._utils._count_loglik import nb_eta_loglik
 from .._utils._group_effects import GroupEffects
-from .._utils._profile_start import GibbsStart
 
 
 @dataclass
@@ -139,7 +138,6 @@ def run_chain(
     store_log_lik: bool = False,
     store_group_draws: bool = True,
     offset: Optional[np.ndarray] = None,
-    start: Optional[GibbsStart] = None,
 ) -> dict[str, np.ndarray]:
     """One chain of the NB count sampler, for a panel or (``T = 1``) a cross-section.
 
@@ -158,10 +156,6 @@ def run_chain(
     store_group_draws : bool, default True
         Keep every draw of the group effects; otherwise their posterior mean
         and sd only.
-    start : GibbsStart, optional
-        Where a :class:`~._filters.SARFilter` chain without effects starts.  By
-        default the filter draws its parameters near zero and ``θ`` and the group
-        effects start at least squares on the log counts.
 
     Returns
     -------
@@ -198,11 +192,8 @@ def run_chain(
     )
 
     off = np.zeros(y.size) if offset is None else np.asarray(offset, dtype=np.float64)
-    if start is None:
-        rho, alpha = filt.init(rng), 1.0
-        theta, c = init_from_counts(y, X, fe, np.ones(y.size, bool), rng, offset=off)
-    else:
-        rho, alpha, theta, c = {"rho": start.rho}, start.alpha, start.beta, None
+    rho, alpha = filt.init(rng), 1.0
+    theta, c = init_from_counts(y, X, fe, np.ones(y.size, bool), rng, offset=off)
     if priors.alpha_fixed is not None:
         alpha = float(priors.alpha_fixed)
     eq = MaterializedEquation(

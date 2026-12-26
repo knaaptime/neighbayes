@@ -119,7 +119,7 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
     _gibbs_key: tuple[str, str] | None = ("binary_latent", "cross_section")
     _latent_process = "sem"
     _DESIGNS = {
-        "static": {},
+        "latent": {},
         "random": {"_priors_cls": SEMProbitREPriors, "_gibbs_key": None},
     }
 
@@ -159,10 +159,10 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
                 )
             return super()._resolve_design(kw)
         _, time, dynamic = _pop_design(kw)
-        if time or dynamic or _is_panel(kw) or kw.pop("latent", None):
+        if time or dynamic or _is_panel(kw):
             raise NotImplementedError(
                 f"{name} with random unit effects is a cross-section with repeated "
-                "observations of each unit; it takes no time, dynamics or latent=."
+                "observations of each unit; it takes no time or dynamics."
             )
         if unit_col is None and units is None:
             raise ValueError(
@@ -170,14 +170,6 @@ class SEMProbit(BinaryDesigns, LatentProbitMixin, SpatialModel):
                 "(matrix mode)."
             )
         return "random", dict(kw, unit_col=unit_col, units=units)
-
-    # The one cross-section design is the latent SEM.
-    _fit_gibbs_static = LatentProbitMixin._fit_gibbs_latent
-    _build_pymc_model_static = LatentProbitMixin._build_pymc_model_latent
-    _fitted_probabilities_static = LatentProbitMixin._fitted_probabilities_latent
-    _fitted_mean_from_posterior_static = (
-        LatentProbitMixin._fitted_mean_from_posterior_latent
-    )
 
     fit = _by_design("fit")
     fit.__doc__ = SpatialModel.fit.__doc__

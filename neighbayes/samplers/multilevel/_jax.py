@@ -83,7 +83,7 @@ def _consts_and_static(st: MultilevelStructure, priors: MultilevelGibbsPriors):
     import jax.numpy as jnp
     from jax.experimental import sparse as jsparse
 
-    from ..negbin_reduced._flow_jax import build_sar_pattern
+    from .._utils._sparsax_lu import sar_lu
 
     P = st.pattern
     rows = P.indices
@@ -133,21 +133,10 @@ def _consts_and_static(st: MultilevelStructure, priors: MultilevelGibbsPriors):
         W0 = levels[0].W
         c["c1"] = jnp.asarray(st.C.T @ (Wy + W0.T @ y))
         c["c2"] = jnp.asarray(st.C.T @ (W0.T @ Wy))
-    lu = [None]
+    solves, lu = [None] * len(levels), [None] * len(levels)
     for ell in range(1, L + 1):
-        lv = levels[ell]
-        if lv.process == "none":
-            lu.append(None)
-            continue
-        pat = build_sar_pattern(lv.W, lv.W.shape[0])
-        lu.append(
-            (
-                jnp.asarray(pat["Ai"], dtype=jnp.int32),
-                jnp.asarray(pat["Aj"], dtype=jnp.int32),
-                jnp.asarray(pat["eye_vals"]),
-                jnp.asarray(pat["w_vals"]),
-            )
-        )
+        if levels[ell].spatial:
+            solves[ell], lu[ell] = sar_lu(levels[ell].W)
     c["lu"] = tuple(lu)
     c["prior"] = jnp.asarray(
         [priors.sigma2_alpha, priors.sigma2_beta, priors.sigma_nu, priors.sigma_scale],
@@ -155,14 +144,6 @@ def _consts_and_static(st: MultilevelStructure, priors: MultilevelGibbsPriors):
     )
     c["lo"] = jnp.asarray([lv.rho_lower for lv in levels], dtype=jnp.float64)
     c["hi"] = jnp.asarray([lv.rho_upper for lv in levels], dtype=jnp.float64)
-
-    from .._utils._sparsax_lu import sparsax_lu
-
-    solves = [None] * len(levels)
-    for ell in range(1, L + 1):
-        if levels[ell].spatial:
-            Ai, Aj, _, _ = c["lu"][ell]
-            solves[ell] = sparsax_lu(Ai, Aj, st.J[ell]).solve
     c["ld"] = tuple(lv.logdet.jax_params() if lv.spatial else None for lv in levels)
 
     # The top block (β_L, θ_L) is z's tail.  When it is small, its rows of P
@@ -223,6 +204,7 @@ def _make_sweep(
 
     from ..._logdet import jax_evaluator
     from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
+    from .._utils._sparsax_lu import bind_sar_solve
 
     S = static
     L, J, k, procs = S.L, S.J, S.k, S.procs
@@ -373,8 +355,7 @@ def _make_sweep(
         return p if s is None else p + rho[ell] * s
 
     def filter_solve(c, ell, r, rhs):
-        Ai, Aj, eye, w = c["lu"][ell]
-        return S.lu_solves[ell](Ai, Aj, eye - r * w, rhs)
+        return bind_sar_solve(S.lu_solves[ell], c["lu"][ell])(r, rhs)
 
     # -- the sweep ----------------------------------------------------------
 

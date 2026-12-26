@@ -68,7 +68,7 @@ class SEMNegBin(CountDesigns, LatentNegBinMixin, SpatialModel):
     expected count differ from :math:`e^{x_i^\top\beta}`.
     """
 
-    _DESIGNS = {"static": {}}
+    _DESIGNS = {"latent": {}}
     _priors_cls = SEMNegBinPriors
     _spatial_params: tuple[str, ...] = ("lam",)
     _jacobian_param: str | None = "lam"
@@ -76,15 +76,7 @@ class SEMNegBin(CountDesigns, LatentNegBinMixin, SpatialModel):
     _gibbs_key: tuple[str, str] | None = ("count_latent", "cross_section")
     _latent_process = "sem"
 
-    # The one design is the latent SEM.
-    _fit_gibbs_static = LatentNegBinMixin._fit_gibbs_latent
-    _build_pymc_model_static = LatentNegBinMixin._build_pymc_model_latent
-    _fitted_mean_from_posterior_static = (
-        LatentNegBinMixin._fitted_mean_from_posterior_latent
-    )
-    _posterior_predictive_static = LatentNegBinMixin._posterior_predictive_latent
-
-    def _compute_impacts_posterior_static(
+    def _compute_impacts_posterior_latent(
         self,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Direct effects ``beta`` on the log-mean; no indirect effects."""

@@ -52,8 +52,7 @@ def _logistic_sum_density(weights, x):
 def _model_at(cls, simulate, family):
     """A latent model of ``cls`` holding one posterior draw."""
     d = simulate(n_side=5, seed=1)
-    latent = {"latent": True} if cls in (M.SARNegBin, M.SARLogit) else {}
-    m = cls(y=d["y"], X=d["X"], W=d["W_sparse"], **latent)
+    m = cls(y=d["y"], X=d["X"], W=d["W_sparse"])
     X, _ = m._latent_design
     beta = np.r_[0.3, np.random.default_rng(0).normal(0, 0.5, X.shape[1] - 1)]
     post = {m._latent_param: np.array([[PAR]]), "beta": beta[None, None, :]}

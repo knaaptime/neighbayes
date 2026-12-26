@@ -86,7 +86,35 @@ def test_flow_jax_slice_builds_its_basis_at_the_current_rho():
     src = inspect.getsource(_flow_jax._flow_sweep)
     for stale in ("V_stack_prev", "rd_basis", "ro_basis", "rw_basis"):
         assert stale not in src, f"the flow sweep carries {stale} between slices"
-    assert "rho_basis=rho_k," in src
+
+
+@pytest.mark.requires_jax
+def test_the_jax_series_matches_a_direct_solve():
+    """The flow sweep's basis and its Horner evaluation, against ``(I − ρW)⁻¹X``."""
+    pytest.importorskip("jax")
+    import jax.numpy as jnp
+
+    from neighbayes._jax_dispatch import ensure_x64
+    from neighbayes.samplers._utils._sparsax_lu import bind_sar_solve, sar_lu
+    from neighbayes.samplers.negbin_reduced._flow_jax import (
+        _eval_basis,
+        _krylov_basis,
+        _series_radius,
+    )
+
+    ensure_x64()
+    W, rho_c = _ring_W(300), 0.3
+    X = np.random.default_rng(3).standard_normal((300, 3))
+    lu_solve, arrays = sar_lu(sp.csr_matrix(W))
+    solve = bind_sar_solve(lu_solve, arrays)
+    V = _krylov_basis(
+        lambda rhs: solve(rho_c, rhs), jnp.asarray(X), jnp.asarray(W.toarray()), 12
+    )
+    assert V.shape == (13, 300, 3)
+    assert 0.1 < float(_series_radius(V)) < 1.0
+    for step in (0.0, 0.05, -0.1):
+        exact = _exact_U(rho_c + step, W, X)
+        np.testing.assert_allclose(_eval_basis(V, step), exact, atol=1e-8)
 
 
 class TestSafeRadius:

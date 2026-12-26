@@ -43,7 +43,6 @@ ROUTES = [
     (m.SAR, {"time_col": "year", "unit_col": "id"}, "static", 0),
     # Count families: the design (the unmarked SAR is latent, ADR 0004)
     (m.SARNegBin, {}, "latent", None),
-    (m.SARNegBin, {"latent": False}, "static", None),
     (m.SARNegBin, PANEL, "latent", 0),
     (m.SARNegBin, {**PANEL, "latent": False}, "panel", 0),
     (
@@ -72,22 +71,21 @@ ROUTES = [
     ),
     # Logit, Tobit and probit families
     (m.SARLogit, {}, "latent", None),
-    (m.SARLogit, {"latent": False}, "static", None),
-    (m.SARLogit, {"latent": True}, "latent", None),
-    (m.SEMLogit, {}, "static", None),
-    (m.SDEMLogit, {}, "static", None),
+    (m.SARLogit, {**PANEL, "unit_effects": "random"}, "latent", 1),
+    (m.SEMLogit, {}, "latent", None),
+    (m.SDEMLogit, {}, "latent", None),
     (m.SARNegBin, {"latent": True}, "latent", None),
     (m.SARNegBin, {**PANEL, "latent": True, "unit_effects": "random"}, "latent", 1),
-    (m.SEMNegBin, {}, "static", None),
-    (m.SDEMNegBin, {}, "static", None),
+    (m.SEMNegBin, {}, "latent", None),
+    (m.SDEMNegBin, {}, "latent", None),
+    (m.NegBin, {}, "static", None),
     (m.Logit, {}, "static", None),
     (m.SARTobit, PANEL, "static", None),
     (m.SEMTobit, PANEL, "static", None),
     (m.SEMProbit, {"unit_effects": "random", "units": [0, 1]}, "random", None),
-    (m.SEMProbit, {}, "static", None),
-    (m.SDEMProbit, {}, "static", None),
+    (m.SEMProbit, {}, "latent", None),
+    (m.SDEMProbit, {}, "latent", None),
     (m.SARProbit, {}, "latent", None),
-    (m.SARProbit, {"latent": False}, "static", None),
     (m.Probit, {}, "static", None),
     # Flows
     (m.SARFlow, {}, "static", None),
@@ -135,8 +133,10 @@ REFUSALS = [
     (m.SEMProbit, {"units": [0, 1]}, ValueError, "unit_effects='random'"),
     (m.SEMProbit, {"unit_effects": "random"}, ValueError, "unit_col"),
     (m.SEMProbit, {"unit_effects": "fixed"}, NotImplementedError, "no unit effects"),
-    (m.SEMProbit, {"latent": True}, NotImplementedError, "latent SEM already"),
-    (m.SARProbit, {"latent": "yes"}, ValueError, "latent must be"),
+    (m.SEMNegBin, {"latent": False}, NotImplementedError, "only the latent"),
+    (m.SARNegBin, {"latent": "yes"}, ValueError, "latent must be"),
+    (m.SARNegBin, {"latent": False}, NotImplementedError, "panels only"),
+    (m.SARZINB, {"latent": False}, NotImplementedError, "panels only"),
     (m.ZINB, {}, NotImplementedError, "panels only"),
     (m.HurdleNegBin, {}, NotImplementedError, "panels only"),
     (m.SARZINB, {"unit_effects": "random"}, NotImplementedError, "only in a panel"),
@@ -168,9 +168,8 @@ REFUSALS = [
         NotImplementedError,
         "random unit effects",
     ),
-    # The latent SAR logit and probit are panels; their reduced forms, their
-    # fixed effects and the latent SEM are not.
-    (m.SARLogit, {**PANEL, "latent": False}, NotImplementedError, "cross-section only"),
+    # The latent SAR logit and probit are panels; with fixed effects they are
+    # not, nor is the latent SEM.
     (m.SARLogit, {**PANEL, "unit_effects": "fixed"}, NotImplementedError, "not fixed"),
     (m.SEMLogit, PANEL, NotImplementedError, "a panel"),
     (m.SDMTobit, PANEL, NotImplementedError, "a panel"),

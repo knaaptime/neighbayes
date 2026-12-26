@@ -393,15 +393,7 @@ class LatentMixin:
         raise NotImplementedError(
             f"{type(self).__name__}'s latent model is fitted by Gibbs sampling: "
             + self._latent_no_nuts
-            + self._reduced_form_hint
         )
-
-    @property
-    def _reduced_form_hint(self) -> str:
-        """Where the class also has a reduced form, how to fit it by NUTS."""
-        if self._design != "latent":
-            return ""
-        return " Pass latent=False for the reduced form, which NUTS fits."
 
     def _latent_impacts(self, scale: str, return_posterior_samples: bool):
         """Impacts on the latent index (``_index_scale``) or the outcome scale."""
