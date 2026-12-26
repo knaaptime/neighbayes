@@ -14,6 +14,7 @@ from neighbayes._logdet._aaa import (
     _aaa_algorithm_lazy,
     _adaptive_n_coarse,
     aaa_logdet_precompute,
+    aaa_poles,
 )
 from neighbayes._sparse_lu import CachedSparseSolver, LULogdet
 
@@ -180,6 +181,22 @@ class TestAAAAlgorithm:
 # ---------------------------------------------------------------------------
 # Accuracy
 # ---------------------------------------------------------------------------
+
+
+def test_functions_fit_together_share_their_poles():
+    """Several functions, on complex samples: one denominator serves them all."""
+    poles = np.array([1.5, -2.0, 0.3 + 1.2j, 0.3 - 1.2j])
+    circle = 0.9 * np.exp(2j * np.pi * np.arange(40) / 40)
+    z = np.concatenate([np.linspace(-0.95, 0.95, 30), circle])
+    residues = np.random.default_rng(0).standard_normal((4, 6))
+    f = (1.0 / (z[:, None] - poles)) @ residues
+    sp_z, sp_f, w = _aaa_algorithm(z, f, tol=1e-11)
+    assert sp_f.shape == (sp_z.size, 6)
+    found = aaa_poles(sp_z, w)
+    assert np.abs(found[:, None] - poles).min(axis=0).max() < 1e-8
+    x = 0.4 + 0.5j
+    c = w / (x - sp_z)
+    np.testing.assert_allclose(c @ sp_f / c.sum(), (1.0 / (x - poles)) @ residues)
 
 
 class TestAccuracy:

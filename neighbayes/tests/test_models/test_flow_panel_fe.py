@@ -136,29 +136,6 @@ def test_sar_flow_panel_nuts_includes_jacobian():
     assert "jacobian" in [p.name for p in model.potentials]
 
 
-def test_separable_effects_beyond_general_radius():
-    """ρ_w = −ρ_d ρ_o converges for |ρ_d|, |ρ_o| < 1, past |ρ_d|+|ρ_o|+|ρ_w| = 1."""
-    from neighbayes.models.flow._flow import _flow_effect_sums, _FlowEffectMoments
-
-    W = sp.csr_matrix(_data()["G"].sparse)
-    rd, ro = 0.7, 0.6
-    sums = _flow_effect_sums(_FlowEffectMoments(W), [rd], [ro], [-rd * ro])
-    n = W.shape[0]
-    I = np.eye(n)
-    Wd = W.toarray()
-    A = (
-        np.eye(n * n)
-        - rd * np.kron(I, Wd)
-        - ro * np.kron(Wd, I)
-        + rd * ro * np.kron(Wd, Wd)
-    )
-    Ainv = np.linalg.inv(A)
-    dest_total = sum(Ainv @ np.kron(np.ones(n), I[j]) for j in range(n)).sum() / n**2
-    np.testing.assert_allclose(sums[0, 0, 0], dest_total, rtol=1e-10)
-    with pytest.raises(ValueError, match="draw reaches"):
-        _flow_effect_sums(_FlowEffectMoments(W), [0.7], [0.6], [0.1])
-
-
 def test_gaussian_flow_priors_are_shared_and_data_scaled():
     """NUTS and the resolvent sampler resolve the same data-scaled priors."""
     from neighbayes.samplers.flow._gaussian import FlowResolventTarget

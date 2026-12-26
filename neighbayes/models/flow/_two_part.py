@@ -183,17 +183,12 @@ class TwoPartFlowMixin(TwoPartCountMixin):
         return full
 
     def _compute_impacts_posterior(self, draws: Optional[int] = None) -> dict:
-        if self._idata is None:
-            raise RuntimeError("Model has not been fit yet. Call fit() first.")
-        post = self._idata.posterior
+        post = self._require_idata()
         zero = self._effects_equation == "zero"
         suffix = "_zero" if zero else ""
-        return self._compute_flow_effects_kron(
-            post[f"rho_d{suffix}"].values.reshape(-1),
-            post[f"rho_o{suffix}"].values.reshape(-1),
-            self._gamma_layout(post) if zero else self._beta_layout(post),
-            draws=draws,
-        )
+        d, o = (post[f"rho_{k}{suffix}"].values.reshape(-1) for k in "do")
+        beta = self._gamma_layout(post) if zero else self._beta_layout(post)
+        return self._flow_effects(beta, (d, o, -d * o), draws)
 
     def impacts(
         self,

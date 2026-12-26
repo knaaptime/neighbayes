@@ -78,6 +78,49 @@ def real_spectrum_bounds(W) -> tuple[float, float]:
     return float(lo.real[0]), float(hi.real[0])
 
 
+def spectral_interval(W) -> tuple[float, float]:
+    """The ``lo < 0 < hi`` a fit takes for ``W``'s spectrum: :func:`real_spectrum_bounds`,
+    held off 0.
+
+    Every eigenvalue of a ``W`` without cycles is 0, and what is fit is a polynomial in
+    ``μ``, which grows without bound.  The largest row sum, which no eigenvalue of any
+    ``W`` exceeds, then stands in for ``λ_max``, and its negative for ``λ_min``.
+    """
+    size = float(abs(W).sum(axis=1).max()) or 1.0
+    components = sp.csgraph.connected_components(W, connection="strong")[0]
+    if components == W.shape[0] and not W.diagonal().any():
+        return -size, size
+    lo, hi = real_spectrum_bounds(W)
+    return min(lo, -1e-6 * size), max(hi, 1e-6 * size)
+
+
+def stable_nodes(lo: float, hi: float, count: int = N_NODES) -> np.ndarray:
+    """``count`` Chebyshev points in ``t``, where ``μ = 2t / (λ_max − λ_min + t(λ_max + λ_min))``.
+
+    The map sends ``t = ±1`` to the nearest singularities on the real axis of
+    ``log|I − μW|`` and ``(I − μW)⁻¹``, ``1/λ_max`` and ``1/λ_min``, and ``t = 0``
+    to ``μ = 0``, so the nodes crowd toward both ends however far apart they lie.
+    """
+    k = np.arange(1, count + 1)
+    t = np.cos((2 * k - 1) * np.pi / (2 * count))
+    t *= (1.0 - _EDGE) / t[0]
+    return 2.0 * t / (hi - lo + t * (hi + lo))
+
+
+def outside_stable(poles, lo: float, hi: float) -> bool:
+    """Whether every pole lies where those functions can have one: off the real
+    interval ``(1/λ_min, 1/λ_max)`` and outside the disk of radius ``1/ρ(W)``.
+
+    A directed ring's poles lie on that circle, so a pole off the real axis may fall
+    a tenth of the radius inside it.
+    """
+    slack = 1.0 - 1e-9
+    disk = np.abs(poles) < 0.9 / max(hi, -lo)
+    real = np.abs(poles.imag) < 1e-12 * np.abs(poles)
+    interval = (poles.real > slack / lo) & (poles.real < slack / hi)
+    return not (disk | (real & interval)).any()
+
+
 class FlowAAALogdet:
     """``log|A(ρ)|`` and its gradient for the unrestricted flow filter.
 
@@ -101,16 +144,13 @@ class FlowAAALogdet:
         W = sp.csr_matrix(W, dtype=np.float64)
         self.n = W.shape[0]
         key = logdet_key("aaa", decomp, W=W)
-        lo, hi = real_spectrum_bounds(W)
-        # A nilpotent W has no spectrum to bracket, and ℓ = 0.
-        floor = 1e-6 * float(abs(W).sum(axis=1).max()) or 1.0
-        self.lo, self.hi = min(lo, -floor), max(hi, floor)
+        self.lo, self.hi = spectral_interval(W)
         # The contexts expect a spectrum that ends at 1.
         context = (CholAAAContext if key == "chol_aaa" else AAAContext)(W / self.hi)
-        nodes = self._nodes()
+        nodes = stable_nodes(self.lo, self.hi)
         values = np.array([context.logdet_at(self.hi * m) for m in nodes]) / self.n
         support, at_support, w = _aaa_algorithm(
-            nodes, values, admissible=self._analytic_inside
+            nodes, values, admissible=lambda p: outside_stable(p, self.lo, self.hi)
         )
         p = aaa_poles(support, w).astype(complex)
         # The residue at a pole of the barycentric form N/D is N/D'.
@@ -118,27 +158,6 @@ class FlowAAALogdet:
         self._poles = p
         self._residues = -(w * at_support / gap).sum(1) / (w / gap**2).sum(1)
         self._constant = (self._residues / p).sum()
-
-    def _nodes(self) -> np.ndarray:
-        """Chebyshev points in ``t``, where ``μ = 2t / (λ_max − λ_min + t(λ_max + λ_min))``.
-
-        The map sends ``t = ±1`` to ``ℓ``'s nearest singularities on the real axis,
-        ``1/λ_max`` and ``1/λ_min``, and ``t = 0`` to ``μ = 0``, so the nodes crowd
-        toward both ends however far apart they lie.
-        """
-        k = np.arange(1, N_NODES + 1)
-        t = np.cos((2 * k - 1) * np.pi / (2 * N_NODES))
-        t *= (1.0 - _EDGE) / t[0]
-        return 2.0 * t / (self.hi - self.lo + t * (self.hi + self.lo))
-
-    def _analytic_inside(self, poles) -> bool:
-        """Whether every pole lies where ``ℓ`` can have a singularity: outside the disk
-        of radius ``1/ρ(W)`` and off the real interval ``(1/λ_min, 1/λ_max)``."""
-        slack = 1.0 - 1e-9
-        disk = np.abs(poles) < slack / max(self.hi, -self.lo)
-        real = np.abs(poles.imag) < 1e-12 * np.abs(poles)
-        interval = (poles.real > slack / self.lo) & (poles.real < slack / self.hi)
-        return not (disk | (real & interval)).any()
 
     def __call__(self, rho_d, rho_o, rho_w):
         d, o, w = float(rho_d), float(rho_o), float(rho_w)

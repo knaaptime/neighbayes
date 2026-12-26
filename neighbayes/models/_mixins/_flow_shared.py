@@ -76,9 +76,9 @@ class FlowSharedMethods:
         """The ``N × N`` flow weights ``I⊗W``, ``W⊗I``, ``W⊗W``, built on first use.
 
         ``W⊗W`` holds ``nnz(W)²`` entries, so the constructors never build it:
-        lags use :func:`~neighbayes.graph.flow_lags` and effects use W-only
-        moments.  Only the samplers and PyMC ops that factor the ``N × N``
-        system ask for these.
+        lags use :func:`~neighbayes.graph.flow_lags`, and effects need ``W`` alone.
+        Only the samplers and PyMC ops that factor the ``N × N`` system ask for
+        these.
         """
         from ...graph import flow_weight_matrices
 
@@ -95,24 +95,6 @@ class FlowSharedMethods:
     @property
     def _Ww(self) -> sp.csr_matrix:
         return self._flow_kron_weights["od"]
-
-    @cached_property
-    def _flow_effect_moments(self):
-        """W-only moments for the exact LeSage effects breakdown.
-
-        Built on first use, only when impacts are computed; see
-        :class:`~neighbayes.models.flow._flow._FlowEffectMoments`.
-        """
-        from ..flow._flow import _FlowEffectMoments
-
-        return _FlowEffectMoments(self._W_sparse)
-
-    def _flow_effects_for_draws(self, rho_d, rho_o, rho_w, beta_d, beta_o, beta_intra):
-        """LeSage effects for every posterior draw, with no n²-sized arrays."""
-        from ..flow._flow import _compute_flow_effects, _flow_effect_sums
-
-        sums = _flow_effect_sums(self._flow_effect_moments, rho_d, rho_o, rho_w)
-        return _compute_flow_effects(sums, beta_d, beta_o, beta_intra)
 
     @property
     def _flow_spec_fn(self):
