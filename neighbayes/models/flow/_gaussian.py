@@ -40,7 +40,7 @@ _GIBBS_ONLY = (
 )
 
 
-class _ResolventFit:
+class _GibbsFit:
     """``fit`` of the unrestricted filter: Gibbs, or NUTS."""
 
     def _fit_static(
@@ -53,8 +53,6 @@ class _ResolventFit:
         sampler: str | None = None,
         backend: str | None = None,
         step_size: float = 5e-4,
-        n_probes: int = 48,
-        n_quad: int = 8,
         progressbar: bool = True,
         n_jobs: int = -1,
         idata_kwargs: Optional[dict] = None,
@@ -70,15 +68,10 @@ class _ResolventFit:
             conjugate Gibbs for ``β, σ²``; ``"nuts"`` runs PyMC.
             ``robust=True`` takes NUTS.
         backend : str, optional
-            For Gibbs, what runs the resolvent estimator of the
-            log-determinant (``logdet_method="resolvent"``): ``"auto"``
-            (default; JAX when the ``backend`` extra is installed, else
-            NumPy), ``"jax"`` or ``"numpy"``; the AAA fit runs on NumPy.  For
-            NUTS, ``"pymc"`` (the default), ``"nutpie"``, ``"numpyro"`` or
-            ``"blackjax"``.
-        step_size, n_probes, n_quad : float/int
-            The MALA step, and the resolvent estimator's probes and quadrature
-            nodes (Gibbs path only).
+            The Gibbs sampler runs on ``"numpy"``.  NUTS takes ``"pymc"`` (the
+            default), ``"nutpie"``, ``"numpyro"`` or ``"blackjax"``.
+        step_size : float
+            The Gibbs sampler's first MALA step, adapted during warmup.
         n_jobs : int, default -1
             Parallel workers for the Gibbs path (``-1`` = all CPUs).
         idata_kwargs : dict, optional
@@ -106,19 +99,24 @@ class _ResolventFit:
                 backend=backend,
                 **sample_kwargs,
             )
+        from ...samplers.flow._gaussian import sample_gaussian_flow
+
+        self._resolve_gibbs_backend(backend, jax=False)
         self._pymc_model = None
-        logdet = self._flow_logdet_choice(backend, sample_kwargs)
-        self._idata = self._sample_resolvent(
+        self._idata = sample_gaussian_flow(
+            self._spatial_prefix,
+            self._W_sparse,
+            self._y,
+            self._X,
+            self._unrestricted_logdet,
+            T=self._T,
+            bounds=self._unrestricted_bounds(),
+            **self._flow_fe_dims,
+            **self._flow_gaussian_priors(),
             draws=draws,
             tune=tune,
             chains=chains,
             step_size=step_size,
-            n_probes=n_probes,
-            logdet_method=logdet,
-            logdet_value_and_grad=(
-                self._unrestricted_logdet if logdet == "aaa" else None
-            ),
-            n_quad=n_quad,
             coord_names=list(self._feature_names) or None,
             random_seed=random_seed,
             progressbar=progressbar,
@@ -136,14 +134,6 @@ class _ResolventFit:
         return (
             float(self.priors.get(f"{self._spatial_prefix}_lower", -edge)),
             float(self.priors.get(f"{self._spatial_prefix}_upper", edge)),
-        )
-
-    def _resolvent_kwargs(self) -> dict:
-        return dict(
-            T=self._T,
-            bounds=self._unrestricted_bounds(),
-            fe_dims=self._flow_fe_dims,
-            priors=self._flow_gaussian_priors(),
         )
 
 
@@ -324,7 +314,7 @@ class OLSFlow(_GaussianFlowConditional, FlowDesigns, _Aspatial, FlowModel):
         return model
 
 
-class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
+class SARFlow(_GaussianFlowConditional, FlowDesigns, _GibbsFit, FlowModel):
     r"""Bayesian SAR origin-destination flow model.
 
     .. math::
@@ -344,11 +334,10 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
     separable : bool, default False
         Pin ``ρ_w = -ρ_d ρ_o``.
     logdet_method : str, optional
-        The unrestricted filter takes ``"aaa"`` (the default: one rational fit to
-        ``log|I − μW|``, 48 sparse factorizations) or ``"resolvent"`` (the
-        stochastic resolvent estimator, run on ``fit(backend=...)``).  The
-        separable filter takes the single-``W`` methods (``"eigenvalue"``,
-        ``"cheb"``, ``"aaa"``, ``"spline"``, ``"stochastic"``).
+        The unrestricted filter has one, ``"aaa"``: a rational fit to
+        ``log|I − μW|`` from 48 sparse factorizations.  The separable filter
+        takes the single-``W`` methods (``"eigenvalue"``, ``"cheb"``, ``"aaa"``,
+        ``"spline"``, ``"stochastic"``).
     logdet_decomp : {"auto", "chol", "lu"}, default "auto"
         What supplies the exact log-determinant values.
     nonnegative_dependence : bool, default True
@@ -370,13 +359,6 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
     _robust_nuts = True
 
     # -- unrestricted ------------------------------------------------------
-
-    def _sample_resolvent(self, **kwargs) -> xr.DataTree:
-        from ...samplers.flow._gaussian import sample_flow_resolvent
-
-        return sample_flow_resolvent(
-            self._W_sparse, self._y, self._X, **self._resolvent_kwargs(), **kwargs
-        )
 
     def _build_pymc_model_static(self) -> pm.Model:
         from ..._ops import FlowLogdetOp
@@ -451,7 +433,7 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
         return self._effects_separable(draws)
 
 
-class SEMFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
+class SEMFlow(_GaussianFlowConditional, FlowDesigns, _GibbsFit, FlowModel):
     r"""Bayesian spatial-error origin-destination flow model.
 
     .. math::
@@ -498,13 +480,6 @@ class SEMFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
         return self._effects_aspatial(draws)
 
     # -- unrestricted ------------------------------------------------------
-
-    def _sample_resolvent(self, **kwargs) -> xr.DataTree:
-        from ...samplers.flow._gaussian import sample_sem_flow_resolvent
-
-        return sample_sem_flow_resolvent(
-            self._W_sparse, self._y, self._X, **self._resolvent_kwargs(), **kwargs
-        )
 
     def _build_pymc_model_static(self) -> pm.Model:
         raise NotImplementedError(_GIBBS_ONLY.format(name="SEMFlow"))

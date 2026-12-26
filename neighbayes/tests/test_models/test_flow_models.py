@@ -584,15 +584,26 @@ class TestSARFlowSeparableLogdetMethods:
             seed=1,
         )
         G = out["G"]
-        with pytest.raises(ValueError, match="logdet_method"):
-            SARFlow(
-                out["y_vec"],
-                out["X"],
-                G,
-                separable=True,
-                col_names=out["col_names"],
-                logdet_method="resolvent",
-            )
+        for separable, method in ((True, "resolvent"), (False, "cheb")):
+            with pytest.raises(ValueError, match="logdet_method"):
+                SARFlow(
+                    out["y_vec"],
+                    out["X"],
+                    G,
+                    separable=separable,
+                    col_names=out["col_names"],
+                    logdet_method=method,
+                )
+
+    def test_the_unrestricted_gibbs_sampler_has_no_jax_backend(self):
+        from neighbayes.dgp import simulate_sar_flow
+
+        out = simulate_sar_flow(
+            n=4, rho_d=0.2, rho_o=0.1, rho_w=0.0, beta_d=[1.0], beta_o=[0.5], seed=1
+        )
+        model = SARFlow(out["y_vec"], out["X"], out["G"], col_names=out["col_names"])
+        with pytest.raises(ValueError, match="backend='jax' is not supported"):
+            model.fit(draws=5, tune=5, chains=1, backend="jax", progressbar=False)
 
 
 @pytest.mark.slow

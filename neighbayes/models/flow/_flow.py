@@ -27,7 +27,6 @@ import scipy.sparse as sp
 
 from ..._lazy_deps import pm, xr
 from ..._logdet import (
-    FLOW_LOGDET_METHODS,
     fit_key,
     logdet_key,
 )
@@ -80,10 +79,9 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         Override default priors.  Supported keys vary by subclass.
     logdet_method : str, optional
         The flow log-determinant; ``None`` (default) auto-selects.  The
-        unrestricted classes take ``"aaa"`` (the default: one rational fit
-        to ``log|I - mu W|``) or ``"resolvent"`` (a stochastic estimator); the
-        separable classes factor it into ``n x n`` terms and take the
-        single-``W`` methods; the aspatial classes have none.
+        unrestricted classes have one, ``"aaa"``, a rational fit to
+        ``log|I - mu W|``; the separable classes factor it into ``n x n`` terms
+        and take the single-``W`` methods; the aspatial classes have none.
     logdet_decomp : {"auto", "chol", "lu"}, default "auto"
         What supplies the exact values the fit interpolates: sparse Cholesky
         for an undirected ``W``, sparse LU for a directed one.
@@ -106,8 +104,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         both.  A cross-section takes none.
     """
 
-    #: The flow filter: ``"unrestricted"`` (three free ρ, whose log-determinant
-    #: is the AAA fit or the resolvent estimator), ``"separable"``
+    #: The flow filter: ``"unrestricted"`` (three free ρ), ``"separable"``
     #: (``ρ_w = -ρ_d ρ_o``, so ``A = L_o ⊗ L_d``) or ``None`` (``A = I``).
     _flow_filter: Optional[str] = None
     #: Prefix of the spatial parameters' posterior names (``rho_d``, ``lam_d``);
@@ -268,13 +265,13 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         #: ρ_d plus this at ρ_o.
         self._separable_logdet = None
         if self._flow_filter == "unrestricted":
-            if self.logdet_method not in (None, "none", *FLOW_LOGDET_METHODS):
+            if self.logdet_method not in (None, "none", "aaa"):
                 raise ValueError(
-                    f"{type(self).__name__} takes logdet_method 'aaa', "
-                    f"'resolvent' or None, got {self.logdet_method!r}."
+                    f"{type(self).__name__} takes logdet_method 'aaa' or None, "
+                    f"got {self.logdet_method!r}."
                 )
-            if self.logdet_method in (None, "aaa"):  # reject an unknown decomposition
-                logdet_key("aaa", self.logdet_decomp, W=self._W_sparse)
+            # Reject an unknown decomposition here, not at the first fit.
+            logdet_key("aaa", self.logdet_decomp, W=self._W_sparse)
         elif self._flow_filter == "separable" and self.logdet_method != "none":
             key = logdet_key(self.logdet_method, self.logdet_decomp, W=self._W_sparse)
             self._separable_logdet = fit_key(self._W_sparse, key, T=self._n)
@@ -352,7 +349,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
 
     @property
     def _flow_fe_dims(self) -> dict:
-        """Likelihood dimensions for the flow resolvent samplers."""
+        """The fixed-effects likelihood's dimensions, for the Gibbs sampler."""
         return {
             "jacobian_T": self._jacobian_T,
             "n_eff": self._n_effective,

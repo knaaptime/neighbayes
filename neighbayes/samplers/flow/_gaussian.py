@@ -1,4 +1,4 @@
-r"""Resolvent-gradient sampler for the unrestricted Gaussian flow model.
+r"""Gibbs sampler of the unrestricted Gaussian flows, SAR and SEM.
 
 Model: :math:`A(\rho)\,y = X\beta + \varepsilon`, ``A = I_N - W_F``,
 :math:`W_F = \rho_d(I\otimes W) + \rho_o(W\otimes I) + \rho_w(W\otimes W)`,
@@ -16,9 +16,7 @@ where — crucially — ``A(ρ)y = y - ρ_d\,W_d y - ρ_o\,W_o y - ρ_w\,W_w y``
 in ``ρ`` using the precomputed spatial lags ``W_k y``, so the data term and its
 gradient are **exact and O(N)**.  Only the ``log|A|`` Jacobian and its gradient are
 non-trivial; these come from one AAA fit to the single-``W`` function
-``log|I − μW|`` (:mod:`neighbayes._logdet._flow_aaa`), or, for a ``W`` too dense to
-factor, from the resolvent-Kronecker estimator
-(:mod:`neighbayes._logdet._flow_resolvent`), whose relative error improves with ``N``.
+``log|I − μW|`` (:mod:`neighbayes._logdet._flow_aaa`).
 
 The sampler draws ``ρ`` given ``σ²`` with ``β`` integrated out under its Normal
 prior (:class:`_Collapsed`), by MALA with a Laplace metric, then ``β`` and ``σ²``
@@ -26,10 +24,6 @@ from their conjugate conditionals: a blocked draw of ``(ρ, β)`` given ``σ²``
 Integrating ``β`` out removes the ``ρ``–``β`` coupling that made the conditional
 step crawl (effective draws 2% of draws with ``β`` held, about half with it
 integrated, at the same cost per iteration).
-
-.. note::
-   With the resolvent estimator a step needs a handful of Kronecker GMRES solves,
-   which only a GPU (batched ``n x n`` matmuls) makes competitive.
 """
 
 from __future__ import annotations
@@ -38,100 +32,12 @@ from dataclasses import dataclass
 
 import numpy as np
 import scipy.linalg
+import scipy.sparse as sp
 from scipy.special import log_ndtr, ndtri_exp
 
-from ..._logdet._flow_aaa import FlowAAALogdet
-from ..._logdet._flow_resolvent import (
-    FlowKron,
-    flow_logdet_value_and_grad,
-)
+from ...graph import flow_lags
 from .._utils._beta_prior import beta_prior_moments, beta_prior_precision
 from ._filters import STABILITY_MARGIN, spectrum_corners, stable_start
-
-
-def resolve_flow_logdet(W, method: str = "auto"):
-    """Pick the unrestricted flow log-determinant backend.
-
-    ``"auto"`` and ``"aaa"`` use one AAA fit to ``log|I − μW|``
-    (:class:`~neighbayes._logdet._flow_aaa.FlowAAALogdet`); ``"jax"`` and
-    ``"numpy"`` run the resolvent estimator.
-
-    Returns ``(logdet_value_and_grad or None, resolved_method)``; ``None`` means
-    each chain's target builds its own resolvent estimator.
-    """
-    if method == "auto":
-        method = "aaa"
-    if method == "aaa":
-        return FlowAAALogdet(W), method
-    if method not in ("jax", "numpy"):
-        raise ValueError(
-            f"logdet_method must be 'auto', 'aaa', 'jax' or 'numpy', got {method!r}"
-        )
-    return None, method
-
-
-def _target_logdet(target):
-    """A target's ``log|A|`` value and gradient: the given one, or its resolvent.
-
-    The resolvent estimator runs on frozen probes from the target's ``seed``
-    (JAX unless ``logdet_method="numpy"`` or JAX is missing).
-    """
-    from ..._backends.sampler_helpers import jax_available
-
-    if target.logdet_value_and_grad is not None:
-        return target.logdet_value_and_grad
-    rng = np.random.default_rng(target.seed)
-    probes = rng.choice([-1.0, 1.0], size=(target.Nf, target.n_probes)).astype(
-        np.float64
-    )
-    if target.logdet_method != "numpy" and jax_available():
-        return _jax_logdet_value_and_grad(target.kron, probes, n_quad=target.n_quad)
-    return _default_logdet_value_and_grad(target.kron, probes)
-
-
-def _default_logdet_value_and_grad(kron, probes):
-    """Resolvent value+grad closure sharing frozen probes across a chain."""
-
-    def _fn(rho_d, rho_o, rho_w):
-        return flow_logdet_value_and_grad(kron, rho_d, rho_o, rho_w, probes=probes)
-
-    return _fn
-
-
-def _jax_logdet_value_and_grad(kron, probes, n_quad=8):
-    """JAX-native value+grad closure — sparsax solves, JIT-compiled via equinox.
-
-    All P probes are solved in a single batched sparsax call, and the Hutchinson
-    accumulation + ray integration are done in JAX.  The entire function is
-    JIT-compiled, eliminating Python overhead per MALA step.
-    """
-    from ..._logdet._flow_resolvent import _make_flow_kron_jax
-
-    fn = _make_flow_kron_jax(kron, probes, n_quad=n_quad)
-
-    def _fn(rho_d, rho_o, rho_w):
-        import jax.numpy as jnp
-
-        v, g = fn(jnp.float64(rho_d), jnp.float64(rho_o), jnp.float64(rho_w))
-        return float(v), np.asarray(g)
-
-    return _fn
-
-
-def _fe_jacobian(target, ld_val, ld_grad, rho):
-    """The likelihood's Jacobian ``(value, grad)`` from ``log|A|`` and its gradient.
-
-    ``jacobian_T·log|A|``, less ``m·log(1 - Σρ)`` under time fixed effects,
-    whose derivative is ``m / (1 - Σρ)`` in each of the three parameters.
-    """
-    val = target.jacobian_T * ld_val
-    grad = target.jacobian_T * np.asarray(ld_grad, dtype=np.float64)
-    m = target.jacobian_shift
-    if m:
-        one_minus = 1.0 - float(np.sum(rho))
-        val = val - m * np.log(one_minus)
-        grad = grad + m / one_minus
-    return val, grad
 
 
 def _resolve_priors(target) -> None:
@@ -240,12 +146,70 @@ def _draw_beta_sigma2(target, X, XtX, e, sigma2, rng):
     return beta, sigma2
 
 
-class _RhoTarget:
-    """``ρ``'s collapsed log-posterior and gradient, with the ``log|A|`` cache.
+@dataclass
+class _FlowTarget:
+    """``ρ``'s log-posterior given ``σ²``, ``β`` integrated out, and ``β, σ²`` given ``ρ``.
 
-    The host sets ``collapsed`` (:class:`_Collapsed`), ``logdet_value_and_grad``,
-    ``bounds`` and ``corners``.
+    Parameters
+    ----------
+    W : array or sparse, shape (n, n)
+    y : ndarray, shape (n² T,)
+        The flows, periods stacked time-first.
+    X : ndarray, shape (n² T, k)
+    logdet : callable
+        ``(ρ_d, ρ_o, ρ_w) -> (value, gradient)`` of one period's ``log|A|``, such as
+        :class:`~neighbayes._logdet._flow_aaa.FlowAAALogdet`.
+    bounds : (float, float)
+        The flat prior's interval for each of the three parameters, which holds
+        them where the filter is stable besides.
+    corners : ndarray (4, 3), optional
+        :func:`~neighbayes.samplers.flow._filters.spectrum_corners` of ``W``,
+        which say where that is.
+    jacobian_T, n_eff, jacobian_shift
+        A fixed-effects panel's likelihood (Lee & Yu 2010): the Jacobian's
+        multiplier (default ``T``), the independent observations ``σ²`` counts
+        (default ``n² T``), and the ``m`` of the time effects' term
+        ``-m·log(1 - ρ_d - ρ_o - ρ_w)``.
+    beta_mu, beta_sigma, beta_cov, sigma2_alpha, sigma2_beta
+        The priors of the NUTS build: ``β ~ N(beta_mu, beta_cov)``, or
+        ``N(beta_mu, diag(beta_sigma²))`` where only ``beta_sigma`` is given
+        (default Gelman et al. 2008's full covariance, scaled to ``y`` and each
+        column of ``X``), and ``σ² ~ IG(sigma2_alpha, sigma2_beta)`` (default
+        ``IG(2, Var y)``).
+
+    ``ld`` holds ``logdet`` at the last ``ρ`` evaluated.
     """
+
+    W: object
+    y: np.ndarray
+    X: np.ndarray
+    logdet: object
+    T: int = 1
+    bounds: tuple[float, float] = (-1.0, 1.0)
+    corners: np.ndarray | None = None
+    jacobian_T: int | None = None
+    n_eff: int | None = None
+    jacobian_shift: float = 0.0
+    beta_mu: np.ndarray | None = None
+    beta_sigma: np.ndarray | None = None
+    beta_cov: np.ndarray | None = None
+    sigma2_alpha: float = 2.0
+    sigma2_beta: float | None = None
+
+    def __post_init__(self):
+        if self.corners is None:
+            self.corners = spectrum_corners(self.W)
+        self.W = sp.csr_matrix(self.W, dtype=np.float64)
+        self.y = np.asarray(self.y, dtype=np.float64).ravel()
+        self.X = np.asarray(self.X, dtype=np.float64)
+        self.Ntot = self.W.shape[0] ** 2 * self.T
+        if self.y.size != self.Ntot:
+            raise ValueError(f"y has length {self.y.size}, expected n²T = {self.Ntot}.")
+        self.jacobian_T = self.T if self.jacobian_T is None else self.jacobian_T
+        self.n_eff = self.Ntot if self.n_eff is None else self.n_eff
+        _resolve_priors(self)
+        self.ld = None
+        self._precompute()
 
     def in_bounds(self, rho) -> bool:
         """Whether the prior is positive at ``rho``: inside ``bounds``, and stable."""
@@ -260,267 +224,85 @@ class _RhoTarget:
     def logpost_and_grad(self, rho, sigma2):
         """``(logp, grad3)`` of ``log p(ρ | σ²)``, ``-inf`` outside the prior's region."""
         if not self.in_bounds(rho):
-            self._cached_rho = None
             return -np.inf, np.zeros(3)
         return self.unbounded_logpost_and_grad(rho, sigma2)
 
     def unbounded_logpost_and_grad(self, rho, sigma2):
-        """``(logp, grad3)`` of ``log p(ρ | σ²)``, ``β`` integrated out, under a flat ρ prior.
-
-        ``log|A_panel| = T·log|I_N − W_F|`` so the log-determinant value/gradient
-        are scaled by ``jacobian_T`` (``T``, or ``T − 1`` under Lee & Yu's
-        pair-effect correction; ``1`` for the cross-section), less any
-        time-effect ``m·log(1 − Σρ)`` (see :func:`_fe_jacobian`).  The per-period
-        ``log|A|`` is cached (``_last_ld_val`` for the sampler's Jacobian, and
-        for :meth:`logpost_cached` once ``σ²`` has moved).
-        """
-        rho = np.asarray(rho, dtype=np.float64)
-        ld_val, ld_grad = self.logdet_value_and_grad(rho[0], rho[1], rho[2])
-        self._cached_rho = rho.copy()
-        self._cached_ld_val = ld_val
-        self._cached_ld_grad = np.asarray(ld_grad, dtype=np.float64)
+        """:meth:`logpost_and_grad` under a prior flat everywhere."""
+        self.ld = self.logdet(*rho)
         return self.logpost_cached(rho, sigma2)
 
     def logpost_cached(self, rho, sigma2):
-        """:meth:`logpost_and_grad` from the cached ``log|A|`` (``ρ`` must be unchanged)."""
+        """:meth:`logpost_and_grad` with ``ld`` as it stands: ``ρ`` must not have moved."""
         rho = np.asarray(rho, dtype=np.float64)
-        self._last_ld_val = float(self._cached_ld_val)
-        jac, jac_grad = _fe_jacobian(
-            self, self._cached_ld_val, self._cached_ld_grad, rho
-        )
+        jac, jac_grad = self.jacobian(rho)
         value, grad = self.collapsed.value_and_grad(rho, sigma2)
         return jac + value, jac_grad + grad
 
+    def jacobian(self, rho):
+        """The likelihood's Jacobian and its gradient, from ``ld``.
 
-@dataclass
-class FlowResolventTarget(_RhoTarget):
-    """ρ-conditional log-posterior and gradient for the unrestricted flow model.
+        ``jacobian_T·log|A|``, less ``m·log(1 - Σρ)`` under time fixed effects,
+        whose derivative is ``m / (1 - Σρ)`` in each of the three parameters.
+        """
+        value, grad = self.ld
+        value, grad = self.jacobian_T * value, self.jacobian_T * np.asarray(grad)
+        m = self.jacobian_shift
+        if m:
+            one_minus = 1.0 - float(np.sum(rho))
+            value = value - m * np.log(one_minus)
+            grad = grad + m / one_minus
+        return value, grad
 
-    Parameters
-    ----------
-    W : array or sparse
-        The ``n x n`` (directed, row-standardized) weights matrix.
-    y : ndarray (N,)
-        Flow observations (``N = n²``).
-    X : ndarray (N, k)
-        Design matrix.
-    logdet_value_and_grad : callable, optional
-        ``(rho_d, rho_o, rho_w) -> (value, grad3)`` for ``log|A|``.  Defaults to the
-        resolvent estimator with a fixed frozen-probe set (deterministic field).
-        Inject an exact implementation for testing.
-    bounds : (float, float)
-        The flat prior's interval for each of the three parameters, which holds
-        them where the filter is stable besides.
-    corners : ndarray (4, 3), optional
-        :func:`~neighbayes.samplers.flow._filters.spectrum_corners` of ``W``,
-        which say where that is.
-    """
 
-    W: object
-    y: np.ndarray
-    X: np.ndarray
-    T: int = 1
-    logdet_value_and_grad: object = None
-    bounds: tuple[float, float] = (-1.0, 1.0)
-    corners: np.ndarray | None = None
-    n_probes: int = 48
-    seed: int | np.random.SeedSequence = 0
-    logdet_method: str = "jax"
-    n_quad: int = 8
-    # Fixed-effects panels (Lee & Yu 2010): the Jacobian multiplier (default
-    # ``T``; ``T`` itself still indexes periods), the independent observations
-    # σ² counts (default ``Nf·T``), and the coefficient m of the time-effects
-    # term -m·log(1 - ρ_d - ρ_o - ρ_w).
-    jacobian_T: int | None = None
-    n_eff: int | None = None
-    jacobian_shift: float = 0.0
-    # Priors, identical to the NUTS build: β ~ N(beta_mu, beta_cov), or
-    # N(beta_mu, diag(beta_sigma²)) when only beta_sigma is given (default
-    # Gelman et al. 2008's full covariance, scaled to y and each column of X),
-    # and σ² ~ IG(sigma2_alpha, sigma2_beta) (default IG(2, Var y)).
-    beta_mu: np.ndarray | None = None
-    beta_sigma: np.ndarray | None = None
-    beta_cov: np.ndarray | None = None
-    sigma2_alpha: float = 2.0
-    sigma2_beta: float | None = None
+class SARFlowTarget(_FlowTarget):
+    """``A(ρ) y = Xβ + ε``."""
 
-    def __post_init__(self):
-        self.kron = FlowKron(self.W)
-        if self.corners is None:
-            self.corners = spectrum_corners(self.W)
-        self.n = self.kron.n
-        self.Nf = self.kron.N  # per-period flow count = n²
-        self.T = int(self.T)
-        self.Ntot = self.Nf * self.T
-        self.jacobian_T = self.T if self.jacobian_T is None else int(self.jacobian_T)
-        self.n_eff = self.Ntot if self.n_eff is None else int(self.n_eff)
-        self.y = np.asarray(self.y, dtype=np.float64).ravel()
-        self.X = np.asarray(self.X, dtype=np.float64)
-        if self.y.shape[0] != self.Ntot:
-            raise ValueError(
-                f"y has length {self.y.shape[0]}, expected Nf*T = {self.Ntot}."
-            )
-        _resolve_priors(self)
-        # Per-period spatial lags W_k y (stacked over T); make the data term
-        # linear in ρ.  The panel operator is block-diagonal I_T ⊗ (I_N − W_F),
-        # so each period's block gets the cross-sectional W_k.
-        self.L = np.column_stack(
-            [
-                self._period_lag(self.y, self.kron.matvec_Wd),
-                self._period_lag(self.y, self.kron.matvec_Wo),
-                self._period_lag(self.y, self.kron.matvec_Ww),
-            ]
-        )
+    def _precompute(self):
+        self.L = np.column_stack(flow_lags(self.W, self.y, T=self.T))
         self.XtX = self.X.T @ self.X
         self.collapsed = _Collapsed(
-            self.y - self.X @ self.beta_mu,
-            self.L,
-            self.X,
-            None,
-            self.prior_prec,
+            self.y - self.X @ self.beta_mu, self.L, self.X, None, self.prior_prec
         )
-        self._last_ld_val = 0.0  # cached per-period log|A| for the Jacobian
-        self._cached_rho = None  # cache key for logdet reuse after Gibbs
-        self._cached_ld_val = 0.0
-        self._cached_ld_grad = np.zeros(3)
-        self.logdet_value_and_grad = _target_logdet(self)
 
-    def _period_lag(self, vec, fn):
-        """Apply the per-period flow operator ``fn`` to each length-``Nf`` block."""
-        if self.T == 1:
-            return fn(vec)
-        out = np.empty_like(vec)
-        for t in range(self.T):
-            s = slice(t * self.Nf, (t + 1) * self.Nf)
-            out[s] = fn(vec[s])
-        return out
-
-    # -- data helpers ------------------------------------------------------
     def Ay(self, rho):
-        """``A(ρ) y = y - L ρ`` (linear in ρ; per-period for panels)."""
+        """``A(ρ) y = y - L ρ``, linear in ``ρ``."""
         return self.y - self.L @ np.asarray(rho, dtype=np.float64)
 
     def residual(self, rho, beta):
-        """Pointwise Gaussian residual ``r = A(ρ)y − Xβ`` (length ``Ntot``)."""
+        """``A(ρ) y − Xβ``."""
         return self.Ay(rho) - self.X @ np.asarray(beta, dtype=np.float64)
 
-    # -- conjugate Gibbs updates for β, σ² given ρ ------------------------
     def draw_beta_sigma2(self, rho, rng, sigma2):
         """Draw ``β | σ², ρ`` then ``σ² | β, ρ`` from their full conditionals."""
-        e = self.Ay(rho)
-        return _draw_beta_sigma2(self, self.X, self.XtX, e, sigma2, rng)
+        return _draw_beta_sigma2(self, self.X, self.XtX, self.Ay(rho), sigma2, rng)
 
 
-def _lag_matrix(kron: FlowKron, M: np.ndarray, which: str, T: int = 1) -> np.ndarray:
-    """Apply ``W_k`` to each column of ``M`` (shape ``(Nf*T, k)``), per period."""
-    M = np.asarray(M, dtype=np.float64)
-    fn = {"d": kron.matvec_Wd, "o": kron.matvec_Wo, "w": kron.matvec_Ww}[which]
-    Nf = kron.N
-    out = np.empty_like(M)
-    for j in range(M.shape[1]):
-        col = M[:, j]
-        if T == 1:
-            out[:, j] = fn(col)
-        else:
-            for t in range(T):
-                s = slice(t * Nf, (t + 1) * Nf)
-                out[s, j] = fn(col[s])
-    return out
+class SEMFlowTarget(_FlowTarget):
+    """``y = Xβ + u``, ``A(λ) u = ε``: the regression of ``A y`` on ``A X``."""
 
-
-@dataclass
-class SEMFlowResolventTarget(_RhoTarget):
-    """λ-conditional log-posterior/gradient for the unrestricted SEM flow model.
-
-    Model: ``y = Xβ + u``, ``A(λ) u = ε`` with ``A = I_N − W_F(λ)``,
-    ``ε ~ N(0, σ² I_N)``.  The whitened residual is ``r = A(y − Xβ) = ỹ − X̃β`` with
-    ``ỹ = Ay``, ``X̃ = AX`` — both cheap linear-in-λ transforms via the precomputed
-    lags ``W_k y`` and ``W_k X``.  ``β`` is a GLS draw on ``(X̃, ỹ)``; the log-det
-    ``log|A|`` and its gradient come from the resolvent estimator (same as the SAR
-    flow).  Implements the ``logpost_and_grad`` / ``draw_beta_sigma2`` interface so it
-    reuses :func:`run_flow_resolvent_gibbs`.
-    """
-
-    W: object
-    y: np.ndarray
-    X: np.ndarray
-    T: int = 1
-    logdet_value_and_grad: object = None
-    bounds: tuple[float, float] = (-1.0, 1.0)
-    corners: np.ndarray | None = None
-    n_probes: int = 48
-    seed: int | np.random.SeedSequence = 0
-    logdet_method: str = "jax"
-    n_quad: int = 8
-    # Fixed-effects panels (Lee & Yu 2010): the Jacobian multiplier (default
-    # ``T``; ``T`` itself still indexes periods), the independent observations
-    # σ² counts (default ``Nf·T``), and the coefficient m of the time-effects
-    # term -m·log(1 - ρ_d - ρ_o - ρ_w).
-    jacobian_T: int | None = None
-    n_eff: int | None = None
-    jacobian_shift: float = 0.0
-    # Priors, identical to the NUTS build: β ~ N(beta_mu, beta_cov), or
-    # N(beta_mu, diag(beta_sigma²)) when only beta_sigma is given (default
-    # Gelman et al. 2008's full covariance, scaled to y and each column of X),
-    # and σ² ~ IG(sigma2_alpha, sigma2_beta) (default IG(2, Var y)).
-    beta_mu: np.ndarray | None = None
-    beta_sigma: np.ndarray | None = None
-    beta_cov: np.ndarray | None = None
-    sigma2_alpha: float = 2.0
-    sigma2_beta: float | None = None
-
-    def __post_init__(self):
-        self.kron = FlowKron(self.W)
-        if self.corners is None:
-            self.corners = spectrum_corners(self.W)
-        self.n = self.kron.n
-        self.Nf = self.kron.N
-        self.T = int(self.T)
-        self.Ntot = self.Nf * self.T
-        self.jacobian_T = self.T if self.jacobian_T is None else int(self.jacobian_T)
-        self.n_eff = self.Ntot if self.n_eff is None else int(self.n_eff)
-        self.y = np.asarray(self.y, dtype=np.float64).ravel()
-        self.X = np.asarray(self.X, dtype=np.float64)
-        if self.y.shape[0] != self.Ntot:
-            raise ValueError(
-                f"y has length {self.y.shape[0]}, expected Nf*T = {self.Ntot}."
-            )
-        _resolve_priors(self)
-        # Per-period lags of y (Ntot,3) and of each design column (Ntot,k).
-        y2 = self.y[:, None]
-        self.L_y = np.column_stack(
-            [
-                _lag_matrix(self.kron, y2, "d", self.T).ravel(),
-                _lag_matrix(self.kron, y2, "o", self.T).ravel(),
-                _lag_matrix(self.kron, y2, "w", self.T).ravel(),
-            ]
-        )
-        self.WdX = _lag_matrix(self.kron, self.X, "d", self.T)
-        self.WoX = _lag_matrix(self.kron, self.X, "o", self.T)
-        self.WwX = _lag_matrix(self.kron, self.X, "w", self.T)
-        WX = (self.WdX, self.WoX, self.WwX)
+    def _precompute(self):
+        self.L_y = np.column_stack(flow_lags(self.W, self.y, T=self.T))
+        self.L_X = flow_lags(self.W, self.X, T=self.T)
         self.collapsed = _Collapsed(
             self.y - self.X @ self.beta_mu,
-            self.L_y - np.column_stack([M @ self.beta_mu for M in WX]),
+            self.L_y - np.column_stack([M @ self.beta_mu for M in self.L_X]),
             self.X,
-            WX,
+            self.L_X,
             self.prior_prec,
         )
-        self._last_ld_val = 0.0  # cached per-period log|A| for the Jacobian
-        self._cached_rho = None  # cache key for logdet reuse after Gibbs
-        self._cached_ld_val = 0.0
-        self._cached_ld_grad = np.zeros(3)
-        self.logdet_value_and_grad = _target_logdet(self)
 
     def _whiten(self, rho):
-        """Return ``(ỹ, X̃) = (Ay, AX)`` at the given λ (linear in λ)."""
+        """``(A y, A X)`` at the given ``λ``, linear in ``λ``."""
         rho = np.asarray(rho, dtype=np.float64)
-        ytil = self.y - self.L_y @ rho
-        Xtil = self.X - (rho[0] * self.WdX + rho[1] * self.WoX + rho[2] * self.WwX)
-        return ytil, Xtil
+        d, o, w = self.L_X
+        return (
+            self.y - self.L_y @ rho,
+            self.X - (rho[0] * d + rho[1] * o + rho[2] * w),
+        )
 
     def residual(self, rho, beta):
-        """Pointwise whitened residual ``r = A(λ)(y − Xβ)`` (length ``Ntot``)."""
+        """``A(λ)(y − Xβ)``."""
         ytil, Xtil = self._whiten(rho)
         return ytil - Xtil @ np.asarray(beta, dtype=np.float64)
 
@@ -536,9 +318,9 @@ def _laplace_metric(target, rho, sigma2, h=1e-4):
     The Hessian is a central difference of the exact gradient (six
     log-determinant evaluations); ``None`` where it is not negative definite.
     The differences may step over a bound of the prior, which the density goes
-    smoothly past.  The ``log|A|`` cache is restored to ``rho``.
+    smoothly past.
     """
-    saved = (target._cached_ld_val, target._cached_ld_grad, target._cached_rho)
+    saved = target.ld
     H = np.empty((3, 3))
     for j in range(3):
         step = np.zeros(3)
@@ -546,7 +328,7 @@ def _laplace_metric(target, rho, sigma2, h=1e-4):
         _, gp = target.unbounded_logpost_and_grad(rho + step, sigma2)
         _, gm = target.unbounded_logpost_and_grad(rho - step, sigma2)
         H[:, j] = (gp - gm) / (2.0 * h)
-    target._cached_ld_val, target._cached_ld_grad, target._cached_rho = saved
+    target.ld = saved
     H = -0.5 * (H + H.T)
     if not np.all(np.isfinite(H)) or np.any(np.linalg.eigvalsh(H) <= 0.0):
         return None
@@ -632,17 +414,15 @@ class _LaplaceT:
         )
 
 
-def run_flow_resolvent_gibbs(
-    target: FlowResolventTarget,
+def run_flow_gibbs(
+    target: _FlowTarget,
     *,
     draws: int = 1000,
     tune: int = 500,
     step_size: float = 5e-4,
     target_accept: float = 0.57,
-    rho_init=None,
     seed: int = 0,
     compute_log_likelihood: bool = True,
-    progressbar: bool = True,
     chain_idx: int = 0,
     progress_manager=None,
 ):
@@ -657,8 +437,7 @@ def run_flow_resolvent_gibbs(
     a half of tuning and frozen after; ``step_size`` is the isotropic step
     before the first refresh.  The step size is adapted during tuning toward
     ``target_accept`` (≈0.57 is optimal for MALA).  Proposals are cut to the
-    prior's box (:class:`_BoxNormal`).  This is the reference driver; for large
-    ``N`` run the GMRES solves on GPU.
+    prior's box (:class:`_BoxNormal`).
 
     At the half-tuning refresh the chain tries an independence proposal, a t at
     the Laplace (one Newton step from the chain's ρ, the metric as scale), for
@@ -670,11 +449,7 @@ def run_flow_resolvent_gibbs(
     region, or a warmup too short for the trial, keeps MALA.
     """
     rng = np.random.default_rng(seed)
-    rho = (
-        stable_start(*target.bounds, target.corners)
-        if rho_init is None
-        else np.asarray(rho_init, dtype=np.float64)
-    )
+    rho = stable_start(*target.bounds, target.corners)
     beta, sigma2 = target.draw_beta_sigma2(rho, rng, target.sigma2_beta)
     logp, grad = target.logpost_and_grad(rho, sigma2)
 
@@ -693,13 +468,8 @@ def run_flow_resolvent_gibbs(
     accepted_window = 0
     window = 0
     for it in range(tune + draws):
-        # Save cached logdet so we can restore it if the proposal is rejected
-        # (logpost_and_grad overwrites _cached_ld_val with the proposed ρ's
-        # logdet).
-        _saved_ld_val = target._cached_ld_val
-        _saved_ld_grad = target._cached_ld_grad
-        _saved_cached_rho = target._cached_rho
-        accept = 0.0
+        current = target.ld  # evaluating a proposal moves it
+        accept, accepted = 0.0, False
         if laplace_t is None:
             # --- MALA proposal on ρ | σ², preconditioned by the metric ---
             eps = np.exp(log_eps)
@@ -710,36 +480,23 @@ def run_flow_resolvent_gibbs(
                 q_bwd = steps.logq(rho, prop + eps * metric @ grad_p, scale)
                 log_alpha = (logp_p - logp) + (q_bwd - q_fwd)
                 accept = min(1.0, np.exp(min(0.0, log_alpha)))
-                if np.log(rng.uniform()) < log_alpha:
-                    rho, logp, grad = prop, logp_p, grad_p
-                else:
-                    # Proposal rejected: restore the cache to the current ρ's logdet.
-                    target._cached_ld_val = _saved_ld_val
-                    target._cached_ld_grad = _saved_ld_grad
-                    target._cached_rho = _saved_cached_rho
-            else:
-                target._cached_ld_val = _saved_ld_val
-                target._cached_ld_grad = _saved_ld_grad
-                target._cached_rho = _saved_cached_rho
+                accepted = np.log(rng.uniform()) < log_alpha
         else:
             # --- independence proposal on ρ | σ², from the Laplace t ---
             prop = laplace_t.draw(rng)
-            # Outside the prior's region the target is zero: rejected before
-            # any log-determinant call.
             if target.in_bounds(prop):
                 logp_p, grad_p = target.logpost_and_grad(prop, sigma2)
                 log_alpha = (logp_p - laplace_t.logq(prop)) - (
                     logp - laplace_t.logq(rho)
                 )
                 accept = min(1.0, np.exp(min(0.0, log_alpha)))
-                if np.log(rng.uniform()) < log_alpha:
-                    rho, logp, grad = prop, logp_p, grad_p
-                else:
-                    target._cached_ld_val = _saved_ld_val
-                    target._cached_ld_grad = _saved_ld_grad
-                    target._cached_rho = _saved_cached_rho
+                accepted = np.log(rng.uniform()) < log_alpha
             if it <= trial_end:
                 trial_accept += accept
+        if accepted:
+            rho, logp, grad = prop, logp_p, grad_p
+        else:
+            target.ld = current
         # --- step-size and metric adaptation (during tuning, under MALA) ---
         if it < tune and laplace_t is None:
             accepted_window += accept
@@ -767,7 +524,6 @@ def run_flow_resolvent_gibbs(
                 laplace_t = None  # MALA resumes, still adapting
         # --- β, σ² given ρ: β first, so (ρ, β) is a blocked draw given σ² ---
         beta, sigma2 = target.draw_beta_sigma2(rho, rng, sigma2)
-        # ρ unchanged: σ² moved, so reuse the cached logdet.
         logp, grad = target.logpost_cached(rho, sigma2)
         if it >= tune:
             out["rho_d"].append(rho[0])
@@ -775,9 +531,7 @@ def run_flow_resolvent_gibbs(
             out["rho_w"].append(rho[2])
             out["beta"].append(beta.copy())
             out["sigma"].append(np.sqrt(sigma2))
-            # log|A| for this draw (cached by the last logpost_and_grad call above).
-            ld_val = target._last_ld_val
-            jac, _ = _fe_jacobian(target, ld_val, np.zeros(3), rho)
+            jac = target.jacobian(rho)[0]
             out["log_abs_det"].append(jac)
             if compute_log_likelihood:
                 # Pointwise Gaussian log-density of the whitened/filtered residual,
@@ -799,83 +553,49 @@ def run_flow_resolvent_gibbs(
     return result
 
 
-def _sample_flow_chains(
-    target_cls,
+def sample_gaussian_flow(
+    prefix: str,
     W,
     y,
     X,
+    logdet,
     *,
-    param_prefix: str,
-    T: int,
-    draws: int,
-    tune: int,
-    chains: int,
-    step_size: float,
-    n_probes: int,
-    coord_names,
-    logdet_value_and_grad,
-    random_seed,
+    draws: int = 1000,
+    tune: int = 500,
+    chains: int = 2,
+    step_size: float = 5e-4,
+    bounds: tuple[float, float] = (-1.0, 1.0),
+    coord_names=None,
+    random_seed=None,
     compute_log_likelihood: bool = True,
     progressbar: bool = True,
     n_jobs: int = -1,
-    logdet_method: str = "auto",
-    n_quad: int = 8,
-    bounds: tuple[float, float] = (-1.0, 1.0),
-    fe_dims: dict | None = None,
-    priors: dict | None = None,
+    **likelihood,
 ):
-    """Run ``chains`` MALA-within-Gibbs chains for a flow target → DataTree.
+    """Sample the unrestricted SAR (``prefix="rho"``) or SEM (``"lam"``) flow.
 
-    ``fe_dims`` (``jacobian_T``, ``n_eff``, ``jacobian_shift``) carries a
-    fixed-effects panel's likelihood dimensions to the target.
+    Returns a ``DataTree`` of ``{prefix}_d, {prefix}_o, {prefix}_w, beta, sigma``,
+    with every draw's Jacobian in ``sample_stats["log_abs_det"]`` and, with
+    ``compute_log_likelihood``, the pointwise log-likelihood, the Jacobian spread
+    over it.  That is ``chains × draws × n²T`` numbers.
 
-    ``bounds`` is the flat prior's interval for each spatial parameter, which is
-    held besides to where the filter is stable, the count flows' region
-    (:func:`~neighbayes.samplers.flow._filters.spectrum_corners`).
-
-    ``param_prefix`` is ``"rho"`` (SAR flow) or ``"lam"`` (SEM flow); λ and ρ are
-    otherwise interchangeable (same resolvent log-det, same sampler).  The returned
-    ``DataTree`` carries the per-draw Jacobian ``log|A|`` in ``sample_stats`` and
-    — when ``compute_log_likelihood`` — a pointwise ``log_likelihood`` group (Gaussian
-    density + change-of-variables Jacobian) so ``az.loo`` work directly.
-
-    Chains run in worker processes unless ``n_jobs=1``
-    (:func:`~.._utils._chains.run_chains`).
+    ``logdet``, ``bounds`` and ``likelihood`` (``T``, the fixed-effects dimensions
+    and the priors) are :class:`_FlowTarget`'s.  Chains run in worker processes
+    unless ``n_jobs=1`` (:func:`~.._utils._chains.run_chains`).
     """
     import arviz as az
-
-    k = np.asarray(X).shape[1]
-    if coord_names is None:
-        coord_names = [f"x{j}" for j in range(k)]
 
     from .._utils._chains import run_chains
     from .._utils._seeds import spawn_chain_seeds
 
-    seeds = spawn_chain_seeds(random_seed, chains)
-
-    if logdet_value_and_grad is None:
-        # Built once and shared by every chain: its factorizations are the cost.
-        logdet_value_and_grad, logdet_method = resolve_flow_logdet(W, logdet_method)
+    if coord_names is None:
+        coord_names = [f"x{j}" for j in range(np.asarray(X).shape[1])]
+    target_class = {"rho": SARFlowTarget, "lam": SEMFlowTarget}[prefix]
     corners = spectrum_corners(W)
 
     def _chain_fn(chain_id, seed, progress):
-        target = target_cls(
-            W,
-            y,
-            X,
-            T=T,
-            **(fe_dims or {}),
-            **(priors or {}),
-            logdet_value_and_grad=logdet_value_and_grad,
-            bounds=bounds,
-            corners=corners,
-            n_probes=n_probes,
-            seed=seed,
-            logdet_method=logdet_method,
-            n_quad=n_quad,
-        )
-        return run_flow_resolvent_gibbs(
-            target,
+        return run_flow_gibbs(
+            target_class(W, y, X, logdet, bounds=bounds, corners=corners, **likelihood),
             draws=draws,
             tune=tune,
             step_size=step_size,
@@ -887,7 +607,7 @@ def _sample_flow_chains(
 
     posts = run_chains(
         _chain_fn,
-        seeds,
+        spawn_chain_seeds(random_seed, chains),
         draws=draws,
         tune=tune,
         n_jobs=n_jobs,
@@ -898,17 +618,11 @@ def _sample_flow_chains(
     def _stack(key):
         return np.stack([p[key] for p in posts], axis=0)
 
-    posterior = {
-        f"{param_prefix}_d": _stack("rho_d"),
-        f"{param_prefix}_o": _stack("rho_o"),
-        f"{param_prefix}_w": _stack("rho_w"),
-        "sigma": _stack("sigma"),
-        "beta": _stack("beta"),
+    groups = {
+        "posterior": {f"{prefix}_{k}": _stack(f"rho_{k}") for k in "dow"}
+        | {"sigma": _stack("sigma"), "beta": _stack("beta")},
+        "sample_stats": {"log_abs_det": _stack("log_abs_det")},
     }
-    # Per-draw Jacobian log|A| (Lee & Yu-scaled for FE panels) is always attached so the
-    # change-of-variables correction is available on the arviz object.
-    sample_stats = {"log_abs_det": _stack("log_abs_det")}
-    groups = {"posterior": posterior, "sample_stats": sample_stats}
     if compute_log_likelihood:
         groups["log_likelihood"] = {"obs": _stack("loglik")}
     idata = az.from_dict(
@@ -919,123 +633,3 @@ def _sample_flow_chains(
     # Per chain, 1 where the ρ step kept the Laplace t after its warmup trial.
     idata.attrs["rho_independence"] = [int(p["rho_independence"]) for p in posts]
     return idata
-
-
-def sample_flow_resolvent(
-    W,
-    y,
-    X,
-    *,
-    T: int = 1,
-    draws: int = 1000,
-    tune: int = 500,
-    chains: int = 2,
-    step_size: float = 5e-4,
-    n_probes: int = 48,
-    n_quad: int = 8,
-    coord_names=None,
-    logdet_value_and_grad=None,
-    random_seed=None,
-    compute_log_likelihood: bool = True,
-    progressbar: bool = True,
-    n_jobs: int = -1,
-    logdet_method: str = "auto",
-    bounds: tuple[float, float] = (-1.0, 1.0),
-    fe_dims: dict | None = None,
-    priors: dict | None = None,
-):
-    """Sample the unrestricted **SAR** flow posterior → ``xarray.DataTree``.
-
-    Builds a :class:`FlowResolventTarget` from ``(W, y, X)`` and runs ``chains``
-    MALA-within-Gibbs chains, packaging ``rho_d, rho_o, rho_w, beta, sigma``.  ``T>1``
-    handles the panel (stacked over ``T`` periods; log-det scaled by ``T``).
-    ``logdet_method`` selects the log-det backend (see :func:`resolve_flow_logdet`;
-    ``"auto"`` is the AAA fit); ``logdet_value_and_grad`` overrides it
-    with any ``(ρ_d, ρ_o, ρ_w) -> (value, grad)`` callable.  The prior is flat over
-    ``bounds``, one interval for all three parameters, where the filter is stable.
-    The per-draw Jacobian ``log|A|`` is attached in ``sample_stats``; with
-    ``compute_log_likelihood`` (default) a pointwise ``log_likelihood`` group
-    (Gaussian density + Jacobian) is added for LOO/WAIC — set it ``False`` to skip
-    the ``(chains, draws, N)`` allocation at very large ``N``.
-    """
-    return _sample_flow_chains(
-        FlowResolventTarget,
-        W,
-        y,
-        X,
-        param_prefix="rho",
-        T=T,
-        draws=draws,
-        tune=tune,
-        chains=chains,
-        step_size=step_size,
-        n_probes=n_probes,
-        coord_names=coord_names,
-        logdet_value_and_grad=logdet_value_and_grad,
-        random_seed=random_seed,
-        compute_log_likelihood=compute_log_likelihood,
-        progressbar=progressbar,
-        n_jobs=n_jobs,
-        logdet_method=logdet_method,
-        n_quad=n_quad,
-        bounds=bounds,
-        fe_dims=fe_dims,
-        priors=priors,
-    )
-
-
-def sample_sem_flow_resolvent(
-    W,
-    y,
-    X,
-    *,
-    T: int = 1,
-    draws: int = 1000,
-    tune: int = 500,
-    chains: int = 2,
-    step_size: float = 5e-4,
-    n_probes: int = 48,
-    n_quad: int = 8,
-    coord_names=None,
-    logdet_value_and_grad=None,
-    random_seed=None,
-    compute_log_likelihood: bool = True,
-    progressbar: bool = True,
-    n_jobs: int = -1,
-    logdet_method: str = "auto",
-    bounds: tuple[float, float] = (-1.0, 1.0),
-    fe_dims: dict | None = None,
-    priors: dict | None = None,
-):
-    """Sample the unrestricted **SEM** flow posterior → ``xarray.DataTree``.
-
-    Same resolvent log-det and sampler as the SAR flow; the data term uses the
-    whitened residual ``A(y−Xβ)`` and a GLS ``β`` draw.  ``T>1`` handles the panel.
-    The prior is flat over ``bounds`` where the filter is stable.
-    Packages ``lam_d, lam_o, lam_w, beta, sigma`` with the per-draw Jacobian ``log|A|``
-    in ``sample_stats`` and (default) a pointwise ``log_likelihood`` group for LOO/WAIC.
-    """
-    return _sample_flow_chains(
-        SEMFlowResolventTarget,
-        W,
-        y,
-        X,
-        param_prefix="lam",
-        T=T,
-        draws=draws,
-        tune=tune,
-        chains=chains,
-        step_size=step_size,
-        n_probes=n_probes,
-        coord_names=coord_names,
-        logdet_value_and_grad=logdet_value_and_grad,
-        random_seed=random_seed,
-        compute_log_likelihood=compute_log_likelihood,
-        progressbar=progressbar,
-        n_jobs=n_jobs,
-        logdet_method=logdet_method,
-        n_quad=n_quad,
-        bounds=bounds,
-        fe_dims=fe_dims,
-        priors=priors,
-    )

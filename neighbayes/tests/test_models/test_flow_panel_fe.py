@@ -137,8 +137,8 @@ def test_sar_flow_panel_nuts_includes_jacobian():
 
 
 def test_gaussian_flow_priors_are_shared_and_data_scaled():
-    """NUTS and the resolvent sampler resolve the same data-scaled priors."""
-    from neighbayes.samplers.flow._gaussian import FlowResolventTarget
+    """NUTS and the Gibbs sampler resolve the same data-scaled priors."""
+    from neighbayes.samplers.flow._gaussian import SARFlowTarget
 
     d = _data()
     m = SARFlow(
@@ -152,12 +152,12 @@ def test_gaussian_flow_priors_are_shared_and_data_scaled():
     pv = m._flow_gaussian_priors()
     assert pv["sigma2_alpha"] == 2.0
     np.testing.assert_allclose(pv["sigma2_beta"], np.var(m._y))
-    tgt = FlowResolventTarget(
+    tgt = SARFlowTarget(
         m._W_sparse,
         m._y,
         m._X,
         T=3,
-        logdet_value_and_grad=lambda *r: (0.0, np.zeros(3)),
+        logdet=lambda *r: (0.0, np.zeros(3)),
         **pv,
     )
     np.testing.assert_array_equal(tgt.beta_sigma, pv["beta_sigma"])

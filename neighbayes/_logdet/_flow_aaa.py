@@ -134,7 +134,7 @@ class FlowAAALogdet:
 
     Calling the instance with ``(rho_d, rho_o, rho_w)`` returns ``(value, grad)``
     with ``grad`` ordered ``(d, o, w)``, the contract of
-    :class:`~neighbayes.samplers.flow._gaussian.FlowResolventTarget`.  Where the
+    :class:`~neighbayes.samplers.flow._gaussian.SARFlowTarget`.  Where the
     filter is unstable it raises ``ValueError``.
     """
 

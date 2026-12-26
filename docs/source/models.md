@@ -1149,13 +1149,11 @@ interpolant is refit on that ρ range (recorded in
 singularity, and `stochastic` grows its probe pool until the bias it leaves is
 small against the posterior sd.
 
-**Flows.** The unrestricted three-ρ flow models take `"aaa"` (the default) or
-`"resolvent"`. The first fits $\log|I - \mu W|$ once, from 48 sparse
-factorizations on `chol` or `lu`; the poles and residues of that fit give the
-$n^2 \times n^2$ log-determinant and its gradient in closed form, at the same cost
-for every $n$. The second is a stochastic resolvent estimator, run on
-`fit(backend=...)`, for weights too dense to factor. The separable flows factor the
-log-determinant into $n \times n$ terms and take the single-$W$ methods above.
+**Flows.** The unrestricted three-ρ flow models have one method, `"aaa"`. It fits
+$\log|I - \mu W|$ once, from 48 sparse factorizations on `chol` or `lu`; the
+poles and residues of that fit give the $n^2 \times n^2$ log-determinant and its
+gradient in closed form, at the same cost for every $n$. The separable flows factor
+the log-determinant into $n \times n$ terms and take the single-$W$ methods above.
 
 Cutoffs are configurable through the environment:
 `NEIGHBAYES_LOGDET_EIGEN_MAX_N` (default 500),

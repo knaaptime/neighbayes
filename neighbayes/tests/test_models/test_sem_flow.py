@@ -131,7 +131,7 @@ class TestSemFlowConstruction:
         assert model._n == self.n
 
     def test_pymc_model_builds(self):
-        """SEMFlow samples via the resolvent sampler; the PyMC path was removed."""
+        """The unrestricted SEMFlow has only the Gibbs sampler."""
         from neighbayes.models import SEMFlow
 
         model = SEMFlow(

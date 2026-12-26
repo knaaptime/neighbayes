@@ -1,9 +1,7 @@
 """Correctness of the unrestricted flow sampler's ρ-conditional target.
 
-The novel coupling is the ρ log-posterior given σ², β integrated out, and its
-gradient (exact data term + resolvent log-determinant).  We validate the gradient against a finite difference of
-the target value using the *exact* log-determinant — deterministic and fast, with no
-GMRES or MCMC loop.  (End-to-end posterior recovery is a GPU benchmark.)
+ρ's log-posterior given σ², β integrated out, and its gradient are checked against
+finite differences and dense algebra under the exact log-determinant.
 """
 
 from __future__ import annotations
@@ -15,8 +13,8 @@ from neighbayes._logdet._flow_aaa import FlowAAALogdet
 from neighbayes.models import SARNegBinFlow
 from neighbayes.samplers.flow import _gaussian as fr
 from neighbayes.samplers.flow._gaussian import (
-    FlowResolventTarget,
-    SEMFlowResolventTarget,
+    SARFlowTarget,
+    SEMFlowTarget,
 )
 from neighbayes.tests.helpers import flow_form, flow_logdet_grad_exact
 
@@ -70,7 +68,7 @@ def _exact_value_and_grad(W):
 def test_rho_gradient_matches_finite_difference():
     """logpost_and_grad's gradient equals a finite difference of its value (exact ld)."""
     W, y, X = _directed_flow_data(n=15, seed=0)
-    tgt = FlowResolventTarget(W, y, X, logdet_value_and_grad=_exact_value_and_grad(W))
+    tgt = SARFlowTarget(W, y, X, logdet=_exact_value_and_grad(W))
 
     sigma2 = 0.3
     h = 1e-6
@@ -105,11 +103,11 @@ def test_collapsed_target_is_the_beta_marginal():
     """β integrated out of ρ's conditional matches the dense Gaussian marginal (SAR, SEM)."""
     n = 6
     for cls, data, sem in (
-        (FlowResolventTarget, _directed_flow_data, False),
-        (SEMFlowResolventTarget, _directed_sem_data, True),
+        (SARFlowTarget, _directed_flow_data, False),
+        (SEMFlowTarget, _directed_sem_data, True),
     ):
         W, y, X = data(n=n, seed=3)
-        tgt = cls(W, y, X, logdet_value_and_grad=_exact_value_and_grad(W))
+        tgt = cls(W, y, X, logdet=_exact_value_and_grad(W))
         Ide = np.eye(n)
         K = (np.kron(Ide, W), np.kron(W, Ide), np.kron(W, W))
 
@@ -129,19 +127,20 @@ def test_collapsed_target_is_the_beta_marginal():
 def test_Ay_is_linear_in_rho():
     """A(ρ)y = y - Lρ uses the precomputed lags and is exactly linear in ρ."""
     W, y, X = _directed_flow_data(n=12, seed=1)
-    tgt = FlowResolventTarget(W, y, X, logdet_value_and_grad=_exact_value_and_grad(W))
+    tgt = SARFlowTarget(W, y, X, logdet=_exact_value_and_grad(W))
     r1 = tgt.Ay(np.array([0.3, 0.2, -0.05]))
     r2 = tgt.Ay(np.array([0.1, 0.0, 0.2]))
     mid = tgt.Ay(np.array([0.2, 0.1, 0.075]))
     np.testing.assert_allclose(mid, 0.5 * (r1 + r2), atol=1e-12)
 
 
-def test_sample_flow_resolvent_returns_inferencedata():
+def test_sample_gaussian_flow_returns_inferencedata():
     """The model-facing entry point returns InferenceData and recovers dominant ρ."""
-    from neighbayes.samplers.flow._gaussian import sample_flow_resolvent
+    from neighbayes.samplers.flow._gaussian import sample_gaussian_flow
 
     W, y, X = _directed_flow_data(n=15, seed=7)
-    idata = sample_flow_resolvent(
+    idata = sample_gaussian_flow(
+        "rho",
         W,
         y,
         X,
@@ -150,7 +149,7 @@ def test_sample_flow_resolvent_returns_inferencedata():
         chains=2,
         step_size=6e-4,
         coord_names=["const", "x1"],
-        logdet_value_and_grad=_exact_value_and_grad(W),
+        logdet=_exact_value_and_grad(W),
         random_seed=1,
     )
     for v in ("rho_d", "rho_o", "rho_w", "sigma", "beta"):
@@ -185,13 +184,21 @@ def _directed_panel_sar_data(n, T, seed):
     return W, np.concatenate(ys), np.vstack(Xs)
 
 
-def test_panel_rho_gradient_matches_finite_difference():
-    """Panel (T>1) ρ-gradient matches a finite difference; log-det scaled by T."""
+@pytest.mark.parametrize(
+    "fixed_effects",
+    [{}, dict(jacobian_T=2, n_eff=2 * 143, jacobian_shift=2.0)],
+    ids=["none", "pair and time"],
+)
+def test_panel_rho_gradient_matches_finite_difference(fixed_effects):
+    """The panel's ρ-gradient, with and without the fixed effects' Jacobian terms."""
     T = 3
     W, y, X = _directed_panel_sar_data(n=12, T=T, seed=0)
-    tgt = FlowResolventTarget(
-        W, y, X, T=T, logdet_value_and_grad=_exact_value_and_grad(W)
-    )
+    exact = _exact_value_and_grad(W)
+    tgt = SARFlowTarget(W, y, X, exact, T=T, **fixed_effects)
+    if fixed_effects:
+        jacobian = 2 * exact(0.3, 0.2, 0.1)[0] - 2.0 * np.log(1.0 - 0.6)
+        tgt.ld = exact(0.3, 0.2, 0.1)
+        np.testing.assert_allclose(tgt.jacobian([0.3, 0.2, 0.1])[0], jacobian)
     assert tgt.T == T and tgt.Ntot == y.shape[0]
     sigma2 = 0.3
     h = 1e-6
@@ -211,11 +218,12 @@ def test_panel_rho_gradient_matches_finite_difference():
 
 def test_panel_sample_recovers_dominant_rho():
     """A short panel run (T>1, exact ld) recovers the dominant ρ components."""
-    from neighbayes.samplers.flow._gaussian import sample_flow_resolvent
+    from neighbayes.samplers.flow._gaussian import sample_gaussian_flow
 
     T = 3
     W, y, X = _directed_panel_sar_data(n=12, T=T, seed=4)
-    idata = sample_flow_resolvent(
+    idata = sample_gaussian_flow(
+        "rho",
         W,
         y,
         X,
@@ -225,7 +233,7 @@ def test_panel_sample_recovers_dominant_rho():
         chains=2,
         step_size=5e-4,
         coord_names=["const", "x1"],
-        logdet_value_and_grad=_exact_value_and_grad(W),
+        logdet=_exact_value_and_grad(W),
         random_seed=1,
     )
     assert idata.posterior["rho_d"].shape == (2, 300)
@@ -236,9 +244,7 @@ def test_panel_sample_recovers_dominant_rho():
 def test_sem_rho_gradient_matches_finite_difference():
     """SEM target's λ-gradient equals a finite difference of its value (exact ld)."""
     W, y, X = _directed_sem_data(n=15, seed=0)
-    tgt = SEMFlowResolventTarget(
-        W, y, X, logdet_value_and_grad=_exact_value_and_grad(W)
-    )
+    tgt = SEMFlowTarget(W, y, X, logdet=_exact_value_and_grad(W))
     sigma2 = 0.3
     h = 1e-6
     for rho in ([0.3, 0.2, -0.05], [0.5, 0.1, 0.1], [-0.2, 0.4, -0.1]):
@@ -255,12 +261,13 @@ def test_sem_rho_gradient_matches_finite_difference():
         np.testing.assert_allclose(grad, fd, rtol=1e-4, atol=1e-3)
 
 
-def test_sample_sem_flow_resolvent_returns_inferencedata():
+def test_the_sem_flow_returns_inferencedata():
     """The SEM entry point returns InferenceData (lam_*) and recovers dominant λ."""
-    from neighbayes.samplers.flow._gaussian import sample_sem_flow_resolvent
+    from neighbayes.samplers.flow._gaussian import sample_gaussian_flow
 
     W, y, X = _directed_sem_data(n=15, seed=7)
-    idata = sample_sem_flow_resolvent(
+    idata = sample_gaussian_flow(
+        "lam",
         W,
         y,
         X,
@@ -269,7 +276,7 @@ def test_sample_sem_flow_resolvent_returns_inferencedata():
         chains=2,
         step_size=6e-4,
         coord_names=["const", "x1"],
-        logdet_value_and_grad=_exact_value_and_grad(W),
+        logdet=_exact_value_and_grad(W),
         random_seed=1,
     )
     for v in ("lam_d", "lam_o", "lam_w", "sigma", "beta"):
@@ -279,18 +286,19 @@ def test_sample_sem_flow_resolvent_returns_inferencedata():
 
 
 def test_inferencedata_carries_jacobian_and_loglik():
-    """The resolvent InferenceData attaches per-draw log|A| and a pointwise
+    """The InferenceData attaches per-draw log|A| and a pointwise
     log_likelihood whose per-draw sum equals Gaussian density + T·log|A|."""
     import arviz as az
 
     from neighbayes.samplers.flow._gaussian import (
-        FlowResolventTarget,
-        sample_flow_resolvent,
+        SARFlowTarget,
+        sample_gaussian_flow,
     )
 
     W, y, X = _directed_flow_data(n=15, seed=7)
     vg = _exact_value_and_grad(W)
-    idata = sample_flow_resolvent(
+    idata = sample_gaussian_flow(
+        "rho",
         W,
         y,
         X,
@@ -299,7 +307,7 @@ def test_inferencedata_carries_jacobian_and_loglik():
         chains=2,
         step_size=6e-4,
         coord_names=["const", "x1"],
-        logdet_value_and_grad=vg,
+        logdet=vg,
         random_seed=1,
     )
     assert "log_likelihood" in idata.children and "sample_stats" in idata.children
@@ -309,7 +317,7 @@ def test_inferencedata_carries_jacobian_and_loglik():
     az.loo(idata)
 
     # The Jacobian is genuinely inside the pointwise ll: Σ_obs ll == gaussian + log|A|.
-    tgt = FlowResolventTarget(W, y, X, logdet_value_and_grad=vg)
+    tgt = SARFlowTarget(W, y, X, logdet=vg)
     post = idata.posterior
     rho = np.array(
         [
@@ -336,14 +344,15 @@ def test_panel_jacobian_scales_with_T_in_loglik():
     """For the panel (T>1) the joint per-draw ll includes T·log|A|, and the stored
     log_abs_det equals T·log|A|."""
     from neighbayes.samplers.flow._gaussian import (
-        FlowResolventTarget,
-        sample_flow_resolvent,
+        SARFlowTarget,
+        sample_gaussian_flow,
     )
 
     T = 3
     W, y, X = _directed_panel_sar_data(n=12, T=T, seed=4)
     vg = _exact_value_and_grad(W)
-    idata = sample_flow_resolvent(
+    idata = sample_gaussian_flow(
+        "rho",
         W,
         y,
         X,
@@ -353,11 +362,11 @@ def test_panel_jacobian_scales_with_T_in_loglik():
         chains=2,
         step_size=5e-4,
         coord_names=["const", "x1"],
-        logdet_value_and_grad=vg,
+        logdet=vg,
         random_seed=1,
     )
     assert idata.log_likelihood["obs"].shape == (2, 150, T * 12 * 12)
-    tgt = FlowResolventTarget(W, y, X, T=T, logdet_value_and_grad=vg)
+    tgt = SARFlowTarget(W, y, X, T=T, logdet=vg)
     post = idata.posterior
     rho = np.array(
         [
@@ -383,10 +392,11 @@ def test_panel_jacobian_scales_with_T_in_loglik():
 def test_compute_log_likelihood_false_omits_group_keeps_jacobian():
     """``compute_log_likelihood=False`` skips the pointwise group but still records
     the cheap per-draw Jacobian log|A| in sample_stats."""
-    from neighbayes.samplers.flow._gaussian import sample_flow_resolvent
+    from neighbayes.samplers.flow._gaussian import sample_gaussian_flow
 
     W, y, X = _directed_flow_data(n=12, seed=1)
-    idata = sample_flow_resolvent(
+    idata = sample_gaussian_flow(
+        "rho",
         W,
         y,
         X,
@@ -394,7 +404,7 @@ def test_compute_log_likelihood_false_omits_group_keeps_jacobian():
         tune=50,
         chains=2,
         step_size=6e-4,
-        logdet_value_and_grad=_exact_value_and_grad(W),
+        logdet=_exact_value_and_grad(W),
         random_seed=1,
         compute_log_likelihood=False,
     )
@@ -403,12 +413,12 @@ def test_compute_log_likelihood_false_omits_group_keeps_jacobian():
 
 
 def test_short_chain_with_exact_logdet_recovers_signs():
-    """A short MALA-within-Gibbs run (exact ld, no GMRES) moves ρ toward the truth."""
-    from neighbayes.samplers.flow._gaussian import run_flow_resolvent_gibbs
+    """A short MALA-within-Gibbs run (exact ld) moves ρ toward the truth."""
+    from neighbayes.samplers.flow._gaussian import run_flow_gibbs
 
     W, y, X = _directed_flow_data(n=15, seed=3)
-    tgt = FlowResolventTarget(W, y, X, logdet_value_and_grad=_exact_value_and_grad(W))
-    post = run_flow_resolvent_gibbs(tgt, draws=400, tune=400, step_size=6e-4, seed=1)
+    tgt = SARFlowTarget(W, y, X, logdet=_exact_value_and_grad(W))
+    post = run_flow_gibbs(tgt, draws=400, tune=400, step_size=6e-4, seed=1)
     # True ρ = (0.3, 0.2, -0.05): dominant components positive, small and finite.
     assert np.isfinite(post["rho_d"]).all()
     assert post["rho_d"].mean() > 0.0
@@ -443,13 +453,9 @@ def _rook_flow_data(side, rho, seed):
 
 
 def _rho_chain(W, y, X, ld, chain, bounds=(-1.0, 1.0), **kw):
-    tgt = FlowResolventTarget(
-        W, y, X, logdet_value_and_grad=ld, seed=chain, bounds=bounds
-    )
+    tgt = SARFlowTarget(W, y, X, logdet=ld, bounds=bounds)
     kw = {"draws": 50, "tune": 400, **kw}
-    return fr.run_flow_resolvent_gibbs(
-        tgt, seed=10 + chain, compute_log_likelihood=False, progressbar=False, **kw
-    )
+    return fr.run_flow_gibbs(tgt, seed=10 + chain, compute_log_likelihood=False, **kw)
 
 
 @pytest.mark.parametrize(
@@ -518,7 +524,7 @@ def test_a_warmup_too_short_for_the_trial_keeps_mala(monkeypatch):
 def test_the_prior_is_its_box_where_the_filter_is_stable():
     """Not ``Σ|ρ| < 1``, which leaves out half the stable region or more."""
     W, y, X = _rook_flow_data(4, (0.3, 0.25, -0.1), seed=3)
-    tgt = FlowResolventTarget(W, y, X, bounds=(-0.5, 0.65))
+    tgt = SARFlowTarget(W, y, X, FlowAAALogdet(W), bounds=(-0.5, 0.65))
     assert tgt.in_bounds([0.6, 0.5, -0.35])
     assert not tgt.in_bounds([0.6, 0.5, 0.0])  # unstable
     assert not tgt.in_bounds([0.7, 0.0, 0.0])  # past the upper bound
@@ -587,7 +593,7 @@ def test_a_chain_held_at_a_bound_samples_the_exact_posterior(rho, bounds):
     assert bounds[0] <= d.min() and d.max() <= bounds[1]
 
     # The posterior over (ρ, σ²) by Gauss-Legendre, β integrated out in closed form.
-    tgt = FlowResolventTarget(W, y, X, logdet_value_and_grad=ld, bounds=bounds)
+    tgt = SARFlowTarget(W, y, X, logdet=ld, bounds=bounds)
     draws, sigma2 = d.reshape(-1, 3), np.concatenate([o["sigma"] for o in runs]) ** 2
     pad = 0.1 * np.ptp(draws, axis=0)
     lo = np.maximum(draws.min(axis=0) - pad, bounds[0])

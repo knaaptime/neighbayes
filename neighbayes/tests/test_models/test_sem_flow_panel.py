@@ -93,7 +93,7 @@ class TestSemFlowPanelConstruction:
         assert model._n == self.n
 
     def test_pymc_model_builds(self):
-        """SEMFlowPanelFE samples via the resolvent sampler; the PyMC path was removed."""
+        """The unrestricted SEMFlow panel has only the Gibbs sampler."""
         model = SEMFlow(
             self.data["y"],
             self.data["X"],

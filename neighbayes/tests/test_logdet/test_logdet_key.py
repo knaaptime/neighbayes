@@ -91,7 +91,7 @@ def test_unimplemented_pairs_raise(W):
 
 
 @pytest.mark.parametrize(
-    "method", ["exact", "chebyshev", "slq", "chol_cheb", "trace_series"]
+    "method", ["exact", "chebyshev", "slq", "chol_cheb", "trace_series", "resolvent"]
 )
 def test_internal_and_retired_names_are_refused(W, method):
     with pytest.raises(ValueError, match="logdet_method must be one of"):
@@ -102,12 +102,6 @@ def test_internal_and_retired_names_are_refused(W, method):
 def test_unknown_decomposition_is_refused(W, decomp):
     with pytest.raises(ValueError, match="logdet_decomp must be one of"):
         logdet_key("aaa", decomp, W=W)
-
-
-def test_the_resolvent_is_refused_outside_the_flows(W):
-    assert "resolvent" in LOGDET_METHODS
-    with pytest.raises(ValueError, match="unrestricted flow"):
-        logdet_key("resolvent", W=W)
 
 
 # ---------------------------------------------------------------------------
@@ -153,7 +147,7 @@ def test_retired_switches_are_refused(kw):
 @pytest.mark.parametrize(
     "kw, message",
     [
-        ({"logdet_method": "cheb"}, "'aaa', 'resolvent' or None"),
+        ({"logdet_method": "cheb"}, "takes logdet_method 'aaa' or None"),
         ({"logdet_decomp": "eig"}, "logdet_decomp must be one of"),
     ],
 )

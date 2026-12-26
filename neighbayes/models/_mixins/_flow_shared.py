@@ -39,21 +39,6 @@ class FlowSharedMethods:
     calling any mixin method.
     """
 
-    def _flow_logdet_choice(self, backend: str | None, sample_kwargs: dict) -> str:
-        """The unrestricted flow log-determinant the resolvent sampler runs.
-
-        ``"aaa"`` for the fit to ``log|I − μW|`` (``logdet_method="aaa"`` or
-        ``None``), else the resolvent estimator on ``"jax"`` or ``"numpy"``
-        (``backend``; ``"auto"`` takes JAX when the ``backend`` extra is
-        installed).
-        """
-        backend = select_backend("gibbs", backend, sample_kwargs)
-        if self.logdet_method != "resolvent":
-            return "aaa"
-        if backend == "auto":
-            return "jax" if jax_available() else "numpy"
-        return backend
-
     def _resolve_gibbs_backend(self, requested: str, *, jax: bool) -> str:
         """The Gibbs ``backend`` resolved for this flow configuration.
 

@@ -100,7 +100,7 @@ class TestFlowPanelConstruction:
 # Parameter recovery tests (slow — deselected by default)
 # ---------------------------------------------------------------------------
 
-# Panel flow dimensions — larger n for reliable recovery with the resolvent sampler
+# Panel flow dimensions — larger n for reliable recovery with the Gibbs sampler
 PANEL_FLOW_N = 8  # 64 O-D pairs per period
 PANEL_FLOW_T = 5  # 5 periods → 320 total obs
 
@@ -163,8 +163,6 @@ class TestSARFlowPanelRecovery:
             chains=2,
             progressbar=False,
             random_seed=42,
-            n_probes=48,
-            n_quad=8,
         )
         return idata
 
@@ -466,7 +464,7 @@ class TestFlowPanelSamplerDispatch:
     """Flow panel models should dispatch sampler='gibbs'/'nuts' correctly."""
 
     def test_sar_flow_panel_sampler_gibbs(self):
-        """Unrestricted SARFlowPanelFE with sampler='gibbs' uses the resolvent sampler."""
+        """Unrestricted SARFlowPanelFE samples with sampler='gibbs'."""
         n, T = 4, 3
         G = _flow_test_graph(n)
         y, X, col_names = _panel_flow_stack(n=n, T=T, k=2, seed=50)

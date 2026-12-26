@@ -84,7 +84,7 @@ def test_robust_needs_a_student_t_model(flows, cls, panel):
         cls(yy, XX, d["G"], robust=True, col_names=d["col_names"], **kw)
 
 
-def test_a_robust_resolvent_flow_samples_by_nuts(flows):
+def test_a_robust_unrestricted_flow_samples_by_nuts(flows):
     d, y, X = flows
     m = M.SARFlow(y, X, d["G"], T=T, robust=True, col_names=d["col_names"])
     with pytest.raises(NotImplementedError, match="no Gibbs sampler"):

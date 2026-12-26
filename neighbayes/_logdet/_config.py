@@ -8,11 +8,10 @@ A model names its log-determinant with ``logdet_method``:
 * ``"aaa"`` — AAA rational interpolation of factorized values at adaptive points;
 * ``"spline"`` — cubic spline through factorized values on a grid;
 * ``"stochastic"`` — stochastic Chebyshev expansion (Han et al. 2015), no
-  factorization, the one method with sampling error;
-* ``"resolvent"`` — the unrestricted flow models' stochastic estimator, for
-  weights too dense to factor.  Those models otherwise take ``"aaa"``, whose
-  one fit to ``log|I − μW|`` gives their three-parameter log-determinant
-  (:mod:`._flow_aaa`).
+  factorization, the one method with sampling error.
+
+The unrestricted flow models have only ``"aaa"``: one fit to ``log|I − μW|``
+gives their three-parameter log-determinant (:mod:`._flow_aaa`).
 
 The interpolating methods factor ``I − ρW``, and ``logdet_decomp`` picks how:
 ``"chol"`` (sparse Cholesky, for an undirected, D-symmetrizable ``W``) or
@@ -57,14 +56,7 @@ class LogDetMethod(str, Enum):
 VALID_LOGDET_METHODS: frozenset[str] = frozenset(m.value for m in LogDetMethod)
 
 #: The public names: the method, and for the interpolating ones, the factorization.
-LOGDET_METHODS = (
-    "eigenvalue",
-    "cheb",
-    "aaa",
-    "spline",
-    "stochastic",
-    "resolvent",
-)
+LOGDET_METHODS = ("eigenvalue", "cheb", "aaa", "spline", "stochastic")
 LOGDET_DECOMPS = ("auto", "chol", "lu")
 
 #: ``(logdet_method, logdet_decomp)`` → internal key.
@@ -77,8 +69,6 @@ _KEYS = {
 }
 #: Methods that factor nothing (``logdet_decomp`` is ignored).
 _UNDECOMPOSED = {"eigenvalue": "eigenvalue", "stochastic": "stoch_cheb"}
-#: The unrestricted flow models' methods.
-FLOW_LOGDET_METHODS = ("aaa", "resolvent")
 _PUBLIC = {key: pair for pair, key in _KEYS.items()} | {
     key: (method, None) for method, key in _UNDECOMPOSED.items()
 }
@@ -96,7 +86,7 @@ def logdet_key(method: str | None, decomp: str = "auto", *, W=None) -> str | Non
     Raises
     ------
     ValueError
-        For an unknown name, or a flow-only method.
+        For an unknown name.
     NotImplementedError
         For a pair with no implementation (e.g. ``spline`` on ``chol``).
     """
@@ -111,10 +101,6 @@ def logdet_key(method: str | None, decomp: str = "auto", *, W=None) -> str | Non
     if method not in LOGDET_METHODS:
         raise ValueError(
             f"logdet_method must be one of {LOGDET_METHODS} or None, got {method!r}."
-        )
-    if method == "resolvent":
-        raise ValueError(
-            f"logdet_method={method!r} is for the unrestricted flow models only."
         )
     if method in _UNDECOMPOSED:
         return _UNDECOMPOSED[method]
