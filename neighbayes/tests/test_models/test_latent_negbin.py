@@ -694,7 +694,7 @@ def test_jax_sweep_is_invariant(process):
     import jax.numpy as jnp
 
     from neighbayes._jax_dispatch import ensure_x64
-    from neighbayes._logdet import fit_key, jax_evaluator
+    from neighbayes._logdet import fit_key
     from neighbayes._logdet._chebyshev import (
         chebyshev_coeffs_dct1,
         chebyshev_gauss_nodes,
@@ -710,9 +710,9 @@ def test_jax_sweep_is_invariant(process):
     lu_solve, arrays = sar_lu(W)
     logdet = fit_key(W, "eigenvalue", 0.0, 0.6)
     consts = nb_jax._latent_data(np.ones(n), X, W, priors, logdet.jax_params(), arrays)
-    sweep = nb_jax._make_sweep(
-        n, 2, process, int(consts["classes"].shape[0]), False, True,
-        jax_evaluator(logdet.kind), lu_solve, False,
+    _, sweep = nb_jax.latent_sweep(
+        consts, X, W, priors, logdet, lu_solve,
+        sar=sar, T=1, n_groups=0, store_latent=False,
     )  # fmt: skip
     nodes, _ = chebyshev_gauss_nodes(nb_jax._ZERO_LOGDET_ORDER, 0.0, 0.6)
     in_consts = {key: None for key in consts}

@@ -22,13 +22,36 @@ which counts are zero.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Callable
+
+import jax
+import jax.numpy as jnp
 import numpy as np
 import scipy.sparse as sp
+from jax.scipy.linalg import solve_triangular
+from jax.scipy.sparse.linalg import bicgstab, cg
+from jax.scipy.special import digamma, gammaln, polygamma
 
+from ..._jax_dispatch import ensure_x64
+from ..._logdet import ChebyshevLogdet, jax_evaluator
+from ..._logdet._chebyshev import chebyshev_coeffs_dct1, chebyshev_gauss_nodes
 from .._utils._beta_prior import priors_precision
+from .._utils._jax_slice import (
+    adapt_slice_width,
+    jax_slice_along,
+    jax_slice_sample_1d,
+)
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
 from .._utils._latent_loglik import POISSON, TRUNCATED, UNOBSERVED
-from ..binary_latent._jax import class_table, color_classes, column_table
+from .._utils._sparsax_lu import sar_lu
+from .._utils._sparse_solve import _symmetrizing_diagonal
+from ..binary_latent._jax import (
+    class_table,
+    color_classes,
+    column_table,
+    unit_sd_draw,
+)
 from ._core import (
     _BETA_DF,
     _JOINT_FD_STEP,
@@ -42,6 +65,7 @@ from ._core import (
     joint_axes,
     zero_set_logdet,
 )
+from ._core import _lag as _lag_numpy
 
 #: Order of the Chebyshev series of step 8's ``log|I - rho W_ZZ|``.
 _ZERO_LOGDET_ORDER = 128
@@ -49,10 +73,6 @@ _ZERO_LOGDET_ORDER = 128
 
 def _zero_logdet_series(fn, lo, hi):
     """``fn``, step 8's ``log|I - rho W_ZZ|``, as Chebyshev coefficients on ``[lo, hi]``."""
-    import jax.numpy as jnp
-
-    from ..._logdet._chebyshev import chebyshev_coeffs_dct1, chebyshev_gauss_nodes
-
     nodes, _ = chebyshev_gauss_nodes(_ZERO_LOGDET_ORDER, lo, hi)
     coeffs = chebyshev_coeffs_dct1(np.array([fn(r) for r in nodes]))
     return jnp.asarray(coeffs), jnp.float64(lo), jnp.float64(hi)
@@ -91,15 +111,10 @@ def _latent_data(
     ``level_shift``, ``zero_logdet`` and ``offset`` as
     :class:`._core.LatentNegBinChain`.
     """
-    import jax.numpy as jnp
-
-    from .._utils._sparse_solve import _symmetrizing_diagonal
-    from ._core import _lag
-
     W = sp.csr_matrix(W, dtype=np.float64)
     nT, k = X.shape
     n = nT // T
-    WX = _lag(W, X.reshape(T, n, k)).reshape(nT, k)
+    WX = _lag_numpy(W, X.reshape(T, n, k)).reshape(nT, k)
     fx = unit_effects
     effects = (
         {
@@ -114,7 +129,7 @@ def _latent_data(
     R, O, V = column_table(W)
     Wc, Wv = _row_table(W)
     # A W similar to a symmetric matrix by D^{1/2} gets that matrix's values
-    # on its own pattern, for the filter solves (see ``_make_sweep``).
+    # on its own pattern, for the filter solves (see :func:`_solve_filter`).
     dsym = _symmetrizing_diagonal(sp.csc_matrix(W))
     if dsym is not None:
         sq = np.sqrt(dsym)
@@ -179,8 +194,6 @@ def _obs_terms(t, y, kind):
     The truncated count's score is ``y - g``, ``g = λ / (1 - e^{-λ})`` its
     mean, and its negative Hessian ``λ g'(λ)``, by series at small ``λ``.
     """
-    import jax.numpy as jnp
-
     et = jnp.exp(t)
     small = et < 1e-2
     q = -jnp.expm1(-et)
@@ -218,9 +231,6 @@ def _eta_mh(x0, yi, ki, e, Av, alpha, key, active, oi=0.0):
     proposal does not depend on the current value.  Lanes outside ``active``
     keep it.
     """
-    import jax
-    import jax.numpy as jnp
-
     rest = e - Av * x0[:, None]
 
     def f(t):
@@ -264,559 +274,619 @@ def _eta_mh(x0, yi, ki, e, Av, alpha, key, active, oi=0.0):
     return jnp.where(accept, prop, x0)
 
 
-def _make_sweep(
-    n,
-    k,
-    process,
-    n_colors,
-    alpha_fixed,
-    row_std,
-    logdet_eval,
-    lu_solve,
-    store_latent,
-    T=1,
-    n_groups=0,
-    axes=(0, 1, 2),
-):
-    import jax
-    import jax.numpy as jnp
-    from jax.scipy.sparse.linalg import bicgstab, cg
-    from jax.scipy.special import digamma, gammaln, polygamma
+@dataclass(frozen=True)
+class Spec:
+    """What a compiled sweep is specialized to; the arrays it reads are ``consts``.
 
-    from ..._logdet import ChebyshevLogdet
-    from .._utils._jax_slice import (
-        adapt_slice_width,
-        jax_slice_along,
-        jax_slice_sample_1d,
+    ``axes`` are step 8's, from :func:`._core.joint_axes`.
+    """
+
+    n: int
+    k: int
+    T: int
+    sar: bool
+    n_colors: int
+    n_groups: int
+    axes: tuple[int, ...]
+    alpha_fixed: bool
+    row_std: bool
+    store_latent: bool
+    logdet_kind: str
+    lu_solve: Callable
+
+    @property
+    def n_obs(self) -> int:
+        return self.n * self.T
+
+    @property
+    def effects(self) -> bool:
+        return self.n_groups > 0
+
+
+# ---------------------------------------------------------------------------
+# The model's pieces.  ``d`` is :func:`_latent_data`'s arrays, ``st`` a chain's
+# state (:func:`start_state`); stacks are ``(T, n)``.
+# ---------------------------------------------------------------------------
+
+
+def _lag(d, v):
+    """``W`` applied to each period's row of ``v``."""
+    return jnp.sum(d["Wvals"] * v[..., d["Wcols"]], axis=-1)
+
+
+def _xb(spec, d, beta):
+    """``X beta`` on the stack."""
+    return (d["X"] @ beta).reshape(spec.T, spec.n)
+
+
+def _unit_effects(spec, d, st):
+    """The unit effects on the stack, 0 without any."""
+    return st["c"][d["group"]].reshape(spec.T, spec.n) if spec.effects else 0.0
+
+
+def _logdet(spec, d, r):
+    """The stack's ``log|I - r W|``, ``T`` times one period's."""
+    return jax_evaluator(spec.logdet_kind, spec.T)(r, d["logdet"])
+
+
+def _log_counts(d, eta):
+    """The counts' log-likelihood at ``eta``, each by its kind."""
+    return jnp.sum(_obs_terms(eta + d["off"], d["y"], d["kind"])[0])
+
+
+def _gamma_stat(e):
+    return jnp.sum(e - jnp.exp(e))
+
+
+def _gamma_moments(a):
+    """Mean and sd of ``log gamma``, ``gamma ~ Gamma(a, a)``."""
+    return digamma(a) - jnp.log(a), jnp.sqrt(polygamma(1, a))
+
+
+def _alpha_density(spec, d, stat, la):
+    """Log density of ``log alpha`` given ``stat``, the disturbances' :func:`_gamma_stat`."""
+    nu, sig = d["alpha_nu"], d["alpha_sigma"]
+    a = jnp.exp(la)
+    return (
+        spec.n_obs * (a * la - gammaln(a))
+        + a * stat
+        - 0.5 * (nu + 1.0) * jnp.log1p(a * a / (nu * sig * sig))
+        + la
     )
 
-    sar = process == "sar"
-    n_obs = n * T
-    effects = n_groups > 0
 
-    # Step 8's Hessian stencil on its axes: entry (i, j) from four points.
-    dim = len(axes)
-    free_alpha = 1 in axes
+def _solve_filter(spec, d, r, b, x0, mask=None):
+    """``A(r)^{-1}`` applied to each period of ``b``, from the nearby solution ``x0``.
+
+    A ``W`` with a symmetric ``D^{1/2} W D^{-1/2}`` is solved by CG on
+    ``D^{1/2} A D^{-1/2}``, positive definite inside the stationary interval: a
+    quarter cheaper than BiCGSTAB per solve, which tells as ``|rho|`` and the
+    iteration count grow.  Any other ``W`` by BiCGSTAB.  A solve that misses
+    its tolerance falls back on the sparse LU.  ``mask``, 0/1 like ``b``, keeps
+    ``W``'s rows and columns at its ones, the identity elsewhere (step 8).
+    """
+    vals = d["Wsym"] if "sqd" in d else d["Wvals"]
+
+    def A(v):
+        if mask is None:
+            return v - r * jnp.sum(vals * v[..., d["Wcols"]], axis=-1)
+        return v - r * (mask * jnp.sum(vals * (mask * v)[..., d["Wcols"]], axis=-1))
+
+    if "sqd" in d:
+        sq = d["sqd"]
+        rhs = sq * b
+        v, _ = cg(A, rhs, x0=sq * x0, tol=_SOLVE_RTOL, maxiter=_SOLVE_MAXITER)
+        x = v / sq
+    else:
+        rhs = b
+        v, _ = bicgstab(A, b, x0=x0, tol=_SOLVE_RTOL, maxiter=_SOLVE_MAXITER)
+        x = v
+    ok = jnp.linalg.norm(rhs - A(v)) <= 100.0 * _SOLVE_RTOL * jnp.linalg.norm(rhs)
+
+    sparse = d["sparse"]
+    Ai, Aj = sparse["Ai"], sparse["Aj"]
+    if mask is None:
+        Ax = sparse["eye"] - r * sparse["w"]
+        by_lu = jax.vmap(lambda bb: spec.lu_solve(Ai, Aj, Ax, bb))
+        return jax.lax.cond(ok, lambda: x, lambda: by_lu(b))
+    Ax = sparse["eye"] - r * sparse["w"] * mask[:, Ai] * mask[:, Aj]
+    by_lu = jax.vmap(lambda aa, bb: spec.lu_solve(Ai, Aj, aa, bb))
+    return jax.lax.cond(ok, lambda: x, lambda: by_lu(Ax, b))
+
+
+# ---------------------------------------------------------------------------
+# The steps, numbered as in :mod:`._core`
+# ---------------------------------------------------------------------------
+
+
+def _log_means_step(spec, d, st, key):
+    """1. The log-means, by color class, every period at once."""
+    T, n = spec.T, spec.n
+    par, eta = st["par"], st["eta"]
+    Xb = _xb(spec, d, st["beta"])
+    if spec.sar:
+        eps = eta - par * _lag(d, eta) - Xb - _unit_effects(spec, d, st)
+    else:
+        eps = (eta - Xb) - par * _lag(d, eta - Xb)
+    aval = d["colones"] - par * d["colw"]
+
+    def color(c, carry):
+        eta, eps = carry
+        idx = d["classes"][c]
+        active = jnp.broadcast_to(idx < n, (T, idx.size))
+
+        def take(a, axis=-1):
+            # The padding index ``n`` is out of range: clip, then mask.
+            return jnp.take(a, idx, axis=axis, mode="clip")
+
+        x0 = take(eta)
+        R, Av = take(d["colrows"], 0), take(aval, 0)
+        e = eps[:, R]
+        x1 = _eta_mh(
+            x0.reshape(-1),
+            take(d["y"]).reshape(-1),
+            take(d["kind"]).reshape(-1),
+            e.reshape(-1, R.shape[1]),
+            jnp.broadcast_to(Av, e.shape).reshape(-1, R.shape[1]),
+            st["alpha"],
+            jax.random.fold_in(key, c),
+            active.reshape(-1),
+            take(d["off"]).reshape(-1),
+        ).reshape(T, -1)
+        delta = jnp.where(active, x1 - x0, 0.0)
+        eps = eps.at[:, R].add(Av * delta[:, :, None])
+        return eta.at[:, idx].set(x1, mode="drop"), eps
+
+    eta, _ = jax.lax.fori_loop(0, spec.n_colors, color, (eta, eps))
+    return st | {"eta": eta}
+
+
+def _spatial_step(spec, d, st, Weta, key, tuning):
+    """2. The spatial parameter given eta, ``beta`` moving along with it.
+
+    ``at(r)`` is ``beta`` at the value ``r``.
+    """
+    X, WX, b0, B0inv = d["X"], d["WX"], d["b0"], d["B0inv"]
+    par, beta, alpha = st["par"], st["beta"], st["alpha"]
+    Wev = Weta.ravel()
+    if spec.sar:
+        g = d["XtXiXt"] @ Wev
+        u = beta + par * g
+        e0 = (st["eta"] - _unit_effects(spec, d, st)).ravel() - X @ u
+        dv = Wev - X @ g
+
+        def at(r):
+            return u - r * g
+
+        def log_density(r):
+            b = at(r) - b0
+            return (
+                _logdet(spec, d, r)
+                - d["level_shift"] * jnp.log1p(-r)
+                + alpha * _gamma_stat(e0 - r * dv)
+                - 0.5 * b @ B0inv @ b
+            )
+    else:
+        m = _gamma_moments(alpha)[0]
+        ev = st["eta"].ravel()
+        h0 = X.T @ (ev - m)
+        h1 = X.T @ Wev + WX.T @ (ev - m)
+        h2 = WX.T @ Wev
+
+        def bhat(lam):
+            return jnp.linalg.solve(
+                d["G0"] - lam * d["G1"] + lam * lam * d["G2"],
+                h0 - lam * h1 + lam * lam * h2,
+            )
+
+        u = beta - bhat(par)
+
+        def at(lam):
+            return u + bhat(lam)
+
+        def log_density(lam):
+            b = at(lam)
+            e = ev - lam * Wev - (X - lam * WX) @ b
+            return (
+                _logdet(spec, d, lam)
+                + alpha * _gamma_stat(e)
+                - 0.5 * (b - b0) @ B0inv @ (b - b0)
+            )
+
+    width = st["slice_width"]
+    par, _, left, right = jax_slice_sample_1d(
+        log_density, par, d["lo"], d["hi"], key=key, w=width, return_steps=True
+    )
+    width = adapt_slice_width(width, left, right, tuning)
+    return st | {"par": par, "beta": at(par), "slice_width": width}
+
+
+def _beta_mode(logp, b, c, Z, alpha, b0, B0inv):
+    """Mode of step 3's ``logp`` by Newton with step halving, and the Hessian there."""
+
+    def hessian(ee):
+        return alpha * (Z.T * ee) @ Z + B0inv
+
+    def newton(carry):
+        b, lp, i, _ = carry
+        ee = jnp.exp(c - Z @ b)
+        grad = alpha * (Z.T @ (ee - 1.0)) - B0inv @ (b - b0)
+        step = jnp.linalg.solve(hessian(ee), grad)
+
+        def halve(h):
+            t = 0.5 * h[0]
+            cand = b + t * step
+            return t, cand, logp(cand)
+
+        _, cand, lc = jax.lax.while_loop(
+            lambda h: (h[2] < lp) & (h[0] >= 1e-6),
+            halve,
+            (1.0, b + step, logp(b + step)),
+        )
+        return cand, lc, i + 1, lp
+
+    def unconverged(carry):
+        _, lp, i, lp_old = carry
+        return (i < 20) & (jnp.abs(lp - lp_old) > 1e-10 * (1.0 + jnp.abs(lp)))
+
+    lp = logp(b)
+    mode = jax.lax.while_loop(unconverged, newton, (b, lp, 0, lp + 1.0))[0]
+    return mode, hessian(jnp.exp(c - Z @ mode))
+
+
+def _beta_step(spec, d, st, Weta, key):
+    """3. ``beta``, by independence MH from a *t* at the Laplace approximation.
+
+    Returns the state and the disturbances it leaves.
+    """
+    k, b0, B0inv = spec.k, d["b0"], d["B0inv"]
+    par, beta, alpha = st["par"], st["beta"], st["alpha"]
+    c = (st["eta"] - par * Weta - _unit_effects(spec, d, st)).ravel()
+    Z = d["X"] if spec.sar else d["X"] - par * d["WX"]
+
+    def logp(x):
+        r = x - b0
+        return alpha * _gamma_stat(c - Z @ x) - 0.5 * r @ B0inv @ r
+
+    m, s = _gamma_moments(alpha)
+    start = jnp.linalg.solve(Z.T @ Z / s**2 + B0inv, Z.T @ (c - m) / s**2 + B0inv @ b0)
+    mode, H = _beta_mode(logp, start, c, Z, alpha, b0, B0inv)
+    L = jnp.linalg.cholesky(H)
+
+    def logq(x):
+        zz = L.T @ (x - mode)
+        return -0.5 * (_BETA_DF + k) * jnp.log1p(zz @ zz / _BETA_DF)
+
+    k_n, k_c, k_u = jax.random.split(key, 3)
+    scale = jnp.sqrt(2.0 * jax.random.gamma(k_c, _BETA_DF / 2.0) / _BETA_DF)
+    prop = mode + solve_triangular(L.T, jax.random.normal(k_n, (k,)), lower=False) / (
+        scale
+    )
+    log_ratio = logp(prop) - logp(beta) + logq(beta) - logq(prop)
+    beta = jnp.where(jnp.log(jax.random.uniform(k_u)) < log_ratio, prop, beta)
+    return st | {"beta": beta}, c - Z @ beta
+
+
+def _unit_effects_step(spec, d, st, eps, key):
+    """7. The unit effects, by independence MH from a *t* at each one's mode."""
+    G, grp, mu = spec.n_groups, d["group"], d["c_mu"]
+    alpha, c = st["alpha"], st["c"]
+    prec = 1.0 / st["sigma_c"] ** 2
+    base = eps + c[grp]
+
+    def by_group(v):
+        return jax.ops.segment_sum(v, grp, num_segments=G)
+
+    count, S, B = by_group(jnp.ones_like(base)), by_group(jnp.exp(base)), by_group(base)
+
+    def logp(x):
+        return alpha * (B - count * x - jnp.exp(-x) * S) - 0.5 * prec * (x - mu) ** 2
+
+    def newton(_, x):
+        grad = alpha * (jnp.exp(-x) * S - count) - prec * (x - mu)
+        hess = alpha * jnp.exp(-x) * S + prec
+        return x + jnp.clip(grad / hess, -2.0, 2.0)
+
+    mode = jax.lax.fori_loop(0, 30, newton, c)
+    sd = 1.0 / jnp.sqrt(alpha * jnp.exp(-mode) * S + prec)
+
+    def logq(x):
+        z = (x - mode) / sd
+        return -0.5 * (_BETA_DF + 1.0) * jnp.log1p(z * z / _BETA_DF)
+
+    k_t, k_a = jax.random.split(key)
+    prop = mode + sd * jax.random.t(k_t, _BETA_DF, (G,))
+    log_ratio = logp(prop) - logp(c) + logq(c) - logq(prop)
+    c = jnp.where(jnp.log(jax.random.uniform(k_a, (G,))) < log_ratio, prop, c)
+    return st | {"c": c}, base - c[grp]
+
+
+def _alpha_step(spec, d, st, eps, key):
+    """4. ``alpha`` given the disturbances."""
+    stat = _gamma_stat(eps)
+    la, _ = jax_slice_sample_1d(
+        lambda la: _alpha_density(spec, d, stat, la),
+        jnp.log(st["alpha"]),
+        -10.0,
+        10.0,
+        key=key,
+        w=0.5,
+    )
+    return st | {"alpha": jnp.exp(la)}
+
+
+def _alpha_interweave(spec, d, st, eps, key):
+    """5. ``alpha`` with the standardized disturbances held."""
+    par, alpha = st["par"], st["alpha"]
+    ones = jnp.ones((spec.T, spec.n))
+    if spec.row_std:
+        s1 = ones / (1.0 - par)
+    else:
+        s1 = _solve_filter(spec, d, par, ones, st["s1"])
+    Xb = _xb(spec, d, st["beta"])
+    if spec.sar:
+        sxb = _solve_filter(spec, d, par, Xb + _unit_effects(spec, d, st), st["sxb"])
+    else:
+        sxb = Xb
+    m, s = _gamma_moments(alpha)
+    z = ((eps - m) / s).reshape(spec.T, spec.n)
+    dev = st["eta"] - sxb
+
+    def move(la):
+        """The disturbances, the log-means and the disturbances' sd at ``la``."""
+        mm, ss = _gamma_moments(jnp.exp(la))
+        ratio = ss / s
+        return mm + ss * z, sxb + (mm - ratio * m) * s1 + ratio * dev, ss
+
+    def log_density(la):
+        e, eta, ss = move(la)
+        return (
+            _log_counts(d, eta)
+            + _alpha_density(spec, d, _gamma_stat(e), la)
+            + spec.n_obs * jnp.log(ss)
+        )
+
+    la, _ = jax_slice_sample_1d(
+        log_density, jnp.log(alpha), -10.0, 10.0, key=key, w=0.5
+    )
+    return st | {"alpha": jnp.exp(la), "eta": move(la)[1], "sxb": sxb, "s1": s1}
+
+
+def _spatial_interweave(spec, d, st, k_prop, k_acc, tuning):
+    """6. The spatial parameter with the disturbances held: one random-walk proposal."""
+    par, eta, step = st["par"], st["eta"], st["step"]
+    # The log-means are base + cur, A(par) cur = xi held.
+    if spec.sar:
+        cur, base = eta, jnp.zeros((spec.T, spec.n))
+    else:
+        base = _xb(spec, d, st["beta"])
+        cur = eta - base
+    xi = cur - par * _lag(d, cur)
+    prop = par + step * jax.random.normal(k_prop)
+    inside = (prop > d["lo"]) & (prop < d["hi"])
+    at = jnp.where(inside, prop, par)
+    new = _solve_filter(spec, d, at, xi, cur)
+    log_ratio = (
+        _log_counts(d, base + new)
+        - _log_counts(d, base + cur)
+        + d["level_shift"] * (jnp.log1p(-par) - jnp.log1p(-at))
+    )
+    accepted = inside & (jnp.log(jax.random.uniform(k_acc)) < log_ratio)
+    adapted = step * jnp.exp((accepted - _PAR_ACCEPT) / jnp.sqrt(st["it"] + 1.0))
+    return st | {
+        "par": jnp.where(accepted, prop, par),
+        "eta": jnp.where(accepted, base + new, eta),
+        "step": jnp.where(tuning, adapted, step),
+    }
+
+
+def _joint_target(spec, d, st):
+    """Step 8's conditional and the point at hand.
+
+    The log-means are held at the positive counts and the standardized
+    disturbances at the zeros (see :mod:`._core`); the zeros' solve is masked
+    to their sites.  Returns the point ``x`` on ``spec.axes``, ``read(x)``, its
+    ``(rho, log alpha, level shift)``, and ``evaluate(x, start)``, the
+    ``(log density, eta, zero-site solution)`` there, ``-inf`` outside the
+    support, with ``start`` a nearby zero-site solution.
+    """
+    par, beta, alpha, eta = st["par"], st["beta"], st["alpha"], st["eta"]
+    at_zero = d["zmask"]
+    n_zero = jnp.sum(at_zero)
+    log_alpha = jnp.log(alpha)
+    free_alpha = 1 in spec.axes
+
+    def systematic(xb):
+        return xb + _unit_effects(spec, d, st) if spec.sar else jnp.zeros_like(xb)
+
+    xb = _xb(spec, d, beta)
+    u = eta if spec.sar else eta - xb
+    m, s = _gamma_moments(alpha)
+    z_held = at_zero * (u - par * _lag(d, u) - systematic(xb) - m) / s
+
+    def read(x):
+        full = [par, log_alpha, 0.0]
+        for i, axis in enumerate(spec.axes):
+            full[axis] = x[i]
+        return full
+
+    def evaluate(x, start):
+        r, la, shift = read(x)
+        inside = (r > d["lo"]) & (r < d["hi"])
+        if free_alpha:
+            inside = inside & (la > -10.0) & (la < 10.0)
+        r = jnp.where(inside, r, par)
+        la = jnp.where(inside, la, log_alpha)
+        b = beta + shift * d["level"]
+        xb = _xb(spec, d, b)
+        o = systematic(xb)
+        mm, ss = _gamma_moments(jnp.exp(la))
+        up = (1.0 - at_zero) * (eta if spec.sar else eta - xb)
+        ez = mm + ss * z_held
+        rhs = at_zero * (o + ez + r * _lag(d, up))
+        uz = _solve_filter(spec, d, r, rhs, start, mask=at_zero)
+        u = up + at_zero * uz
+        et = u if spec.sar else u + xb
+        stat = _gamma_stat(jnp.where(at_zero > 0, ez, u - r * _lag(d, u) - o))
+        rb = b - d["b0"]
+        value = (
+            jnp.sum(at_zero * _obs_terms(et + d["off"], d["y"], d["kind"])[0])
+            + _logdet(spec, d, r)
+            - d["level_shift"] * jnp.log1p(-r)
+            - ChebyshevLogdet.jax_value(d["zero_logdet"], r)
+            + n_zero * jnp.log(ss)
+            + (_alpha_density(spec, d, stat, la) if free_alpha else alpha * stat)
+            - 0.5 * rb @ d["B0inv"] @ rb
+        )
+        return jnp.where(inside, value, -jnp.inf), et, uz
+
+    point = jnp.stack([[par, log_alpha, 0.0][axis] for axis in spec.axes])
+    return point, read, evaluate
+
+
+def _hessian_stencil(axes):
+    """Four points per entry ``(i, j)`` of the Hessian on ``axes``, with weights."""
     h = _JOINT_FD_STEP[list(axes)]
-    eye = np.eye(dim)
+    eye = np.eye(len(axes))
     stencil = [
         (i, j, a, b)
-        for i in range(dim)
-        for j in range(i, dim)
+        for i in range(len(axes))
+        for j in range(i, len(axes))
         for a, b in ((1, 1), (1, -1), (-1, 1), (-1, -1))
     ]
-    fd_points = np.array(
-        [a * h[i] * eye[i] + b * h[j] * eye[j] for i, j, a, b in stencil]
-    )
-    fd_weight = np.array([-a * b / (4 * h[i] * h[j]) for i, j, a, b in stencil])
-    fd_i = np.array([s[0] for s in stencil])
-    fd_j = np.array([s[1] for s in stencil])
+    points = [a * h[i] * eye[i] + b * h[j] * eye[j] for i, j, a, b in stencil]
+    weights = [-a * b / (4 * h[i] * h[j]) for i, j, a, b in stencil]
+    rows, cols = [e[0] for e in stencil], [e[1] for e in stencil]
+    return tuple(jnp.asarray(np.array(v)) for v in (points, weights, rows, cols))
 
-    def gamma_moments(a):
-        return digamma(a) - jnp.log(a), jnp.sqrt(polygamma(1, a))
+
+def _joint_directions(axes, evaluate, point, start, dirs, widths):
+    """The eigenvectors of the Hessian at ``point`` and twice the sd along each.
+
+    ``dirs`` and ``widths`` stand where it is not positive definite.
+    """
+    points, weights, rows, cols = _hessian_stencil(axes)
+    dim = len(axes)
+
+    def entry(m, carry):
+        acc, start = carry
+        f, _, start = evaluate(point + points[m], start)
+        return acc.at[rows[m], cols[m]].add(weights[m] * f), start
+
+    acc, start = jax.lax.fori_loop(
+        0, len(points), entry, (jnp.zeros((dim, dim)), start)
+    )
+    H = acc + jnp.triu(acc, 1).T
+    finite = jnp.all(jnp.isfinite(H))
+    lam, V = jnp.linalg.eigh(jnp.where(finite, H, jnp.eye(dim)))
+    ok = finite & (jnp.min(lam) > 0)
+    fitted = 2.0 / jnp.sqrt(jnp.where(ok, lam, 1.0))
+    return jnp.where(ok, V, dirs), jnp.where(ok, fitted, widths), start
+
+
+def _joint_step(spec, d, st, key, tuning):
+    """8. The spatial parameter, alpha and the level of ``X beta`` jointly."""
+    point, read, evaluate = _joint_target(spec, d, st)
+    dim = len(spec.axes)
+
+    # The directions, re-estimated in warmup at sweeps 0, 1, 3, 7, ...
+    it = st["it"].astype(jnp.int32)
+    dirs, widths, start = jax.lax.cond(
+        jnp.logical_and(tuning, (it & (it + 1)) == 0),
+        lambda s, V, w: _joint_directions(spec.axes, evaluate, point, s, V, w),
+        lambda s, V, w: (V, w, s),
+        st["joint_start"],
+        st["joint_dirs"],
+        st["joint_widths"],
+    )
+    f, eta, start = evaluate(point, start)
+    k_perm, k_dirs = jax.random.split(key)
+    order = jax.random.permutation(k_perm, dim)
+
+    def along(j, carry):
+        """One slice along a direction, from the point at hand."""
+        x, f, eta, start = carry
+        v = dirs[:, order[j]]
+        t, f, eta, start = jax_slice_along(
+            lambda t, s: evaluate(x + t * v, s),
+            f,
+            eta,
+            start,
+            widths[order[j]],
+            jax.random.fold_in(k_dirs, j),
+            _JOINT_MAX_STEPS,
+            _JOINT_MAX_SHRINKS,
+        )
+        return x + t * v, f, eta, start
+
+    x, _, eta, start = jax.lax.fori_loop(0, dim, along, (point, f, eta, start))
+    par, la, shift = read(x)
+    return st | {
+        "par": par,
+        "alpha": jnp.exp(la) if 1 in spec.axes else st["alpha"],
+        "beta": st["beta"] + shift * d["level"],
+        "eta": eta,
+        "joint_dirs": dirs,
+        "joint_widths": widths,
+        "joint_start": start,
+    }
+
+
+def _make_sweep(spec: Spec):
+    """The compiled sweep, ``(state, key, tuning, consts) -> (state, draws)``."""
 
     def sweep(st, key, tuning, d):
-        X, WX, y, b0, B0inv = d["X"], d["WX"], d["y"], d["b0"], d["B0inv"]
-        nu, sig = d["alpha_nu"], d["alpha_sigma"]
-        sparse = d["sparse"]
-
-        def W(v):
-            """``W`` applied to each period's row of ``v`` (``(T, n)``)."""
-            return jnp.sum(d["Wvals"] * v[..., d["Wcols"]], axis=-1)
-
-        def solve(r, b, x0, mask=None):
-            """``A(r)^{-1}`` applied to each period of ``b`` (``(T, n)``).
-
-            A ``W`` with a symmetric ``D^{1/2} W D^{-1/2}`` is solved by CG on
-            ``D^{1/2} A D^{-1/2}``, positive definite inside the stationary
-            interval: a quarter cheaper than BiCGSTAB per solve, which tells
-            as ``|rho|`` and the iteration count grow.  Any other ``W`` by
-            BiCGSTAB.  A solve that misses its tolerance falls back
-            on the sparse LU.  ``mask``, 0/1 like ``b``, keeps ``W``'s rows
-            and columns at its ones, the identity elsewhere (step 8).
-            """
-
-            def lag(v, vals):
-                if mask is None:
-                    return jnp.sum(vals * v[..., d["Wcols"]], axis=-1)
-                return mask * jnp.sum(vals * (mask * v)[..., d["Wcols"]], axis=-1)
-
-            if "sqd" in d:
-                sq = d["sqd"]
-
-                def A(v):
-                    return v - r * lag(v, d["Wsym"])
-
-                rhs = sq * b
-                v, _ = cg(A, rhs, x0=sq * x0, tol=_SOLVE_RTOL, maxiter=_SOLVE_MAXITER)
-                x = v / sq
-            else:
-
-                def A(v):
-                    return v - r * lag(v, d["Wvals"])
-
-                rhs = b
-                v, _ = bicgstab(A, b, x0=x0, tol=_SOLVE_RTOL, maxiter=_SOLVE_MAXITER)
-                x = v
-            ok = jnp.linalg.norm(rhs - A(v)) <= 100.0 * _SOLVE_RTOL * jnp.linalg.norm(
-                rhs
-            )
-            Ai, Aj = sparse["Ai"], sparse["Aj"]
-            if mask is None:
-                vals = sparse["eye"] - r * sparse["w"]
-                return jax.lax.cond(
-                    ok,
-                    lambda: x,
-                    lambda: jax.vmap(lambda bb: lu_solve(Ai, Aj, vals, bb))(b),
-                )
-            vals = sparse["eye"] - r * sparse["w"] * mask[:, Ai] * mask[:, Aj]
-            return jax.lax.cond(
-                ok,
-                lambda: x,
-                lambda: jax.vmap(lambda vv, bb: lu_solve(Ai, Aj, vv, bb))(vals, b),
-            )
-
-        def poisson(eta):
-            """The counts' log-likelihood at ``eta``, each by its kind."""
-            return jnp.sum(_obs_terms(eta + d["off"], y, d["kind"])[0])
-
-        def gamma_stat(e):
-            return jnp.sum(e - jnp.exp(e))
-
-        def alpha_density(s, la):
-            a = jnp.exp(la)
-            return (
-                n_obs * (a * la - gammaln(a))
-                + a * s
-                - 0.5 * (nu + 1.0) * jnp.log1p(a * a / (nu * sig * sig))
-                + la
-            )
-
-        par, beta, alpha, eta = st["par"], st["beta"], st["alpha"], st["eta"]
         keys = jax.random.split(key, 10)
+        st = _log_means_step(spec, d, st, keys[0])
+        Weta = _lag(d, st["eta"])
+        st = _spatial_step(spec, d, st, Weta, keys[1], tuning)
+        st, eps = _beta_step(spec, d, st, Weta, keys[2])
+        if spec.effects:
+            st, eps = _unit_effects_step(spec, d, st, eps, keys[7])
+            ss = jnp.sum((st["c"] - d["c_mu"]) ** 2)
+            sd = unit_sd_draw(st["sigma_c"], ss, spec.n_groups, d["c_scale"], keys[8])
+            st = st | {"sigma_c": sd}
+        if not spec.alpha_fixed:
+            st = _alpha_step(spec, d, st, eps, keys[3])
+            st = _alpha_interweave(spec, d, st, eps, keys[4])
+        st = _spatial_interweave(spec, d, st, keys[5], keys[6], tuning)
+        st = _joint_step(spec, d, st, keys[9], tuning)
+        st = st | {"it": st["it"] + 1.0}
 
-        def stack(v):
-            return v.reshape(T, n)
-
-        def unit():
-            """The unit effects on the stack, ``(T, n)``."""
-            return stack(st_c[d["group"]]) if effects else 0.0
-
-        st_c = st["c"] if effects else None
-
-        # 1. The log-means, by color class, every period at once.
-        Xb = stack(X @ beta)
-        if sar:
-            eps = eta - par * W(eta) - Xb - unit()
-        else:
-            r0 = eta - Xb
-            eps = r0 - par * W(r0)
-        aval = d["colones"] - par * d["colw"]
-
-        def color_step(c, carry):
-            eta, eps = carry
-            idx = d["classes"][c]
-            active = jnp.broadcast_to(idx < n, (T, idx.size))
-
-            def take(a):
-                # The padding index ``n`` is out of range: clip, then mask.
-                return jnp.take(a, idx, axis=-1 if a.ndim == 2 else 0, mode="clip")
-
-            x0, yi, ki, oi = take(eta), take(y), take(d["kind"]), take(d["off"])
-            R, Av = (
-                jnp.take(d["colrows"], idx, axis=0, mode="clip"),
-                jnp.take(aval, idx, axis=0, mode="clip"),
-            )
-            e = eps[:, R]
-            Avt = jnp.broadcast_to(Av, e.shape)
-            x1 = _eta_mh(
-                x0.reshape(-1),
-                yi.reshape(-1),
-                ki.reshape(-1),
-                e.reshape(-1, R.shape[1]),
-                Avt.reshape(-1, R.shape[1]),
-                alpha,
-                jax.random.fold_in(keys[0], c),
-                active.reshape(-1),
-                oi.reshape(-1),
-            ).reshape(T, -1)
-            delta = jnp.where(active, x1 - x0, 0.0)
-            eps = eps.at[:, R].add(Av * delta[:, :, None])
-            return eta.at[:, idx].set(x1, mode="drop"), eps
-
-        eta, eps = jax.lax.fori_loop(0, n_colors, color_step, (eta, eps))
-
-        # 2. The spatial parameter, given eta.
-        Weta = W(eta)
-        if sar:
-            g = d["XtXiXt"] @ Weta.ravel()
-            u = beta + par * g
-            e0 = (eta - unit()).ravel() - X @ u
-            dv = Weta.ravel() - X @ g
-
-            def dens(r):
-                b = u - r * g - b0
-                e = e0 - r * dv
-                return (
-                    T * logdet_eval(r, d["logdet"])
-                    - d["level_shift"] * jnp.log1p(-r)
-                    + alpha * gamma_stat(e)
-                    - 0.5 * b @ B0inv @ b
-                )
-
-            def beta_at(r):
-                return u - r * g
-        else:
-            m = gamma_moments(alpha)[0]
-            ev, We = eta.ravel(), Weta.ravel()
-            h0 = X.T @ (ev - m)
-            h1 = X.T @ We + WX.T @ (ev - m)
-            h2 = WX.T @ We
-
-            def bhat(lam):
-                return jnp.linalg.solve(
-                    d["G0"] - lam * d["G1"] + lam * lam * d["G2"],
-                    h0 - lam * h1 + lam * lam * h2,
-                )
-
-            u = beta - bhat(par)
-
-            def dens(lam):
-                b = u + bhat(lam)
-                e = ev - lam * We - (X - lam * WX) @ b
-                return (
-                    T * logdet_eval(lam, d["logdet"])
-                    + alpha * gamma_stat(e)
-                    - 0.5 * (b - b0) @ B0inv @ (b - b0)
-                )
-
-            def beta_at(lam):
-                return u + bhat(lam)
-
-        width = st["slice_width"]
-        par, _, left, right = jax_slice_sample_1d(
-            dens, par, d["lo"], d["hi"], key=keys[1], w=width, return_steps=True
-        )
-        width = adapt_slice_width(width, left, right, tuning)
-        beta = beta_at(par)
-        c = (eta - par * Weta - unit()).ravel()
-        Z = X if sar else X - par * WX
-
-        # 3. beta: independence MH from a t at the Laplace approximation.
-        def beta_logp(x):
-            r = x - b0
-            return alpha * gamma_stat(c - Z @ x) - 0.5 * r @ B0inv @ r
-
-        m, s = gamma_moments(alpha)
-        b = jnp.linalg.solve(Z.T @ Z / s**2 + B0inv, Z.T @ (c - m) / s**2 + B0inv @ b0)
-
-        def newton(_, carry):
-            b, lp = carry
-            ee = jnp.exp(c - Z @ b)
-            grad = alpha * (Z.T @ (ee - 1.0)) - B0inv @ (b - b0)
-            H = alpha * (Z.T * ee) @ Z + B0inv
-            stp = jnp.linalg.solve(H, grad)
-
-            def halve(h):
-                t = 0.5 * h[0]
-                cand = b + t * stp
-                return t, cand, beta_logp(cand)
-
-            t, cand, lc = jax.lax.while_loop(
-                lambda h: (h[2] < lp) & (h[0] >= 1e-6),
-                halve,
-                (1.0, b + stp, beta_logp(b + stp)),
-            )
-            return cand, lc
-
-        def unconverged(st):
-            b, lp, i, lp_old = st
-            return (i < 20) & (jnp.abs(lp - lp_old) > 1e-10 * (1.0 + jnp.abs(lp)))
-
-        def newton_step(st):
-            b, lp, i, _ = st
-            return (*newton(i, (b, lp)), i + 1, lp)
-
-        lp = beta_logp(b)
-        mode = jax.lax.while_loop(unconverged, newton_step, (b, lp, 0, lp + 1.0))[0]
-        H = alpha * (Z.T * jnp.exp(c - Z @ mode)) @ Z + B0inv
-        L = jnp.linalg.cholesky(H)
-
-        def logq(x):
-            zz = L.T @ (x - mode)
-            return -0.5 * (_BETA_DF + k) * jnp.log1p(zz @ zz / _BETA_DF)
-
-        k_n, k_c, k_u = jax.random.split(keys[2], 3)
-        scale = jnp.sqrt(2.0 * jax.random.gamma(k_c, _BETA_DF / 2.0) / _BETA_DF)
-        prop = (
-            mode
-            + jax.scipy.linalg.solve_triangular(
-                L.T, jax.random.normal(k_n, (k,)), lower=False
-            )
-            / scale
-        )
-        log_ratio = beta_logp(prop) - beta_logp(beta) + logq(beta) - logq(prop)
-        beta = jnp.where(jnp.log(jax.random.uniform(k_u)) < log_ratio, prop, beta)
-        eps = c - Z @ beta
-
-        sigma_c = st["sigma_c"] if effects else None
-        if effects:
-            # 7. The unit effects: independence MH from a t at each mode.
-            grp, mu_c = d["group"], d["c_mu"]
-            base = eps + st_c[grp]
-            cnt = jax.ops.segment_sum(jnp.ones_like(base), grp, num_segments=n_groups)
-            Ssum = jax.ops.segment_sum(jnp.exp(base), grp, num_segments=n_groups)
-            Bsum = jax.ops.segment_sum(base, grp, num_segments=n_groups)
-            prec = 1.0 / sigma_c**2
-
-            def c_logp(x):
-                return (
-                    alpha * (Bsum - cnt * x - jnp.exp(-x) * Ssum)
-                    - 0.5 * prec * (x - mu_c) ** 2
-                )
-
-            def c_newton(_, x):
-                grad = alpha * (jnp.exp(-x) * Ssum - cnt) - prec * (x - mu_c)
-                hess = alpha * jnp.exp(-x) * Ssum + prec
-                return x + jnp.clip(grad / hess, -2.0, 2.0)
-
-            c_mode = jax.lax.fori_loop(0, 30, c_newton, st_c)
-            c_sd = 1.0 / jnp.sqrt(alpha * jnp.exp(-c_mode) * Ssum + prec)
-
-            def c_logq(x):
-                z = (x - c_mode) / c_sd
-                return -0.5 * (_BETA_DF + 1.0) * jnp.log1p(z * z / _BETA_DF)
-
-            k_t, k_a = jax.random.split(keys[7])
-            c_prop = c_mode + c_sd * jax.random.t(k_t, _BETA_DF, (n_groups,))
-            c_ratio = c_logp(c_prop) - c_logp(st_c) + c_logq(st_c) - c_logq(c_prop)
-            st_c = jnp.where(
-                jnp.log(jax.random.uniform(k_a, (n_groups,))) < c_ratio, c_prop, st_c
-            )
-            ss = jnp.sum((st_c - mu_c) ** 2)
-            scale = d["c_scale"]
-
-            def sd_density(ls):
-                s2 = jnp.exp(2.0 * ls)
-                return (
-                    -n_groups * ls
-                    - 0.5 * ss / s2
-                    - 2.0 * jnp.log1p(s2 / (3.0 * scale**2))
-                    + ls
-                )
-
-            ls, _ = jax_slice_sample_1d(
-                sd_density, jnp.log(sigma_c), -10.0, 10.0, key=keys[8], w=0.5
-            )
-            sigma_c = jnp.exp(ls)
-            eps = base - st_c[grp]
-
-        sxb, s1 = st["sxb"], st["s1"]
-        if not alpha_fixed:
-            # 4. alpha, given the disturbances.
-            stat = gamma_stat(eps)
-            la, _ = jax_slice_sample_1d(
-                lambda la: alpha_density(stat, la),
-                jnp.log(alpha),
-                -10.0,
-                10.0,
-                key=keys[3],
-                w=0.5,
-            )
-            alpha = jnp.exp(la)
-
-            # 5. alpha with the standardized disturbances held.
-            ones = jnp.ones((T, n))
-            s1 = ones / (1.0 - par) if row_std else solve(par, ones, s1)
-            Xb = stack(X @ beta)
-            sxb = solve(par, Xb + unit(), sxb) if sar else Xb
-            m, s = gamma_moments(alpha)
-            z = stack((eps - m) / s)
-            dev = eta - sxb
-
-            def move(la):
-                mm, ss = gamma_moments(jnp.exp(la))
-                bb = ss / s
-                return mm + ss * z, sxb + (mm - bb * m) * s1 + bb * dev, ss
-
-            def inter_density(la):
-                e, et, ss = move(la)
-                return (
-                    poisson(et) + alpha_density(gamma_stat(e), la) + n_obs * jnp.log(ss)
-                )
-
-            la, _ = jax_slice_sample_1d(
-                inter_density, jnp.log(alpha), -10.0, 10.0, key=keys[4], w=0.5
-            )
-            alpha = jnp.exp(la)
-            eta = move(la)[1]
-
-        # 6. The spatial parameter with the disturbances held.
-        Xb = stack(X @ beta)
-        if sar:
-            xi = eta - par * W(eta)
-            cur, base = eta, jnp.zeros((T, n))
-        else:
-            cur, base = eta - Xb, Xb
-            xi = cur - par * W(cur)
-        step = st["step"]
-        prop = par + step * jax.random.normal(keys[5])
-        inside = (prop > d["lo"]) & (prop < d["hi"])
-        at = jnp.where(inside, prop, par)
-        new = solve(at, xi, cur)
-        log_ratio = (
-            poisson(base + new)
-            - poisson(base + cur)
-            + d["level_shift"] * (jnp.log1p(-par) - jnp.log1p(-at))
-        )
-        accepted = inside & (jnp.log(jax.random.uniform(keys[6])) < log_ratio)
-        par = jnp.where(accepted, prop, par)
-        eta = jnp.where(accepted, base + new, eta)
-        it = st["it"]
-        step = jnp.where(
-            tuning,
-            step * jnp.exp((accepted - _PAR_ACCEPT) / jnp.sqrt(it + 1.0)),
-            step,
-        )
-
-        # 8. The spatial parameter, alpha and the level jointly, the log-means
-        # held at the positive counts and the standardized disturbances at the
-        # zeros (see ._core); the zeros' solve is masked to their sites.
-        zm, lv = d["zmask"], d["level"]
-        n_zero = jnp.sum(zm)
-
-        def offset(xb):
-            return xb + unit() if sar else jnp.zeros_like(xb)
-
-        xb_now = stack(X @ beta)
-        u_now = eta if sar else eta - xb_now
-        m_now, s_now = gamma_moments(alpha)
-        z_held = zm * (u_now - par * W(u_now) - offset(xb_now) - m_now) / s_now
-        eta_held, par_now, alpha_now, beta_now = eta, par, alpha, beta
-
-        def coords(x):
-            full = [par_now, jnp.log(alpha_now), 0.0]
-            for i, ax in enumerate(axes):
-                full[ax] = x[i]
-            return full
-
-        def joint_eval(x, start):
-            """``(log density, eta, zero-site solution)`` at ``x``; ``-inf`` outside."""
-            r, la, shift = coords(x)
-            inside = (r > d["lo"]) & (r < d["hi"])
-            if free_alpha:
-                inside = inside & (la > -10.0) & (la < 10.0)
-            r = jnp.where(inside, r, par_now)
-            la = jnp.where(inside, la, jnp.log(alpha_now))
-            b = beta_now + shift * lv
-            xb = stack(X @ b)
-            o = offset(xb)
-            mm, ss = gamma_moments(jnp.exp(la))
-            up = (1.0 - zm) * (eta_held if sar else eta_held - xb)
-            ez = mm + ss * z_held
-            uz = solve(r, zm * (o + ez + r * W(up)), start, mask=zm)
-            u = up + zm * uz
-            et = u if sar else u + xb
-            stat = gamma_stat(jnp.where(zm > 0, ez, u - r * W(u) - o))
-            rb = b - b0
-            val = (
-                jnp.sum(zm * _obs_terms(et + d["off"], y, d["kind"])[0])
-                + T * logdet_eval(r, d["logdet"])
-                - d["level_shift"] * jnp.log1p(-r)
-                - ChebyshevLogdet.jax_value(d["zero_logdet"], r)
-                + n_zero * jnp.log(ss)
-                + (alpha_density(stat, la) if free_alpha else alpha_now * stat)
-                - 0.5 * rb @ B0inv @ rb
-            )
-            return jnp.where(inside, val, -jnp.inf), et, uz
-
-        point = jnp.stack([[par, jnp.log(alpha), 0.0][ax] for ax in axes])
-        dirs, widths = st["joint_dirs"], st["joint_widths"]
-
-        def estimate(start):
-            """The Hessian's eigenvectors and twice the sd along each, if it is
-            positive definite (see ``._core``)."""
-
-            pts, wts = jnp.asarray(fd_points), jnp.asarray(fd_weight)
-            rows, cols = jnp.asarray(fd_i), jnp.asarray(fd_j)
-
-            def body(m, carry):
-                acc, start = carry
-                f, _, start = joint_eval(point + pts[m], start)
-                return acc.at[rows[m], cols[m]].add(wts[m] * f), start
-
-            acc, start = jax.lax.fori_loop(
-                0, len(stencil), body, (jnp.zeros((dim, dim)), start)
-            )
-            H = acc + jnp.triu(acc, 1).T
-            finite = jnp.all(jnp.isfinite(H))
-            lam, V = jnp.linalg.eigh(jnp.where(finite, H, jnp.eye(dim)))
-            ok = finite & (jnp.min(lam) > 0)
-            new_widths = 2.0 / jnp.sqrt(jnp.where(ok, lam, 1.0))
-            return jnp.where(ok, V, dirs), jnp.where(ok, new_widths, widths), start
-
-        i_it = it.astype(jnp.int32)
-        refresh = jnp.logical_and(tuning, (i_it & (i_it + 1)) == 0)
-        dirs, widths, start = jax.lax.cond(
-            refresh, estimate, lambda s: (dirs, widths, s), st["joint_start"]
-        )
-        f_now, eta_now, start = joint_eval(point, start)
-        k_perm, k_dirs = jax.random.split(keys[9])
-        order = jax.random.permutation(k_perm, dim)
-
-        def direction(j, carry):
-            """One slice along a direction, from the point at hand."""
-            x, f, et, start = carry
-            dv = dirs[:, order[j]]
-            t, f, et, start = jax_slice_along(
-                lambda t, s: joint_eval(x + t * dv, s),
-                f,
-                et,
-                start,
-                widths[order[j]],
-                jax.random.fold_in(k_dirs, j),
-                _JOINT_MAX_STEPS,
-                _JOINT_MAX_SHRINKS,
-            )
-            return x + t * dv, f, et, start
-
-        x, _, eta, start = jax.lax.fori_loop(
-            0, dim, direction, (point, f_now, eta_now, start)
-        )
-        par, la, shift = coords(x)
-        if free_alpha:
-            alpha = jnp.exp(la)
-        beta = beta + shift * lv
-
-        out = {
-            "par": par,
-            "beta": beta,
-            "alpha": alpha,
-            "eta": eta,
-            "sxb": sxb,
-            "s1": s1,
-            "step": step,
-            "slice_width": width,
-            "it": it + 1.0,
-            "joint_dirs": dirs,
-            "joint_widths": widths,
-            "joint_start": start,
-        }
-        draws = (par, beta, alpha)
-        if effects:
-            out["c"], out["sigma_c"] = st_c, sigma_c
-            draws = draws + (st_c, sigma_c)
-        if store_latent:
-            draws = draws + (eta.ravel(),)
-        return out, draws
+        draws = (st["par"], st["beta"], st["alpha"])
+        if spec.effects:
+            draws += (st["c"], st["sigma_c"])
+        if spec.store_latent:
+            draws += (st["eta"].ravel(),)
+        return st, draws
 
     return sweep
 
 
+def latent_sweep(
+    data, X, W, priors, logdet, lu_solve, *, sar, T, n_groups, store_latent
+):
+    """The sweep for :func:`_latent_data`'s ``data``, compiled once per spec and shape."""
+    alpha_fixed = priors.alpha_fixed is not None
+    spec = Spec(
+        n=X.shape[0] // T,
+        k=X.shape[1],
+        T=T,
+        sar=sar,
+        n_colors=int(data["classes"].shape[0]),
+        n_groups=n_groups,
+        axes=joint_axes(X, alpha_fixed)[0],
+        alpha_fixed=alpha_fixed,
+        row_std=bool(np.allclose(np.asarray(W.sum(axis=1)).ravel(), 1.0)),
+        store_latent=store_latent,
+        logdet_kind=logdet.kind,
+        lu_solve=lu_solve,
+    )
+    return spec, cached_sweep(("negbin_latent", spec), lambda: _make_sweep(spec))
+
+
 def start_state(y, X, T, priors, slice_width, unit_effects, axes, offset=None):
     """A chain's starting state, as :class:`._core.LatentNegBinChain` starts."""
-    import jax.numpy as jnp
-
     nT = X.shape[0]
     n = nT // T
     eta0, beta0, alpha0 = initial_state(
@@ -874,27 +944,18 @@ def run_chains_jax_latent_negbin(
     :class:`~neighbayes._logdet._probe_check.WarmupProbes` ``logdet`` starts
     from, sizes the probe pool halfway through warmup.
     """
-    import jax
-
-    from ..._jax_dispatch import ensure_x64
-    from ..._logdet import jax_evaluator
-    from .._utils._sparsax_lu import sar_lu
-
     ensure_x64()
-    nT, k = X.shape
-    n = nT // T
     if unit_effects is not None and process != "sar":
         raise NotImplementedError("Random unit effects are implemented for the SAR.")
     n_groups = 0 if unit_effects is None else int(unit_effects.n_groups)
     W = sp.csr_matrix(W, dtype=np.float64)
-    logdet_eval, ld_params = jax_evaluator(logdet.kind), logdet.jax_params()
     lu_solve, sparse_arrays = sar_lu(W)
     data = _latent_data(
         y,
         X,
         W,
         priors,
-        ld_params,
+        logdet.jax_params(),
         sparse_arrays,
         T,
         unit_effects,
@@ -902,19 +963,19 @@ def run_chains_jax_latent_negbin(
         zero_logdet=zero_logdet,
         offset=offset,
     )
-    n_colors = int(data["classes"].shape[0])
-    alpha_fixed = priors.alpha_fixed is not None
-    row_std = bool(np.allclose(np.asarray(W.sum(axis=1)).ravel(), 1.0))
-    axes, _ = joint_axes(X, alpha_fixed)
-
-    static = (n, k, process, n_colors, alpha_fixed, row_std, lu_solve, store_latent)
-    sweep = cached_sweep(
-        ("negbin_latent", *static, T, n_groups, axes, logdet.kind),
-        lambda: _make_sweep(
-            *static[:6], logdet_eval, lu_solve, store_latent, T, n_groups, axes
-        ),
+    spec, sweep = latent_sweep(
+        data,
+        X,
+        W,
+        priors,
+        logdet,
+        lu_solve,
+        sar=process == "sar",
+        T=T,
+        n_groups=n_groups,
+        store_latent=store_latent,
     )
-    start = start_state(y, X, T, priors, slice_width, unit_effects, axes, offset)
+    start = start_state(y, X, T, priors, slice_width, unit_effects, spec.axes, offset)
     states = [dict(start) for _ in seeds]
     warm = [jax.random.PRNGKey(int(s)) for s in seeds]
     draw = [jax.random.fold_in(jax.random.PRNGKey(int(s)), 1) for s in seeds]

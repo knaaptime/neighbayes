@@ -12,12 +12,17 @@ its count part on the latent NB's period stack.
 
 from __future__ import annotations
 
+import jax
+import jax.numpy as jnp
 import numpy as np
 import scipy.sparse as sp
 
-from ..._logdet import jax_evaluator
+from ..._jax_dispatch import ensure_x64
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
 from .._utils._latent_loglik import POISSON, TRUNCATED, UNOBSERVED
+from .._utils._sparsax_lu import sar_lu
+from ..binary_latent import _jax as logit_jax
+from ..negbin_latent import _jax as nb_jax
 
 
 def run_chains_jax_latent_two_part(
@@ -59,15 +64,6 @@ def run_chains_jax_latent_two_part(
     :class:`~neighbayes.samplers.negbin_latent._core.LatentNegBinChain`.  The
     keys are those of :func:`._core.make_chain`.
     """
-    import jax
-    import jax.numpy as jnp
-
-    from ..._jax_dispatch import ensure_x64
-    from .._utils._sparsax_lu import sar_lu
-    from ..binary_latent import _jax as logit_jax
-    from ..negbin_latent import _jax as nb_jax
-    from ..negbin_latent._core import joint_axes
-
     ensure_x64()
     y = np.asarray(y, dtype=np.float64)
     nT, k = X.shape
@@ -85,8 +81,6 @@ def run_chains_jax_latent_two_part(
     W_zero = sp.csr_matrix(W_zero, dtype=np.float64)
     if T > 1:
         W_zero = sp.kron(sp.identity(T, format="csr"), W_zero, format="csr")
-    eval_z = jax_evaluator(logdet_zero.kind, T)
-
     sign = np.where(pos, 1.0, 0.0 if zinb else -1.0)
     data_z = logit_jax._latent_data(
         pos.astype(np.float64),
@@ -98,21 +92,23 @@ def run_chains_jax_latent_two_part(
         unit_effects=unit_effects_zero,
         level_shift=level_shift_zero,
     )
-    n_colors_z = int(data_z["classes"].shape[0])
     if zinb:
         data_z["logq"] = jnp.zeros(nT)
-    static_z = (nT, p, "sar", n_colors_z, store_latent, zinb, n_groups_z)
-    sweep_z = cached_sweep(
-        ("zero_part", *static_z, T, logdet_zero.kind),
-        lambda: logit_jax._make_sweep(
-            *static_z[:4], eval_z, store_latent, mixed=zinb, n_groups=n_groups_z
-        ),
+    spec_z = logit_jax.Spec(
+        n=nT,
+        k=p,
+        n_colors=int(data_z["classes"].shape[0]),
+        logdet_kind=logdet_zero.kind,
+        T=T,
+        mixed=zinb,
+        n_groups=n_groups_z,
+        store_latent=store_latent,
     )
+    sweep_z = logit_jax.latent_sweep(spec_z)
 
     # The count part: the latent NB, observing the positive counts (hurdle)
     # or, set each sweep, the active units' (ZINB).
     W = sp.csr_matrix(W, dtype=np.float64)
-    eval_c = jax_evaluator(logdet.kind)
     lu_solve, sparse_arrays = sar_lu(W)
     kind = np.where(pos, TRUNCATED, UNOBSERVED) if not zinb else None
     data_c = nb_jax._latent_data(
@@ -129,16 +125,17 @@ def run_chains_jax_latent_two_part(
         zero_logdet=zero_logdet,
         offset=offset,
     )
-    n_colors_c = int(data_c["classes"].shape[0])
-    alpha_fixed = priors.alpha_fixed is not None
-    row_std = bool(np.allclose(np.asarray(W.sum(axis=1)).ravel(), 1.0))
-    axes, _ = joint_axes(X, alpha_fixed)
-    static_c = (n, k, "sar", n_colors_c, alpha_fixed, row_std, lu_solve, store_latent)
-    sweep_c = cached_sweep(
-        ("negbin_latent", *static_c, T, n_groups, axes, logdet.kind),
-        lambda: nb_jax._make_sweep(
-            *static_c[:6], eval_c, lu_solve, store_latent, T, n_groups, axes
-        ),
+    spec_c, sweep_c = nb_jax.latent_sweep(
+        data_c,
+        X,
+        W,
+        priors,
+        logdet,
+        lu_solve,
+        sar=True,
+        T=T,
+        n_groups=n_groups,
+        store_latent=store_latent,
     )
 
     zeros = jnp.asarray(~pos)
@@ -175,20 +172,7 @@ def run_chains_jax_latent_two_part(
 
         return sweep
 
-    sweep = cached_sweep(
-        (
-            "two_part_latent",
-            model,
-            *static_z,
-            logdet_zero.kind,
-            *static_c,
-            T,
-            n_groups,
-            axes,
-            logdet.kind,
-        ),
-        build,
-    )
+    sweep = cached_sweep(("two_part_latent", model, spec_z, spec_c), build)
 
     m0 = np.sqrt(2.0 * np.pi) * np.log(2.0)
     start_z = {
@@ -204,7 +188,7 @@ def run_chains_jax_latent_two_part(
         start_z["c"] = jnp.full(n_groups_z, float(unit_effects_zero.mu))
         start_z["sigma_c"] = jnp.float64(unit_effects_zero.sd_scale)
     start_c = nb_jax.start_state(
-        y, X, T, priors, slice_width, unit_effects, axes, offset
+        y, X, T, priors, slice_width, unit_effects, spec_c.axes, offset
     )
     start = {"zero": start_z, "count": start_c}
     if zinb:

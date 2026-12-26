@@ -23,11 +23,22 @@ colors.  The logit's Kolmogorov scales come from
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
+import augax
+import jax
+import jax.numpy as jnp
 import numba
 import numpy as np
 import scipy.sparse as sp
+import sparsax
+from jax.scipy.linalg import cho_solve, solve_triangular
+from jax.scipy.special import log_ndtr, ndtr, ndtri
 
+from ..._jax_dispatch import ensure_x64
+from ..._logdet import jax_evaluator
 from .._utils._beta_prior import priors_precision
+from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
 from .._utils._jax_utils import cached_sweep, probe_midpoint, run_chains_chunked
 from ..negbin_latent._core import filter_columns
 
@@ -102,8 +113,6 @@ def _spatial_effect_arrays(fx):
     diagonal, with ``S1 = W + W'`` and ``S2 = W'W``; ``r1`` and ``r2`` are their
     row sums, which carry the prior mean.
     """
-    import jax.numpy as jnp
-
     Wg = sp.csr_matrix(fx.W, dtype=np.float64)
     G = Wg.shape[0]
     eye = sp.identity(G, format="csr")
@@ -147,10 +156,6 @@ def spatial_effects_draw(d, lam, s2, mu, dpd, pe, key):
     One factorization per draw (:func:`sparsax.sample_gaussian`), as
     :meth:`._core.LatentBinaryChain._draw_spatial_effects` draws it by CHOLMOD.
     """
-    import jax
-    import jax.numpy as jnp
-    import sparsax
-
     Ax = (d["g_vI"] - lam * d["g_vS1"] + lam * lam * d["g_vS2"]) / s2
     Ax = Ax + jnp.where(d["g_diag"], dpd[d["g_Ai"]], 0.0)
     rhs = pe + mu * (1.0 - lam * d["g_r1"] + lam * lam * d["g_r2"]) / s2
@@ -169,8 +174,6 @@ def _latent_data(
     ``unit_effects`` adds a SAR's random unit effects; ``level_shift`` as
     :class:`._core.LatentBinaryChain`.
     """
-    import jax.numpy as jnp
-
     W = sp.csr_matrix(W)
     coo = W.tocoo()
     k = X.shape[1]
@@ -227,18 +230,12 @@ def _tn_invert(a, u):
     Exact to rounding: the tail ``Phi(-a)`` is computed directly, never as
     ``1 - Phi(a)``, so the inversion keeps its precision for large ``a``.
     """
-    import jax.numpy as jnp
-    from jax.scipy.special import ndtr, ndtri
-
     tail = ndtr(-a)
     return jnp.where(a > 0, -ndtri(u * tail), ndtri(ndtr(a) + u * tail))
 
 
 def _tn_beyond(key, a, active):
     """``z ~ N(0, 1) | z > a`` where ``active``, by exact rejection (Robert 1995)."""
-    import jax
-    import jax.numpy as jnp
-
     naive = a < 0.45
     alpha = 0.5 * (a + jnp.sqrt(a * a + 4.0))
 
@@ -266,9 +263,6 @@ def _tn_standard(a, u, key, active):
     Above :data:`_TN_INVERT_MAX` the draw falls back on :func:`_tn_beyond`,
     with ``key``; inactive entries are zero.
     """
-    import jax
-    import jax.numpy as jnp
-
     far = active & (a > _TN_INVERT_MAX)
     z = jnp.where(far, 0.0, _tn_invert(jnp.minimum(a, _TN_INVERT_MAX), u))
     return jax.lax.cond(
@@ -279,299 +273,328 @@ def _tn_standard(a, u, key, active):
     )
 
 
-def _make_sweep(
-    n,
-    k,
-    process,
-    n_colors,
-    logdet_eval,
-    store_latent,
-    mixed=False,
-    n_groups=0,
-    link="logit",
-    spatial=False,
-    lam_logdet_eval=None,
-):
-    """One chain's sweep; ``mixed`` draws the unknown sides (``sign`` 0) too.
+@dataclass(frozen=True)
+class Spec:
+    """What a compiled sweep is specialized to; the arrays it reads are ``consts``.
 
-    A mixed sweep reads ``logq`` from the consts and keeps each utility's
-    probability of the negative side in the state's ``"pneg"``.  ``n_groups``
-    random unit effects (a SAR's) are the state's ``"c"`` and ``"sigma_c"``.
-    ``spatial`` effects follow a SAR over the units' weights, ``"lam_c"`` its
-    parameter: ``c | e`` is drawn jointly from its sparse precision
-    (:func:`sparsax.sample_gaussian`, as :mod:`._core` draws it by CHOLMOD),
-    then ``lam`` by slice under ``lam_logdet_eval``, one period's
-    ``log|I - lam W|`` on the consts' ``"logdet"``, then ``sigma``.
+    ``n`` counts utilities, every period's, and ``T`` the periods sharing one
+    log-determinant of kind ``logdet_kind``.  ``mixed`` draws the unknown sides
+    (``sign`` 0) too: it reads ``logq`` from the consts and keeps each
+    utility's probability of the negative side in the state's ``"pneg"``.
+    ``n_groups`` random unit effects (a SAR's) are the state's ``"c"`` and
+    ``"sigma_c"``; ``spatial`` ones follow a SAR over the units' weights,
+    ``"lam_c"`` its parameter.
     """
-    import jax
-    import jax.numpy as jnp
-    from jax.scipy.special import log_ndtr
 
-    from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
+    n: int
+    k: int
+    n_colors: int
+    logdet_kind: str
+    T: int = 1
+    sar: bool = True
+    logit: bool = True
+    mixed: bool = False
+    n_groups: int = 0
+    spatial: bool = False
+    store_latent: bool = False
 
-    sar = process == "sar"
-    logit = link == "logit"
-    if logit:
-        import augax
-    effects = n_groups > 0
-    if spatial and (not effects or lam_logdet_eval is None):
-        raise ValueError("spatial effects need n_groups and lam_logdet_eval")
+    @property
+    def effects(self) -> bool:
+        return self.n_groups > 0
+
+
+# ---------------------------------------------------------------------------
+# The steps, in the sweep's order.  ``d`` is :func:`_latent_data`'s arrays,
+# ``st`` a chain's state.
+# ---------------------------------------------------------------------------
+
+
+def _lag(d, v):
+    """``W v``.  Scatter-adds: on CPU they beat sorted segment sums here."""
+    return jnp.zeros(v.size).at[d["rows"]].add(d["vals"] * v[d["cols"]])
+
+
+def _unit_lag(d, v):
+    """The units' own weights applied to a value per unit."""
+    return jnp.zeros(v.size).at[d["g_rows"]].add(d["g_vals"] * v[d["g_cols"]])
+
+
+def _precisions(st):
+    """The disturbances' precisions, from the Kolmogorov scales ``m``."""
+    return 1.0 / (st["m"] * st["m"])
+
+
+def _utilities_step(spec, d, st, offset, k_side, k_tail):
+    """The utilities, a color class at a time; returns the disturbances with them."""
+    n, par, ystar = spec.n, st["par"], st["ystar"]
+    p = _precisions(st)
+    Xb = d["X"] @ st["beta"] + offset
+    if spec.sar:
+        eps = ystar - par * _lag(d, ystar) - Xb
+    else:
+        eps = (ystar - Xb) - par * _lag(d, ystar - Xb)
+    aval = d["colones"] - par * d["colw"]
+    # Each utility is drawn once per sweep, so one uniform each suffices.
+    u_all = jax.random.uniform(k_side, (n,))
+    if spec.mixed:
+        u_side = jax.random.uniform(jax.random.fold_in(k_side, 1), (n,))
+
+    def color(c, carry):
+        # A class's members read and move eps only on their columns of
+        # A, which no other member's touch.
+        ys, eps, pneg = carry
+        idx = d["classes"][c]
+        active = idx < n
+
+        def take(a):
+            # The padding index ``n`` is out of range: clip, then mask.
+            return jnp.take(a, idx, axis=0, mode="clip")
+
+        R, Av = take(d["colrows"]), take(aval)
+        pAv = p[R] * Av
+        qdiag = jnp.sum(pAv * Av, axis=1)
+        x0 = take(ys)
+        mean = x0 - jnp.sum(pAv * eps[R], axis=1) / qdiag
+        sd = 1.0 / jnp.sqrt(qdiag)
+        side = take(d["sign"])
+        if spec.mixed:
+            log_odds = log_ndtr(mean / sd) + take(d["logq"]) - log_ndtr(-mean / sd)
+            p_neg = jax.nn.sigmoid(-log_odds)
+            unknown = side == 0
+            pneg = pneg.at[idx].set(jnp.where(unknown, p_neg, take(pneg)), mode="drop")
+            side = jnp.where(unknown, jnp.where(take(u_side) < p_neg, -1.0, 1.0), side)
+        # Standardized bound on the side of 0 that y fixes.
+        a = -side * mean / sd
+        z = _tn_standard(a, take(u_all), jax.random.fold_in(k_tail, c), active)
+        x1 = mean + side * sd * z
+        delta = jnp.where(active, x1 - x0, 0.0)
+        eps = eps.at[R].add(Av * delta[:, None])
+        return ys.at[idx].set(x1, mode="drop"), eps, pneg
+
+    ystar, eps, pneg = jax.lax.fori_loop(
+        0, spec.n_colors, color, (ystar, eps, st.get("pneg", jnp.zeros(n)))
+    )
+    st = st | {"ystar": ystar}
+    return (st | {"pneg": pneg} if spec.mixed else st), eps
+
+
+def _sar_regression(spec, d, st, offset, z):
+    """The SAR's ``rho`` with ``beta`` integrated out, and ``beta`` given it.
+
+    Returns ``log_density(rho)`` and ``conditional(rho)``, the Cholesky factor
+    of the coefficients' precision and their mean.
+    """
+    X, p = d["X"], _precisions(st)
+    # The response less its unit effects.
+    yt = st["ystar"] - offset
+    py, pz = p * yt, p * z
+    L = jnp.linalg.cholesky(X.T @ (p[:, None] * X) + d["B0inv"])
+    c0 = X.T @ py + d["B0inv_b0"]
+    c1 = X.T @ pz
+    Bc0, Bc1 = cho_solve((L, True), c0), cho_solve((L, True), c1)
+    q00, q01, q11 = c0 @ Bc0, c0 @ Bc1, c1 @ Bc1
+    yPy, yPz, zPz = yt @ py, yt @ pz, z @ pz
+    logdet = jax_evaluator(spec.logdet_kind, spec.T)
+
+    def log_density(r):
+        return (
+            logdet(r, d["logdet"])
+            - d["level_shift"] * jnp.log1p(-r)
+            - 0.5 * (yPy - 2.0 * r * yPz + r * r * zPz)
+            + 0.5 * (q00 - 2.0 * r * q01 + r * r * q11)
+        )
+
+    return log_density, lambda r: (L, Bc0 - r * Bc1)
+
+
+def _sem_regression(spec, d, st, z):
+    """The SEM's ``lam`` and ``beta``, as :func:`_sar_regression`."""
+    X, WX, p, ystar = d["X"], d["WX"], _precisions(st), st["ystar"]
+    py, pz = p * ystar, p * z
+    G0 = X.T @ (p[:, None] * X)
+    G1 = X.T @ (p[:, None] * WX)
+    G1 = G1 + G1.T
+    G2 = WX.T @ (p[:, None] * WX)
+    h0, h1, h2 = X.T @ py, X.T @ pz + WX.T @ py, WX.T @ pz
+    s0, s1, s2 = ystar @ py, 2.0 * (ystar @ pz), z @ pz
+    logdet = jax_evaluator(spec.logdet_kind, spec.T)
+
+    def blocks(lam):
+        Binv = G0 - lam * G1 + lam * lam * G2 + d["B0inv"]
+        rhs = h0 - lam * h1 + lam * lam * h2 + d["B0inv_b0"]
+        return jnp.linalg.cholesky(Binv), rhs
+
+    def log_density(lam):
+        L, rhs = blocks(lam)
+        w = solve_triangular(L, rhs, lower=True)
+        return (
+            logdet(lam, d["logdet"])
+            - 0.5 * (s0 - lam * s1 + lam * lam * s2)
+            + 0.5 * (w @ w)
+            - jnp.sum(jnp.log(jnp.diag(L)))
+        )
+
+    def conditional(lam):
+        L, rhs = blocks(lam)
+        return L, cho_solve((L, True), rhs)
+
+    return log_density, conditional
+
+
+def _regression_step(spec, d, st, offset, z, k_par, k_beta, tuning):
+    """The spatial parameter with ``beta`` integrated out, then ``beta``."""
+    if spec.sar:
+        log_density, conditional = _sar_regression(spec, d, st, offset, z)
+    else:
+        log_density, conditional = _sem_regression(spec, d, st, z)
+    width = st["slice_width"]
+    par, _, left, right = jax_slice_sample_1d(
+        log_density, st["par"], d["lo"], d["hi"], key=k_par, w=width, return_steps=True
+    )
+    width = adapt_slice_width(width, left, right, tuning)
+    L, mean = conditional(par)
+    noise = jax.random.normal(k_beta, (spec.k,))
+    beta = mean + solve_triangular(L.T, noise, lower=False)
+    return st | {"par": par, "beta": beta, "slice_width": width}
+
+
+def _unit_effects_step(spec, d, st, z, key, tuning):
+    """The unit effects given the scales, then (``spatial``) ``lam_c``, then their sd."""
+    G, grp, mu, sig = spec.n_groups, d["group"], d["c_mu"], st["sigma_c"]
+    p = _precisions(st)
+    e = st["ystar"] - st["par"] * z - d["X"] @ st["beta"]
+    dpd = jax.ops.segment_sum(p, grp, num_segments=G)
+    pe = jax.ops.segment_sum(p * e, grp, num_segments=G)
+    k_c = jax.random.fold_in(key, 1)
+    if spec.spatial:
+        c = spatial_effects_draw(d, st["lam_c"], sig**2, mu, dpd, pe, k_c)
+        st = st | {"c": c}
+        st, ss = _effects_lam_step(spec, d, st, jax.random.fold_in(key, 4), tuning)
+    else:
+        prec = dpd + 1.0 / sig**2
+        noise = jax.random.normal(k_c, (G,)) / jnp.sqrt(prec)
+        c = (pe + mu / sig**2) / prec + noise
+        st = st | {"c": c}
+        ss = jnp.sum((c - mu) ** 2)
+    sd = unit_sd_draw(sig, ss, G, d["c_scale"], jax.random.fold_in(key, 2))
+    return st | {"sigma_c": sd}
+
+
+def _effects_lam_step(spec, d, st, key, tuning):
+    """The spatial unit effects' ``lam_c``, and their sum of squares once filtered."""
+    dc = st["c"] - d["c_mu"]
+    wd = _unit_lag(d, dc)
+    dd, dw, ww = dc @ dc, dc @ wd, wd @ wd
+    s2 = st["sigma_c"] ** 2
+    logdet = jax_evaluator(spec.logdet_kind)
+
+    def log_density(r):
+        return logdet(r, d["logdet"]) - 0.5 * (dd - 2.0 * r * dw + r * r * ww) / s2
+
+    lam, _, left, right = jax_slice_sample_1d(
+        log_density,
+        st["lam_c"],
+        d["lam_lo"],
+        d["lam_hi"],
+        key=key,
+        w=st["width_c"],
+        return_steps=True,
+    )
+    width = adapt_slice_width(st["width_c"], left, right, tuning)
+    u = dc - lam * wd
+    return st | {"lam_c": lam, "width_c": width}, u @ u
+
+
+def unit_sd_draw(sigma, ss, n_groups, scale, key):
+    """The sd of ``n_groups`` effects with sum of squares ``ss``, under a half-*t*(3).
+
+    A slice on its log.
+    """
+
+    def log_density(ls):
+        s2 = jnp.exp(2.0 * ls)
+        return (
+            -n_groups * ls - 0.5 * ss / s2 - 2.0 * jnp.log1p(s2 / (3.0 * scale**2)) + ls
+        )
+
+    ls, _ = jax_slice_sample_1d(
+        log_density, jnp.log(sigma), -10.0, 10.0, key=key, w=0.5
+    )
+    return jnp.exp(ls)
+
+
+def _scale_step(spec, d, st, z, key):
+    """The scale move (see :mod:`._core`): ``(y*, beta, c) -> g (y*, beta, c)``."""
+    b0, B0inv = d["b0"], d["B0inv"]
+    par, beta, ystar = st["par"], st["beta"], st["ystar"]
+    if spec.sar:
+        offset = st["c"][d["group"]] if spec.effects else 0.0
+        e = ystar - par * z - d["X"] @ beta - offset
+    else:
+        e = (ystar - d["X"] @ beta) - par * (z - d["WX"] @ beta)
+    epe = e @ (_precisions(st) * e)
+    dim = spec.n + spec.k + spec.n_groups
+
+    def effects_quad(c):
+        """The effects' prior quadratic ``(c - mu)' B'B (c - mu) / sigma^2``."""
+        dc = c - d["c_mu"]
+        if spec.spatial:
+            dc = dc - st["lam_c"] * _unit_lag(d, dc)
+        return dc @ dc / st["sigma_c"] ** 2
+
+    def gamma_draw():
+        Q = epe + beta @ B0inv @ beta
+        if spec.effects:
+            Q = Q + effects_quad(st["c"])
+        return jnp.sqrt(2.0 * jax.random.gamma(key, 0.5 * dim) / Q)
+
+    def slice_draw():
+        def logp(lg):
+            g = jnp.exp(lg)
+            r = g * beta - b0
+            v = dim * lg - 0.5 * g * g * epe - 0.5 * r @ B0inv @ r
+            return v - 0.5 * effects_quad(g * st["c"]) if spec.effects else v
+
+        lg, _ = jax_slice_sample_1d(
+            logp, 0.0, -10.0, 10.0, key=key, w=2.0 / jnp.sqrt(dim)
+        )
+        return jnp.exp(lg)
+
+    g = jax.lax.cond(d["scale_gamma"], gamma_draw, slice_draw)
+    st = st | {"ystar": ystar * g, "beta": beta * g}
+    return st | {"c": st["c"] * g} if spec.effects else st
+
+
+def _make_sweep(spec: Spec):
+    """The compiled sweep, ``(state, key, tuning, consts) -> (state, draws)``."""
 
     def sweep(st, key, tuning, d):
-        rows, cols, vals = d["rows"], d["cols"], d["vals"]
+        _, k_y, k_tail, k_m, k_par, k_beta = jax.random.split(key, 6)
+        offset = st["c"][d["group"]] if spec.effects else 0.0
+        st, eps = _utilities_step(spec, d, st, offset, k_y, k_tail)
+        if spec.logit:
+            st = st | {"m": augax.ks_sample(eps, k_m)}
+        z = _lag(d, st["ystar"])
+        st = _regression_step(spec, d, st, offset, z, k_par, k_beta, tuning)
+        if spec.effects:
+            st = _unit_effects_step(spec, d, st, z, k_beta, tuning)
+        st = _scale_step(spec, d, st, z, jax.random.fold_in(k_beta, 3))
 
-        # Scatter-adds: on CPU they beat sorted segment sums here.
-        def W(v):
-            return jnp.zeros(n).at[rows].add(vals * v[cols])
-
-        par, beta, ystar, m = st["par"], st["beta"], st["ystar"], st["m"]
-        X, WX = d["X"], d["WX"]
-        offset = st["c"][d["group"]] if effects else 0.0
-        Xb = X @ beta + offset
-        p = 1.0 / (m * m)
-        if sar:
-            eps = ystar - par * W(ystar) - Xb
-        else:
-            r0 = ystar - Xb
-            eps = r0 - par * W(r0)
-        aval = d["colones"] - par * d["colw"]
-
-        key, k_y, k_tail, k_m, k_par, k_beta = jax.random.split(key, 6)
-        # Each utility is drawn once per sweep, so one uniform each suffices.
-        u_all = jax.random.uniform(k_y, (n,))
-        if mixed:
-            u_side = jax.random.uniform(jax.random.fold_in(k_y, 1), (n,))
-
-        def color_step(c, carry):
-            # A class's members read and move eps only on their columns of
-            # A, which no other member's touch.
-            ys, eps, pneg = carry
-            idx = d["classes"][c]
-            active = idx < n
-
-            def take(a):
-                # The padding index ``n`` is out of range: clip, then mask.
-                return jnp.take(a, idx, axis=0, mode="clip")
-
-            R, Av = take(d["colrows"]), take(aval)
-            pAv = p[R] * Av
-            qdiag = jnp.sum(pAv * Av, axis=1)
-            x0 = take(ys)
-            mean = x0 - jnp.sum(pAv * eps[R], axis=1) / qdiag
-            sd = 1.0 / jnp.sqrt(qdiag)
-            side = take(d["sign"])
-            if mixed:
-                log_odds = log_ndtr(mean / sd) + take(d["logq"]) - log_ndtr(-mean / sd)
-                p_neg = jax.nn.sigmoid(-log_odds)
-                unknown = side == 0
-                pneg = pneg.at[idx].set(
-                    jnp.where(unknown, p_neg, take(pneg)), mode="drop"
-                )
-                side = jnp.where(
-                    unknown, jnp.where(take(u_side) < p_neg, -1.0, 1.0), side
-                )
-            # Standardized bound on the side of 0 that y fixes.
-            a = -side * mean / sd
-            z = _tn_standard(a, take(u_all), jax.random.fold_in(k_tail, c), active)
-            x1 = mean + side * sd * z
-            delta = jnp.where(active, x1 - x0, 0.0)
-            eps = eps.at[R].add(Av * delta[:, None])
-            return ys.at[idx].set(x1, mode="drop"), eps, pneg
-
-        ystar, eps, pneg = jax.lax.fori_loop(
-            0, n_colors, color_step, (ystar, eps, st.get("pneg", jnp.zeros(n)))
-        )
-        if logit:
-            m = augax.ks_sample(eps, k_m)
-            p = 1.0 / (m * m)
-        z = W(ystar)
-        # The SAR's response, less its unit effects.
-        yt = ystar - offset
-        py, pz = p * yt, p * z
-        params = d["logdet"]
-
-        if sar:
-            Binv = X.T @ (p[:, None] * X) + d["B0inv"]
-            L = jnp.linalg.cholesky(Binv)
-
-            def chol_solve(v):
-                return jax.scipy.linalg.cho_solve((L, True), v)
-
-            c0 = X.T @ py + d["B0inv_b0"]
-            c1 = X.T @ pz
-            Bc0, Bc1 = chol_solve(c0), chol_solve(c1)
-            q00, q01, q11 = c0 @ Bc0, c0 @ Bc1, c1 @ Bc1
-            yPy, yPz, zPz = yt @ py, yt @ pz, z @ pz
-
-            def dens(r):
-                return (
-                    logdet_eval(r, params)
-                    - d["level_shift"] * jnp.log1p(-r)
-                    - 0.5 * (yPy - 2.0 * r * yPz + r * r * zPz)
-                    + 0.5 * (q00 - 2.0 * r * q01 + r * r * q11)
-                )
-        else:
-            G0 = X.T @ (p[:, None] * X)
-            G1 = X.T @ (p[:, None] * WX)
-            G1 = G1 + G1.T
-            G2 = WX.T @ (p[:, None] * WX)
-            h0, h1, h2 = X.T @ py, X.T @ pz + WX.T @ py, WX.T @ pz
-            s0, s1, s2 = ystar @ py, 2.0 * (ystar @ pz), z @ pz
-
-            def blocks(lam):
-                Binv = G0 - lam * G1 + lam * lam * G2 + d["B0inv"]
-                return jnp.linalg.cholesky(Binv), h0 - lam * h1 + lam * lam * h2 + d[
-                    "B0inv_b0"
-                ]
-
-            def dens(lam):
-                Lc, mm = blocks(lam)
-                w = jax.scipy.linalg.solve_triangular(Lc, mm, lower=True)
-                return (
-                    logdet_eval(lam, params)
-                    - 0.5 * (s0 - lam * s1 + lam * lam * s2)
-                    + 0.5 * (w @ w)
-                    - jnp.sum(jnp.log(jnp.diag(Lc)))
-                )
-
-        width = st["slice_width"]
-        par, _, left, right = jax_slice_sample_1d(
-            dens, par, d["lo"], d["hi"], key=k_par, w=width, return_steps=True
-        )
-        width = adapt_slice_width(width, left, right, tuning)
-        if sar:
-            mean = Bc0 - par * Bc1
-        else:
-            L, mm = blocks(par)
-            mean = jax.scipy.linalg.cho_solve((L, True), mm)
-        beta = mean + jax.scipy.linalg.solve_triangular(
-            L.T, jax.random.normal(k_beta, (k,)), lower=False
-        )
-        new = {"par": par, "slice_width": width, "m": m}
-        if mixed:
-            new["pneg"] = pneg
-        offset = 0.0
-        if effects:
-            # The unit effects given the scales, then (spatial) lam, then their sd.
-            grp, mu, sig = d["group"], d["c_mu"], st["sigma_c"]
-            e = ystar - par * z - X @ beta
-            dpd = jax.ops.segment_sum(p, grp, num_segments=n_groups)
-            pe = jax.ops.segment_sum(p * e, grp, num_segments=n_groups)
-            k_c = jax.random.fold_in(k_beta, 1)
-            if spatial:
-
-                def Wg(v):
-                    return (
-                        jnp.zeros(n_groups)
-                        .at[d["g_rows"]]
-                        .add(d["g_vals"] * v[d["g_cols"]])
-                    )
-
-                lam, s2 = st["lam_c"], sig**2
-                c = spatial_effects_draw(d, lam, s2, mu, dpd, pe, k_c)
-                dc = c - mu
-                wd = Wg(dc)
-                dd, dw, ww = dc @ dc, dc @ wd, wd @ wd
-
-                def lam_density(r):
-                    return (
-                        lam_logdet_eval(r, d["logdet"])
-                        - 0.5 * (dd - 2.0 * r * dw + r * r * ww) / s2
-                    )
-
-                lam, _, left_c, right_c = jax_slice_sample_1d(
-                    lam_density,
-                    lam,
-                    d["lam_lo"],
-                    d["lam_hi"],
-                    key=jax.random.fold_in(k_beta, 4),
-                    w=st["width_c"],
-                    return_steps=True,
-                )
-                new["width_c"] = adapt_slice_width(
-                    st["width_c"], left_c, right_c, tuning
-                )
-                new["lam_c"] = lam
-                u = dc - lam * wd
-                ss = u @ u
-            else:
-                prec = dpd + 1.0 / sig**2
-                c = (pe + mu / sig**2) / prec + jax.random.normal(
-                    k_c, (n_groups,)
-                ) / jnp.sqrt(prec)
-                ss = jnp.sum((c - mu) ** 2)
-            scale = d["c_scale"]
-
-            def sd_density(ls):
-                s2 = jnp.exp(2.0 * ls)
-                return (
-                    -n_groups * ls
-                    - 0.5 * ss / s2
-                    - 2.0 * jnp.log1p(s2 / (3.0 * scale**2))
-                    + ls
-                )
-
-            ls, _ = jax_slice_sample_1d(
-                sd_density,
-                jnp.log(sig),
-                -10.0,
-                10.0,
-                key=jax.random.fold_in(k_beta, 2),
-                w=0.5,
-            )
-            new["sigma_c"] = jnp.exp(ls)
-            offset = c[grp]
-
-        # The scale move (see :mod:`._core`): (y*, beta, c) -> g (y*, beta, c).
-        if sar:
-            e = ystar - par * z - X @ beta - offset
-        else:
-            e = (ystar - X @ beta) - par * (z - WX @ beta)
-        epe = e @ (p * e)
-        dim = n + k + n_groups
-        b0, B0inv, k_g = d["b0"], d["B0inv"], jax.random.fold_in(k_beta, 3)
-
-        def effects_quad(cv):
-            """The effects' prior quadratic ``(c - mu)' B'B (c - mu) / sigma^2``."""
-            dv = cv - d["c_mu"]
-            if spatial:
-                dv = dv - new["lam_c"] * Wg(dv)
-            return dv @ dv / new["sigma_c"] ** 2
-
-        def gamma_draw():
-            Q = epe + beta @ B0inv @ beta
-            if effects:
-                Q = Q + effects_quad(c)
-            return jnp.sqrt(2.0 * jax.random.gamma(k_g, 0.5 * dim) / Q)
-
-        def slice_draw():
-            def logp(lg):
-                g = jnp.exp(lg)
-                r = g * beta - b0
-                v = dim * lg - 0.5 * g * g * epe - 0.5 * r @ B0inv @ r
-                if effects:
-                    v = v - 0.5 * effects_quad(g * c)
-                return v
-
-            lg, _ = jax_slice_sample_1d(
-                logp, 0.0, -10.0, 10.0, key=k_g, w=2.0 / jnp.sqrt(dim)
-            )
-            return jnp.exp(lg)
-
-        g = jax.lax.cond(d["scale_gamma"], gamma_draw, slice_draw)
-        ystar, beta = ystar * g, beta * g
-        new["ystar"], new["beta"] = ystar, beta
-        draws = (par, beta)
-        if effects:
-            new["c"] = c * g
-            draws = draws + (new["c"], new["sigma_c"])
-            if spatial:
-                draws = draws + (new["lam_c"],)
-        if store_latent:
-            draws = draws + (ystar,)
-        return new, draws
+        draws = (st["par"], st["beta"])
+        if spec.effects:
+            draws += (st["c"], st["sigma_c"])
+        if spec.spatial:
+            draws += (st["lam_c"],)
+        if spec.store_latent:
+            draws += (st["ystar"],)
+        return st, draws
 
     return sweep
+
+
+def latent_sweep(spec: Spec):
+    """The sweep for ``spec``, compiled once per spec and data shape."""
+    return cached_sweep(("binary_latent", spec), lambda: _make_sweep(spec))
 
 
 def run_chains_jax_latent_binary(
@@ -599,56 +622,45 @@ def run_chains_jax_latent_binary(
 
     ``store_latent`` adds the utilities at every kept draw, ``"latent"``.
     ``probes``, the :class:`~neighbayes._logdet._probe_check.WarmupProbes`
-    ``logdet`` starts from, sizes the probe pool halfway through warmup.  A panel (``T`` > 1) takes ``y`` and ``X`` stacked
-    time-first, one period's ``W`` and one period's log-determinant, and works
-    on ``I_T ⊗ W``; ``unit_effects`` and ``level_shift`` are as
+    ``logdet`` starts from, sizes the probe pool halfway through warmup.  A panel
+    (``T`` > 1) takes ``y`` and ``X`` stacked time-first, one period's ``W`` and
+    one period's log-determinant, and works on ``I_T ⊗ W``, whose
+    log-determinant is ``T`` times that; ``unit_effects`` and ``level_shift`` are as
     :class:`._core.LatentBinaryChain`'s, and the keys those of its ``draw``.
     """
-    import jax
-    import jax.numpy as jnp
-
-    from ..._jax_dispatch import ensure_x64
-    from ..._logdet import jax_evaluator
-
     ensure_x64()
     n, k = X.shape
-    logdet_eval, ld_params = jax_evaluator(logdet.kind), logdet.jax_params()
     T = int(T)
     W = sp.csr_matrix(W, dtype=np.float64)
     if T > 1:
-        # The stack's log|I - rho (I_T ⊗ W)| is T times one period's.
         W = sp.kron(sp.identity(T, format="csr"), W, format="csr")
-        period_eval = logdet_eval
-
-        def logdet_eval(r, params):
-            return T * period_eval(r, params)
-    else:
-        period_eval = logdet_eval
     fx = unit_effects
     if fx is not None and process != "sar":
         raise NotImplementedError("Random unit effects are implemented for the SAR.")
     n_groups = 0 if fx is None else int(fx.n_groups)
     spatial = fx is not None and fx.spatial
     data = _latent_data(
-        y, X, W, priors, ld_params, unit_effects=fx, level_shift=level_shift
+        y,
+        X,
+        W,
+        priors,
+        logdet.jax_params(),
+        unit_effects=fx,
+        level_shift=level_shift,
     )
-    n_colors = int(data["classes"].shape[0])
-
-    static = (n, k, process, n_colors, store_latent, link, logdet.kind)
-    sweep = cached_sweep(
-        ("binary_latent", *static, T, n_groups, spatial),
-        lambda: _make_sweep(
-            n,
-            k,
-            process,
-            n_colors,
-            logdet_eval,
-            store_latent,
+    sweep = latent_sweep(
+        Spec(
+            n=n,
+            k=k,
+            n_colors=int(data["classes"].shape[0]),
+            logdet_kind=logdet.kind,
+            T=T,
+            sar=process == "sar",
+            logit=link == "logit",
             n_groups=n_groups,
-            link=link,
             spatial=spatial,
-            lam_logdet_eval=period_eval if spatial else None,
-        ),
+            store_latent=store_latent,
+        )
     )
     sign = np.asarray(data["sign"])
     m0 = np.sqrt(2.0 * np.pi) * np.log(2.0) if link == "logit" else 1.0
