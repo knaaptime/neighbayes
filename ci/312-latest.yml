@@ -23,6 +23,12 @@ dependencies:
   - nutpie
   - polyagamma
   - scikit-sparse
+  # pixi run <task>, and the tools the tasks call
+  - pixi
+  - pre-commit
+  - repo-review
+  - ruff
+  - sp-repo-review
   - pip
   - pip:
     - jax # force from pip to allow windows 

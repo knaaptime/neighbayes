@@ -1,3 +1,8 @@
+ci:
+  autofix_commit_msg: "style: pre-commit fixes"
+  autoupdate_commit_msg: "chore: update pre-commit hooks"
+  autoupdate_schedule: monthly
+
 repos:
   - repo: local
     hooks:

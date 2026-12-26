@@ -40,6 +40,12 @@ dependencies:
   - openpyxl
   - fastprogress
   - nutpie
+  # pixi run <task>, and the tools the tasks call
+  - pixi
+  - pre-commit
+  - repo-review
+  - ruff
+  - sp-repo-review
   - pip
   - pip:
     # jax >= 0.11.1 (sparsax, augax) needs numpy >= 2.1 and scipy >= 1.15;
