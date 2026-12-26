@@ -228,7 +228,7 @@ class TestRobustSpatialProbit:
                 unit_effects="random", y=y, X=X, W=W_graph, units=units, robust=True
             )
 
-    def test_latent_probit_raises(self, rng):
+    def test_spatial_probit_raises(self, rng):
         W_graph = W_to_graph(make_line_W(6))
         X = rng.standard_normal((6, 2))
         y = rng.binomial(1, 0.5, size=6).astype(float)

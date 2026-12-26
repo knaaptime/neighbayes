@@ -18,8 +18,8 @@ import scipy.sparse.linalg as spla
 from neighbayes import dgp
 from neighbayes.models import SAR, SARLogit, SARNegBin, SARProbit, SEMProbit
 from neighbayes.models.priors import BinaryGibbsPriors
-from neighbayes.samplers.binary_latent._core import LatentBinaryChain
-from neighbayes.samplers.negbin_latent._core import UnitEffects
+from neighbayes.samplers.binary._core import BinaryChain
+from neighbayes.samplers.negbin._core import UnitEffects
 from neighbayes.tests.helpers import assert_same_posterior
 
 QUICK = dict(draws=40, tune=40, chains=1, progressbar=False, random_seed=0, n_jobs=1)
@@ -61,8 +61,8 @@ def test_designs(cls):
     df, W = _panel()
     kw = dict(data=df, W=W, unit_col="unit", time_col="t")
     m = cls("y ~ x", unit_effects="random", **kw)
-    assert m._design == "latent"
-    assert m._gibbs_key == ("binary_latent", "panel")
+    assert m._design == "static"
+    assert m._gibbs_key == ("binary", "panel")
     assert list(m._feature_names) == ["Intercept", "x"]
     assert not m._spatial_effects
     m = cls("y ~ x", unit_effects="spatial", mundlak="durbin", time_effects=True, **kw)
@@ -82,8 +82,6 @@ def test_refusals():
     kw = dict(data=df, W=W, unit_col="unit", time_col="t")
     with pytest.raises(NotImplementedError, match="not fixed ones"):
         SARProbit("y ~ x", unit_effects="fixed", **kw)
-    with pytest.raises(NotImplementedError, match="cross-section only"):
-        SARProbit("y ~ x", unit_effects="random", latent=False, **kw)
     with pytest.raises(NotImplementedError, match="not implemented with a panel"):
         X = np.column_stack([np.ones(len(df)), df["x"]])
         SEMProbit(y=df["y"].to_numpy(), X=X, W=W, N=W.shape[0], T=4)
@@ -174,10 +172,8 @@ def test_chain_T_equals_the_stacked_chain():
         beta_mu=np.zeros(2), beta_sigma=np.full(2, 5.0), rho_lower=-0.99, rho_upper=0.99
     )
     common = dict(y=y, X=X, process="sar", priors=pri, link="logit", unit_effects=fx)
-    a = LatentBinaryChain(
-        W=W, logdet_fn=period, rng=np.random.default_rng(3), T=T, **common
-    )
-    b = LatentBinaryChain(
+    a = BinaryChain(W=W, logdet_fn=period, rng=np.random.default_rng(3), T=T, **common)
+    b = BinaryChain(
         W=sp.kron(sp.identity(T), W, format="csr"),
         logdet_fn=lambda r: T * period(r),
         rng=np.random.default_rng(3),
@@ -202,7 +198,7 @@ def test_spatial_effects_draw_matches_its_gaussian():
     pri = BinaryGibbsPriors(
         beta_mu=np.zeros(1), beta_sigma=np.ones(1), rho_lower=-0.99, rho_upper=0.99
     )
-    ch = LatentBinaryChain(
+    ch = BinaryChain(
         y=np.ones(G * T),
         X=np.ones((G * T, 1)),
         W=W,
@@ -238,7 +234,7 @@ def test_jax_spatial_effects_draw_matches_its_gaussian():
     import jax.numpy as jnp
 
     from neighbayes._jax_dispatch import ensure_x64
-    from neighbayes.samplers.binary_latent._jax import (
+    from neighbayes.samplers.binary._jax import (
         _spatial_effect_arrays,
         spatial_effects_draw,
     )

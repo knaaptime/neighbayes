@@ -57,3 +57,17 @@ def test_flow_and_nuts_only_models_check_the_backend():
         m.fit(sampler="gibbs")
     with pytest.raises(ValueError, match="sampler='nuts'"):
         m.fit(backend="jax")
+
+
+def test_nutpie_samples_under_the_default_priors():
+    """Its compiler refused the coefficients' prior, a shared covariance."""
+    pytest.importorskip("nutpie")
+    post = (
+        _sar()
+        .fit(
+            sampler="nuts", backend="nutpie", draws=5, tune=5, chains=1,
+            random_seed=1, progressbar=False,
+        )
+        .posterior
+    )  # fmt: skip
+    assert post["beta"].shape[:2] == (1, 5)

@@ -25,6 +25,17 @@ from typing import Callable
 
 import numpy as np
 
+
+def start_inside(x, lower: float, upper: float):
+    """``x``, moved just inside ``(lower, upper)`` if it lies outside.
+
+    A slice must start where the density is positive, and a prior's bounds may
+    exclude the usual start near 0.
+    """
+    edge = 1e-6 * (upper - lower)
+    return np.clip(x, lower + edge, upper - edge)
+
+
 # ---------------------------------------------------------------------------
 # Adaptive width state
 # ---------------------------------------------------------------------------

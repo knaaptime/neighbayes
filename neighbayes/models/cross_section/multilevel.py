@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import warnings
 from dataclasses import KW_ONLY, dataclass
+from functools import partial
 from typing import Any
 
 import numpy as np
@@ -38,9 +39,9 @@ from ..._sparse_lu import CachedSparseSolver
 from ...samplers._registry import register
 from ...samplers.multilevel import (
     LevelSpec,
+    MultilevelChain,
     MultilevelGibbsPriors,
     MultilevelStructure,
-    run_multilevel_chain,
 )
 from .._base._shared import _parse_W, beta_prior_rv, gelman_default_beta_cov
 from ..base import SpatialModel
@@ -670,21 +671,17 @@ class Multilevel(SpatialModel):
         backend: str = "numpy",
     ) -> xr.DataTree:
         from ...samplers._utils._seeds import spawn_chain_seeds
-        from ...samplers.gaussian._chain_runner import run_chains
+        from ...samplers._utils._sweeps import logdet_sweep_midpoint, run_sweep_chains
 
         # A stochastic level starts warmup on a small probe pool and sizes it
         # halfway, on where the chains settled, before any retained draw.
         probes = self._level_probes()
         self._fitted_level_probes, self._fitted_probes = probes, probes.get(0)
-        jax = backend == "jax"
         specs = self._level_specs({ell: p.initial(tune) for ell, p in probes.items()})
         st = MultilevelStructure(self._y, specs)
         priors = MultilevelGibbsPriors(**self._variance_priors())
-        # A scouting phase draws from the extra seed, so runs without one keep
-        # their seeding.
-        all_seeds = spawn_chain_seeds(random_seed, chains, extra=1)
-        seeds = all_seeds[:chains]
-        if jax:
+        seeds = spawn_chain_seeds(random_seed, chains)
+        if backend == "jax":
             from ...samplers.multilevel._jax import run_multilevel_jax
 
             results = run_multilevel_jax(
@@ -701,74 +698,37 @@ class Multilevel(SpatialModel):
                 progressbar=progressbar,
                 probes=probes,
             )
-            return self._record_level_probes(
-                self._assemble(results, log_likelihood, store_theta), probes
-            )
-
-        scouting_seeds = all_seeds[chains].spawn(chains)
-
-        def _chain_fn(inits, phase_draws, phase_tune, *, scouting=False):
-            def _run_one_chain(chain_id, seed, progress_manager=None, chain_id_kw=None):
-                return run_multilevel_chain(
+        else:
+            midpoint = None
+            if probes:
+                midpoint = logdet_sweep_midpoint(
+                    [
+                        (
+                            p,
+                            lambda chain, ell=ell: chain.state.rho[ell],
+                            lambda chain, fit, ell=ell: chain.set_logdet(ell, fit),
+                        )
+                        for ell, p in probes.items()
+                    ]
+                )
+            results = run_sweep_chains(
+                partial(
+                    MultilevelChain,
                     st,
                     priors,
-                    phase_draws,
-                    phase_tune,
-                    thin=1 if scouting else thin,
-                    rng=np.random.default_rng(
-                        scouting_seeds[chain_id] if scouting else seed
-                    ),
                     parametrization=parametrization,
-                    store_theta=store_theta and not scouting,
-                    store_log_lik=log_likelihood and not scouting,
-                    chain_id=chain_id_kw if chain_id_kw is not None else chain_id,
-                    progress_manager=progress_manager,
-                    init=inits[chain_id],
-                    return_state=scouting,
-                )
-
-            return _run_one_chain
-
-        parallel = n_jobs != 1
-        inits: list = [None] * chains
-        tune_remaining = tune
-        if probes and tune >= 2:
-            tune_a = tune // 2
-            warm = run_chains(
-                chain_fn=_chain_fn(inits, tune_a, 0, scouting=True),
-                n_chains=chains,
+                    store_theta=store_theta,
+                ),
                 seeds=seeds,
+                draws=draws,
+                tune=tune,
+                thin=thin,
+                midpoint=midpoint,
+                pointwise=log_likelihood,
                 n_jobs=n_jobs,
-                progressbar=False,
-                parallel=parallel,
-                draws=tune_a,
-                tune=0,
+                progressbar=progressbar,
                 model_type="multilevel",
             )
-            inits = [w["_final_state"] for w in warm]
-            tune_remaining = tune - tune_a
-            for ell, p in probes.items():
-                adapted = p.adapt(
-                    np.stack([w["rho"][tune_a // 2 :, ell] for w in warm]),
-                    draws=draws,
-                    chains=chains,
-                )
-                if adapted is not None:
-                    st.levels[ell].logdet = adapted
-
-        results = run_chains(
-            chain_fn=_chain_fn(inits, draws, tune_remaining),
-            n_chains=chains,
-            seeds=seeds,
-            n_jobs=n_jobs,
-            progressbar=progressbar,
-            parallel=parallel,
-            draws=draws,
-            tune=tune_remaining,
-            model_type="multilevel",
-            # The scouting phase just spawned this pool with the same workers.
-            reuse_workers=inits[0] is not None,
-        )
         return self._record_level_probes(
             self._assemble(results, log_likelihood, store_theta), probes
         )
@@ -1158,47 +1118,9 @@ class Multilevel(SpatialModel):
         return df
 
 
-# ---------------------------------------------------------------------------
-# Gibbs registry entry
-# ---------------------------------------------------------------------------
-
-
-def _run_multilevel(
-    model,
-    *,
-    draws,
-    tune,
-    chains,
-    random_seed,
-    thin,
-    n_jobs,
-    progressbar,
-    backend,
-    log_likelihood=False,
-    parametrization="collapsed",
-    store_theta=True,
-):
-    """Registry runner: NumPy (CHOLMOD) or JAX (compiled sweeps, sparsax)."""
-    return model._fit_gibbs(
-        draws=draws,
-        tune=tune,
-        chains=chains,
-        random_seed=random_seed,
-        thin=thin,
-        n_jobs=n_jobs,
-        progressbar=progressbar,
-        log_likelihood=log_likelihood,
-        parametrization=parametrization,
-        store_theta=store_theta,
-        backend=backend,
-    )
-
-
 register(
     "gaussian",
     "multilevel",
-    run=_run_multilevel,
     backends={"numpy", "jax"},
     options={"parametrization", "store_theta"},
-    skips_log_likelihood=True,
 )

@@ -235,8 +235,6 @@ class FlowDesignMatrix:
         Number of destination-side attribute columns.
     k_o : int
         Number of origin-side attribute columns.
-    k : int
-        Alias for ``k_d`` for backward compatibility.  Equal to ``k_d``.
     """
 
     X_dest: np.ndarray
@@ -249,68 +247,64 @@ class FlowDesignMatrix:
     n: int
     k_d: int
     k_o: int
-    k: int
 
 
 def flow_design_matrix(
     X: np.ndarray,
+    Xo: np.ndarray | None = None,
+    *,
     col_names: list[str] | None = None,
+    col_names_o: list[str] | None = None,
     dist: np.ndarray | None = None,
     log_distance: bool = True,
 ) -> FlowDesignMatrix:
-    """Build a flow regression design matrix from regional attribute data.
+    """Build an O-D design matrix from regional attributes.
 
-    Constructs the standard LeSage-Fischer O-D design matrix with separate
-    destination, origin, and intra-zonal blocks, plus an optional distance
+    Destination, origin and intra-zonal blocks, plus an optional distance
     column, following :cite:t:`lesage2008SpatialEconometric` (Section 4.2).
 
     Parameters
     ----------
-    X : np.ndarray, shape (n, k)
-        Array of *k* regional attributes for *n* spatial units.
-        Should **not** include an intercept column.
+    X : np.ndarray, shape (n, k_d)
+        Attributes of the *n* units as destinations and, without *Xo*, as origins.
+        No intercept column.
+    Xo : np.ndarray, shape (n, k_o), optional
+        Their attributes as origins, when these differ from *X*.
     col_names : list[str], optional
-        Names for the *k* columns of *X*.  Defaults to ``["x0", "x1", ...]``.
+        Names for the columns of *X*.  Defaults to ``["x0", "x1", ...]``.
+    col_names_o : list[str], optional
+        Names for the columns of *Xo*.  Defaults to those of *X* when the two
+        have equally many columns, else ``["y0", "y1", ...]``.
     dist : np.ndarray, shape (n, n), optional
-        Distance or cost matrix.  If provided, ``vec(dist)`` is appended as
-        the last column of *combined*.
+        Distance or cost matrix, appended as the last column.
     log_distance : bool, default True
-        If True and ``dist`` is provided, the appended column is
-        ``log(1 + dist).ravel()`` and is named ``"log_distance"``.  If
-        False, the raw distance vector is appended and named ``"dist"``.
-        Using ``log(1 + d)`` matches the gravity-model convention while
-        keeping the diagonal at zero.
+        Append ``log(1 + dist)``, named ``"log_distance"``, rather than ``dist``,
+        named ``"dist"``.  The log matches the gravity-model convention and keeps
+        the diagonal at zero.
 
     Returns
     -------
     FlowDesignMatrix
-        Dataclass with all sub-matrices and a combined design matrix.
+        The blocks and the combined design matrix.
 
     Notes
     -----
-    The full beta vector is structured as:
+    The coefficients of the combined matrix are
 
     .. math::
 
-        \\beta = [\\alpha,\\; \\alpha_i,\\; \\beta_d^1 \\ldots \\beta_d^k,\\;
-                 \\beta_o^1 \\ldots \\beta_o^k,\\; \\beta_i^1 \\ldots \\beta_i^k
+        \\beta = [\\alpha,\\; \\alpha_i,\\; \\beta_d^1 \\ldots \\beta_d^{k_d},\\;
+                 \\beta_o^1 \\ldots \\beta_o^{k_o},\\; \\beta_i^1 \\ldots \\beta_i^{k_d}
                  [,\\; \\gamma]]
 
-    matching ``f2_sarfm.m`` from the LeSage spatial flows toolbox.
+    in the order of ``f2_sarfm.m`` in the LeSage spatial flows toolbox.  The
+    intra-zonal block repeats the destination attributes on the diagonal flows.
 
-    The leading **intercept** column is always added because flow models
-    are typically estimated on log-flow outcomes whose grand mean is
-    informative; omitting it would force the destination/origin/intra
-    blocks to absorb the global level and complicates effects
-    decomposition.  Users wishing to suppress the intercept should drop
-    the first column of ``combined`` *and* the corresponding row/column
-    of any prior covariance.
+    The intercept column is always added, because flow models are typically
+    estimated on log flows, whose mean is informative.
 
     Examples
     --------
-    Build a flow design from a 3-region attribute matrix with population
-    and income:
-
     >>> import numpy as np
     >>> X = np.array([[100.0, 50.0],     # region 0: pop=100, inc=50
     ...               [200.0, 75.0],     # region 1: pop=200, inc=75
@@ -321,224 +315,65 @@ def flow_design_matrix(
     >>> design.feature_names[:4]
     ['intercept', 'intra_indicator', 'dest_pop', 'dest_inc']
 
-    Optionally append a vectorized distance matrix as a final column:
+    Different attributes for origins, and a distance column:
 
     >>> dist = np.array([[0.0, 10.0, 5.0],
     ...                  [10.0, 0.0, 8.0],
     ...                  [5.0, 8.0, 0.0]])
-    >>> design_d = flow_design_matrix(X, col_names=["pop", "inc"], dist=dist)
-    >>> design_d.feature_names[-1]
-    'dist'
+    >>> design = flow_design_matrix(X, X[:, :1], dist=dist)
+    >>> design.combined.shape  # 1+1+2+1+2+1 = 8 cols
+    (9, 8)
+    >>> design.feature_names[-1]
+    'log_distance'
     """
-    X_arr = np.asarray(X, dtype=np.float64)
-    if X_arr.ndim == 1:
-        X_arr = X_arr[:, None]
-    n, k = X_arr.shape
 
-    # Warn on zero-variance columns: they are perfectly collinear with
-    # the intercept and would inflate the design's condition number.
-    if k > 0:
-        col_var = X_arr.var(axis=0)
-        zero_var = np.where(col_var == 0.0)[0]
-        if zero_var.size > 0:
-            warnings.warn(
-                f"flow_design_matrix received zero-variance column(s) at "
-                f"indices {zero_var.tolist()}; these are collinear with the "
-                "intercept block and will inflate the condition number of "
-                "`combined`.",
-                stacklevel=2,
-            )
+    def matrix(A):
+        A = np.asarray(A, dtype=np.float64)
+        return A[:, None] if A.ndim == 1 else A
 
-    N = n * n
-    ones_n = np.ones((n, 1), dtype=np.float64)
-
-    # Intra-zonal selector: vec(I_n), length N
-    intra_indicator = np.eye(n, dtype=np.float64).ravel()  # 1 on diagonal cells
-
-    # Destination characteristics: kron(ones_n, X) — each row repeats its destination X
-    X_dest = np.kron(ones_n, X_arr)  # (N, k)
-
-    # Origin characteristics: kron(X, ones_n) — each row repeats its origin X
-    X_orig = np.kron(X_arr, ones_n)  # (N, k)
-
-    # Intra-zonal characteristics: non-zero only on diagonal cells
-    X_intra = intra_indicator[:, None] * X_dest  # (N, k); zeros off-diagonal
-
-    # Intercept column
-    intercept = np.ones((N, 1), dtype=np.float64)
-
-    # Assemble combined design matrix: [1, ia, X_dest, X_orig, X_intra, (dist)]
-    parts = [intercept, intra_indicator[:, None], X_dest, X_orig, X_intra]
-    names = ["intercept", "intra_indicator"]
-
-    if col_names is None:
-        col_names = [f"x{i}" for i in range(k)]
-    names += [f"dest_{c}" for c in col_names]
-    names += [f"orig_{c}" for c in col_names]
-    names += [f"intra_{c}" for c in col_names]
-
-    dist_vec: np.ndarray | None = None
-    if dist is not None:
-        dist_arr = np.asarray(dist, dtype=np.float64)
-        if dist_arr.shape != (n, n):
-            raise ValueError(
-                f"dist must have shape ({n}, {n}) to match X, got {dist_arr.shape}."
-            )
-        if log_distance:
-            dist_vec = np.log1p(dist_arr).ravel()
-            dist_name = "log_distance"
-        else:
-            dist_vec = dist_arr.ravel()
-            dist_name = "dist"
-        parts.append(dist_vec[:, None])
-        names.append(dist_name)
-
-    combined = np.concatenate(parts, axis=1)
-
-    return FlowDesignMatrix(
-        X_dest=X_dest,
-        X_orig=X_orig,
-        X_intra=X_intra,
-        intra_indicator=intra_indicator,
-        dist_vec=dist_vec,
-        combined=combined,
-        feature_names=names,
-        n=n,
-        k_d=k,
-        k_o=k,
-        k=k,
-    )
-
-
-def flow_design_matrix_asymmetric(
-    Xd: np.ndarray,
-    Xo: np.ndarray,
-    col_names_d: list[str] | None = None,
-    col_names_o: list[str] | None = None,
-    dist: np.ndarray | None = None,
-    log_distance: bool = True,
-) -> FlowDesignMatrix:
-    """Build a flow design matrix with different numbers of dest/origin variables.
-
-    Unlike :func:`flow_design_matrix` (which uses a single ``(n, k)`` matrix
-    for both destination and origin blocks), this function accepts separate
-    attribute matrices *Xd* of shape ``(n, k_d)`` and *Xo* of shape
-    ``(n, k_o)`` where ``k_d`` and ``k_o`` may differ.
-
-    The design matrix column layout is:
-
-    ``intercept | intra_indicator | X_dest (k_d cols) | X_orig (k_o cols) | X_intra (k_d cols) [| dist]``
-
-    The intra-zonal block uses ``k_d`` columns (destination-side variables),
-    matching the LeSage convention where ``X_intra = intra_indicator * X_dest``.
-
-    Parameters
-    ----------
-    Xd : np.ndarray, shape (n, k_d)
-        Destination-side regional attribute matrix (no intercept).
-    Xo : np.ndarray, shape (n, k_o)
-        Origin-side regional attribute matrix (no intercept).
-        ``k_o`` may differ from ``k_d``.
-    col_names_d : list[str], optional
-        Names for the *k_d* destination columns.  Defaults to
-        ``["x0", "x1", ...]``.
-    col_names_o : list[str], optional
-        Names for the *k_o* origin columns.  Defaults to
-        ``["y0", "y1", ...]`` when ``k_o != k_d``, or the same names as
-        *col_names_d* when ``k_o == k_d``.
-    dist : np.ndarray, shape (n, n), optional
-        Distance / cost matrix appended as the last predictor.
-    log_distance : bool, default True
-        If True and ``dist`` is provided, the appended column is
-        ``log(1 + dist).ravel()`` and is named ``"log_distance"``.
-
-    Returns
-    -------
-    FlowDesignMatrix
-        Dataclass with ``k_d`` and ``k_o`` set independently.
-
-    Examples
-    --------
-    >>> import numpy as np
-    >>> n = 3
-    >>> Xd = np.ones((n, 2))   # 2 destination variables
-    >>> Xo = 2 * np.ones((n, 1))  # 1 origin variable
-    >>> dm = flow_design_matrix_asymmetric(Xd, Xo)
-    >>> dm.combined.shape  # 9 OD pairs, 1+1+2+1+2 = 7 cols
-    (9, 7)
-    >>> dm.k_d, dm.k_o
-    (2, 1)
-    >>> dm.feature_names
-    ['intercept', 'intra_indicator', 'dest_x0', 'dest_x1', 'orig_y0', 'intra_x0', 'intra_x1']
-    """
-    Xd_arr = np.asarray(Xd, dtype=np.float64)
-    Xo_arr = np.asarray(Xo, dtype=np.float64)
-    if Xd_arr.ndim == 1:
-        Xd_arr = Xd_arr[:, None]
-    if Xo_arr.ndim == 1:
-        Xo_arr = Xo_arr[:, None]
-
-    n = Xd_arr.shape[0]
-    k_d = Xd_arr.shape[1]
-    k_o = Xo_arr.shape[1]
-
-    if Xo_arr.shape[0] != n:
+    Xd = matrix(X)
+    Xo = Xd if Xo is None else matrix(Xo)
+    n, k_d = Xd.shape
+    k_o = Xo.shape[1]
+    if Xo.shape[0] != n:
         raise ValueError(
-            f"Xd and Xo must have the same number of rows, "
-            f"got {Xd_arr.shape[0]} and {Xo_arr.shape[0]}."
+            f"X and Xo must have the same number of rows; got {n} and {Xo.shape[0]}."
+        )
+    constant = [np.flatnonzero(np.ptp(A, axis=0) == 0).tolist() for A in (Xd, Xo)]
+    if any(constant):
+        warnings.warn(
+            f"flow_design_matrix received zero-variance columns (destination "
+            f"{constant[0]}, origin {constant[1]}); they are collinear with the "
+            "intercept.",
+            stacklevel=2,
         )
 
-    N = n * n
-    ones_n = np.ones((n, 1), dtype=np.float64)
-
-    # Intra-zonal selector: vec(I_n), length N
-    intra_indicator = np.eye(n, dtype=np.float64).ravel()
-
-    # Destination characteristics: kron(ones_n, Xd)
-    X_dest = np.kron(ones_n, Xd_arr)  # (N, k_d)
-
-    # Origin characteristics: kron(Xo, ones_n)
-    X_orig = np.kron(Xo_arr, ones_n)  # (N, k_o)
-
-    # Intra-zonal characteristics: non-zero only on diagonal cells (uses Xd)
-    X_intra = intra_indicator[:, None] * X_dest  # (N, k_d)
-
-    # Intercept column
-    intercept = np.ones((N, 1), dtype=np.float64)
-
-    # Column names
-    if col_names_d is None:
-        col_names_d = [f"x{i}" for i in range(k_d)]
+    if col_names is None:
+        col_names = [f"x{i}" for i in range(k_d)]
     if col_names_o is None:
-        if k_o == k_d and k_o <= len(col_names_d):
-            col_names_o = list(col_names_d[:k_o])
-        else:
-            col_names_o = [f"y{i}" for i in range(k_o)]
+        col_names_o = col_names if k_o == k_d else [f"y{i}" for i in range(k_o)]
 
-    # Assemble combined design matrix: [1, ia, X_dest, X_orig, X_intra, (dist)]
-    parts = [intercept, intra_indicator[:, None], X_dest, X_orig, X_intra]
+    ones = np.ones((n, 1))
+    intra_indicator = np.eye(n).ravel()  # vec(I_n): the diagonal flows
+    X_dest = np.kron(ones, Xd)  # each row repeats its destination's attributes
+    X_orig = np.kron(Xo, ones)  # each row repeats its origin's attributes
+    X_intra = intra_indicator[:, None] * X_dest
+    parts = [np.ones((n * n, 1)), intra_indicator[:, None], X_dest, X_orig, X_intra]
     names = ["intercept", "intra_indicator"]
-    names += [f"dest_{c}" for c in col_names_d]
+    names += [f"dest_{c}" for c in col_names]
     names += [f"orig_{c}" for c in col_names_o]
-    names += [f"intra_{c}" for c in col_names_d]
+    names += [f"intra_{c}" for c in col_names]
 
-    dist_vec: np.ndarray | None = None
+    dist_vec = None
     if dist is not None:
-        dist_arr = np.asarray(dist, dtype=np.float64)
-        if dist_arr.shape != (n, n):
+        dist = np.asarray(dist, dtype=np.float64)
+        if dist.shape != (n, n):
             raise ValueError(
-                f"dist must have shape ({n}, {n}) to match X, got {dist_arr.shape}."
+                f"dist must have shape ({n}, {n}) to match X, got {dist.shape}."
             )
-        if log_distance:
-            dist_vec = np.log1p(dist_arr).ravel()
-            dist_name = "log_distance"
-        else:
-            dist_vec = dist_arr.ravel()
-            dist_name = "dist"
+        dist_vec = (np.log1p(dist) if log_distance else dist).ravel()
         parts.append(dist_vec[:, None])
-        names.append(dist_name)
-
-    combined = np.concatenate(parts, axis=1)
+        names.append("log_distance" if log_distance else "dist")
 
     return FlowDesignMatrix(
         X_dest=X_dest,
@@ -546,117 +381,9 @@ def flow_design_matrix_asymmetric(
         X_intra=X_intra,
         intra_indicator=intra_indicator,
         dist_vec=dist_vec,
-        combined=combined,
+        combined=np.concatenate(parts, axis=1),
         feature_names=names,
         n=n,
         k_d=k_d,
         k_o=k_o,
-        k=k_d,
     )
-
-
-def flow_design_matrix_with_orig(
-    Xd: np.ndarray,
-    Xo: np.ndarray,
-    col_names: list[str] | None = None,
-    dist: np.ndarray | None = None,
-    log_distance: bool = True,
-) -> FlowDesignMatrix:
-    """Build a flow design matrix with separate destination and origin data.
-
-    This is a convenience wrapper around :func:`flow_design_matrix` that
-    handles the common pattern of building a design matrix from destination
-    attributes *Xd* and then splicing in separate origin attributes *Xo*.
-
-    When ``k_d == k_o`` (same number of destination and origin columns),
-    this delegates to :func:`flow_design_matrix` and splices in the origin
-    block.  When ``k_d != k_o``, it delegates to
-    :func:`flow_design_matrix_asymmetric`.
-
-    Parameters
-    ----------
-    Xd : np.ndarray, shape (n, k_d)
-        Destination-side regional attribute matrix (no intercept).
-    Xo : np.ndarray, shape (n, k_o)
-        Origin-side regional attribute matrix (no intercept).
-        ``k_o`` may differ from ``k_d``.
-    col_names : list[str], optional
-        Names for the destination columns.  Defaults to
-        ``["x0", "x1", ...]``.  When ``k_d != k_o``, origin columns
-        default to ``["y0", "y1", ...]``.
-    dist : np.ndarray, shape (n, n), optional
-        Distance / cost matrix appended as the last predictor.
-    log_distance : bool, default True
-        If True and ``dist`` is provided, the appended column is
-        ``log(1 + dist).ravel()`` and is named ``"log_distance"``.
-
-    Returns
-    -------
-    FlowDesignMatrix
-        Dataclass with ``X_orig`` and ``combined`` updated to reflect *Xo*.
-
-    Raises
-    ------
-    ValueError
-        If *Xd* and *Xo* have incompatible row counts.
-
-    Examples
-    --------
-    >>> import numpy as np
-    >>> n, k = 4, 2
-    >>> Xd = np.ones((n, k))
-    >>> Xo = 2 * np.ones((n, k))
-    >>> dm = flow_design_matrix_with_orig(Xd, Xo)
-    >>> dm.X_orig.shape
-    (16, 2)
-    >>> np.allclose(dm.X_orig[:, 0], 2.0)
-    True
-    """
-    Xd_arr = np.asarray(Xd, dtype=np.float64)
-    Xo_arr = np.asarray(Xo, dtype=np.float64)
-    if Xd_arr.ndim == 1:
-        Xd_arr = Xd_arr[:, None]
-    if Xo_arr.ndim == 1:
-        Xo_arr = Xo_arr[:, None]
-
-    k_d = Xd_arr.shape[1]
-    k_o = Xo_arr.shape[1]
-    n = Xd_arr.shape[0]
-
-    if k_d == k_o:
-        # Symmetric case: delegate to flow_design_matrix and splice
-        design = flow_design_matrix(
-            Xd_arr, col_names=col_names, dist=dist, log_distance=log_distance
-        )
-
-        # Override the X_orig block with actual Xo: kron(Xo, ones_n)
-        ones_n = np.ones((n, 1), dtype=np.float64)
-        X_orig_actual = np.kron(Xo_arr, ones_n)  # (N, k_o)
-
-        # Splice into combined: intercept | ia | Xd_block | Xo_block | Xi_block [| dist]
-        combined = design.combined.copy()
-        combined[:, 2 + k_d : 2 + k_d + k_o] = X_orig_actual
-
-        return FlowDesignMatrix(
-            X_dest=design.X_dest,
-            X_orig=X_orig_actual,
-            X_intra=design.X_intra,
-            intra_indicator=design.intra_indicator,
-            dist_vec=design.dist_vec,
-            combined=combined,
-            feature_names=design.feature_names,
-            n=design.n,
-            k_d=k_d,
-            k_o=k_o,
-            k=k_d,
-        )
-    else:
-        # Asymmetric case: k_d != k_o
-        return flow_design_matrix_asymmetric(
-            Xd_arr,
-            Xo_arr,
-            col_names_d=col_names,
-            col_names_o=None,
-            dist=dist,
-            log_distance=log_distance,
-        )

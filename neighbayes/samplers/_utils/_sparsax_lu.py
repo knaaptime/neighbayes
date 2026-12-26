@@ -14,6 +14,7 @@ from collections.abc import Callable
 from typing import NamedTuple
 
 import numpy as np
+import scipy.sparse as sp
 
 _BACKENDS = ("klu", "umfpack")
 
@@ -118,3 +119,49 @@ def sparsax_lu(Ai, Aj, n: int, *, backend: str | None = None) -> SparsaxLU:
     rows = np.asarray(Ai, dtype=np.int64)
     cols = np.asarray(Aj, dtype=np.int64)
     return _functions(route(rows, cols, int(n), SOLVE_THRESHOLD))
+
+
+def sar_lu(*lags: sp.spmatrix) -> tuple[Callable, dict]:
+    """``(lu_solve, arrays)`` for ``I − Σ_j ρ_j W_j``, whose pattern no ρ changes.
+
+    ``arrays`` holds the COO pattern ``Ai``, ``Aj`` of ``I`` and the ``W_j``
+    together and value vectors on it: ``eye``, and ``w``, one row per lag or a
+    single vector for one, so that ``eye − ρ·w`` are the matrix's values.  The
+    symbolic analysis is then done once per pattern.  A sweep takes the arrays
+    as data and closes over ``lu_solve`` only, a module-level function with a
+    stable identity, so its compiled program is reused.
+    """
+    import jax.numpy as jnp
+
+    n = lags[0].shape[0]
+    parts = [sp.eye(n, format="coo"), *(W.tocoo() for W in lags)]
+    rows = np.concatenate([M.row for M in parts])
+    cols = np.concatenate([M.col for M in parts])
+
+    def on_pattern(i):
+        """Part ``i``'s values, with explicit zeros where only others have entries."""
+        values = [M.data if j == i else np.zeros(M.nnz) for j, M in enumerate(parts)]
+        A = sp.coo_matrix((np.concatenate(values), (rows, cols)), shape=(n, n))
+        A.sum_duplicates()  # sorts, so every value vector gets the same order
+        return A
+
+    eye = on_pattern(0)
+    w = np.stack([on_pattern(i).data for i in range(1, len(parts))])
+    arrays = {
+        "Ai": jnp.asarray(eye.row, jnp.int32),
+        "Aj": jnp.asarray(eye.col, jnp.int32),
+        "eye": jnp.asarray(eye.data, jnp.float64),
+        "w": jnp.asarray(w if len(lags) > 1 else w[0], jnp.float64),
+    }
+    return sparsax_lu(arrays["Ai"], arrays["Aj"], n).solve, arrays
+
+
+def bind_sar_solve(lu_solve: Callable, arrays: dict) -> Callable:
+    """``solve(rho, rhs)``: ``(I − Σ_j ρ_j W_j)⁻¹ rhs`` over :func:`sar_lu`'s arrays."""
+    import jax.numpy as jnp
+
+    def solve(rho, rhs):
+        values = arrays["eye"] - jnp.dot(rho, arrays["w"])
+        return lu_solve(arrays["Ai"], arrays["Aj"], values, rhs)
+
+    return solve

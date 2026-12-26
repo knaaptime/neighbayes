@@ -166,7 +166,6 @@ class TestIsolates:
         draws = np.array([rho])
         assert np.allclose(model._batch_mean_row_sum(draws), M.sum(1).mean())
         assert np.allclose(model._batch_mean_row_sum_MW(draws), (M @ Wd).sum(1).mean())
-        assert np.allclose(model._multiplier_row_sums(rho), M.sum(1))
 
     def test_no_isolates_path_is_unchanged(self):
         from neighbayes.models.cross_section.sar import SAR

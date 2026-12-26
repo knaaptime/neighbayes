@@ -39,8 +39,8 @@ Two independent families live here:
 * **Internal Gibbs-sampler structs** — resolved-hyperparameter containers
   the numpy/JAX kernels consume (``GibbsBasePriors`` →
   ``GaussianGibbsPriors`` / ``BinaryGibbsPriors`` / ``REGibbsPriors``;
-  standalone ``GibbsPriors``, ``ReducedGibbsPriors``,
-  ``FlowReducedGibbsPriors``, ``ZINBGibbsPriors``).  Models build these internally in
+  standalone ``GibbsPriors``, ``NegBinGibbsPriors``,
+  ``CountGibbsPriors``).  Models build these internally in
   ``_fit_gibbs``; they are not part of the user-facing ``priors=`` API.
 """
 
@@ -726,7 +726,7 @@ class PanelSDEMREPriors(PanelSDEMPriors, PanelREMixinPriors):
 # -- Panel Tobit -------------------------------------------------------------
 
 
-# -- Panel dynamic (tighter [-0.95, 0.95] bounds; adds phi) -----------------
+# -- Panel dynamic (adds phi) ------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -734,7 +734,7 @@ class PanelDynamicBasePriors(PanelBasePriors):
     """Priors shared by every dynamic panel model.
 
     Adds bounds on the AR(1) coefficient ``phi`` on the lagged dependent
-    variable and tightens spatial-parameter bounds to ``[-0.95, 0.95]``.
+    variable.
     """
 
     phi_lower: float = -0.95
@@ -755,16 +755,16 @@ class PanelSLXDynamicPriors(PanelDynamicBasePriors):
 class PanelSARDynamicPriors(PanelDynamicBasePriors):
     """Priors for the dynamic panel of :class:`neighbayes.models.SAR`."""
 
-    rho_lower: float = -0.95
-    rho_upper: float = 0.95
+    rho_lower: float = -1.0
+    rho_upper: float = 1.0
 
 
 @dataclass(frozen=True)
 class PanelSEMDynamicPriors(PanelDynamicBasePriors):
     """Priors for the dynamic panel of :class:`neighbayes.models.SEM`."""
 
-    lam_lower: float = -0.95
-    lam_upper: float = 0.95
+    lam_lower: float = -1.0
+    lam_upper: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -850,59 +850,47 @@ class GaussianGibbsPriors:
 
 
 @dataclass
-class ReducedGibbsPriors:
-    """Prior hyperparameters for the reduced-form SAR-NB sampler.
+class NegBinGibbsPriors(GibbsBasePriors):
+    """Prior hyperparameters for the latent negative binomial samplers."""
 
-    The NB samplers' shared α step reads its ``alpha_*`` fields.
-    """
-
-    beta_mu: np.ndarray | float = 0.0
-    beta_sigma: np.ndarray | float = 1e6
     alpha_sigma: float = 2.5  # Half-Student-t scale for α
     alpha_nu: float = 3.0  # Half-Student-t degrees of freedom for α
     alpha_fixed: float | None = None  # hold α here instead of sampling it
-    rho_lower: float = -0.999
-    rho_upper: float = 0.999
-    beta_cov: np.ndarray | None = None  # full prior covariance; overrides beta_sigma
 
 
 @dataclass
-class FlowReducedGibbsPriors:
-    """Prior hyperparameters for the reduced-form flow NB sampler."""
+class CountGibbsPriors:
+    """Priors of the count models without a latent disturbance: the aspatial
+    panels and the flows.
 
-    beta_mu: np.ndarray | float = 0.0
-    beta_sigma: np.ndarray | float = 1e6
+    Parameters
+    ----------
+    beta_mu, beta_cov : ndarray
+        Mean and covariance of the coefficients' Normal prior.
+    beta_mu_zero, beta_cov_zero : ndarray, optional
+        The same for the zero part of a two-part model.
+    alpha_sigma, alpha_nu : float
+        Scale and degrees of freedom of α's half-Student-t prior.
+    alpha_fixed : float, optional
+        Hold α here instead of sampling it.
+    rho_bounds, rho_bounds_zero : (float, float)
+        Bounds of each part's spatial parameters.
+    """
+
+    beta_mu: np.ndarray
+    beta_cov: np.ndarray
+    beta_mu_zero: np.ndarray | None = None
+    beta_cov_zero: np.ndarray | None = None
     alpha_sigma: float = 2.5
     alpha_nu: float = 3.0
     alpha_fixed: float | None = None
-    rho_lower: float = -0.999
-    rho_upper: float = 0.999
-    beta_cov: np.ndarray | None = None  # full prior covariance; overrides beta_sigma
+    rho_bounds: tuple[float, float] = (-0.999, 0.999)
+    rho_bounds_zero: tuple[float, float] = (-0.999, 0.999)
 
-
-@dataclass
-class ZINBGibbsPriors:
-    """Prior hyperparameters for the ZINB Gibbs sampler.
-
-    No σ² parameter in either equation: the logit link absorbs the
-    error scale, and the reduced-form NB has no latent noise term.
-    """
-
-    # Selection equation
-    gamma_mu: np.ndarray | float = 0.0
-    gamma_sigma: np.ndarray | float = 1e6
-    lam_lower: float = -0.999
-    lam_upper: float = 0.999
-    # Count equation
-    beta_mu: np.ndarray | float = 0.0
-    beta_sigma: np.ndarray | float = 10.0
-    rho_lower: float = -0.999
-    rho_upper: float = 0.999
-    alpha_sigma: float = 2.5
-    alpha_nu: float = 3.0
-    alpha_fixed: float | None = None  # hold α here instead of sampling it
-    gamma_cov: np.ndarray | None = None  # full prior covariances; override the sigmas
-    beta_cov: np.ndarray | None = None
+    @property
+    def alpha_start(self) -> float:
+        """α's starting value."""
+        return 1.0 if self.alpha_fixed is None else float(self.alpha_fixed)
 
 
 @dataclass
@@ -977,9 +965,8 @@ __all__ = [
     # Gibbs sampler prior structs
     "GibbsBasePriors",
     "GaussianGibbsPriors",
-    "ReducedGibbsPriors",
-    "FlowReducedGibbsPriors",
-    "ZINBGibbsPriors",
+    "NegBinGibbsPriors",
+    "CountGibbsPriors",
     "BinaryGibbsPriors",
     "REGibbsPriors",
     "PriorsLike",

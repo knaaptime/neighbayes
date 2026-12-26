@@ -2,7 +2,7 @@
 
 The five score tests reproduce ``esda_triad/triad/score.py`` at a shared null
 fit (the reference values below were computed by it), the suites run at the
-GLM and reduced-form SAR nulls, and a slow simulation checks their null size.
+GLM null, and a slow simulation checks their null size.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from neighbayes.diagnostics.lmtests import (
     bayesian_glm_robust_lm_error_test,
     bayesian_glm_robust_lm_lag_test,
 )
-from neighbayes.models import Logit, NegBin, Probit, SARLogit, SARNegBin, SARProbit
+from neighbayes.models import Logit, NegBin, Probit, SARLogit
 from neighbayes.tests.helpers import W_to_graph, make_rook_W
 
 _NULL_LABELS = {
@@ -209,10 +209,9 @@ def test_probit_working_residuals_are_the_fisher_scoring_ones():
     "rho, latent, leaf",
     [
         (0.0, False, "Probit"),
-        (0.6, False, "SARProbit(latent=False)"),
         (0.6, True, "SARProbit"),
     ],
-    ids=["null", "reduced SAR", "latent SAR"],
+    ids=["null", "latent SAR"],
 )
 def test_probit_decision_tree(rho, latent, leaf):
     y, X, W = _probit_dgp(seed=33, n_side=30, rho=rho, latent=latent)
@@ -357,41 +356,8 @@ def test_score_decomposition_identities():
 
 
 # ---------------------------------------------------------------------------
-# At a reduced-form SAR null
+# The null is the aspatial model
 # ---------------------------------------------------------------------------
-
-
-@pytest.fixture(scope="module")
-def sar_logit_fit():
-    y, X, W = _logit_dgp(seed=4, n_side=12, rho=0.4)
-    m = SARLogit(y=y, X=X, W=W_to_graph(W), latent=False)
-    m.fit(draws=200, tune=200, chains=1, progressbar=False, random_seed=5, n_jobs=1)
-    return m
-
-
-@pytest.fixture(scope="module")
-def sar_probit_fit():
-    y, X, W = _probit_dgp(seed=6, n_side=12, rho=0.4)
-    m = SARProbit(y=y, X=X, W=W_to_graph(W), latent=False)
-    m.fit(draws=200, tune=200, chains=1, progressbar=False, random_seed=7, n_jobs=1)
-    return m
-
-
-@pytest.fixture(scope="module")
-def sar_negbin_fit():
-    y, X, W = _negbin_dgp(seed=5, n_side=12, rho=0.4)
-    m = SARNegBin(y=y, X=X, W=W_to_graph(W), latent=False)
-    m.fit(draws=200, tune=200, chains=1, progressbar=False, random_seed=6, n_jobs=1)
-    return m
-
-
-@pytest.mark.parametrize("fit", ["sar_logit_fit", "sar_probit_fit", "sar_negbin_fit"])
-def test_sar_null_suite(request, fit):
-    model = request.getfixturevalue(fit)
-    df = model.spatial_diagnostics()
-    assert set(df.index) == {"LM-Error", "LM-WX"}
-    assert np.isfinite(df["statistic"]).all()
-    assert bayesian_glm_lm_error_test(model).details["null"] == "reduced-form SAR"
 
 
 @pytest.mark.parametrize(
@@ -402,11 +368,16 @@ def test_sar_null_suite(request, fit):
         bayesian_glm_robust_lm_error_test,
         bayesian_glm_lm_sarma_test,
         bayesian_glm_moran_working_test,
+        bayesian_glm_lm_error_test,
+        bayesian_glm_lm_wx_test,
     ],
 )
-def test_null_level_tests_refuse_a_fitted_lag(sar_logit_fit, test):
-    with pytest.raises(ValueError, match="aspatial fit"):
-        test(sar_logit_fit)
+def test_the_tests_refuse_a_spatial_fit(test):
+    y, X, W = _logit_dgp(seed=4, n_side=6, rho=0.4)
+    model = SARLogit(y=y, X=X, W=W_to_graph(W), durbin_vars=["x1"])
+    model.fit(draws=5, tune=5, chains=1, progressbar=False, random_seed=5, n_jobs=1)
+    with pytest.raises(ValueError, match="aspatial"):
+        test(model)
 
 
 # ---------------------------------------------------------------------------

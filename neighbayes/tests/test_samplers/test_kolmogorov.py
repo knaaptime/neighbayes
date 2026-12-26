@@ -61,7 +61,7 @@ def test_shape_nan_and_a_huge_disturbance():
     assert out[0, 0] > 0 and out[1, 1] > 0
 
 
-def test_the_numpy_latent_logit_needs_no_augax(monkeypatch):
+def test_the_numpy_logit_needs_no_augax(monkeypatch):
     import libpysal
 
     from neighbayes._backends.sampler_helpers import _has_module

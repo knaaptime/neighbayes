@@ -54,7 +54,6 @@ def _place(cls, data, N, T, effects=0, **kw):
 
     X = pd.DataFrame(data["X"], columns=["Intercept", "x"])
     design = effects_kwargs(effects, treatment="random")
-    kw.setdefault("latent", False)  # the reduced-form panel
     return cls(y=data["y"], X=X, W=data["W_sparse"], N=N, T=T, **design, **kw)
 
 
@@ -78,7 +77,7 @@ class TestConstruction:
         assert fp["effect_mu"] == 0.0 and fp["effect_sd_scale"] == 1.0
 
     def test_period_effects_absorb_time_only_columns(self):
-        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0, latent=False)
+        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0)
         trend = np.repeat(np.arange(3.0), 16)
         X = np.column_stack([d["X"], trend])
         with pytest.warns(UserWarning, match="absorbed by the period effects"):
@@ -90,7 +89,6 @@ class TestConstruction:
                 W=d["W_sparse"],
                 N=16,
                 T=3,
-                latent=False,
             )
         # Beside unit effects the intercept stays as the baseline level.
         assert two_way._X.shape[1] == 2
@@ -103,7 +101,6 @@ class TestConstruction:
                 W=d["W_sparse"],
                 N=16,
                 T=3,
-                latent=False,
             )
         assert time_only._X.shape[1] == 1  # the intercept goes too
 
@@ -122,13 +119,13 @@ class TestConstruction:
         assert time_only._period_labels == ["t0", "t1", "t2"]
 
     def test_effects_record_their_names(self):
-        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0, latent=False)
+        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0)
         a = _place(SARNegBin, d, 16, 3, effects=3)
         assert a.model == 3
         assert a.effects == "two_way"
 
     def test_time_invariant_design_identifies_rho_under_unit_effects(self):
-        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0, latent=False)
+        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0)
         X = np.column_stack([np.ones(48), np.tile(np.arange(16.0), 3)])
         m = SARNegBin(
             unit_effects="random",
@@ -137,32 +134,31 @@ class TestConstruction:
             W=d["W_sparse"],
             N=16,
             T=3,
-            latent=False,
         )
         assert m._X.shape[1] == 2
 
-    def test_spatial_model_with_nothing_left_raises(self):
-        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0, latent=False)
+    def test_design_with_nothing_left_raises(self):
+        """The flows' filter acts on the covariates alone, which identify ρ."""
+        data = _flow()
         with pytest.raises(ValueError, match="not identified"):
-            SARNegBin(
+            SARNegBinFlow(
                 time_effects=True,
-                y=d["y"],
-                X=np.ones((48, 1)),
-                W=d["W_sparse"],
-                N=16,
+                y=data["y"],
+                X=np.ones((data["y"].size, 1)),
+                W=data["G"],
                 T=3,
-                latent=False,
+                col_names=["Intercept"],
             )
 
     def test_aspatial_model_without_slopes_is_allowed(self):
-        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0, latent=False)
+        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0)
         m = NegBin(
             time_effects=True, y=d["y"], X=np.ones((48, 1)), W=d["W_sparse"], N=16, T=3
         )
         assert m._X.shape[1] == 0
 
     def test_mundlak_adds_unit_means(self):
-        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0, latent=False)
+        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0)
         m = _place(SARNegBin, d, 16, 3, effects=1, mundlak=True)
         assert m._feature_names == ["Intercept", "x", "x_mean"]
         np.testing.assert_allclose(
@@ -173,8 +169,8 @@ class TestConstruction:
             _place(SARNegBin, d, 16, 3, effects=2, mundlak=True)
 
     def test_all_zero_units_warn(self):
-        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0, latent=False)
-        y = d["y"].copy()
+        d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=0)
+        y = np.maximum(d["y"], 1)
         y[np.tile(np.arange(16), 3) == 0] = 0
         y[np.tile(np.arange(16), 3) == 5] = 0
         X = np.column_stack([np.ones(48), d["X"][:, 1]])
@@ -183,7 +179,7 @@ class TestConstruction:
 
     def test_unit_effects_need_two_periods(self):
         """``T=1`` is the cross-section, which takes no unit effects."""
-        d = simulate_sar_negbin(N=16, T=1, n_side=4, seed=0, latent=False)
+        d = simulate_sar_negbin(n_side=4, seed=0)
         with pytest.raises(NotImplementedError, match="only in a panel"):
             _place(NegBin, d, 16, 1, effects=1)
 
@@ -234,7 +230,7 @@ def test_flow_fit_api(cls, effects):
 @pytest.mark.parametrize("cls", PANEL_CLASSES)
 @pytest.mark.parametrize("effects", [0, 1, 2, 3])
 def test_panel_fit_api(cls, effects):
-    d = simulate_sar_negbin(N=25, T=3, n_side=5, seed=1, latent=False)
+    d = simulate_sar_negbin(N=25, T=3, n_side=5, seed=1)
     m = _place(cls, d, 25, 3, effects=effects)
     idata = m.fit(**QUICK)  # Gibbs, the default, as for the Gaussian panels
     assert m._pymc_model is None
@@ -249,10 +245,9 @@ def test_panel_fit_api(cls, effects):
     assert np.all(np.isfinite(m._fitted_mean_from_posterior()))
 
 
-@pytest.mark.parametrize("cls", PANEL_CLASSES)
-def test_panel_nuts_builds_fixed_effects(cls):
-    d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=2, latent=False)
-    m = _place(cls, d, 16, 3, effects=3)
+def test_panel_nuts_builds_the_effects():
+    d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=2)
+    m = _place(NegBin, d, 16, 3, effects=3)
     model = m._build_pymc_model()
     assert "unit_effect" in model.named_vars
     assert "time_effect" in model.named_vars
@@ -260,7 +255,7 @@ def test_panel_nuts_builds_fixed_effects(cls):
 
 
 def test_nuts_on_request():
-    d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=3, latent=False)
+    d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=3)
     m = _place(NegBin, d, 16, 3, effects=1)
     idata = m.fit(
         sampler="nuts", draws=20, tune=20, chains=1, progressbar=False, random_seed=0
@@ -270,7 +265,7 @@ def test_nuts_on_request():
 
 
 def test_pooled_aspatial_gibbs_runs_on_request():
-    d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=5, latent=False)
+    d = simulate_sar_negbin(N=16, T=3, n_side=4, seed=5)
     m = _place(NegBin, d, 16, 3, effects=0)
     idata = m.fit(sampler="gibbs", **QUICK)
     assert m._pymc_model is None
@@ -282,8 +277,8 @@ def test_gibbs_runs_through_the_registry():
 
     entry = resolve("count", "panel")
     assert entry is not None and entry.backends == {"numpy"}
-    d = simulate_sar_negbin(N=16, T=4, n_side=4, seed=6, latent=False)
-    m = _place(SARNegBin, d, 16, 4, effects=1)
+    d = simulate_sar_negbin(N=16, T=4, n_side=4, seed=6)
+    m = _place(NegBin, d, 16, 4, effects=1)
     idata = m.fit(thin=2, **QUICK)
     assert idata.posterior["beta"].shape[1] == QUICK["draws"] // 2
     with pytest.raises(TypeError, match="unsupported keyword"):
@@ -291,8 +286,8 @@ def test_gibbs_runs_through_the_registry():
 
 
 def test_group_effect_summary_storage():
-    d = simulate_sar_negbin(N=25, T=3, n_side=5, seed=4, latent=False)
-    m = _place(SARNegBin, d, 25, 3, effects=1)
+    d = simulate_sar_negbin(N=25, T=3, n_side=5, seed=4)
+    m = _place(NegBin, d, 25, 3, effects=1)
     idata = m.fit(store_effects=False, **QUICK)
     assert "unit_effect" not in idata.posterior
     summary = idata["unit_effect_summary"]
@@ -415,7 +410,7 @@ def _covers(draws, truth, k=3.0):
 @pytest.mark.recovery
 def test_panel_two_way_recovery_beats_pooled():
     N, T, rho, beta = 225, 6, 0.4, np.array([0.5, 0.6])
-    d = simulate_sar_negbin(N=N, T=T, n_side=15, rho=rho, beta=beta, alpha=3.0, seed=11, fe_x_corr=0.7, unit_effects="random", unit_effect_sd=0.8, time_effects=True, time_effect_sd=0.3, latent=False)  # fmt: skip
+    d = simulate_sar_negbin(N=N, T=T, n_side=15, rho=rho, beta=beta, alpha=3.0, seed=11, fe_x_corr=0.7, unit_effects="random", unit_effect_sd=0.8, time_effects=True, time_effect_sd=0.3)  # fmt: skip
     fit = dict(draws=600, tune=400, chains=2, progressbar=False, random_seed=3)
     # The unit effects correlate with x, so the pooled-effects model needs the
     # Mundlak means to keep the slope unbiased.
@@ -476,32 +471,24 @@ def test_separable_fixed_effects_jax_matches_numpy():
 # ---------------------------------------------------------------------------
 
 
-def _filter_solve(W, rho, b, T):
-    """``(I_T ⊗ (I − ρW))⁻¹ b`` for a time-first stacked ``b``."""
-    import scipy.sparse as sp
-
-    N = W.shape[0]
-    A = (sp.eye(N, format="csc") - rho * sp.csc_matrix(W)).tocsc()
-    return sp.linalg.splu(A).solve(np.ascontiguousarray(b.reshape(T, N).T)).T.ravel()
-
-
-def test_place_dgp_draws_unit_effects_inside_the_filter():
+def test_place_dgp_draws_the_effects_inside_the_filter():
+    """At a huge alpha the disturbances vanish: ``Aη_t = X_tβ + c + τ_t``."""
     N, T = 25, 3
-    d = simulate_sar_negbin(N=N, T=T, n_side=5, rho=0.5, unit_effects="random", unit_effect_sd=0.7, time_effects=True, seed=1, latent=False)  # fmt: skip
+    d = simulate_sar_negbin(N=N, T=T, n_side=5, rho=0.5, alpha=1e12, unit_effects="random", unit_effect_sd=0.7, time_effects=True, seed=1)  # fmt: skip
     pt_ = d["params_true"]
-    inner = d["X"] @ pt_["beta"] + np.tile(pt_["unit_effect"], T)
-    eta = _filter_solve(d["W_sparse"], pt_["rho"], inner, T)
-    eta += np.repeat(pt_["time_effect"], N)
-    np.testing.assert_allclose(np.log(d["mu"]), eta, atol=1e-10)
+    A = np.eye(N) - pt_["rho"] * d["W_sparse"].toarray()
+    lhs = np.log(d["mu"]).reshape(T, N) @ A.T
+    rhs = (d["X"] @ pt_["beta"]).reshape(T, N) + pt_["unit_effect"]
+    np.testing.assert_allclose(lhs, rhs + pt_["time_effect"][:, None], atol=1e-4)
 
 
 @pytest.mark.parametrize("separable", [False, True])
 def test_flow_dgp_draws_pair_effects_inside_the_filter(separable):
-    from neighbayes.dgp.flows import _flow_system
+    from neighbayes.dgp.flows import _FlowFilter
 
     T = 3
     d = simulate_sar_negbin_flow(n=4, T=T, seed=0, separable=separable, pair_effects="random", pair_effect_sd=0.5, time_effects=True, time_effect_sd=0.3)  # fmt: skip
-    A = _flow_system(d["G"], d["rho_d"], d["rho_o"], d["rho_w"])
+    A = _FlowFilter(d["G"], d["rho_d"], d["rho_o"], d["rho_w"])
     c = d["pair_effect"]
     eta = np.log(d["lambda"]).reshape(T, c.size) - d["time_effect"][:, None]
 
@@ -517,41 +504,10 @@ def test_flow_dgp_draws_pair_effects_inside_the_filter(separable):
     assert unexplained(eta - A.solve(c) + c) > 1e-3
 
 
-def test_fitted_mean_puts_unit_effects_inside_the_filter():
-    N, T = 25, 3
-    d = simulate_sar_negbin(N=N, T=T, n_side=5, rho=0.4, unit_effects="random", unit_effect_sd=0.7, time_effects=True, seed=2, latent=False)  # fmt: skip
-    m = _place(SARNegBin, d, N, T, effects=3)
-    m.fit(**QUICK)
-    mean = lambda v: m._idata.posterior[v].mean(("chain", "draw")).values  # noqa: E731
-    inner = m._X @ mean("beta") + mean("unit_effect")[m._row_group]
-    eta = _filter_solve(d["W_sparse"], float(mean("rho")), inner, T)
-    eta += m._D_tau @ mean("time_effect")
-    np.testing.assert_allclose(m._fitted_mean_from_posterior(), np.exp(eta), rtol=1e-10)
-
-
-@pytest.mark.validation
-def test_spatial_unit_effects_gibbs_matches_nuts():
-    """Effects inside the filter: Gibbs (collapsed SAR effect block) vs PyMC."""
-    d = simulate_sar_negbin(N=64, T=4, n_side=8, rho=0.5, alpha=3.0, seed=43, unit_effects="random", unit_effect_sd=0.6, time_effects=True, time_effect_sd=0.3, latent=False)  # fmt: skip
-    gibbs = _place(SARNegBin, d, 64, 4, effects=3).fit(
-        sampler="gibbs", draws=2000, tune=500, chains=2, progressbar=False,
-        random_seed=1, n_jobs=1,
-    )  # fmt: skip
-    nuts = _place(SARNegBin, d, 64, 4, effects=3).fit(
-        sampler="nuts", draws=1000, tune=1000, chains=2, progressbar=False,
-        random_seed=1,
-    )  # fmt: skip
-    for var in ("rho", "alpha", "unit_effect_sd", "beta", "time_effect", "unit_effect"):
-        a, b = gibbs.posterior[var].values, nuts.posterior[var].values
-        a, b = a.reshape(-1, *a.shape[2:]), b.reshape(-1, *b.shape[2:])
-        assert np.all(np.abs(a.mean(0) - b.mean(0)) < 0.2 * b.std(0)), var
-        np.testing.assert_allclose(a.std(0), b.std(0), rtol=0.2)
-
-
 @pytest.mark.validation
 @pytest.mark.parametrize("alpha_fixed", [None, 30.0])
 def test_unit_effects_gibbs_matches_nuts(alpha_fixed):
-    d = simulate_sar_negbin(N=64, T=4, n_side=8, rho=0.0, alpha=3.0, seed=41, fe_x_corr=0.5, unit_effects="random", unit_effect_sd=0.7, time_effects=True, time_effect_sd=0.3, latent=False)  # fmt: skip
+    d = simulate_sar_negbin(N=64, T=4, n_side=8, rho=0.0, alpha=3.0, seed=41, fe_x_corr=0.5, unit_effects="random", unit_effect_sd=0.7, time_effects=True, time_effect_sd=0.3)  # fmt: skip
     priors = None if alpha_fixed is None else {"alpha_fixed": alpha_fixed}
     gibbs = _place(NegBin, d, 64, 4, effects=3, priors=priors).fit(
         sampler="gibbs", draws=2000, tune=500, chains=2, progressbar=False,
@@ -569,7 +525,7 @@ def test_unit_effects_gibbs_matches_nuts(alpha_fixed):
 
 
 def test_cg_diagnostic_warns_only_above_its_threshold():
-    from neighbayes.samplers.negbin_reduced._flow_structured_fe_jax import (
+    from neighbayes.samplers.flow._equation_jax import (
         _CG_WARN,
         warn_unconverged_cg,
     )

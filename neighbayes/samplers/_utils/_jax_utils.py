@@ -10,7 +10,7 @@ Not part of the public API.
 from __future__ import annotations
 
 import functools
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from typing import Callable, Optional
 
 
@@ -46,11 +46,13 @@ def run_chains_in_threads(fn, per_chain_args):
 
     - ``jax.pmap`` is now implemented on ``shard_map``
       (``jax_pmap_shmap_merge``), and on CPU that path runs a Gibbs sweep ~8x
-      slower than the same program under ``jit`` — reduced-form SAR-NB at
+      slower than the same program under ``jit`` — a SAR-NB at
       n=625: 7.5 ms against 0.9 ms per sweep, even for a single chain.
     - ``jax.vmap`` lowers every ``lax.cond`` whose predicate differs across
       chains to ``select``, so the sparse solves in untaken branches (Krylov
-      rebuilds, direct-solve fallbacks) run on every sweep.
+      rebuilds, direct-solve fallbacks) run on every sweep.  It also makes every
+      chain wait for the slowest in each rejection loop: the Gaussian sampler
+      with Student-t errors runs 2.4 times faster in threads at n=1,600.
     - Dispatching the chains asynchronously from one thread runs them one
       after another.
 
@@ -242,11 +244,11 @@ def _substitute(update: MidpointUpdate, states: list, consts):
 def run_chains_chunked(
     sweep,
     states,
-    warm_keys,
-    draw_keys,
+    seeds,
     *,
     tune,
     draws,
+    thin=1,
     consts=None,
     progressbar=False,
     model_type="gibbs",
@@ -275,13 +277,16 @@ def run_chains_chunked(
         ``sweep(state, key, tuning) -> (state, trace)``: one Gibbs sweep of one
         chain.  ``tuning`` is a traced boolean, true during warmup, so a sweep
         can adapt tuning parameters it carries in ``state``.  ``trace`` is a
-        pytree of arrays, recorded for post-warmup sweeps.
+        pytree of arrays, by convention a dict of draws by name, recorded for
+        post-warmup sweeps.
     states : list of pytree
         Initial state of each chain.
-    warm_keys, draw_keys : sequence of PRNG keys
-        Each chain's key for the warmup phase and for the draw phase.
+    seeds : sequence of int
+        One seed per chain; the warmup and the draws each get a key from it.
     tune, draws : int
         Warmup and post-warmup sweeps per chain.
+    thin : int, default 1
+        Keep every ``thin``-th draw, ``draws // thin`` in all.
     consts : pytree, optional
         Read-only arrays shared by every chain (the data), passed to the
         compiled chunk as an argument and to the sweep as a fourth argument,
@@ -308,14 +313,16 @@ def run_chains_chunked(
     -------
     states : list of pytree
         Final state of each chain.
-    traces : pytree of numpy.ndarray
-        ``trace`` stacked with leading axes ``(chains, draws)``.
+    traces : list of pytree of numpy.ndarray
+        Each chain's ``trace``, stacked over its kept draws.
     """
     import jax
     import numpy as np
 
     states = list(states)
     chains = len(states)
+    warm_keys = [jax.random.PRNGKey(int(s)) for s in seeds]
+    draw_keys = [jax.random.fold_in(k, 1) for k in warm_keys]
     chunk_len = _chunk_length(tune, draws)
 
     owner = sweep
@@ -352,9 +359,9 @@ def run_chains_chunked(
     ckpt = RunCheckpoint.for_run(
         sweep_key=_sweep_key(owner),
         lengths=(chains, tune, draws, chunk_len, midpoint is not None),
-        trees=(states, list(warm_keys), list(draw_keys), consts),
+        trees=(states, warm_keys, draw_keys, consts),
     )
-    phase, done, keys = "warmup", 0, list(warm_keys)
+    phase, done, keys = "warmup", 0, warm_keys
     kept = []  # per chunk, per chain: the kept trace leaves, cut to n_active
     parts = []  # per chunk, per chain: the trace pytree cut to n_active sweeps
     midpoint_input = None  # what the hook was given, once it has run
@@ -437,7 +444,7 @@ def run_chains_chunked(
                     if update is not None:
                         states[:], consts = _substitute(update, states, consts)
                 checkpoint()
-            phase, done, keys = "draws", 0, list(draw_keys)
+            phase, done, keys = "draws", 0, draw_keys
 
         while done < draws:
             n_active = min(chunk_len, draws - done)
@@ -456,14 +463,18 @@ def run_chains_chunked(
     if ckpt is not None:
         ckpt.finish()
     if not parts:
-        return states, jax.tree_util.tree_map(
-            lambda a: np.zeros((chains, 0) + a.shape, a.dtype), trace_avals
+        empty = jax.tree_util.tree_map(
+            lambda a: np.zeros((0,) + a.shape, a.dtype), trace_avals
         )
-    per_chain = [
-        jax.tree_util.tree_map(lambda *xs: np.concatenate(xs), *[p[c] for p in parts])
+        return states, [empty] * chains
+
+    def kept_draws(*chunks):
+        return np.concatenate(chunks)[::thin][: draws // thin]
+
+    return states, [
+        jax.tree_util.tree_map(kept_draws, *[part[c] for part in parts])
         for c in range(chains)
     ]
-    return states, jax.tree_util.tree_map(lambda *xs: np.stack(xs), *per_chain)
 
 
 #: One sweep per structure key, shared by every fit of that structure; each
@@ -471,16 +482,31 @@ def run_chains_chunked(
 _SWEEPS: dict = {}
 
 
+def _stable_name(obj) -> str:
+    """``repr(obj)``, except that a module-level function is named by its import path.
+
+    A function's own ``repr`` gives its address, which differs between processes.
+    """
+    if isinstance(obj, tuple):
+        return f"({', '.join(map(_stable_name, obj))})"
+    if is_dataclass(obj):
+        values = tuple(getattr(obj, f.name) for f in fields(obj))
+        return type(obj).__qualname__ + _stable_name(values)
+    if "<locals>" not in getattr(obj, "__qualname__", "<locals>"):
+        return f"{obj.__module__}.{obj.__qualname__}"
+    return repr(obj)
+
+
 def _sweep_key(sweep) -> str:
     """A name for ``sweep`` that is the same in every process.
 
     Its :func:`cached_sweep` key, which fixes everything it closes over, or
-    else its qualified name.  A key holding an object identity differs between
-    processes, so a checkpointed run of that sweep starts afresh.
+    else its qualified name.  A key holding any other object identity differs
+    between processes, so a checkpointed run of that sweep would start afresh.
     """
     for key, value in _SWEEPS.items():
         if value is sweep:
-            return repr(key)
+            return _stable_name(key)
     return f"{sweep.__module__}.{sweep.__qualname__}"
 
 
@@ -580,44 +606,3 @@ def make_pg_draw():
         return result
 
     return _draw_pg
-
-
-def conjugate_normal(Ut, omega, working, V0, mu0, key, dim):
-    """Draw β ~ N(Σ (Uᵀ working + V₀⁻¹μ₀), Σ), Σ⁻¹ = UᵀΩU + V₀⁻¹.
-
-    Shared conjugate-normal posterior draw used by all JAX Gibbs samplers.
-
-    Parameters
-    ----------
-    Ut : jnp.ndarray, shape (n, dim)
-        Design matrix (pre-computed, possibly transformed).
-    omega : jnp.ndarray, shape (n,)
-        Pólya-Gamma precision weights.
-    working : jnp.ndarray, shape (n,)
-        Working response (z = κ/ω or similar).
-    V0 : jnp.ndarray, shape (dim,) or (dim, dim)
-        Prior precision: the matrix V₀⁻¹, or its diagonal.
-    mu0 : jnp.ndarray, shape (dim,)
-        Prior mean vector.
-    key : jax.Array
-        PRNG key.
-    dim : int
-        Dimension of β (passed explicitly to avoid re-deriving).
-
-    Returns
-    -------
-    jnp.ndarray, shape (dim,)
-        Posterior draw of β.
-    """
-    import jax
-    import jax.numpy as jnp
-    from jax.scipy.linalg import cho_solve, solve_triangular
-
-    V0m = jnp.diag(V0) if V0.ndim == 1 else V0
-    Uw = Ut * omega[:, None]
-    Sig_inv = Uw.T @ Ut + V0m + 1e-10 * jnp.eye(dim)
-    rhs = Ut.T @ working + V0m @ mu0
-    L = jnp.linalg.cholesky(Sig_inv)
-    m = cho_solve((L, True), rhs)
-    zc = jax.random.normal(key, shape=(dim,), dtype=jnp.float64)
-    return m + solve_triangular(L.T, zc, lower=False)

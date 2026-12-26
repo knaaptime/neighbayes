@@ -144,7 +144,7 @@ def _absorbed_by_levels(X, n: int, T: int, kinds) -> np.ndarray:
     a column is absorbed when sweeping out each set's means in turn leaves no
     residual (exact on the balanced flow array).
     """
-    from ...samplers.negbin_reduced._flow_exact import _LEVEL_AXES
+    from ...samplers.flow._negbin_separable import _LEVEL_AXES
 
     B = np.asarray(X, dtype=np.float64).T.reshape(-1, T, n, n)
     rest = B
@@ -296,7 +296,7 @@ class _FlowCount(CountPanelFEMixin):
         """
         if not self._level_kinds:
             return None
-        from ...samplers.negbin_reduced._flow_exact import FlowLevels, LevelSet
+        from ...samplers.flow._negbin_separable import FlowLevels, LevelSet
 
         p = self.priors
         y, offset = self._y_int_vec, getattr(self, "_offset", None)
@@ -338,6 +338,18 @@ class _FlowCount(CountPanelFEMixin):
     def _level_name(kind: str) -> str:
         """A level set's posterior name (period levels are the time effects)."""
         return "time_effect" if kind == "period" else f"{kind}_effect"
+
+    @property
+    def _n_group_effects(self) -> int:
+        pairs = any(kind == "pair" for kind, _ in self._level_kinds)
+        return self._N if pairs else super()._n_group_effects
+
+    def _effect_names(self) -> dict:
+        names = super()._effect_names()
+        for kind, _ in self._level_kinds:
+            axes = {"pair": ["origin", "destination"], "period": ["time"]}
+            names[f"{kind}_effect"] = (self._level_name(kind), axes.get(kind, [kind]))
+        return names
 
     @property
     def _level_periods(self) -> list[str]:
@@ -423,7 +435,7 @@ class _FlowCount(CountPanelFEMixin):
         return None
 
     @property
-    def _count_spatial(self) -> bool:
+    def _filters_mean(self) -> bool:
         return self._flow_filter is not None
 
     def _compute_impacts_posterior(self, draws: Optional[int] = None) -> dict:
@@ -433,7 +445,7 @@ class _FlowCount(CountPanelFEMixin):
             return self._effects_separable(draws)
         return self._effects_aspatial(draws)
 
-    def _eta_reduced(self, rho: dict, beta: np.ndarray, inner=None) -> np.ndarray:
+    def _flow_eta(self, rho: dict, beta: np.ndarray, inner=None) -> np.ndarray:
         """``(I_T ⊗ A(ρ))⁻¹ (Xβ + inner)`` for one draw, time-first stacked."""
         Xb = self._X @ beta if inner is None else self._X @ beta + inner
         if self._flow_filter is None:
@@ -448,25 +460,28 @@ class _FlowCount(CountPanelFEMixin):
         return self._solve_A(rho["rho_d"], rho["rho_o"], rho["rho_w"], Xb).T.reshape(-1)
 
     def _count_filter(self):
-        """The filter the unrestricted panel's count Gibbs sampler moves ρ through."""
-        from ...samplers.count_panel._filters import FlowUnrestrictedFilter
+        from ...samplers.flow._filters import (
+            FlowSeparableFilter,
+            FlowUnrestrictedFilter,
+        )
 
+        if self._flow_filter is None:
+            return super()._count_filter()
+        W, T, bounds = self._W_sparse, self._T, self._rho_bounds()
+        if self._flow_filter == "separable":
+            return FlowSeparableFilter(W, T, *bounds)
         return FlowUnrestrictedFilter(
-            self._Wd, self._Wo, self._Ww, self._W_sparse, self._T,
-            self.priors.get("rho_lower", -0.999), self.priors.get("rho_upper", 0.999),
-            self.nonnegative_dependence,
-        )  # fmt: skip
+            self._Wd, self._Wo, self._Ww, W, T, *bounds, self.nonnegative_dependence
+        )
 
     def _build_pymc_model(self) -> pm.Model:
         """The NB2 count model; no ``|A|`` Jacobian, the filter acting on the mean."""
-        pv = self._flow_count_priors()
+        pr = self._count_priors()
         n, N, T = self._n, self._N, self._T
         X_t = pt.as_tensor_variable(self._X.astype(np.float64))
         with pm.Model(coords=self._model_coords()) as model:
             rho = self._pymc_rho()
-            beta = beta_prior_rv(
-                "beta", pv["beta_mu"], pv["beta_cov"], dims="coefficient"
-            )
+            beta = beta_prior_rv("beta", pr.beta_mu, pr.beta_cov, dims="coefficient")
             inner, outer = self._pymc_fe_terms()
             Xb = pt.dot(X_t, beta) + inner
             if self._flow_filter is None:
@@ -485,7 +500,7 @@ class _FlowCount(CountPanelFEMixin):
                     eta_mat = solve(*rho, Xb_mat)
                 eta = pt.reshape(eta_mat.T, (N * T,))
             lam = pm.Deterministic("lambda", pt.exp(self._with_offset(eta + outer)))
-            alpha = nb_alpha_rv(pv["alpha_fixed"], pv["alpha_nu"], pv["alpha_sigma"])
+            alpha = nb_alpha_rv(pr.alpha_fixed, pr.alpha_nu, pr.alpha_sigma)
             pm.NegativeBinomial("obs", mu=lam, alpha=alpha, observed=self._y_int_vec)
             # No |A| Jacobian: y is not transformed, the filter acts on the mean.
             # (Copying the Gaussian Jacobian biases ρ toward the negative-logdet
@@ -497,10 +512,8 @@ class _FlowCount(CountPanelFEMixin):
         if self._flow_filter is None:
             return ()
         if self._flow_filter == "separable":
-            lower = self.priors.get("rho_lower", -0.999)
-            upper = self.priors.get("rho_upper", 0.999)
-            rho_d = pm.Uniform("rho_d", lower=lower, upper=upper)
-            rho_o = pm.Uniform("rho_o", lower=lower, upper=upper)
+            rho_d = pm.Uniform("rho_d", *self._rho_bounds())
+            rho_o = pm.Uniform("rho_o", *self._rho_bounds())
             pm.Deterministic("rho_w", -rho_d * rho_o)
             return rho_d, rho_o
         if self.nonnegative_dependence:
@@ -509,17 +522,17 @@ class _FlowCount(CountPanelFEMixin):
                 pm.Deterministic(k, rho_simplex[i])
                 for i, k in enumerate(("rho_d", "rho_o", "rho_w"))
             )
-        lower = self.priors.get("rho_lower", -1.0)
-        upper = self.priors.get("rho_upper", 1.0)
+        from ...samplers.flow._filters import STABILITY_MARGIN, spectrum_corners
+
         rho = tuple(
-            pm.Uniform(k, lower=lower, upper=upper) for k in ("rho_d", "rho_o", "rho_w")
+            pm.Uniform(k, *self._rho_bounds()) for k in ("rho_d", "rho_o", "rho_w")
         )
-        slack = 1.0 - rho[0] - rho[1] - rho[2]
+        eigenvalues = 1.0 - pt.dot(spectrum_corners(self._W_sparse), pt.stack(rho))
+        slack = pt.min(eigenvalues) - STABILITY_MARGIN
         pm.Potential("stability", pt.switch(slack > 0.0, 0.0, -1e6 * slack**2))
         return rho
 
-    def _rho_draws(self) -> dict:
-        post = self._idata.posterior
+    def _rho_draws(self, post) -> dict:
         return {
             k: post[k].values.reshape(-1)
             for k in ("rho_d", "rho_o", "rho_w")
@@ -542,13 +555,13 @@ class _FlowCount(CountPanelFEMixin):
         total = beta_draws.shape[0]
         if n_draws is not None:
             total = min(int(n_draws), total)
-        rho = self._rho_draws()
+        rho = self._rho_draws(post)
         alpha = post["alpha"].values.reshape(-1) if "alpha" in post.data_vars else None
         inner, outer = self._fe_draws(total)
         rng = np.random.default_rng(random_seed)
         out = np.empty((total, self._N * self._T), dtype=np.float64)
         for g in range(total):
-            eta = self._eta_reduced(
+            eta = self._flow_eta(
                 {k: float(v[g]) for k, v in rho.items()},
                 beta_draws[g],
                 None if inner is None else inner[g],
@@ -573,7 +586,6 @@ class _FlowCount(CountPanelFEMixin):
         n_jobs,
         idata_kwargs,
         store_effects,
-        model_type,
         **sample_kwargs,
     ) -> xr.DataTree:
         """Gibbs with ρ fixed at 0 (pair effects integrated out), or NUTS."""
@@ -593,17 +605,7 @@ class _FlowCount(CountPanelFEMixin):
         self._resolve_gibbs_backend(backend, jax=False)
         if sample_kwargs:
             raise TypeError(f"Unexpected keyword arguments: {sorted(sample_kwargs)}")
-        from ...samplers.count_panel._filters import NoFilter
-
-        pv = self._flow_count_priors()
-        return self._run_count_panel_gibbs(
-            NoFilter(),
-            beta_mu=pv["beta_mu"],
-            beta_sigma=pv["beta_sigma"],
-            beta_cov=pv["beta_cov"],
-            alpha_sigma=pv["alpha_sigma"],
-            alpha_nu=pv["alpha_nu"],
-            alpha_fixed=pv["alpha_fixed"],
+        return self._fit_negbin_gibbs(
             draws=draws,
             tune=tune,
             chains=chains,
@@ -612,7 +614,6 @@ class _FlowCount(CountPanelFEMixin):
             n_jobs=n_jobs,
             log_likelihood=bool((idata_kwargs or {}).get("log_likelihood", False)),
             store_effects=store_effects,
-            model_type=model_type,
         )
 
 
@@ -656,7 +657,6 @@ class NegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
             n_jobs=n_jobs,
             idata_kwargs=idata_kwargs,
             store_effects=store_effects,
-            model_type="nb_flow_panel",
             **sample_kwargs,
         )
 
@@ -725,40 +725,23 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
         log_lik = bool((idata_kwargs or {}).get("log_likelihood", False))
         backend = select_backend(sampler, backend, sample_kwargs)
         if sampler == "gibbs":
-            gibbs_backend = self._resolve_gibbs_backend(
-                backend, jax=not self._count_effects and self._T == 1
+            if sample_kwargs:
+                raise TypeError(
+                    f"Unexpected keyword arguments: {sorted(sample_kwargs)}"
+                )
+            run = dict(
+                draws=draws,
+                tune=tune,
+                chains=chains,
+                random_seed=random_seed,
+                progressbar=progressbar,
+                log_likelihood=log_lik,
             )
-            if self._count_effects:
-                pv = self._flow_count_priors()
-                idata = self._run_count_panel_gibbs(
-                    self._count_filter(),
-                    beta_mu=pv["beta_mu"],
-                    beta_sigma=pv["beta_sigma"],
-                    beta_cov=pv["beta_cov"],
-                    alpha_sigma=pv["alpha_sigma"],
-                    alpha_nu=pv["alpha_nu"],
-                    alpha_fixed=pv["alpha_fixed"],
-                    draws=draws,
-                    tune=tune,
-                    chains=chains,
-                    random_seed=random_seed,
-                    progressbar=progressbar,
-                    n_jobs=n_jobs,
-                    log_likelihood=log_lik,
-                    store_effects=None,
-                    model_type="nb_sar_flow_panel_fe",
-                )
+            has_jax = not self._count_effects and self._T == 1
+            if self._resolve_gibbs_backend(backend, jax=has_jax) == "jax":
+                idata = self._fit_unrestricted_jax(**run)
             else:
-                idata = self._fit_flow_gibbs(
-                    draws=draws,
-                    tune=tune,
-                    chains=chains,
-                    random_seed=random_seed,
-                    progressbar=progressbar,
-                    n_jobs=n_jobs,
-                    gibbs_backend=gibbs_backend,
-                    log_likelihood=log_lik,
-                )
+                idata = self._fit_negbin_gibbs(n_jobs=n_jobs, **run)
         else:
             idata = FlowModel.fit(
                 self,
@@ -774,6 +757,25 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
         if attach_log_abs_det:
             self._attach_log_abs_det_or_warn(idata)
         return idata
+
+    def _fit_unrestricted_jax(
+        self, *, chains, random_seed, log_likelihood, **run
+    ) -> xr.DataTree:
+        """The sampler of :meth:`_fit_negbin_gibbs` on JAX, for one period without effects."""
+        from ...samplers._utils._seeds import jax_chain_seeds
+        from ...samplers.flow._negbin_unrestricted_jax import (
+            run_chains_jax_negbin_unrestricted,
+        )
+
+        results = run_chains_jax_negbin_unrestricted(
+            **self._gibbs_data(),
+            filt=self._count_filter(),
+            priors=self._count_priors(),
+            seeds=jax_chain_seeds(random_seed, chains),
+            store_log_lik=log_likelihood,
+            **run,
+        )
+        return self._assemble_count_idata(results)
 
     def _fit_separable(
         self,
@@ -828,14 +830,18 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
         log_lik = bool((idata_kwargs or {}).get("log_likelihood", False))
         backend = select_backend(sampler, backend, sample_kwargs)
         if sampler == "gibbs":
-            idata = self._fit_flow_gibbs(
+            if sample_kwargs:
+                raise TypeError(
+                    f"Unexpected keyword arguments: {sorted(sample_kwargs)}"
+                )
+            idata = self._fit_exact_gibbs(
+                backend=self._resolve_gibbs_backend(backend, jax=True),
                 draws=draws,
                 tune=tune,
                 chains=chains,
                 random_seed=random_seed,
                 progressbar=progressbar,
                 n_jobs=n_jobs,
-                gibbs_backend=self._resolve_gibbs_backend(backend, jax=True),
                 log_likelihood=log_lik,
                 store_effects=store_effects,
                 cell_mask=cell_mask,
@@ -858,60 +864,92 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
             self._attach_log_abs_det_or_warn(idata)
         return idata
 
-    def _fit_flow_gibbs(
+    def _fit_exact_gibbs(
         self,
-        draws: int = 2000,
-        tune: int = 1000,
-        chains: int = 4,
-        random_seed: Optional[int] = None,
-        progressbar: bool = True,
-        n_jobs: int = -1,
-        gibbs_backend: str = "numpy",
-        log_likelihood: bool = False,
-        store_effects: Optional[bool] = None,
-        cell_mask: Optional[np.ndarray] = None,
+        *,
+        backend: str,
+        draws: int,
+        tune: int,
+        chains: int,
+        random_seed: Optional[int],
+        progressbar: bool,
+        n_jobs: int,
+        log_likelihood: bool,
+        store_effects: Optional[bool],
+        cell_mask: Optional[np.ndarray],
     ) -> xr.DataTree:
-        """The posterior without count effects, by reduced-form Gibbs (:mod:`._nb_gibbs`).
-
-        Levels after the filter (:meth:`_flow_levels`) ride along on the
-        separable flow's exact sampler.
-        """
-        from ...samplers.negbin_reduced._flow_exact import normalize_cell_mask
-        from ._nb_gibbs import run_negbin_flow_gibbs
-
-        separable = self._flow_filter == "separable"
-        cell_mask = normalize_cell_mask(cell_mask, self._T, self._n)
-        levels = self._flow_levels(cell_mask)
-        keep_pairs = True
-        if levels is not None and any(st.kind == "pair" for st in levels.sets):
-            keep_pairs = self._store_group_draws(
-                store_effects, chains, draws, n_groups=self._N
-            )
-        return run_negbin_flow_gibbs(
-            self,
-            separable=separable,
-            model_type="nb_sar_flow_sep" if separable else "nb_sar_flow",
-            omega_size=self._N * self._T,
-            T=self._T,
-            draws=draws,
-            tune=tune,
-            chains=chains,
-            random_seed=random_seed,
-            progressbar=progressbar,
-            n_jobs=n_jobs,
-            gibbs_backend=gibbs_backend,
-            log_likelihood=log_likelihood,
-            levels=levels,
-            keep_pair_draws=keep_pairs,
-            cell_mask=cell_mask,
+        """The separable flow, by slices on the exact NB2 likelihood
+        (:mod:`neighbayes.samplers.flow._negbin_separable`)."""
+        from ...samplers._utils._seeds import jax_chain_seeds
+        from ...samplers.flow._design import classify_flow_design
+        from ...samplers.flow._negbin_separable import (
+            SeparableNegBinChain,
+            jittered_start,
+            normalize_cell_mask,
         )
 
+        cell_mask = normalize_cell_mask(cell_mask, self._T, self._n)
+        data = self._gibbs_data()
+        # The data-derived defaults read the live cells only.
+        priors = self._count_priors(cell_mask)
+        levels = self._flow_levels(cell_mask)
+        model = dict(
+            y=data["y"],
+            struct=classify_flow_design(data["X"], self._n, self._T),
+            W_csc=self._W_sparse.tocsc(),
+            priors=priors,
+            levels=levels,
+            cell_mask=cell_mask,
+            offset=data["offset"],
+        )
+        run = dict(draws=draws, tune=tune, progressbar=progressbar)
+        if backend == "jax":
+            from ...samplers.flow._negbin_separable_jax import (
+                run_chains_jax_negbin_separable,
+            )
 
-class _PoissonFlowMixin:
-    """``fit`` of the Poisson flows: auxiliary-mixture Gibbs.
+            seeds = jax_chain_seeds(random_seed, chains)
+            starts = [jittered_start(priors, np.random.default_rng(s)) for s in seeds]
+            keep = self._store_group_draws(store_effects, chains, draws)
+            results = run_chains_jax_negbin_separable(
+                **model,
+                starts=starts,
+                seeds=seeds,
+                keep_pair_draws=keep,
+                store_log_lik=log_likelihood,
+                **run,
+            )
+        else:
 
-    The sampler of Frühwirth-Schnatter & Wagner (2006), there being no exact
-    Pólya–Gamma representation of the Poisson.
+            def make_chain(rng):
+                start = jittered_start(priors, rng)
+                return SeparableNegBinChain(**model, start=start, tune=tune, rng=rng)
+
+            results = self._run_count_chains(
+                make_chain,
+                chains=chains,
+                random_seed=random_seed,
+                n_jobs=n_jobs,
+                store_effects=store_effects,
+                log_likelihood=log_likelihood,
+                **run,
+            )
+        if levels is not None:
+            for i, st in enumerate(levels.sets):
+                if st.kind == "period" and levels.baseline(i):
+                    # The first period is held at its mean.
+                    for r in results:
+                        r["period_effect"] = r["period_effect"][:, 1:]
+        return self._assemble_count_idata(results)
+
+
+class SARPoissonFlow(FlowCountDesigns, _FlowCount, FlowModel):
+    """Reduced-form SAR Poisson origin-destination flow model (cross-section).
+
+    ``separable=True`` (``ρ_w = -ρ_d ρ_o``) is the recommended form.  Fitted by
+    the auxiliary-mixture Gibbs sampler of Frühwirth-Schnatter & Wagner (2006),
+    there being no exact Pólya–Gamma representation of the Poisson; there is no
+    NUTS path.
 
     **Use it for counts that are close to Poisson.**  The augmentation draws
     are exact, but the finite normal mixture standing in for the
@@ -922,13 +960,25 @@ class _PoissonFlowMixin:
     posterior: no bias on Poisson data, about one posterior sd at Pearson
     dispersion ≈ 4, seven at ≈ 13.  ``fit`` reports the dispersion in
     ``idata.attrs["pearson_dispersion"]`` and warns above
-    ``_POISSON_DISPERSION_WARN``.  For overdispersed data use the NB flow
-    models; Pólya–Gamma is exact there.  ``priors={"alpha_fixed": a}`` on an NB
-    model with ``a`` 10-20 times the typical mean is an essentially Poisson
-    model on that exact sampler (mixing degrades only for ``a`` ≳ 1000).
+    ``_POISSON_DISPERSION_WARN``.  For overdispersed data use
+    :class:`SARNegBinFlow`; Pólya–Gamma is exact there.
+    ``priors={"alpha_fixed": a}`` on it with ``a`` 10-20 times the typical mean
+    is an essentially Poisson model on that exact sampler (mixing degrades only
+    for ``a`` ≳ 1000).
 
-    Gibbs-only: unlike the NB classes there is no ``sampler="nuts"`` path yet.
+    .. warning::
+       The unrestricted 3-ρ parameterization mixes poorly at moderate ``n``:
+       ρ_d, ρ_o and ρ_w trade off along a ridge that one-at-a-time slice
+       updates cannot traverse.  On two data sets simulated at n=36 (N=1296),
+       2,000 draws from four chains gave a ρ an effective sample size of 9 to
+       51, with rhat between 1.07 and 1.40.
     """
+
+    _DESIGNS = {
+        "static": {"_flow_filter": "unrestricted"},
+        "separable": {"_flow_filter": "separable"},
+    }
+    _has_panel = False
 
     def fit(
         self,
@@ -975,7 +1025,7 @@ class _PoissonFlowMixin:
         )
         if sample_kwargs:
             raise TypeError(f"Unexpected keyword arguments: {sorted(sample_kwargs)}")
-        idata = self._fit_gibbs(
+        idata = self._fit_poisson_gibbs(
             draws=draws,
             tune=tune,
             chains=chains,
@@ -987,26 +1037,37 @@ class _PoissonFlowMixin:
         self._check_dispersion(idata)
         return idata
 
+    def _fit_poisson_gibbs(self, **run) -> xr.DataTree:
+        """The sampler of :mod:`neighbayes.samplers.flow._poisson`; ``run`` as
+        :meth:`_run_count_chains`."""
+        from ...samplers._utils._glm_equation import count_equation
+        from ...samplers.flow._poisson import PoissonChain
+
+        data, filt, fe = self._gibbs_data(), self._count_filter(), self._count_fe_spec()
+        priors, y, offset = self._count_priors(), data["y"], data["offset"]
+
+        def make_chain(rng):
+            eq = count_equation(**data, filt=filt, fe=fe, priors=priors, rng=rng)
+            return PoissonChain(y, eq, rng, offset)
+
+        return self._assemble_count_idata(self._run_count_chains(make_chain, **run))
+
     def _build_pymc_model(self) -> pm.Model:
         raise NotImplementedError(
             f"{type(self).__name__} builds no PyMC graph: it samples by the "
             "auxiliary-mixture Gibbs sampler only."
         )
 
-    def _poisson_eta(self, rho_d, rho_o, rho_w, beta) -> np.ndarray:
-        """``A(ρ)⁻¹Xβ`` for one parameter value (``rho_w`` implied when separable)."""
-        return self._eta_reduced({"rho_d": rho_d, "rho_o": rho_o, "rho_w": rho_w}, beta)
+    def _count_draw(self, rng, eta: np.ndarray, alpha=None) -> np.ndarray:
+        return rng.poisson(np.exp(np.clip(eta, -50.0, 50.0))).astype(np.float64)
 
     def _check_dispersion(self, idata) -> float:
         """Pearson dispersion at the posterior mean; warn when well above 1."""
         post = idata.posterior
-        mean = {k: float(post[k].mean()) for k in ("rho_d", "rho_o", "rho_w")}
+        rho = {k: float(v.mean()) for k, v in self._rho_draws(post).items()}
         beta = post["beta"].mean(("chain", "draw")).values
-        mu = np.exp(
-            np.clip(
-                self._with_offset(self._poisson_eta(**mean, beta=beta)), -50.0, 50.0
-            )
-        )
+        eta = self._with_offset(self._flow_eta(rho, beta))
+        mu = np.exp(np.clip(eta, -50.0, 50.0))
         y = self._y_int_vec.astype(np.float64)
         phi = float(np.sum((y - mu) ** 2 / mu) / max(y.size - beta.size, 1))
         idata.attrs["pearson_dispersion"] = phi
@@ -1021,77 +1082,3 @@ class _PoissonFlowMixin:
                 stacklevel=3,
             )
         return phi
-
-
-class SARPoissonFlow(FlowCountDesigns, _PoissonFlowMixin, _FlowCount, FlowModel):
-    """Reduced-form SAR Poisson origin-destination flow model (cross-section).
-
-    Sampled by auxiliary-mixture Gibbs, for counts close to Poisson: under
-    overdispersion the sampler is biased (see the warning ``fit`` raises, and
-    use :class:`SARNegBinFlow` instead).  ``separable=True``
-    (``ρ_w = -ρ_d ρ_o``) is the recommended form.
-
-    .. warning::
-       The unrestricted 3-ρ parameterization mixes poorly at moderate ``n``:
-       ρ_d, ρ_o and ρ_w trade off along a ridge that one-at-a-time slice
-       updates cannot traverse.  Measured at n=36 (N=1296): ESS ≈ 4 of 2000
-       draws with rhat ≈ 1.4, as for the unrestricted :class:`SARNegBinFlow`
-       on the same data.
-    """
-
-    _DESIGNS = {
-        "static": {"_flow_filter": "unrestricted"},
-        "separable": {"_flow_filter": "separable"},
-    }
-    _has_panel = False
-
-    def posterior_predictive(
-        self,
-        n_draws: Optional[int] = None,
-        random_seed: Optional[int] = None,
-    ) -> np.ndarray:
-        """Draw posterior-predictive flow counts."""
-        if self._idata is None:
-            raise RuntimeError("Model has not been fit yet.  Call fit() first.")
-        post = self._idata.posterior
-        beta_draws = post["beta"].values.reshape(-1, len(self._feature_names))
-        rho = self._rho_draws()
-        total = beta_draws.shape[0]
-        if n_draws is not None:
-            total = min(int(n_draws), total)
-        rng = np.random.default_rng(random_seed)
-        out = np.empty((total, self._N), dtype=np.float64)
-        for g in range(total):
-            eta = self._eta_reduced(
-                {k: float(v[g]) for k, v in rho.items()}, beta_draws[g]
-            )
-            eta = self._with_offset(eta)
-            out[g] = rng.poisson(np.exp(np.clip(eta, -50.0, 50.0))).astype(np.float64)
-        return out
-
-    def _fit_gibbs(
-        self,
-        draws: int = 2000,
-        tune: int = 1000,
-        chains: int = 4,
-        random_seed: Optional[int] = None,
-        progressbar: bool = True,
-        n_jobs: int = -1,
-        log_likelihood: bool = False,
-    ) -> xr.DataTree:
-        """Sample via reduced-form auxiliary-mixture Gibbs."""
-        from ._poisson_gibbs import run_poisson_flow_gibbs
-
-        separable = self._flow_filter == "separable"
-        return run_poisson_flow_gibbs(
-            self,
-            separable=separable,
-            model_type="pois_sar_flow_sep" if separable else "pois_sar_flow",
-            draws=draws,
-            tune=tune,
-            chains=chains,
-            random_seed=random_seed,
-            progressbar=progressbar,
-            n_jobs=n_jobs,
-            log_likelihood=log_likelihood,
-        )

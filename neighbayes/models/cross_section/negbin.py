@@ -90,14 +90,12 @@ class NegBin(CountDesigns, _CountPanel, SpatialModel):
         unit effects.
     """
 
-    _DESIGNS = {
-        "static": {},
-        "panel": {"_priors_cls": PanelCountPriors, "_gibbs_key": ("count", "panel")},
-    }
+    _DESIGNS = {"static": {}, "panel": {"_gibbs_key": ("count", "panel")}}
+    _has_panel = True
 
     _priors_cls = NegBinPriors
+    _panel_priors_cls = PanelCountPriors
     _model_type: str = "negbin"
-    _count_spatial = False
 
     def _build_pymc_model_static(self) -> pm.Model:
         X = self._X

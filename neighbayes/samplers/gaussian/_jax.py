@@ -1,785 +1,304 @@
-r"""JAX-accelerated full-JIT Gibbs sampler for Gaussian spatial models.
+r"""JAX backend of the Gaussian SAR, SEM, SDM and SDEM sampler (:mod:`._core`).
 
-Composes one partially collapsed Gibbs sweep (σ², ρ/λ, β) into a single
-``@eqx.filter_jit``-compiled function, eliminating Python→JAX
-dispatch overhead entirely.
+The same partially collapsed sweep, with the same conditionals:
 
-Architecture
-------------
-Each sweep draws, in this order:
+- the mixing variances of Student-t errors, for a robust model;
+- :math:`\sigma^2 \mid \beta, \rho`, an inverse gamma;
+- :math:`\rho \mid \sigma^2` by slice sampling, with :math:`\beta` integrated out;
+- :math:`\beta \mid \rho, \sigma^2`, a Normal, straight after the draw that
+  integrated it out, so that each kept triple is a joint draw.
 
-- **σ²** from its conjugate inverse-gamma conditional given β and ρ/λ.
-- **ρ/λ** by Neal (2003) stepping-out slice sampling on
-  :math:`p(\rho \mid \sigma^2, y)`, with β integrated out under its Normal
-  prior, using a JAX-native ``log|I-ρW|``.
-- **β** from its conjugate normal conditional given the new ρ/λ and σ².
-
-β is redrawn straight after the ρ/λ draw that marginalized it (van Dyk &
-Park, 2008), so each stored triple is a draw from the joint posterior.
-
-With :math:`P = X^{*\top}X^*/\sigma^2 + \Lambda_0^{-1}` and
-:math:`b = X^{*\top}y^*/\sigma^2 + \Lambda_0^{-1}\mu_0`, the spatial density is
+With :math:`y^*` and :math:`X^*` the filtered data, :math:`P = X^{*\top}X^*/\sigma^2
++ P_0 = LL^\top` and :math:`h = X^{*\top}y^*/\sigma^2 + P_0\mu_0`,
 
 .. math::
 
     \log p(\rho \mid \sigma^2, y) = \log|I - \rho W|
-    - \frac{y^{*\top} y^*}{2\sigma^2}
-    - \tfrac12 \log|P| + \tfrac12 b^\top P^{-1} b + \text{const}.
+    - \frac{y^{*\top} y^*}{2\sigma^2} - \log|L| + \tfrac12 \lVert L^{-1}h \rVert^2
+    + \text{const}.
 
-For SAR/SDM, :math:`y^* = y - \rho W y` and :math:`X^* = X`, so :math:`P`
-is fixed within a sweep and the density is the log-determinant plus a
-quadratic in ρ.  For SEM/SDEM, :math:`y^* = (I - \lambda W)y` and
-:math:`X^* = (I - \lambda W)X`, so each evaluation is a k×k Cholesky.
-
-Slice sampling
-~~~~~~~~~~~~~~
-The ρ/λ update uses Neal's (2003) stepping-out slice sampler on the
-spatial log-density, carrying a persistent interval in the sampler
-state across sweeps for better ESS per sample.  No gradient, proposal,
-or Metropolis correction is required — every slice step accepts.
-
-Limitations
------------
-- O(k³) dense Cholesky limits scalability to k ≤ ~2000.
-
-References
-----------
-Neal, R. M. (2003). Slice sampling. *Annals of Statistics*, 31(3),
-705–767.
-
-van Dyk, D. A., & Park, T. (2008). Partially collapsed Gibbs samplers.
-*Journal of the American Statistical Association*, 103(482), 790–796.
-
-LeSage, J. P., & Pace, R. K. (2009). *Introduction to Spatial
-Econometrics*. CRC Press.
+A lag filters :math:`y` only, so :math:`L` is fixed within a sweep; an error
+filters :math:`X` too, and each evaluation factors a :math:`k \times k` matrix.
+Neither reads anything of length :math:`n`.
 """
 
 from __future__ import annotations
 
-import numpy as np
+from dataclasses import dataclass
 
-# ---------------------------------------------------------------------------
-# JAX Gaussian Gibbs state (equinox Module)
-# ---------------------------------------------------------------------------
+import jax
+import jax.numpy as jnp
+from jax.scipy.linalg import solve_triangular
+from jax.scipy.special import gammaln
+
 from ..._jax_dispatch import ensure_x64
+from ..._logdet import jax_evaluator
 from .._utils._beta_prior import priors_precision
-from .._utils._jax_base import make_jax_state_class
-
-JAXGaussianGibbsState = make_jax_state_class(
-    "JAXGaussianGibbsState",
-    (
-        "beta",
-        "sigma2",
-        "rho",
-        "slice_w",
-        "slice_L",
-        "slice_R",
-        # The Jacobian interpolant and the ρ support travel in the state rather
-        # than in the step's closure so a warmup-adaptive refit can substitute
-        # them between the two scan phases without recompiling — the same
-        # mechanism the slice width already uses.  ``logdet_params`` is a tuple
-        # of fixed-shape arrays (:meth:`neighbayes._logdet.Logdet.jax_params`).
-        "logdet_params",
-        "rho_lo",
-        "rho_hi",
-        # Student-t mixing variances vᵢ; all ones (and unused) for Gaussian
-        # errors, so every model shares one state layout.
-        "v",
-    ),
+from .._utils._jax_slice import adapt_slice_width, jax_slice_sample_1d
+from .._utils._jax_utils import (
+    MidpointUpdate,
+    WarmupMidpoint,
+    cached_sweep,
+    run_chains_chunked,
 )
 
 
-# ---------------------------------------------------------------------------
-# Precomputed ρ-independent inner products
-# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Spec:
+    """What the compiled sweep fixes; every array comes to it in ``consts``."""
+
+    #: Spatial errors (SEM, SDEM) rather than a spatial lag.
+    error: bool
+    #: The log-determinant's form and the periods it counts
+    #: (:func:`neighbayes._logdet.jax_evaluator`).
+    logdet_kind: str
+    T: int = 1
+    #: ``m`` in the ``-m log(1 - rho)`` of a panel's period effects.
+    jacobian_shift: float = 0.0
+    #: Student-t degrees of freedom; ``None`` for Gaussian errors.
+    nu: float | None = None
+    log_lik: bool = False
+
+    @property
+    def parameter(self) -> str:
+        return "lam" if self.error else "rho"
 
 
-def _precompute_gibbs_constants(y, X, Wy, W_sparse, is_sar: bool):
-    """Compute all ρ-independent inner products as float64 JAX arrays.
+def _moments(c, w=None):
+    """The cross-products the density of ρ reads, each row weighted by ``w``."""
 
-    These are bound into the JIT closure so each density evaluation
-    avoids touching any n-sized array.  For SAR/SDM, only the y-side
-    quantities are needed (X_eff = X).  For SEM/SDEM, the WX-side
-    quantities (cross-products with WX) are also required.
+    def weigh(a):
+        return a if w is None else (a.T * w).T
 
-    Parameters
-    ----------
-    y : ndarray of shape (n,)
-    X : ndarray of shape (n, k)
-    Wy : ndarray of shape (n,)
-        ``W @ y`` (precomputed by caller).
-    W_sparse : scipy.sparse matrix or None
-        Sparse W; used to form ``WX = W @ X`` for SEM/SDEM only.
-    is_sar : bool
-        If True, return zero placeholders for the WX-side quantities
-        (so the JIT step has a static signature).
-
-    Returns
-    -------
-    dict[str, jax.numpy.ndarray]
-        Keys: ``Wy_jax, WX_jax, yty, yTWy, WyTWy, XTy, XTWy, WXTy,
-        WXTWy, XtWX, WXtWX``.
-    """
-    import jax.numpy as jnp
-
-    n, k = X.shape
-    y64 = np.asarray(y, dtype=np.float64)
-    X64 = np.asarray(X, dtype=np.float64)
-    Wy64 = np.asarray(Wy, dtype=np.float64)
-
-    yty = float(y64 @ y64)
-    yTWy = float(y64 @ Wy64)
-    WyTWy = float(Wy64 @ Wy64)
-    XTy = X64.T @ y64
-    XTWy = X64.T @ Wy64
-
-    if is_sar:
-        WX64 = np.zeros((n, k), dtype=np.float64)
-        WXTy = np.zeros(k, dtype=np.float64)
-        WXTWy = np.zeros(k, dtype=np.float64)
-        XtWX = np.zeros((k, k), dtype=np.float64)
-        WXtWX = np.zeros((k, k), dtype=np.float64)
-    else:
-        WX64 = np.asarray(W_sparse @ X64, dtype=np.float64)
-        WXTy = WX64.T @ y64
-        WXTWy = WX64.T @ Wy64
-        XtWX = X64.T @ WX64
-        WXtWX = WX64.T @ WX64
-
-    return {
-        "Wy_jax": jnp.asarray(Wy64, dtype=jnp.float64),
-        "WX_jax": jnp.asarray(WX64, dtype=jnp.float64),
-        "yty": jnp.float64(yty),
-        "yTWy": jnp.float64(yTWy),
-        "WyTWy": jnp.float64(WyTWy),
-        "XTy": jnp.asarray(XTy, dtype=jnp.float64),
-        "XTWy": jnp.asarray(XTWy, dtype=jnp.float64),
-        "WXTy": jnp.asarray(WXTy, dtype=jnp.float64),
-        "WXTWy": jnp.asarray(WXTWy, dtype=jnp.float64),
-        "XtWX": jnp.asarray(XtWX, dtype=jnp.float64),
-        "WXtWX": jnp.asarray(WXtWX, dtype=jnp.float64),
+    y, Wy, X = c["y"], c["Wy"], c["X"]
+    yw, Xw = weigh(y), weigh(X)
+    m = {
+        "yy": yw @ y,
+        "yWy": yw @ Wy,
+        "WyWy": weigh(Wy) @ Wy,
+        "XX": Xw.T @ X,
+        "Xy": Xw.T @ y,
+        "XWy": Xw.T @ Wy,
     }
+    if "WX" in c:
+        WX = c["WX"]
+        WXw = weigh(WX)
+        XWX = Xw.T @ WX
+        m["XWX"] = XWX + XWX.T
+        m["WXWX"] = WXw.T @ WX
+        m["WXy"] = WXw.T @ y
+        m["WXWy"] = WXw.T @ Wy
+    return m
 
 
-# ---------------------------------------------------------------------------
-# JIT-compiled Gibbs step builder
-# ---------------------------------------------------------------------------
+def _filtered(spec, c, m, sigma2):
+    """``at(ρ) -> (L, L⁻¹h, y*'y*)``: what ρ's density and β's draw need at ρ."""
+
+    def ss(rho):
+        return m["yy"] - 2.0 * rho * m["yWy"] + rho * rho * m["WyWy"]
+
+    if spec.error:
+
+        def at(rho):
+            XX = m["XX"] - rho * m["XWX"] + rho * rho * m["WXWX"]
+            Xy = m["Xy"] - rho * (m["XWy"] + m["WXy"]) + rho * rho * m["WXWy"]
+            L = jnp.linalg.cholesky(XX / sigma2 + c["P0"])
+            return L, solve_triangular(L, Xy / sigma2 + c["P0mu"], lower=True), ss(rho)
+
+    else:
+        L = jnp.linalg.cholesky(m["XX"] / sigma2 + c["P0"])
+        h = jnp.stack([m["Xy"] / sigma2 + c["P0mu"], m["XWy"] / sigma2], axis=1)
+        z = solve_triangular(L, h, lower=True)
+
+        def at(rho):
+            return L, z[:, 0] - rho * z[:, 1], ss(rho)
+
+    return at
 
 
-def _with_shift(logdet_vec_fn, shift: float):
-    """``logdet_vec_fn`` plus the ``-m·log(1 - ρ)`` time-effects term, if any."""
-    if not shift:
-        return logdet_vec_fn
-    return lambda rho: (
-        logdet_vec_fn(rho) - shift * np.log1p(-np.asarray(rho, dtype=np.float64))
+def _residual(spec, c, beta, rho):
+    X = c["X"] - rho * c["WX"] if spec.error else c["X"]
+    return c["y"] - rho * c["Wy"] - X @ beta
+
+
+def _error_log_density(eps, sigma2, nu):
+    """Pointwise Normal(0, σ²) or, with ``nu``, Student-t log density."""
+    if nu is None:
+        return -0.5 * (eps * eps / sigma2 + jnp.log(2.0 * jnp.pi * sigma2))
+    return (
+        gammaln(0.5 * (nu + 1.0))
+        - gammaln(0.5 * nu)
+        - 0.5 * jnp.log(nu * jnp.pi * sigma2)
+        - 0.5 * (nu + 1.0) * jnp.log1p(eps * eps / (nu * sigma2))
     )
 
 
-def _gaussian_data(y, X, Wy, W_sparse, priors, is_sar):
-    """The Gaussian step's ``data``: every data-dependent array and scalar."""
-    import jax.numpy as jnp
+def _make_sweep(spec):
+    logdet = jax_evaluator(spec.logdet_kind, spec.T)
 
-    k = X.shape[1]
-    Wy_np = (
-        np.asarray(W_sparse @ np.asarray(y, dtype=np.float64))
-        if Wy is None
-        else np.asarray(Wy, dtype=np.float64)
-    )
-    c = _precompute_gibbs_constants(
-        y=y, X=X, Wy=Wy_np, W_sparse=W_sparse, is_sar=is_sar
-    )
-    c.update(
-        y_jax=jnp.asarray(y, dtype=jnp.float64),
-        X_jax=jnp.asarray(X, dtype=jnp.float64),
-        XtX_jax=jnp.asarray(np.asarray(X).T @ np.asarray(X), dtype=jnp.float64),
-        beta_prec=jnp.asarray(priors_precision(priors, k)[1], dtype=jnp.float64),
-        beta_prec_mu=jnp.asarray(priors_precision(priors, k)[2], dtype=jnp.float64),
-        sigma2_alpha=jnp.float64(priors.sigma2_alpha),
-        sigma2_beta=jnp.float64(priors.sigma2_beta),
-    )
-    return c
+    def jacobian(rho, c):
+        value = logdet(rho, c["logdet"])
+        if spec.jacobian_shift:
+            value = value - spec.jacobian_shift * jnp.log1p(-rho)
+        return value
 
-
-def _make_gaussian_step_core(
-    n,
-    k,
-    *,
-    model_type: str,
-    logdet_param_fn,
-    nu: float | None = None,
-    n_eff: int | None = None,
-    jacobian_shift: float = 0.0,
-):
-    """The Gaussian Gibbs step, closing over static settings only.
-
-    ``gibbs_step(state, key, data) -> (new_state, accept)`` with ``data`` from
-    :func:`_gaussian_data`, so one compiled program serves every fit of the
-    same structure.  The log-determinant is ``logdet_param_fn(ρ,
-    state.logdet_params)``: its parameters ride in the state, which also lets a
-    warmup refit replace them without a retrace.
-    """
-    import equinox as eqx
-    import jax
-    import jax.numpy as jnp
-
-    n_obs = n if n_eff is None else int(n_eff)
-    is_sar = model_type in ("sar", "sdm")
-
-    @eqx.filter_jit
-    def gibbs_step(state, key, data):
-        """One partially collapsed Gibbs sweep: σ² → ρ/λ (slice) → β.
-
-        Parameters
-        ----------
-        state : JAXGaussianGibbsState
-            Current state.
-        key : jax.random.PRNGKey
-            JAX random key.
-
-        Returns
-        -------
-        new_state : JAXGaussianGibbsState
-            Updated state.
-        accept : bool
-            Always ``True`` (slice sampling has no rejection step).
-        """
-        rho = state.rho  # holds λ for SEM/SDEM
-        y_jax, X_jax, XtX_jax = data["y_jax"], data["X_jax"], data["XtX_jax"]
-        Wy_jax, WX_jax = data["Wy_jax"], data["WX_jax"]
-        yty, yTWy, WyTWy = data["yty"], data["yTWy"], data["WyTWy"]
-        XTy, XTWy, WXTy, WXTWy = data["XTy"], data["XTWy"], data["WXTy"], data["WXTWy"]
-        XtWX, WXtWX = data["XtWX"], data["WXtWX"]
-        beta_prior_prec, beta_prior_prec_mu = data["beta_prec"], data["beta_prec_mu"]
-        sigma2_alpha_jax, sigma2_beta_jax = data["sigma2_alpha"], data["sigma2_beta"]
-
-        # The interpolant and the ρ support are read from the state, so a
-        # warmup refit can swap them between scan phases without a retrace.
-        rho_lo = state.rho_lo
-        rho_hi = state.rho_hi
-
-        def _logdet_base(param_val):
-            return logdet_param_fn(param_val, state.logdet_params)
-
-        if jacobian_shift:
-
-            def _logdet_of(param_val):
-                return _logdet_base(param_val) - jacobian_shift * jnp.log1p(-param_val)
-
+    def sweep(st, key, tuning, c):
+        k_beta, k_sigma2, k_rho, k_v = jax.random.split(key, 4)
+        eps = _residual(spec, c, st["beta"], st["rho"])
+        if spec.nu is None:
+            m, ss = c["moments"], eps @ eps
         else:
-            _logdet_of = _logdet_base
+            # vᵢ | · ~ InvGamma((ν + 1)/2, (ν + εᵢ²/σ²)/2); the weights are 1/vᵢ.
+            g = jax.random.gamma(k_v, 0.5 * (spec.nu + 1.0), eps.shape)
+            w = 2.0 * g / (spec.nu + eps * eps / st["sigma2"])
+            m, ss = _moments(c, w), w @ (eps * eps)
+        sigma2 = (c["b0"] + 0.5 * ss) / jax.random.gamma(k_sigma2, c["a"])
 
-        # Partially collapsed sweep: [v | β, σ², ρ →] σ² | β, ρ →
-        # ρ | σ² (β integrated out under its Normal prior) → β | ρ, σ².  β must
-        # be redrawn straight after the ρ draw that marginalized it, so the
-        # stored triple is a draw from the joint posterior.
-        if is_sar:
-            resid = y_jax - rho * Wy_jax - X_jax @ state.beta
-        else:
-            # SEM filtered residual: (I-λW)(y - Xβ) = (y-λWy) - (X-λWX)β
-            resid = (y_jax - rho * Wy_jax) - (X_jax - rho * WX_jax) @ state.beta
+        at = _filtered(spec, c, m, sigma2)
 
-        if nu is None:
-            key_beta, key_sigma2, key_rho = jax.random.split(key, 3)
-            v_new = state.v
-            ss = resid @ resid
-            XtX_m, yty_m, yTWy_m, WyTWy_m = XtX_jax, yty, yTWy, WyTWy
-            XTy_m, XTWy_m = XTy, XTWy
-            XtWX_m, WXtWX_m, WXTy_m, WXTWy_m = XtWX, WXtWX, WXTy, WXTWy
-        else:
-            key_beta, key_sigma2, key_rho, key_v = jax.random.split(key, 4)
-            # vᵢ | · ~ InvGamma((ν+1)/2, (ν + εᵢ²/σ²)/2)
-            g = jax.random.gamma(key_v, 0.5 * (nu + 1.0), shape=(n,))
-            v_new = 0.5 * (nu + resid * resid / state.sigma2) / g
-            w = 1.0 / v_new
-            ss = w @ (resid * resid)
-            # Every cross-product weighted by Ω = diag(1/v): O(n·k²) per sweep.
-            Xw = X_jax * w[:, None]
-            wy, wWy = w * y_jax, w * Wy_jax
-            XtX_m = Xw.T @ X_jax
-            yty_m, yTWy_m, WyTWy_m = y_jax @ wy, Wy_jax @ wy, Wy_jax @ wWy
-            XTy_m, XTWy_m = Xw.T @ y_jax, Xw.T @ Wy_jax
-            if is_sar:
-                XtWX_m, WXtWX_m, WXTy_m, WXTWy_m = XtWX, WXtWX, WXTy, WXTWy
-            else:
-                WXw = WX_jax * w[:, None]
-                XtWX_m = Xw.T @ WX_jax
-                WXtWX_m = WXw.T @ WX_jax
-                WXTy_m = WXw.T @ y_jax
-                WXTWy_m = WXw.T @ Wy_jax
+        def log_density(rho):
+            L, z, ss = at(rho)
+            half_logdet_P = jnp.sum(jnp.log(jnp.diag(L))) if spec.error else 0.0
+            return jacobian(rho, c) - 0.5 * ss / sigma2 - half_logdet_P + 0.5 * z @ z
 
-        # ── Block 1: σ² | β, ρ/λ[, v], y — conjugate InverseGamma draw ──
-        # Prior σ² ~ InverseGamma(α, β), matching the NUTS path.
-        a_post = sigma2_alpha_jax + jnp.float64(n_obs / 2.0)
-        b_post = sigma2_beta_jax + 0.5 * ss
-        sigma2_inv = jax.random.gamma(key_sigma2, a_post) / b_post
-        sigma2_new = jnp.maximum(1.0 / sigma2_inv, 1e-10)
+        rho, _, left, right = jax_slice_sample_1d(
+            log_density,
+            st["rho"],
+            c["rho_lo"],
+            c["rho_hi"],
+            key=k_rho,
+            w=st["width"],
+            return_steps=True,
+        )
+        L, z, _ = at(rho)
+        noise = jax.random.normal(k_beta, z.shape)
+        beta = solve_triangular(L.T, z + noise, lower=False)
 
-        def _in_support(param_val):
-            return jnp.where(
-                (param_val >= rho_lo) & (param_val <= rho_hi), 0.0, -jnp.inf
-            )
+        draws = {spec.parameter: rho, "beta": beta, "sigma": jnp.sqrt(sigma2)}
+        if spec.log_lik:
+            ll = _error_log_density(_residual(spec, c, beta, rho), sigma2, spec.nu)
+            draws["log_lik"] = ll + jacobian(rho, c) / ll.size
+        width = adapt_slice_width(st["width"], left, right, tuning)
+        return {"beta": beta, "sigma2": sigma2, "rho": rho, "width": width}, draws
 
-        # ── Block 2: ρ/λ | σ², y — slice sampling, β integrated out ──
-        if is_sar:
-            # P = XᵀX/σ² + Λ₀⁻¹ does not depend on ρ: factor once per sweep and
-            # reduce b(ρ)ᵀP⁻¹b(ρ), b(ρ) = b0 − ρ b1, to a quadratic in ρ.
-            P = XtX_m / sigma2_new + beta_prior_prec
-            L_P = jnp.linalg.cholesky(P)
-            b0 = XTy_m / sigma2_new + beta_prior_prec_mu
-            b1 = XTWy_m / sigma2_new
-            m0 = jax.scipy.linalg.cho_solve((L_P, True), b0)
-            m1 = jax.scipy.linalg.cho_solve((L_P, True), b1)
-            c00, c01, c11 = b0 @ m0, b0 @ m1, b1 @ m1
+    return sweep
 
-            def log_density_spatial(param_val):
-                r_dot_r = (
-                    yty_m - 2.0 * param_val * yTWy_m + (param_val * param_val) * WyTWy_m
-                )
-                quad = c00 - 2.0 * param_val * c01 + (param_val * param_val) * c11
-                return (
-                    _logdet_of(param_val)
-                    - 0.5 * r_dot_r / sigma2_new
-                    + 0.5 * quad
-                    + _in_support(param_val)
-                )
 
-        else:
+def _midpoint(spec, adapter) -> WarmupMidpoint:
+    """Refit the log-determinant where the chains settled, and confine ρ to it."""
 
-            def _sem_terms(param_val):
-                p2 = param_val * param_val
-                XtX_star = XtX_m - param_val * (XtWX_m + XtWX_m.T) + p2 * WXtWX_m
-                Xty_star = XTy_m - param_val * (XTWy_m + WXTy_m) + p2 * WXTWy_m
-                yty_star = yty_m - 2.0 * param_val * yTWy_m + p2 * WyTWy_m
-                L_P = jnp.linalg.cholesky(XtX_star / sigma2_new + beta_prior_prec)
-                b = Xty_star / sigma2_new + beta_prior_prec_mu
-                return L_P, b, yty_star
-
-            def log_density_spatial(param_val):
-                L_P, b, yty_star = _sem_terms(param_val)
-                quad = b @ jax.scipy.linalg.cho_solve((L_P, True), b)
-                logdet_P = 2.0 * jnp.sum(jnp.log(jnp.diag(L_P)))
-                return (
-                    _logdet_of(param_val)
-                    - 0.5 * yty_star / sigma2_new
-                    - 0.5 * logdet_P
-                    + 0.5 * quad
-                    + _in_support(param_val)
-                )
-
-        # Slice sampling: uses persistent interval for better ESS.
-        from .._utils._jax_slice import jax_slice_sample_1d_adaptive
-
-        # Always pass persistent interval (JAX arrays, never None).
-        # jax_slice_sample_1d_adaptive checks whether x0 lies inside
-        # [L_prev, R_prev] to decide whether to attempt reuse.
-        rho_new, _, L_final, R_final, _ = jax_slice_sample_1d_adaptive(
-            log_density_spatial,
-            rho,
-            rho_lo,
-            rho_hi,
-            key=key_rho,
-            w=state.slice_w,
-            L_prev=state.slice_L,
-            R_prev=state.slice_R,
+    def adapt(rho, *, draws, chains):
+        settled = rho[:, rho.shape[1] // 2 :]
+        fit = adapter.adapt(settled, draws=draws, chains=chains)
+        if fit is None:
+            return None
+        lo, hi = jnp.float64(fit.rho_min), jnp.float64(fit.rho_max)
+        # A chain may sit outside the interval its earlier draws defined.
+        last = [jnp.clip(jnp.float64(r), lo, hi) for r in rho[:, -1]]
+        return MidpointUpdate(
+            state=(lambda st: st["rho"], last),
+            consts=(
+                lambda c: (c["logdet"], c["rho_lo"], c["rho_hi"]),
+                (fit.jax_params(adapter.capacity), lo, hi),
+            ),
         )
 
-        # ── Block 3: β | ρ, σ², y — conjugate normal, reusing P's factor ──
-        if is_sar:
-            m_beta = m0 - rho_new * m1
-        else:
-            L_P, b, _ = _sem_terms(rho_new)
-            m_beta = jax.scipy.linalg.cho_solve((L_P, True), b)
-        z_beta = jax.random.normal(key_beta, shape=(k,), dtype=jnp.float64)
-        beta_new = m_beta + jax.scipy.linalg.solve_triangular(
-            L_P.T, z_beta, lower=False
-        )
-
-        # Slice sampling always "accepts" (no MH step)
-        accept = jnp.bool_(True)
-
-        new_state = JAXGaussianGibbsState(
-            beta=beta_new,
-            sigma2=sigma2_new,
-            rho=rho_new,
-            logdet_params=state.logdet_params,  # swapped in Python between phases
-            rho_lo=rho_lo,
-            rho_hi=rho_hi,
-            slice_w=state.slice_w,  # width adapted in Python between phases
-            slice_L=L_final,
-            slice_R=R_final,
-            v=v_new,
-        )
-        return new_state, accept
-
-    return gibbs_step
+    return WarmupMidpoint(keep=lambda trace: trace[spec.parameter], adapt=adapt)
 
 
-#: Sweeps per compiled vmapped chunk (fixed, so a refit of any length reuses it).
-_GAUSSIAN_CHUNK = 128
-
-
-def _gaussian_programs(static_key, build_core):
-    """``(core, chunk)`` for one structure: the step and its vmapped chunk program.
-
-    ``chunk(states, keys, n_active, data)`` runs ``_GAUSSIAN_CHUNK`` scan
-    iterations per chain, of which the first ``n_active`` sweep and the rest
-    hold — so warmup, draws and a short last chunk share one compiled program,
-    and the chain's key splits once per active sweep, wherever chunks end.
-    """
-    from .._utils._jax_utils import cached_sweep
-
-    def _build():
-        import jax
-        import jax.numpy as jnp
-
-        core = build_core()
-
-        def _masked_scan(state, key, n_active, data):
-            def body(carry, i):
-                st, kk = carry
-
-                def _run(_):
-                    kk_next, sk = jax.random.split(kk)
-                    st_next, _ = core(st, sk, data)
-                    return (st_next, kk_next), (
-                        st_next.rho,
-                        st_next.beta,
-                        st_next.sigma2,
-                    )
-
-                def _hold(_):
-                    return (st, kk), (st.rho, st.beta, st.sigma2)
-
-                return jax.lax.cond(i < n_active, _run, _hold, None)
-
-            (state, key), traces = jax.lax.scan(
-                body, (state, key), jnp.arange(_GAUSSIAN_CHUNK)
-            )
-            return (state, key, *traces)
-
-        chunk = jax.jit(
-            lambda s, k, n_active, data: jax.vmap(
-                lambda s_, k_: _masked_scan(s_, k_, n_active, data)
-            )(s, k)
-        )
-        return core, chunk
-
-    return cached_sweep(("gaussian", *static_key), _build)
-
-
-# ---------------------------------------------------------------------------
-# jax.lax.scan-based chain runner
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
-# Chain runner
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
-# Vectorized multi-chain runner (jax.vmap)
-# ---------------------------------------------------------------------------
-
-
-def run_chains_jax_gibbs_vectorized(
-    y: np.ndarray,
-    X: np.ndarray,
-    W_sparse,
-    Wy: np.ndarray | None,
-    logdet_param_fn,
-    logdet_params,
-    logdet_vec_fn,
+def run_gaussian_jax(
+    y,
+    X,
+    W,
     priors,
-    inits: list,
-    draws: int,
-    tune: int,
-    thin: int = 1,
-    jax_seeds: list[int] | None = None,
-    model_type: str = "sar",
-    slice_width: float | None = None,
-    progressbar: bool = True,
-    refit_hook=None,
-    log_likelihood: bool = True,
-    nu: float | None = None,
-    n_eff: int | None = None,
-    jacobian_shift: float = 0.0,
+    logdet,
+    init,
+    *,
+    error,
+    seeds,
+    draws,
+    tune,
+    thin=1,
+    nu=None,
+    n_eff=None,
+    jacobian_shift=0.0,
+    slice_width=None,
+    adapter=None,
+    log_likelihood=False,
+    progressbar=True,
+    model_type="sar",
 ) -> list[dict]:
-    """Run multiple JAX Gibbs chains via ``jax.vmap``.
-
-    The step and its vmapped chunk program are compiled once per model
-    structure and reused by later fits (:func:`_gaussian_programs`).
-
-    All chains run in parallel on a single device via vectorized
-    map.  This avoids Python multiprocessing entirely and is the
-    recommended way to run multiple JAX chains.
+    """Each chain's draws of ``rho`` or ``lam``, ``beta``, ``sigma`` and any ``log_lik``.
 
     Parameters
     ----------
-    y : ndarray of shape (n,)
-        Response vector.
-    X : ndarray of shape (n, k)
-        Design matrix.
-    W_sparse : csr_matrix
-        Spatial weights matrix.
-    Wy : ndarray of shape (n,) or None
-        W @ y (precomputed, for SAR/SDM).  None for SEM/SDEM.
-    logdet_param_fn : callable
-        ``(rho, params) -> log|I - rho W|`` from
-        :func:`neighbayes._logdet.jax_evaluator`, one object per form, so that
-        the compiled programs are found again.
-    logdet_params : tuple
-        Its arrays, from :meth:`neighbayes._logdet.Logdet.jax_params`.
-    logdet_vec_fn : callable
-        Vectorized numpy logdet callable for post-chain LL computation.
+    y, X, W : ndarray of shape (n,), ndarray of shape (n, k), sparse matrix
+        The data.
     priors : GaussianGibbsPriors
         Prior hyperparameters.
-    inits : list of GaussianGibbsState
-        Per-chain initial states.
-    draws : int
-        Number of post-warmup draws per chain.
-    tune : int
-        Number of warmup draws per chain.
-    thin : int, default 1
-        Keep every thin-th draw.
-    jax_seeds : list of int, optional
-        Per-chain JAX PRNG seeds.
-    model_type : str, default "sar"
-        One of "sar", "sem", "sdm", "sdem".
-    slice_width : float or None, default None
-        Initial step-out width for slice sampling.  If None, defaults
-        to ``(rho_upper - rho_lower) * 0.1``.
-    progressbar : bool, default True
-        Show per-chain progress bars.
-
-    Returns
-    -------
-    list of dict
-        One dict per chain, each containing posterior sample arrays
-        and ``mh_accept_rate``.
+    logdet : Logdet
+        ``log|I - ρW|`` as warmup starts on it.
+    init : GaussianGibbsState
+        The state every chain starts from.
+    error : bool
+        Spatial errors rather than a spatial lag.
+    seeds : list of int
+        One per chain.
+    n_eff : int, optional
+        The independent observations σ² counts, by default every row.
+    slice_width : float, optional
+        The width ρ's slice starts warmup on, by default a tenth of its range.
+    adapter : WarmupJacobian or WarmupProbes, optional
+        Refits ``logdet`` halfway through warmup.
     """
-    import jax
-    import jax.numpy as jnp
-
     ensure_x64()
-
-    from ._loglik import (
-        sar_pointwise_loglik_vectorized,
-        sem_pointwise_loglik_vectorized,
-    )
-
-    chains = len(inits)
     n, k = X.shape
-    is_sar = model_type in ("sar", "sdm")
+    _, P0, P0mu = priors_precision(priors, k)
+    lo, hi = priors.rho_lower, priors.rho_upper
 
-    # Default slice width: 10% of the support range
-    rho_range = priors.rho_upper - priors.rho_lower
-    if slice_width is None:
-        slice_width = rho_range * 0.1
+    def f64(a):
+        return jnp.asarray(a, dtype=jnp.float64)
 
-    data = _gaussian_data(y, X, Wy, W_sparse, priors, is_sar)
-    static_key = (n, k, model_type, logdet_param_fn, nu, n_eff, float(jacobian_shift))
-    _, chunk = _gaussian_programs(
-        static_key,
-        lambda: _make_gaussian_step_core(
-            n,
-            k,
-            model_type=model_type,
-            logdet_param_fn=logdet_param_fn,
-            nu=nu,
-            n_eff=n_eff,
-            jacobian_shift=jacobian_shift,
-        ),  # fmt: skip
+    consts = {
+        "y": f64(y),
+        "X": f64(X),
+        "Wy": f64(W @ y),
+        "P0": f64(P0),
+        "P0mu": f64(P0mu),
+        "a": f64(priors.sigma2_alpha + 0.5 * (n if n_eff is None else n_eff)),
+        "b0": f64(priors.sigma2_beta),
+        "rho_lo": f64(lo),
+        "rho_hi": f64(hi),
+        "logdet": logdet.jax_params(None if adapter is None else adapter.capacity),
+    }
+    if error:
+        consts["WX"] = f64(W @ X)
+    if nu is None:
+        consts["moments"] = _moments(consts)
+    spec = Spec(
+        error=error,
+        logdet_kind=logdet.kind,
+        T=logdet.T,
+        jacobian_shift=float(jacobian_shift),
+        nu=nu,
+        log_lik=log_likelihood,
     )
-
-    # Convert NumPy initial states to JAX states, then batch into a
-    # vmappable pytree by stacking each leaf.
-    jax_inits = [
-        JAXGaussianGibbsState(
-            beta=jnp.asarray(init.beta, dtype=jnp.float64),
-            sigma2=jnp.float64(init.sigma2),
-            rho=jnp.float64(init.rho),
-            logdet_params=logdet_params,
-            rho_lo=jnp.float64(priors.rho_lower),
-            rho_hi=jnp.float64(priors.rho_upper),
-            slice_w=jnp.float64(slice_width),
-            slice_L=jnp.float64(priors.rho_lower),
-            slice_R=jnp.float64(priors.rho_upper),
-            v=jnp.ones(n, dtype=jnp.float64),
-        )
-        for init in inits
-    ]
-    init_states = jax.tree.map(lambda *a: jnp.stack(a), *jax_inits)
-
-    # Batch PRNG keys
-    if jax_seeds is None:
-        jax_seeds = list(range(chains))
-    master_key = jax.random.PRNGKey(jax_seeds[0])
-    keys = jax.random.split(master_key, chains)
-
-    from .._utils._progress import GibbsProgressBarManager
-
-    with GibbsProgressBarManager(
-        chains=chains,
+    start = {
+        "beta": f64(init.beta),
+        "sigma2": f64(init.sigma2),
+        "rho": f64(init.rho),
+        "width": f64(0.1 * (hi - lo) if slice_width is None else slice_width),
+    }
+    _, traces = run_chains_chunked(
+        cached_sweep(("gaussian", spec), lambda: _make_sweep(spec)),
+        [start] * len(seeds),
+        seeds,
         draws=draws,
         tune=tune,
+        thin=thin,
+        consts=consts,
+        on_warmup_midpoint=None if adapter is None else _midpoint(spec, adapter),
         progressbar=progressbar,
         model_type=model_type,
-    ) as pm:
-        # Record start times for all chains (they run simultaneously via vmap)
-        if pm is not None:
-            for c in range(chains):
-                pm.start_chain(c)
-
-        # ── Phase 1: warmup, in fixed-length compiled chunks ──
-        state = init_states
-        chunk_keys = keys
-        # The warmup Jacobian refit happens at exactly tune // 2; ρ before it
-        # is kept (iterations × chains) only when the refit will consume it.
-        refit_at = tune // 2 if (refit_hook is not None and tune > 0) else None
-        warm_rho: list[np.ndarray] = []
-        iter_done = 0
-        while iter_done < tune:
-            stop = refit_at if (refit_at is not None and iter_done < refit_at) else tune
-            n_active = min(_GAUSSIAN_CHUNK, stop - iter_done)
-            state, chunk_keys, rhos_w, _, _ = chunk(state, chunk_keys, n_active, data)
-            jax.block_until_ready(state.rho)
-            if refit_at is not None:
-                warm_rho.append(np.asarray(rhos_w)[:, :n_active].T)
-            iter_done += n_active
-            if pm is not None:
-                for c in range(chains):
-                    pm.update(c, iter_done - 1, tuning=True)
-
-            # ── Warmup Jacobian refit ──
-            # Rebuild the interpolant on the ρ range the chains found, then
-            # substitute it into the state.  Because the interpolant and the
-            # ρ support are traced state rather than closure constants, and
-            # the new arrays are zero-padded to the same capacity, the
-            # compiled program is reused — no retrace.  Everything after this
-            # point, including the rest of warmup, runs under the refit
-            # interpolant, so the kernel is frozen well before the first
-            # retained draw.
-            if refit_at is not None and iter_done >= refit_at:
-                pooled = np.concatenate(warm_rho, axis=0)  # (iters, chains)
-                # Chains start at ρ = 0; the early transient would stretch
-                # the window back to the initial value, so use the tail, and
-                # keep the chains apart for the run's effective sample size.
-                by_chain = pooled[len(pooled) // 2 :].T
-                refit = refit_hook(by_chain, draws=draws, chains=chains)
-                refit_at = None
-                warm_rho = []
-                if refit is not None:
-                    new_params, lo, hi = refit
-                    import equinox as eqx
-
-                    bcast = jax.tree.map(
-                        lambda a: jnp.broadcast_to(a, (chains, *jnp.shape(a))),
-                        new_params,
-                    )
-                    lo_b = jnp.full((chains,), lo, dtype=jnp.float64)
-                    hi_b = jnp.full((chains,), hi, dtype=jnp.float64)
-                    state = eqx.tree_at(
-                        lambda st: (
-                            st.rho,
-                            st.logdet_params,
-                            st.rho_lo,
-                            st.rho_hi,
-                            st.slice_w,
-                            st.slice_L,
-                            st.slice_R,
-                        ),
-                        state,
-                        (
-                            # A chain may have stepped outside the window in
-                            # the chunk after the draws that defined it.
-                            jnp.clip(state.rho, lo_b, hi_b),
-                            bcast,
-                            lo_b,
-                            hi_b,
-                            # Rescale the slice width and reset the
-                            # persistent interval to the new, much narrower
-                            # support.
-                            jnp.full((chains,), (hi - lo) * 0.1, jnp.float64),
-                            lo_b,
-                            hi_b,
-                        ),
-                    )
-
-        # ── Phase 2: post-warmup draws, same compiled program ──
-        chunk_keys = jax.random.split(jax.random.fold_in(master_key, 1), chains)
-        rho_chunks: list[np.ndarray] = []
-        beta_chunks: list[np.ndarray] = []
-        sigma2_chunks: list[np.ndarray] = []
-        iter_done = 0
-        while iter_done < draws:
-            n_active = min(_GAUSSIAN_CHUNK, draws - iter_done)
-            state, chunk_keys, rhos_c, betas_c, sigma2s_c = chunk(
-                state, chunk_keys, n_active, data
-            )
-            rho_chunks.append(np.asarray(rhos_c)[:, :n_active])
-            beta_chunks.append(np.asarray(betas_c)[:, :n_active])
-            sigma2_chunks.append(np.asarray(sigma2s_c)[:, :n_active])
-            iter_done += n_active
-            if pm is not None:
-                for c in range(chains):
-                    pm.update(c, tune + iter_done - 1, tuning=False)
-
-        rhos = np.concatenate(rho_chunks, axis=1)
-        betas = np.concatenate(beta_chunks, axis=1)
-        sigma2s = np.concatenate(sigma2_chunks, axis=1)
-        # Slice sampling never rejects.
-        accept_rates = np.ones(chains)
-
-        if pm is not None:
-            pm.refresh()
-
-    # Convert to NumPy and assemble per-chain results
-    thin_slice = slice(None, None, thin) if thin > 1 else slice(None)
-    results = []
-    for c in range(chains):
-        rho_c = np.asarray(rhos[c][thin_slice])
-        beta_c = np.asarray(betas[c][thin_slice])
-        sigma_c = np.sqrt(np.asarray(sigma2s[c][thin_slice]))
-
-        # Pointwise log-likelihood, one value per draw and observation, only
-        # when requested: at n = 250,000 it is 16 GB and ~10 s of a fit.
-        if not log_likelihood:
-            log_lik = None
-        elif is_sar:
-            log_lik = sar_pointwise_loglik_vectorized(
-                rho_draws=rho_c,
-                beta_draws=beta_c,
-                sigma_draws=sigma_c,
-                y=y,
-                X=X,
-                Wy=Wy,
-                logdet_vec_fn=_with_shift(logdet_vec_fn, jacobian_shift),
-                n=n,
-                nu=nu,
-            )
-        else:
-            log_lik = sem_pointwise_loglik_vectorized(
-                lam_draws=rho_c,
-                beta_draws=beta_c,
-                sigma_draws=sigma_c,
-                y=y,
-                X=X,
-                W_sparse=W_sparse,
-                logdet_vec_fn=_with_shift(logdet_vec_fn, jacobian_shift),
-                n=n,
-                nu=nu,
-            )
-
-        param_name = "rho" if is_sar else "lam"
-        results.append(
-            {
-                param_name: rho_c,
-                "beta": beta_c,
-                "sigma": sigma_c,
-                "log_lik": log_lik,
-                "mh_accept_rate": float(accept_rates[c]),
-            }
-        )
-
-    return results
+    )
+    return traces

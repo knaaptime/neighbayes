@@ -10,7 +10,7 @@ factor into three orthogonal axes:
 
 * ``rho``/``lam`` bounds differ by likelihood and static/dynamic:
   SAR ``[-1, 1]``, SEMProbitRE ``[-0.95, 0.95]``, SARLogit ``[-0.999, 0.999]``,
-  PanelSARDynamic ``[-0.95, 0.95]``.
+  PanelSARDynamic ``[-1, 1]``.
 * ``beta`` defaults are data-scaled (omitted) for every family, resolved on
   the link scale (identity, log, logit or probit) at fit time.
 * the noise block differs: Gaussian/NB/Tobit carry ``sigma2_alpha``;
@@ -185,32 +185,32 @@ EXPECTED: dict[str, dict[str, float]] = {
         "sigma2_alpha": 2.0,
         "phi_lower": -0.95,
         "phi_upper": 0.95,
-        "rho_lower": -0.95,
-        "rho_upper": 0.95,
+        "rho_lower": -1.0,
+        "rho_upper": 1.0,
     },
     "PanelSEMDynamicPriors": {
         "nu": NU,
         "sigma2_alpha": 2.0,
         "phi_lower": -0.95,
         "phi_upper": 0.95,
-        "lam_lower": -0.95,
-        "lam_upper": 0.95,
+        "lam_lower": -1.0,
+        "lam_upper": 1.0,
     },
     "PanelSDMRDynamicPriors": {
         "nu": NU,
         "sigma2_alpha": 2.0,
         "phi_lower": -0.95,
         "phi_upper": 0.95,
-        "rho_lower": -0.95,
-        "rho_upper": 0.95,
+        "rho_lower": -1.0,
+        "rho_upper": 1.0,
     },
     "PanelSDMUDynamicPriors": {
         "nu": NU,
         "sigma2_alpha": 2.0,
         "phi_lower": -0.95,
         "phi_upper": 0.95,
-        "rho_lower": -0.95,
-        "rho_upper": 0.95,
+        "rho_lower": -1.0,
+        "rho_upper": 1.0,
         "theta_lower": -0.95,
         "theta_upper": 0.95,
     },
@@ -219,8 +219,8 @@ EXPECTED: dict[str, dict[str, float]] = {
         "sigma2_alpha": 2.0,
         "phi_lower": -0.95,
         "phi_upper": 0.95,
-        "lam_lower": -0.95,
-        "lam_upper": 0.95,
+        "lam_lower": -1.0,
+        "lam_upper": 1.0,
     },
 }
 
@@ -238,9 +238,8 @@ def test_default_prior_hyperparams_pinned(name):
 _GIBBS_PRIOR_STRUCTS = {
     "GibbsBasePriors",
     "GaussianGibbsPriors",
-    "ReducedGibbsPriors",
-    "FlowReducedGibbsPriors",
-    "ZINBGibbsPriors",
+    "NegBinGibbsPriors",
+    "CountGibbsPriors",
     "BinaryGibbsPriors",
     "REGibbsPriors",
 }

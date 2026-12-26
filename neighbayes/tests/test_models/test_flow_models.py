@@ -776,7 +776,7 @@ class TestFlowSpatialEffectsAndPPC:
         for key in ["origin", "destination", "intraunit", "network", "total"]:
             arr = samples[key]
             assert arr.ndim == 2
-            assert arr.shape[1] == fitted._k
+            assert arr.shape[1] == fitted._k_d
 
     def test_posterior_predictive_shape(self, fitted):
         y_rep = fitted.posterior_predictive(n_draws=10, random_seed=3)
@@ -975,7 +975,7 @@ class TestFlowEffectsLeSageDecomposition:
         rho_o = float(post["rho_o"].values.reshape(-1)[0])
         rho_w = float(post["rho_w"].values.reshape(-1)[0])
         beta = post["beta"].values.reshape(-1, len(model._feature_names))[0]
-        k = model._k
+        k = model._k_d
         beta_d = beta[2 : 2 + k]
         beta_o = beta[2 + k : 2 + 2 * k]
         # Posterior β_intra (DGP value is 0, but the fitted draw is generally nonzero).
@@ -1124,7 +1124,7 @@ class TestFlowEffectsAsymmetricAndIntra:
     def test_asymmetric_design_separate_mode(self):
         """Asymmetric Xo!=Xd auto-detects to 'separate' mode and reports both sides."""
         from neighbayes.dgp import simulate_sar_flow
-        from neighbayes.graph import flow_design_matrix_with_orig
+        from neighbayes.graph import flow_design_matrix
         from neighbayes.models.flow import SARFlow
 
         n = 4
@@ -1144,7 +1144,7 @@ class TestFlowEffectsAsymmetricAndIntra:
         )
         G = data["G"]
         # Override design with asymmetric Xo!=Xd
-        design = flow_design_matrix_with_orig(Xd, Xo, col_names=["x"])
+        design = flow_design_matrix(Xd, Xo, col_names=["x"])
         model = SARFlow(
             data["y_vec"],
             design.combined,

@@ -1,4 +1,4 @@
-r"""SAR probit: the latent SAR, or the reduced form with ``latent=False``.
+r"""SAR probit: the latent SAR.
 
 .. math::
 
@@ -9,30 +9,27 @@ r"""SAR probit: the latent SAR, or the reduced form with ``latent=False``.
 The textbook SAR probit (McMillen 1992; LeSage and Pace 2009, §10.1): the
 multiplier propagates the probit's own disturbance, so :math:`\rho = 0` is the
 probit and the probit's normalization fixes the disturbance's scale, with no
-parameter pinned.  The unmarked SAR probit is this latent SAR (ADR 0003);
-``latent=False`` selects the reduced form, :math:`y_i \sim
-\mathrm{Bernoulli}(\Phi(\eta_i))` with :math:`\eta = (I - \rho W)^{-1}X\beta`,
-which propagates the covariates only (:mod:`._reduced_binary`).
+parameter pinned.
 """
 
 from __future__ import annotations
+
+import numpy as np
 
 from .._mixins._count_panel import CountPanelFEMixin
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel
 from ..priors import SARProbitPriors
-from ._latent_binary import LatentProbitMixin
-from ._reduced_binary import ReducedBinaryMixin
+from ._spatial_binary import SpatialProbitMixin
 
 
 class SARProbit(
     BinaryDesigns,
-    ReducedBinaryMixin,
-    LatentProbitMixin,
+    SpatialProbitMixin,
     CountPanelFEMixin,
     SpatialModel,
 ):
-    r"""Bayesian SAR probit: the latent SAR, or the reduced form with ``latent=False``.
+    r"""Bayesian SAR probit, the latent SAR.
 
     .. math::
 
@@ -75,13 +72,7 @@ class SARProbit(
         intercept at scale ``10 / 1.6``, a numeric slope at
         ``(2.5 / 1.6) / (2 sd(x_j))``).
     logdet_method, logdet_decomp
-        As for :class:`~neighbayes.models.SAR`; the reduced form has no
-        log-determinant.
-    latent : bool, default True
-        ``False`` fits the reduced form, :math:`y_i \sim
-        \mathrm{Bernoulli}(\Phi(\eta_i))`, :math:`\eta = (I - \rho
-        W)^{-1}X\beta`, by the reduced SAR logit's sampler with Albert–Chib
-        utilities in place of its Pólya–Gamma step (cross-section only).
+        As for :class:`~neighbayes.models.SAR`.
     unit_effects : {None, "random", "spatial"}, optional
         A panel's unit effects: independent, or with a SAR of their own.
     time_effects : bool, default False
@@ -100,43 +91,14 @@ class SARProbit(
     variances the multiplier makes unequal.
     """
 
-    _spatial_params: tuple[str, ...] = ("rho",)
-    _lag_terms: tuple[str, ...] = ("Wy",)
     _jacobian_param: str | None = "rho"
-    _gibbs_class: str | None = None  # Gibbs-only, no NUTS
     _model_type: str = "sar_probit"
     _gibbs_key: tuple[str, str] | None = ("binary", "cross_section")
     _priors_cls = SARProbitPriors
-    _DESIGNS = {
-        "static": {},
-        "latent": {"_gibbs_key": ("binary_latent", "cross_section")},
-    }
-    _latent_default = True
-    _latent_process = "sar"
-    _binary_panel = True
+    _has_panel = True
 
-    def impacts(
+    def _compute_impacts_posterior(
         self,
-        return_posterior_samples: bool = False,
-        scale: str = "index",
-        method: str = "auto",
-    ):
-        r"""Direct, indirect and total impacts on the latent index or probability scale.
-
-        Parameters
-        ----------
-        return_posterior_samples : bool, optional
-            If ``True``, also return the posterior draws for each effect type.
-        scale : {"index", "probability"}, default "index"
-            ``"index"``: impacts on the latent index, :math:`(I - \rho
-            W)^{-1}\beta_r`.  ``"probability"``: impacts on :math:`P(y_i =
-            1)`; for the latent SAR the derivative carries the density of the
-            propagated normal disturbance at the threshold (Monte Carlo per
-            posterior draw, conditioning on all but the unit's own
-            disturbance), for the reduced form
-            :math:`\operatorname{diag}(\phi(\eta))(I - \rho W)^{-1}\beta_r`.
-        method : {"auto", "eigen", "sparse"}, default "auto"
-            The reduced form's probability-scale multiplier diagonal, as for
-            :meth:`SARLogit.impacts`.
-        """
-        return self._sar_binary_impacts(scale, return_posterior_samples, method)
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Impacts on the latent index for each draw."""
+        return self._sar_effects()

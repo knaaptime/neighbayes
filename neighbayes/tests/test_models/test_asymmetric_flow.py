@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from libpysal.graph import Graph
+
+from neighbayes.graph import flow_design_matrix
 
 
 def _make_ring_graph(n: int) -> Graph:
@@ -20,166 +23,62 @@ def _make_ring_graph(n: int) -> Graph:
 # ---------------------------------------------------------------------------
 
 
-class TestFlowDesignMatrixAsymmetric:
-    """Tests for flow_design_matrix_asymmetric and k_d ≠ k_o support."""
+class TestFlowDesignMatrix:
+    """flow_design_matrix with separate destination and origin attributes."""
 
-    def test_asymmetric_shapes(self):
-        """flow_design_matrix_asymmetric produces correct shapes when k_d ≠ k_o."""
-        from neighbayes.graph import flow_design_matrix_asymmetric
+    n = 4
 
-        n = 4
-        k_d, k_o = 2, 1
+    def attributes(self, k_d=2, k_o=1):
         rng = np.random.default_rng(42)
-        Xd = rng.standard_normal((n, k_d))
-        Xo = rng.standard_normal((n, k_o))
-        N = n * n
+        return rng.standard_normal((self.n, k_d)), rng.standard_normal((self.n, k_o))
 
-        dm = flow_design_matrix_asymmetric(Xd, Xo)
-        assert dm.X_dest.shape == (N, k_d)
-        assert dm.X_orig.shape == (N, k_o)
-        assert dm.X_intra.shape == (N, k_d)  # intra uses dest columns
-        assert dm.k_d == k_d
-        assert dm.k_o == k_o
-        assert dm.k == k_d  # backward compat alias
+    @pytest.mark.parametrize("k_d, k_o", [(2, 1), (3, 1), (2, 2)])
+    def test_blocks(self, k_d, k_o):
+        """Flow ``i*n + j`` runs from origin ``i`` to destination ``j``."""
+        Xd, Xo = self.attributes(k_d, k_o)
+        dm = flow_design_matrix(Xd, Xo)
+        origin, destination = np.divmod(np.arange(self.n**2), self.n)
+        assert (dm.k_d, dm.k_o) == (k_d, k_o)
+        np.testing.assert_array_equal(dm.X_dest, Xd[destination])
+        np.testing.assert_array_equal(dm.X_orig, Xo[origin])
+        np.testing.assert_array_equal(
+            dm.X_intra, Xd[destination] * (origin == destination)[:, None]
+        )
+        np.testing.assert_array_equal(
+            dm.combined,
+            np.column_stack(
+                [
+                    np.ones(self.n**2),
+                    dm.intra_indicator,
+                    dm.X_dest,
+                    dm.X_orig,
+                    dm.X_intra,
+                ]
+            ),
+        )
 
-    def test_asymmetric_combined_columns(self):
-        """Combined design matrix has correct number of columns when k_d ≠ k_o."""
-        from neighbayes.graph import flow_design_matrix_asymmetric
+    def test_distance_is_last(self):
+        dist = np.abs(np.random.default_rng(0).standard_normal((self.n, self.n)))
+        dm = flow_design_matrix(*self.attributes(), dist=dist)
+        assert dm.combined.shape[1] == 1 + 1 + 2 + 1 + 2 + 1
+        np.testing.assert_array_equal(dm.combined[:, -1], np.log1p(dist).ravel())
 
-        n = 4
-        k_d, k_o = 3, 1
-        rng = np.random.default_rng(42)
-        Xd = rng.standard_normal((n, k_d))
-        Xo = rng.standard_normal((n, k_o))
+    def test_feature_names(self):
+        names = flow_design_matrix(*self.attributes()).feature_names
+        assert names == [
+            "intercept", "intra_indicator", "dest_x0", "dest_x1", "orig_y0",
+            "intra_x0", "intra_x1",
+        ]  # fmt: skip
+        named = flow_design_matrix(
+            *self.attributes(), col_names=["a", "b"], col_names_o=["c"]
+        ).feature_names
+        assert named[2:5] == ["dest_a", "dest_b", "orig_c"]
+        same = flow_design_matrix(*self.attributes(2, 2), col_names=["a", "b"])
+        assert same.feature_names[4:6] == ["orig_a", "orig_b"]
 
-        dm = flow_design_matrix_asymmetric(Xd, Xo)
-        # intercept(1) + ia(1) + dest(k_d) + orig(k_o) + intra(k_d)
-        expected_cols = 1 + 1 + k_d + k_o + k_d
-        assert dm.combined.shape[1] == expected_cols
-
-    def test_asymmetric_combined_with_dist(self):
-        """Combined design matrix with distance column when k_d ≠ k_o."""
-        from neighbayes.graph import flow_design_matrix_asymmetric
-
-        n = 4
-        k_d, k_o = 2, 1
-        rng = np.random.default_rng(42)
-        Xd = rng.standard_normal((n, k_d))
-        Xo = rng.standard_normal((n, k_o))
-        dist = np.abs(rng.standard_normal((n, n)))
-
-        dm = flow_design_matrix_asymmetric(Xd, Xo, dist=dist)
-        expected_cols = 1 + 1 + k_d + k_o + k_d + 1  # +1 for dist
-        assert dm.combined.shape[1] == expected_cols
-
-    def test_asymmetric_feature_names(self):
-        """Feature names use y-prefix for origin columns when k_d ≠ k_o."""
-        from neighbayes.graph import flow_design_matrix_asymmetric
-
-        n = 4
-        k_d, k_o = 2, 1
-        rng = np.random.default_rng(42)
-        Xd = rng.standard_normal((n, k_d))
-        Xo = rng.standard_normal((n, k_o))
-
-        dm = flow_design_matrix_asymmetric(Xd, Xo)
-        assert dm.feature_names[0] == "intercept"
-        assert dm.feature_names[1] == "intra_indicator"
-        assert dm.feature_names[2] == "dest_x0"
-        assert dm.feature_names[3] == "dest_x1"
-        assert dm.feature_names[4] == "orig_y0"
-        assert dm.feature_names[5] == "intra_x0"
-        assert dm.feature_names[6] == "intra_x1"
-
-    def test_asymmetric_dest_block_kron(self):
-        """X_dest[i*n+j] should equal Xd[j, :] for all i, j."""
-        from neighbayes.graph import flow_design_matrix_asymmetric
-
-        n = 4
-        k_d, k_o = 2, 1
-        rng = np.random.default_rng(42)
-        Xd = rng.standard_normal((n, k_d))
-        Xo = rng.standard_normal((n, k_o))
-
-        dm = flow_design_matrix_asymmetric(Xd, Xo)
-        for i in range(n):
-            for j in range(n):
-                np.testing.assert_allclose(dm.X_dest[i * n + j], Xd[j], atol=1e-12)
-
-    def test_asymmetric_orig_block_kron(self):
-        """X_orig[i*n+j] should equal Xo[i, :] for all i, j."""
-        from neighbayes.graph import flow_design_matrix_asymmetric
-
-        n = 4
-        k_d, k_o = 2, 1
-        rng = np.random.default_rng(42)
-        Xd = rng.standard_normal((n, k_d))
-        Xo = rng.standard_normal((n, k_o))
-
-        dm = flow_design_matrix_asymmetric(Xd, Xo)
-        for i in range(n):
-            for j in range(n):
-                np.testing.assert_allclose(dm.X_orig[i * n + j], Xo[i], atol=1e-12)
-
-    def test_asymmetric_intra_block(self):
-        """X_intra should be zero for off-diagonal O-D pairs."""
-        from neighbayes.graph import flow_design_matrix_asymmetric
-
-        n = 4
-        k_d, k_o = 2, 1
-        rng = np.random.default_rng(42)
-        Xd = rng.standard_normal((n, k_d))
-        Xo = rng.standard_normal((n, k_o))
-
-        dm = flow_design_matrix_asymmetric(Xd, Xo)
-        for i in range(n):
-            for j in range(n):
-                if i != j:
-                    np.testing.assert_allclose(dm.X_intra[i * n + j], 0.0, atol=1e-12)
-
-    def test_with_orig_symmetric_delegates(self):
-        """flow_design_matrix_with_orig delegates to flow_design_matrix when k_d == k_o."""
-        from neighbayes.graph import flow_design_matrix_with_orig
-
-        n = 4
-        k = 2
-        rng = np.random.default_rng(42)
-        Xd = rng.standard_normal((n, k))
-        Xo = rng.standard_normal((n, k))
-
-        dm = flow_design_matrix_with_orig(Xd, Xo)
-        assert dm.k_d == k
-        assert dm.k_o == k
-        assert dm.k == k
-
-    def test_with_orig_asymmetric_delegates(self):
-        """flow_design_matrix_with_orig delegates to asymmetric when k_d ≠ k_o."""
-        from neighbayes.graph import flow_design_matrix_with_orig
-
-        n = 4
-        k_d, k_o = 2, 1
-        rng = np.random.default_rng(42)
-        Xd = rng.standard_normal((n, k_d))
-        Xo = rng.standard_normal((n, k_o))
-
-        dm = flow_design_matrix_with_orig(Xd, Xo)
-        assert dm.k_d == k_d
-        assert dm.k_o == k_o
-        assert dm.X_orig.shape == (n * n, k_o)
-
-    def test_symmetric_flow_design_matrix_k_fields(self):
-        """flow_design_matrix sets k_d == k_o == k for symmetric case."""
-        from neighbayes.graph import flow_design_matrix
-
-        n = 4
-        k = 2
-        rng = np.random.default_rng(42)
-        X = rng.standard_normal((n, k))
-
-        dm = flow_design_matrix(X)
-        assert dm.k_d == k
-        assert dm.k_o == k
-        assert dm.k == k
+    def test_row_counts_must_agree(self):
+        with pytest.raises(ValueError, match="same number of rows"):
+            flow_design_matrix(np.eye(4), np.eye(3))
 
 
 # ---------------------------------------------------------------------------
@@ -270,24 +169,6 @@ class TestDGPAsymmetric:
         assert data["beta_d"].shape == (2,)
         assert data["beta_o"].shape == (1,)
 
-    def test_generate_flow_data_symmetric_backward_compat(self):
-        """Symmetric case (k_d == k_o) still works as before."""
-        from neighbayes.dgp import simulate_sar_flow
-
-        data = simulate_sar_flow(
-            n=5,
-            rho_d=0.15,
-            rho_o=0.1,
-            rho_w=0.05,
-            beta_d=[1.0],
-            beta_o=[0.5],
-            sigma=1.0,
-            seed=42,
-        )
-        assert data["design"].k_d == 1
-        assert data["design"].k_o == 1
-        assert data["design"].k == 1
-
 
 # ---------------------------------------------------------------------------
 # Model class asymmetric tests
@@ -320,7 +201,6 @@ class TestModelAsymmetric:
         )
         assert model._k_d == 2
         assert model._k_o == 1
-        assert model._k == 2  # backward compat alias
 
     def test_effects_asymmetric_shape(self):
         """Impacts have correct shapes when k_d ≠ k_o."""

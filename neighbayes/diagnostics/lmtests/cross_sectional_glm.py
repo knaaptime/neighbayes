@@ -31,7 +31,7 @@ label               statistic                                                   
 ==================  ===========================================================  =====
 LM-Lag              :math:`(s + q)^2/(I_s + V_q)`, the latent SAR's score test    1
 LM-Error            :math:`q^2/V_q`, the latent SEM's score test                  1
-Robust-LM-Lag       :math:`s^2/I_s`, the reduced-form SAR's score test            1
+Robust-LM-Lag       :math:`s^2/I_s`, the spillover alone                          1
 Robust-LM-Error     :math:`(I_s q - V_q s)^2 / ((I_s + V_q) I_s V_q)`             1
 LM-SARMA            :math:`s^2/I_s + q^2/V_q`                                     2
 ==================  ===========================================================  =====
@@ -50,21 +50,6 @@ is therefore the Neyman-orthogonal one (Doğan, Taşpınar and Bera 2021),
 posterior mean, which equals :math:`s` at the maximum and is insensitive to
 :math:`\beta` to first order.  :math:`q` needs no adjustment: its cross
 information with :math:`\beta` and the NB dispersion is zero.
-
-At a reduced-form SAR null (:class:`~neighbayes.models.SARLogit`,
-``SARProbit(latent=False)``, :class:`~neighbayes.models.SARNegBin`) the
-restricted linear predictor is
-:math:`\eta = S(\rho)X\beta`, and the units are again independent given it.
-``LM-Error`` is then the score of a latent error process added to the fitted
-model, :math:`q = e^\top W h` at that :math:`\eta`; it is uncorrelated with
-every score linear in :math:`e`, including those of :math:`\beta`,
-:math:`\rho` and :math:`WX`, so it needs no robust adjustment.  ``LM-WX`` is
-the score of :math:`WX` inside the multiplier, partialled against
-:math:`\beta` as the Gaussian SAR suite's is.  Partialling :math:`\rho` as
-well would leave the information nearly singular: to first order
-:math:`S(\rho)X\beta = X\beta + \rho WX\beta`, so :math:`\rho` moves the
-reduced form along a :math:`WX` direction, and the reduced-form SDM and SAR
-are separated only by the higher-order terms.
 """
 
 from __future__ import annotations
@@ -75,9 +60,7 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.sparse as sp
 
-from ..._sparse_lu import CachedSparseSolver
 from ._glm import (
-    _pg_mean_weight,
     _weighted_mx_cross,
     _weighted_mx_quadratic,
     _weighted_T_ww,
@@ -96,17 +79,18 @@ from .core import (
 )
 
 
-def _require_W(model, test_name: str):
+def _require_aspatial_fit(model, test_name: str):
+    """Raise unless ``model`` has weights and its posterior no spatial parameter."""
     if getattr(model, "_W_sparse", None) is None:
         raise ValueError(
             f"{test_name} requires the model to have been constructed with a "
             "spatial weights matrix W."
         )
-
-
-def _has_lag(model) -> bool:
-    """Whether the restricted model is a reduced-form SAR (its posterior has ρ)."""
-    return "rho" in model.inference_data.posterior.data_vars
+    if {"rho", "lam"} & set(model.inference_data.posterior.data_vars):
+        raise ValueError(
+            f"{test_name} tests an aspatial fit, and {type(model).__name__} has "
+            "a spatial parameter."
+        )
 
 
 @dataclass
@@ -118,18 +102,13 @@ class _Scores:
     """
 
     family: str
-    lag: bool
     e: np.ndarray  # (draws, n) score residuals
+    g_beta: np.ndarray  # (draws, k) the score of beta
+    s: np.ndarray  # (draws,) spillover scores
+    I_s: float
     q: np.ndarray  # (draws,) error scores e'Wh
     V_q: float
-    s: np.ndarray | None = None  # (draws,) spillover scores (GLM null)
-    I_s: float | None = None
-    eta_bar: np.ndarray | None = None
-    omega_bar: np.ndarray | None = None
-    SWX: np.ndarray | None = None  # (draws, n, k_wx) S(rho) W X (SAR null)
-    S_bar_WX: np.ndarray | None = None
-    S_bar_X: np.ndarray | None = None  # S X at the posterior mean
-    g_beta: np.ndarray | None = None  # (draws, k) the score of beta per draw
+    omega: np.ndarray  # (n,) Fisher weights at the posterior mean
 
 
 # The scores of one fit serve every test in its suite.
@@ -154,8 +133,9 @@ def _orthogonal(g, g_beta, B, U, omega):
     return g - g_beta @ np.linalg.solve(J_bb, J_bu)
 
 
-def _scores(model) -> _Scores:
-    """Score quantities of the restricted fit, computed once per posterior."""
+def _scores(model, test_name: str) -> _Scores:
+    """Score quantities of the aspatial fit, computed once per posterior."""
+    _require_aspatial_fit(model, test_name)
     idata = model.inference_data
     cached = _CACHE.get(model)
     if cached is not None and cached[0] is idata:
@@ -173,31 +153,7 @@ def _scores(model) -> _Scores:
         r = np.r_[r_draws, r_bar][:, None]
     beta_bar = beta.mean(axis=0)
     beta = np.vstack([beta, beta_bar])
-    n_draws = beta.shape[0]
-    lag = _has_lag(model)
-
-    if lag:
-        rho = _get_posterior_draws(idata, "rho").reshape(-1)
-        rho_bar = float(rho.mean())
-        rho = np.r_[rho, rho_bar]
-        WX = np.asarray(model._WX, dtype=np.float64)
-        lu = CachedSparseSolver([W], W.shape[0])
-        eta = np.empty((n_draws, X.shape[0]))
-        SX = np.empty((n_draws,) + X.shape)
-        SWX = np.empty((n_draws, X.shape[0], WX.shape[1]))
-        for d in range(n_draws):
-            SX[d] = lu.solve([-rho[d]], X)
-            eta[d] = SX[d] @ beta[d]
-            if WX.shape[1]:
-                SWX[d] = lu.solve([-rho[d]], WX)
-        eta_bar = lu.solve([-rho_bar], X @ beta_bar)
-        S_bar_X = lu.solve([-rho_bar], X)
-        S_bar_WX = (
-            lu.solve([-rho_bar], WX) if WX.shape[1] else np.empty((X.shape[0], 0))
-        )
-    else:
-        eta = beta @ X.T
-        eta_bar = X @ beta_bar
+    eta, eta_bar = beta @ X.T, X @ beta_bar
 
     # A count's offset enters its mean, not the systematic part whose lag the
     # scores' directions (W X beta) differentiate.
@@ -207,47 +163,25 @@ def _scores(model) -> _Scores:
     )
     e, h = score_units(family, y, log_mean, r)
     omega, tau, kappa = information_units(family, log_mean_bar, r_bar)
-    q = np.einsum("di,di->d", e, (W @ h.T).T)
+    g_beta, a, a_bar = e @ X, (W @ eta.T).T, W @ eta_bar  # a: W X beta per draw
     out = _Scores(
         family=family,
-        lag=lag,
         e=e,
-        q=q,
+        g_beta=g_beta,
+        s=_orthogonal(np.einsum("di,di->d", e, a), g_beta, X, a_bar, omega),
+        I_s=_weighted_mx_quadratic(X, a_bar, omega),
+        q=np.einsum("di,di->d", e, (W @ h.T).T),
         V_q=_error_variance(W, omega, tau, kappa),
-        eta_bar=eta_bar,
-        omega_bar=omega,
+        omega=omega,
     )
-    if lag:
-        out.SWX, out.S_bar_WX, out.S_bar_X = SWX, S_bar_WX, S_bar_X
-        out.g_beta = np.einsum("dij,di->dj", SX, e)
-    else:
-        out.g_beta = e @ X
-        a = (W @ eta.T).T  # W X beta per draw
-        out.s = _orthogonal(
-            np.einsum("di,di->d", e, a), out.g_beta, X, W @ eta_bar, omega
-        )
-        out.I_s = _weighted_mx_quadratic(X, W @ eta_bar, omega)
     _CACHE[model] = (idata, out)
     return out
-
-
-def _null_scores(model, test_name: str) -> _Scores:
-    """Scores at the GLM null; the lag tests have no meaning once ρ is fitted."""
-    _require_W(model, test_name)
-    sc = _scores(model)
-    if sc.lag:
-        raise ValueError(
-            f"{test_name} tests ρ = 0, which {type(model).__name__} has "
-            "estimated; run it on the aspatial fit."
-        )
-    return sc
 
 
 def _details(model, sc: _Scores, **extra) -> dict:
     return {
         "model_type": getattr(model, "_model_type", None),
         "family": sc.family,
-        "null": "reduced-form SAR" if sc.lag else "GLM",
         **extra,
     }
 
@@ -265,7 +199,7 @@ def bayesian_glm_lm_lag_test(model) -> BayesianLMTestResult:
     BayesianLMTestResult
         Per-draw LM samples, summary statistics, ``df = 1``.
     """
-    sc = _null_scores(model, "bayesian_glm_lm_lag_test")
+    sc = _scores(model, "bayesian_glm_lm_lag_test")
     score = sc.s + sc.q
     return _lm_scalar(
         score[:-1],
@@ -280,18 +214,15 @@ def bayesian_glm_lm_lag_test(model) -> BayesianLMTestResult:
 def bayesian_glm_lm_error_test(model) -> BayesianLMTestResult:
     r"""LM test for a latent error process.
 
-    :math:`q^2 / V_q` with :math:`q = e^\top W h`: at the GLM null the score
-    test of the latent SEM, :math:`\eta = X\beta + S(\lambda)\varepsilon`;
-    at a reduced-form SAR null, of a latent error process added to the
-    fitted model (see the module).
+    :math:`q^2 / V_q` with :math:`q = e^\top W h`, the score test of the latent
+    SEM, :math:`\eta = X\beta + S(\lambda)\varepsilon`.
 
     Returns
     -------
     BayesianLMTestResult
         Per-draw LM samples, summary statistics, ``df = 1``.
     """
-    _require_W(model, "bayesian_glm_lm_error_test")
-    sc = _scores(model)
+    sc = _scores(model, "bayesian_glm_lm_error_test")
     return _lm_scalar(
         sc.q[:-1],
         sc.V_q,
@@ -305,17 +236,17 @@ def bayesian_glm_lm_error_test(model) -> BayesianLMTestResult:
 def bayesian_glm_robust_lm_lag_test(model) -> BayesianLMTestResult:
     r"""Robust LM test for the spillover at the GLM null.
 
-    :math:`s^2 / I_s` with :math:`s = e^\top WX\beta`: the score test of the
-    reduced-form SAR, :math:`\eta = S(\rho)X\beta`, and the Bera–Yoon robust
-    lag test of the latent SAR, :math:`s` being uncorrelated with the error
-    score.
+    :math:`s^2 / I_s` with :math:`s = e^\top WX\beta`: the score of
+    :math:`\eta = S(\rho)X\beta`, whose multiplier propagates the covariates
+    only, and the Bera–Yoon robust lag test of the latent SAR, :math:`s` being
+    uncorrelated with the error score.
 
     Returns
     -------
     BayesianLMTestResult
         Per-draw LM samples, summary statistics, ``df = 1``.
     """
-    sc = _null_scores(model, "bayesian_glm_robust_lm_lag_test")
+    sc = _scores(model, "bayesian_glm_robust_lm_lag_test")
     return _lm_scalar(
         sc.s[:-1],
         sc.I_s,
@@ -338,7 +269,7 @@ def bayesian_glm_robust_lm_error_test(model) -> BayesianLMTestResult:
     BayesianLMTestResult
         Per-draw LM samples, summary statistics, ``df = 1``.
     """
-    sc = _null_scores(model, "bayesian_glm_robust_lm_error_test")
+    sc = _scores(model, "bayesian_glm_robust_lm_error_test")
     I_s, V_q = sc.I_s, sc.V_q
     norm = (I_s + V_q) * I_s * V_q + 1e-12
     LM = (I_s * sc.q - V_q * sc.s) ** 2 / norm
@@ -361,7 +292,7 @@ def bayesian_glm_lm_sarma_test(model) -> BayesianLMTestResult:
     BayesianLMTestResult
         Per-draw LM samples, summary statistics, ``df = 2``.
     """
-    sc = _null_scores(model, "bayesian_glm_lm_sarma_test")
+    sc = _scores(model, "bayesian_glm_lm_sarma_test")
     LM = sc.s**2 / (sc.I_s + 1e-12) + sc.q**2 / (sc.V_q + 1e-12)
     return _finalize_lm(
         LM[:-1],
@@ -375,19 +306,16 @@ def bayesian_glm_lm_sarma_test(model) -> BayesianLMTestResult:
 def bayesian_glm_lm_wx_test(model) -> BayesianLMTestResult:
     r"""LM test for omitted :math:`WX` (H₀: θ = 0).
 
-    At the GLM null the score is :math:`(WX)^\top e`; at a reduced-form SAR
-    null, :math:`WX` enters inside the multiplier, :math:`\eta =
-    S(\rho)(X\beta + WX\theta)`, and the score is :math:`(S(\rho)WX)^\top e`.
-    Either is the Neyman-orthogonal score against :math:`\beta`, its
-    information partialled likewise (see the module, also on :math:`\rho`),
-    with the Fisher weights at the posterior mean.
+    The score is :math:`(WX)^\top e`, made Neyman-orthogonal to :math:`\beta`'s
+    with its information partialled likewise (see the module), at the Fisher
+    weights of the posterior mean.
 
     Returns
     -------
     BayesianLMTestResult
         Per-draw LM samples, summary statistics, ``df = k_wx``.
     """
-    _require_W(model, "bayesian_glm_lm_wx_test")
+    _require_aspatial_fit(model, "bayesian_glm_lm_wx_test")
     WX = np.asarray(model._WX, dtype=np.float64)
     k_wx = WX.shape[1]
     if k_wx == 0:
@@ -395,15 +323,10 @@ def bayesian_glm_lm_wx_test(model) -> BayesianLMTestResult:
             "Model has no WX columns. The WX test requires at least one "
             "spatially lagged covariate (set ``durbin_vars`` at construction)."
         )
-    sc = _scores(model)
-    if sc.lag:
-        B, U = sc.S_bar_X, sc.S_bar_WX
-        g = np.einsum("dij,di->dj", sc.SWX, sc.e)
-    else:
-        B, U = np.asarray(model._X, dtype=np.float64), WX
-        g = sc.e @ WX
-    g = _orthogonal(g, sc.g_beta, B, U, sc.omega_bar)
-    V = _weighted_mx_cross(B, U, U, sc.omega_bar)
+    sc = _scores(model, "bayesian_glm_lm_wx_test")
+    X = np.asarray(model._X, dtype=np.float64)
+    g = _orthogonal(sc.e @ WX, sc.g_beta, X, WX, sc.omega)
+    V = _weighted_mx_cross(X, WX, WX, sc.omega)
     return _lm_vector(
         g[:-1],
         V,
@@ -437,12 +360,7 @@ def bayesian_glm_moran_working_test(model) -> BayesianLMTestResult:
     BayesianLMTestResult
         Per-draw samples, summary statistics, ``df = 1``.
     """
-    _require_W(model, "bayesian_glm_moran_working_test")
-    if _has_lag(model):
-        raise ValueError(
-            "bayesian_glm_moran_working_test uses the GLM's working residuals; "
-            f"run it on the aspatial fit, not {type(model).__name__}."
-        )
+    _require_aspatial_fit(model, "bayesian_glm_moran_working_test")
     idata = model.inference_data
     beta_draws = _get_posterior_draws(idata, "beta")
     _, e_tilde, omega = glm_working_response(model, beta_draws, idata)
@@ -467,5 +385,4 @@ __all__ = [
     "bayesian_glm_lm_sarma_test",
     "bayesian_glm_lm_wx_test",
     "bayesian_glm_moran_working_test",
-    "_pg_mean_weight",
 ]

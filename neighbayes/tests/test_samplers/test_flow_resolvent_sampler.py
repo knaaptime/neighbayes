@@ -13,8 +13,8 @@ import pytest
 
 from neighbayes._logdet._flow_kron_traces import FlowKronTraceLogdet
 from neighbayes.models import SARNegBinFlow
-from neighbayes.samplers.gaussian import _flow_resolvent as fr
-from neighbayes.samplers.gaussian._flow_resolvent import (
+from neighbayes.samplers.flow import _gaussian as fr
+from neighbayes.samplers.flow._gaussian import (
     FlowResolventTarget,
     SEMFlowResolventTarget,
 )
@@ -131,7 +131,7 @@ def test_directed_w_takes_the_taylor_series_and_falls_back_near_the_wall(
 ):
     """Auto routing gives a directed W the exact Taylor series; beyond its order
     cap the target evaluates its resolvent estimator instead."""
-    import neighbayes.samplers.gaussian._flow_resolvent as fr
+    import neighbayes.samplers.flow._gaussian as fr
 
     def sentinel(kron, probes):
         return lambda rd, ro, rw: (123.0, np.zeros(3))
@@ -167,7 +167,7 @@ def test_Ay_is_linear_in_rho():
 
 def test_sample_flow_resolvent_returns_inferencedata():
     """The model-facing entry point returns InferenceData and recovers dominant ρ."""
-    from neighbayes.samplers.gaussian._flow_resolvent import sample_flow_resolvent
+    from neighbayes.samplers.flow._gaussian import sample_flow_resolvent
 
     W, y, X = _directed_flow_data(n=15, seed=7)
     idata = sample_flow_resolvent(
@@ -240,7 +240,7 @@ def test_panel_rho_gradient_matches_finite_difference():
 
 def test_panel_sample_recovers_dominant_rho():
     """A short panel run (T>1, exact ld) recovers the dominant ρ components."""
-    from neighbayes.samplers.gaussian._flow_resolvent import sample_flow_resolvent
+    from neighbayes.samplers.flow._gaussian import sample_flow_resolvent
 
     T = 3
     W, y, X = _directed_panel_sar_data(n=12, T=T, seed=4)
@@ -286,7 +286,7 @@ def test_sem_rho_gradient_matches_finite_difference():
 
 def test_sample_sem_flow_resolvent_returns_inferencedata():
     """The SEM entry point returns InferenceData (lam_*) and recovers dominant λ."""
-    from neighbayes.samplers.gaussian._flow_resolvent import sample_sem_flow_resolvent
+    from neighbayes.samplers.flow._gaussian import sample_sem_flow_resolvent
 
     W, y, X = _directed_sem_data(n=15, seed=7)
     idata = sample_sem_flow_resolvent(
@@ -312,7 +312,7 @@ def test_inferencedata_carries_jacobian_and_loglik():
     log_likelihood whose per-draw sum equals Gaussian density + T·log|A|."""
     import arviz as az
 
-    from neighbayes.samplers.gaussian._flow_resolvent import (
+    from neighbayes.samplers.flow._gaussian import (
         FlowResolventTarget,
         sample_flow_resolvent,
     )
@@ -364,7 +364,7 @@ def test_inferencedata_carries_jacobian_and_loglik():
 def test_panel_jacobian_scales_with_T_in_loglik():
     """For the panel (T>1) the joint per-draw ll includes T·log|A|, and the stored
     log_abs_det equals T·log|A|."""
-    from neighbayes.samplers.gaussian._flow_resolvent import (
+    from neighbayes.samplers.flow._gaussian import (
         FlowResolventTarget,
         sample_flow_resolvent,
     )
@@ -412,7 +412,7 @@ def test_panel_jacobian_scales_with_T_in_loglik():
 def test_compute_log_likelihood_false_omits_group_keeps_jacobian():
     """``compute_log_likelihood=False`` skips the pointwise group but still records
     the cheap per-draw Jacobian log|A| in sample_stats."""
-    from neighbayes.samplers.gaussian._flow_resolvent import sample_flow_resolvent
+    from neighbayes.samplers.flow._gaussian import sample_flow_resolvent
 
     W, y, X = _directed_flow_data(n=12, seed=1)
     idata = sample_flow_resolvent(
@@ -438,7 +438,7 @@ def test_attach_flow_log_abs_det_is_diagnostic_not_loglik():
     exactly and scales exactly with T."""
     import arviz as az
 
-    from neighbayes.samplers.gaussian._flow_resolvent import attach_flow_log_abs_det
+    from neighbayes.samplers.flow._gaussian import attach_flow_log_abs_det
 
     W, y, X = _directed_flow_data(n=14, seed=2)  # n << exact_max_n → exact path
     nchain, ndraw = 2, 4
@@ -478,7 +478,7 @@ def test_attach_flow_log_abs_det_skips_aspatial_posterior():
     skipped gracefully rather than raising."""
     import arviz as az
 
-    from neighbayes.samplers.gaussian._flow_resolvent import attach_flow_log_abs_det
+    from neighbayes.samplers.flow._gaussian import attach_flow_log_abs_det
 
     W, y, X = _directed_flow_data(n=10, seed=0)
     idata = az.from_dict(
@@ -499,7 +499,7 @@ def test_separable_count_flow_log_abs_det_uses_closed_form(monkeypatch):
     rho_w = -rho_d rho_o, and T rescales it."""
     import arviz as az
 
-    import neighbayes.samplers.gaussian._flow_resolvent as fr
+    import neighbayes.samplers.flow._gaussian as fr
 
     W, _, X = _directed_flow_data(n=12, seed=4)
     y = np.random.default_rng(4).poisson(3.0, size=X.shape[0])
@@ -538,7 +538,7 @@ def test_separable_count_flow_log_abs_det_uses_closed_form(monkeypatch):
 
 def test_short_chain_with_exact_logdet_recovers_signs():
     """A short MALA-within-Gibbs run (exact ld, no GMRES) moves ρ toward the truth."""
-    from neighbayes.samplers.gaussian._flow_resolvent import run_flow_resolvent_gibbs
+    from neighbayes.samplers.flow._gaussian import run_flow_resolvent_gibbs
 
     W, y, X = _directed_flow_data(n=15, seed=3)
     tgt = FlowResolventTarget(W, y, X, logdet_value_and_grad=_exact_value_and_grad(W))

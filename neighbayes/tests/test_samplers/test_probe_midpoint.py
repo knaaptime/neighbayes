@@ -1,6 +1,6 @@
 """The probe check halfway through warmup, outside the Gaussian family.
 
-The NumPy driver (:func:`run_sweeps_with_midpoint`) pauses every chain at the
+The NumPy driver (:func:`run_sweep_chains`) pauses every chain at the
 midpoint and resumes it; the hook factories size a stochastic log-determinant's
 probe pool there and install it, through the chain objects (NumPy) or by
 substituting the sweep's parameters (JAX).  A fit records the pool, and the
@@ -19,9 +19,9 @@ import pytest
 from neighbayes._logdet import ChebyshevLogdet
 from neighbayes.samplers._utils._sweeps import (
     SweepMidpoint,
-    probe_sweep_midpoint,
+    logdet_sweep_midpoint,
+    run_sweep_chains,
     run_sweeps,
-    run_sweeps_with_midpoint,
 )
 
 SEEDS, TUNE, DRAWS = [11, 12, 13], 40, 30
@@ -40,12 +40,12 @@ class _Walk:
         self.x += self.drift + self.rng.normal()
         self.sweeps += 1
 
-    def draw(self, store_latent):
+    def draw(self, pointwise):
         return {"x": self.x}
 
 
 def _run(midpoint=None, n_jobs=1, **kw):
-    out = run_sweeps_with_midpoint(
+    out = run_sweep_chains(
         _Walk,
         seeds=SEEDS,
         draws=DRAWS,
@@ -91,7 +91,7 @@ def test_a_change_at_the_midpoint_reaches_every_chain(n_jobs):
 
 
 def test_finish_adds_what_the_chain_accumulated():
-    out = run_sweeps_with_midpoint(
+    out = run_sweep_chains(
         _Walk,
         seeds=SEEDS,
         draws=DRAWS,
@@ -124,7 +124,7 @@ class _TwoParts:
 
 def test_two_parameters_on_one_W_size_one_pool():
     probes = _Probes(grow=True)
-    mid = probe_sweep_midpoint(
+    mid = logdet_sweep_midpoint(
         [
             (probes, lambda ch: ch.a, lambda ch, fn: setattr(ch, "fn_a", fn)),
             (probes, lambda ch: ch.b, lambda ch, fn: setattr(ch, "fn_b", fn)),
@@ -136,11 +136,11 @@ def test_two_parameters_on_one_W_size_one_pool():
     # One sizing, on both parameters' settled halves, chains apart.
     assert probes.calls == [(2, 3, 10)]
     apply(chain)
-    assert chain.fn_a == chain.fn_b == probes.logdet.value
+    assert chain.fn_a is chain.fn_b is probes.logdet
 
 
 def test_a_pool_that_does_not_grow_changes_nothing():
-    mid = probe_sweep_midpoint(
+    mid = logdet_sweep_midpoint(
         [(_Probes(grow=False), lambda ch: ch.a, lambda ch, fn: None)]
     )
     assert mid.adapt(np.zeros((3, 20, 1)), draws=DRAWS, chains=3) is None
@@ -177,9 +177,9 @@ def test_the_jax_hook_substitutes_every_arms_parameters():
 # ── Fits ─────────────────────────────────────────────────────────────────────
 
 FIT = dict(draws=60, tune=60, chains=2, random_seed=3, progressbar=False)
-# A bar no 50-probe pool meets on these lattices: in the bulk of the interval
-# their probes agree to a few thousandths of a posterior sd.
-TIGHT = 2e-4
+# A bar no 50-probe pool meets on these lattices, where 50 probes leave an
+# expected bias near 1e-4 of a posterior sd.
+TIGHT = 2e-5
 
 
 @pytest.fixture
@@ -190,15 +190,13 @@ def tight_bar(monkeypatch):
     )
 
 
-def _negbin_latent(seed=9):
+def _sar_negbin(seed=9):
     from neighbayes import dgp
     from neighbayes.models import SARNegBin
 
     # rho high enough that the warmup's draws need more than the first 50 probes
-    d = dgp.simulate_sar_negbin(n_side=8, rho=0.7, seed=seed, latent=True)
-    return SARNegBin(
-        y=d["y"], X=d["X"], W=d["W_sparse"], latent=True, logdet_method="stochastic"
-    )
+    d = dgp.simulate_sar_negbin(n_side=8, rho=0.7, seed=seed)
+    return SARNegBin(y=d["y"], X=d["X"], W=d["W_sparse"], logdet_method="stochastic")
 
 
 def _fit(model, **kw):
@@ -251,15 +249,13 @@ def _samples_under_the_sized_pool(make, params, **kw):
 
 
 @pytest.mark.parametrize("backend", ["numpy", pytest.param("jax", marks=requires_jax)])
-def test_latent_fit_samples_under_the_sized_pool(backend, tight_bar):
+def test_count_fit_samples_under_the_sized_pool(backend, tight_bar):
     n_jobs = 2 if backend == "numpy" else 1
-    _samples_under_the_sized_pool(
-        _negbin_latent, ["rho"], backend=backend, n_jobs=n_jobs
-    )
+    _samples_under_the_sized_pool(_sar_negbin, ["rho"], backend=backend, n_jobs=n_jobs)
 
 
 def test_impacts_reuse_the_fitted_pool(tight_bar):
-    m = _negbin_latent()
+    m = _sar_negbin()
     _fit(m, backend="numpy", n_jobs=1)
     r = np.linspace(-0.5, 0.8, 7)
     np.testing.assert_array_equal(
@@ -278,7 +274,7 @@ def test_a_grown_pool_compiles_nothing_new(tight_bar):
 
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr("neighbayes._logdet._probe_check.run_bar", lambda *a, **k: 10.0)
-        _fit(_negbin_latent(), backend="jax")
+        _fit(_sar_negbin(), backend="jax")
     events = []
 
     def listener(name, _secs, **_kw):
@@ -287,7 +283,7 @@ def test_a_grown_pool_compiles_nothing_new(tight_bar):
 
     jax.monitoring.register_event_duration_secs_listener(listener)
     try:
-        m = _negbin_latent(seed=10)
+        m = _sar_negbin(seed=10)
         idata = _fit(m, backend="jax", draws=70, tune=50)
     finally:
         jax.monitoring.unregister_event_duration_listener(listener)
@@ -300,7 +296,7 @@ def test_two_part_parts_on_one_W_share_the_pool(backend, tight_bar):
     from neighbayes import dgp
     from neighbayes.models import SARHurdleNegBin
 
-    d = dgp.simulate_sar_hurdle_negbin(n_side=8, seed=12, latent=True)
+    d = dgp.simulate_sar_hurdle_negbin(n_side=8, seed=12)
 
     def make():
         return SARHurdleNegBin(
@@ -308,7 +304,6 @@ def test_two_part_parts_on_one_W_share_the_pool(backend, tight_bar):
             X=d["X"],
             X_zero=d["X_zero"],
             W=d["W_sparse"],
-            latent=True,
             logdet_method="stochastic",
         )
 

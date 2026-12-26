@@ -1,10 +1,9 @@
 """The separable NB flow sampler must match an independent reference posterior.
 
 The production sampler slices the exact NB2 likelihood
-(:mod:`neighbayes.samplers.negbin_reduced._flow_exact`); the reference is
-Pólya–Gamma Gibbs with exact Kronecker solves at every slice candidate
-(:func:`neighbayes.tests.helpers.separable_flow_pg_reference`).  The two share
-no block, so their agreement on the posterior means and SDs of ρ, on both
+(:mod:`neighbayes.samplers.flow._negbin_separable`); the reference is the
+Pólya–Gamma chain of :mod:`neighbayes.samplers.polya_gamma` with the separable
+filter.  The two share only the α step, so their agreement on the posterior means and SDs of ρ, on both
 backends, for the cross-section and a panel, checks each.  (A sampler that once
 reused a ρ Krylov basis across sweeps got the means right and the SDs 10–20%
 too wide.)
@@ -18,9 +17,6 @@ import pytest
 
 from neighbayes.dgp import simulate_sar_negbin_flow
 from neighbayes.models import SARNegBinFlow
-from neighbayes.models.priors import FlowReducedGibbsPriors
-from neighbayes.samplers.negbin_reduced._flow import FlowReducedGibbsState
-from neighbayes.tests.helpers import separable_flow_pg_reference
 
 N_REGIONS = 25
 DRAWS, TUNE, CHAINS = 4000, 800, 4
@@ -40,38 +36,12 @@ def _model(data):
     )
 
 
-def _pg_reference(m, n, T=1):
-    """The Pólya–Gamma reference, under the model's own prior: exact Kronecker
-    solves at every slice candidate."""
-    pv = m._flow_count_priors()
-    priors = FlowReducedGibbsPriors(
-        beta_mu=pv["beta_mu"],
-        beta_sigma=pv["beta_sigma"],
-        beta_cov=pv["beta_cov"],
-        alpha_sigma=2.5,
-        alpha_nu=3.0,
-        rho_lower=-0.999,
-        rho_upper=0.999,
-    )
-    W = m._W_sparse.tocsc()
-    k = m._X.shape[1]
-    draws = {"rho_d": [], "rho_o": []}
-    for c in range(CHAINS):
-        rng = np.random.default_rng(1000 + c)
-        init = FlowReducedGibbsState(
-            beta=rng.normal(0, 0.1, k),
-            rho_d=rng.uniform(-0.1, 0.1),
-            rho_o=rng.uniform(-0.1, 0.1),
-            rho_w=None,
-            alpha=1.0,
-            omega=np.full(n * n * T, 0.5),
-        )
-        out = separable_flow_pg_reference(
-            m._y_int_vec.astype(float), m._X, W, n, priors, init, DRAWS, TUNE, rng, T
-        )
-        for name in draws:
-            draws[name].append(out[name])
-    return {name: np.concatenate(v) for name, v in draws.items()}
+def _pg_reference(m):
+    """The Pólya–Gamma reference, under the model's own priors."""
+    post = m._fit_negbin_gibbs(
+        draws=DRAWS, tune=TUNE, chains=CHAINS, random_seed=1000, progressbar=False
+    ).posterior
+    return {name: post[name].values.ravel() for name in ("rho_d", "rho_o")}
 
 
 def _assert_matches(idata, reference):
@@ -87,7 +57,7 @@ def _assert_matches(idata, reference):
 
 @pytest.fixture(scope="module")
 def reference(data):
-    return _pg_reference(_model(data), N_REGIONS)
+    return _pg_reference(_model(data))
 
 
 PANEL_N, PANEL_T = 20, 4
@@ -105,7 +75,7 @@ def panel_model():
 
 @pytest.fixture(scope="module")
 def panel_reference(panel_model):
-    return _pg_reference(panel_model, PANEL_N, PANEL_T)
+    return _pg_reference(panel_model)
 
 
 BACKENDS = ["numpy", pytest.param("jax", marks=pytest.mark.requires_jax)]

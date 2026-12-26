@@ -161,7 +161,7 @@ def test_separable_effects_beyond_general_radius():
 
 def test_gaussian_flow_priors_are_shared_and_data_scaled():
     """NUTS and the resolvent sampler resolve the same data-scaled priors."""
-    from neighbayes.samplers.gaussian._flow_resolvent import FlowResolventTarget
+    from neighbayes.samplers.flow._gaussian import FlowResolventTarget
 
     d = _data()
     m = SARFlow(

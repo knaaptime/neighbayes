@@ -9,8 +9,7 @@ r"""Latent SEM negative binomial.
 The error process carries the negative binomial's own gamma disturbance, so
 :math:`\lambda = 0` is :class:`~neighbayes.models.NegBin`, and the GLM suite's
 ``LM-Error`` is this model's score test.  A SEM whose error process carried no
-disturbance would be the aspatial model, so the unmarked SEM negative binomial
-is the latent one (ADR 0003).
+disturbance would be the aspatial model.
 """
 
 from __future__ import annotations
@@ -20,10 +19,10 @@ import numpy as np
 from .._mixins._designs import CountDesigns
 from ..base import SpatialModel
 from ..priors import SEMNegBinPriors
-from ._latent_negbin import LatentNegBinMixin
+from ._spatial_negbin import SpatialNegBinMixin
 
 
-class SEMNegBin(CountDesigns, LatentNegBinMixin, SpatialModel):
+class SEMNegBin(CountDesigns, SpatialNegBinMixin, SpatialModel):
     r"""Bayesian latent SEM negative binomial, sampled by an exact Gibbs sweep.
 
     .. math::
@@ -36,7 +35,7 @@ class SEMNegBin(CountDesigns, LatentNegBinMixin, SpatialModel):
     The sweep draws the log-means, :math:`\lambda`, :math:`\beta` and the
     dispersion :math:`\alpha`, and interweaves moves that hold the
     disturbances instead, which keep :math:`\lambda` and :math:`\alpha`
-    mixing when the counts are small (:mod:`neighbayes.samplers.negbin_latent`);
+    mixing when the counts are small (:mod:`neighbayes.samplers.negbin`);
     on JAX by default (``backend="numpy"`` for the compiled NumPy sweep).
     There is no NUTS path.
 
@@ -68,21 +67,10 @@ class SEMNegBin(CountDesigns, LatentNegBinMixin, SpatialModel):
     expected count differ from :math:`e^{x_i^\top\beta}`.
     """
 
-    _DESIGNS = {"static": {}}
     _priors_cls = SEMNegBinPriors
-    _spatial_params: tuple[str, ...] = ("lam",)
     _jacobian_param: str | None = "lam"
     _model_type: str = "sem_negbin"
-    _gibbs_key: tuple[str, str] | None = ("count_latent", "cross_section")
-    _latent_process = "sem"
-
-    # The one design is the latent SEM.
-    _fit_gibbs_static = LatentNegBinMixin._fit_gibbs_latent
-    _build_pymc_model_static = LatentNegBinMixin._build_pymc_model_latent
-    _fitted_mean_from_posterior_static = (
-        LatentNegBinMixin._fitted_mean_from_posterior_latent
-    )
-    _posterior_predictive_static = LatentNegBinMixin._posterior_predictive_latent
+    _gibbs_key: tuple[str, str] | None = ("count", "cross_section")
 
     def _compute_impacts_posterior_static(
         self,

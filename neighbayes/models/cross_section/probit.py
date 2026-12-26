@@ -55,11 +55,8 @@ class Probit(BinaryDesigns, SpatialModel):
     """
 
     _priors_cls = ProbitPriors
-    _spatial_params: tuple[str, ...] = ()
-    _lag_terms: tuple[str, ...] = ()
     _jacobian_param: str | None = None
     _has_wx_in_beta: bool = False
-    _gibbs_class: str | None = None
     _model_type: str = "probit"
     _link: str = "probit"
 
