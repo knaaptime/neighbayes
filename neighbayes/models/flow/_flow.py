@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import warnings
 from abc import abstractmethod
+from functools import cached_property
 from typing import Optional, Union
 
 import numpy as np
@@ -30,6 +31,7 @@ from ..._logdet import (
     fit_key,
     logdet_key,
 )
+from ..._logdet._flow_aaa import FlowAAALogdet
 from ...graph import _weights_to_csr, flow_lags
 from .._base._panel import _absorbed_columns, _demean_panel
 from .._mixins._flow_shared import FlowSharedMethods
@@ -325,10 +327,13 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         Override default priors.  Supported keys vary by subclass.
     logdet_method : str, optional
         The flow log-determinant; ``None`` (default) auto-selects.  The
-        unrestricted classes take ``"trace_series"`` (the default: exact) or
-        ``"resolvent"`` (a stochastic estimator); the separable classes factor
-        it into ``n x n`` terms and take the single-``W`` methods with
-        ``logdet_decomp``; the aspatial classes have none.
+        unrestricted classes take ``"aaa"`` (the default: one rational fit
+        to ``log|I - mu W|``) or ``"resolvent"`` (a stochastic estimator); the
+        separable classes factor it into ``n x n`` terms and take the
+        single-``W`` methods; the aspatial classes have none.
+    logdet_decomp : {"auto", "chol", "lu"}, default "auto"
+        What supplies the exact values the fit interpolates: sparse Cholesky
+        for an undirected ``W``, sparse LU for a directed one.
     nonnegative_dependence : bool, default True
         The unrestricted filter's prior is flat over its three parameters
         between the prior's bounds, where the filter is stable.  If True, they
@@ -349,7 +354,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
     """
 
     #: The flow filter: ``"unrestricted"`` (three free ρ, whose log-determinant
-    #: is the trace series or the resolvent estimator), ``"separable"``
+    #: is the AAA fit or the resolvent estimator), ``"separable"``
     #: (``ρ_w = -ρ_d ρ_o``, so ``A = L_o ⊗ L_d``) or ``None`` (``A = I``).
     _flow_filter: Optional[str] = None
     #: Prefix of the spatial parameters' posterior names (``rho_d``, ``lam_d``);
@@ -512,9 +517,11 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         if self._flow_filter == "unrestricted":
             if self.logdet_method not in (None, "none", *FLOW_LOGDET_METHODS):
                 raise ValueError(
-                    f"{type(self).__name__} takes logdet_method 'trace_series', "
+                    f"{type(self).__name__} takes logdet_method 'aaa', "
                     f"'resolvent' or None, got {self.logdet_method!r}."
                 )
+            if self.logdet_method in (None, "aaa"):  # reject an unknown decomposition
+                logdet_key("aaa", self.logdet_decomp, W=self._W_sparse)
         elif self._flow_filter == "separable" and self.logdet_method != "none":
             key = logdet_key(self.logdet_method, self.logdet_decomp, W=self._W_sparse)
             self._separable_logdet = fit_key(self._W_sparse, key, T=self._n)
@@ -525,9 +532,6 @@ class FlowModel(FlowSharedMethods, SpatialModel):
             self._W_sparse, self._y, T=self._T
         )
 
-        # The unrestricted 3-parameter flow log-determinant is handled by the
-        # resolvent-Kronecker gradient sampler; the old "traces" value method was
-        # removed (it amplifies stochastic-moment noise for large directed W).
         self._traces = None
 
     def _flow_vector(self, y) -> np.ndarray:
@@ -968,17 +972,14 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         pm.Potential("stability", pt.switch(slack > 0.0, 0.0, -1e6 * slack**2))
         return rho
 
-    def _trace_logdet(self):
-        """Exact ``log|A(ρ)|`` value-and-gradient on the ``n²`` flow system."""
-        if getattr(self, "_trace_logdet_obj", None) is None:
-            from ..._logdet._flow_kron_traces import FlowKronTraceLogdet
-
-            self._trace_logdet_obj = FlowKronTraceLogdet(self._W_sparse)
-        return self._trace_logdet_obj
+    @cached_property
+    def _unrestricted_logdet(self) -> FlowAAALogdet:
+        """``log|A(ρ)|`` and its gradient, fit once."""
+        return FlowAAALogdet(self._W_sparse, self.logdet_decomp)
 
     def _jacobian_unrestricted(self, posterior) -> np.ndarray:
-        """Per-draw Jacobian term of the unrestricted filter (exact trace series)."""
-        ld = self._trace_logdet()
+        """Per-draw Jacobian term of the unrestricted filter."""
+        ld = self._unrestricted_logdet
         d, o, w = self._spatial_draws(posterior)
         logdet = np.array([ld(*r)[0] for r in zip(d, o, w)])
         return self._flow_jacobian(logdet, 1 - d - o - w, np)

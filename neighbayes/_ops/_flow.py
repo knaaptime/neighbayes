@@ -136,14 +136,13 @@ class SparseFlowSolveMatrixOp(SparseFlowSolveOp):
 class FlowLogdetOp(pt.Op):
     r"""Differentiable unrestricted flow log-determinant :math:`\log|A(\rho)|`.
 
-    Wraps an exact value-and-gradient evaluator such as
-    :class:`~neighbayes._logdet._flow_kron_traces.FlowKronTraceLogdet` for
+    Wraps a value-and-gradient evaluator such as
+    :class:`~neighbayes._logdet._flow_aaa.FlowAAALogdet` for
     :math:`A = I_N - \rho_d W_d - \rho_o W_o - \rho_w W_w`.  The single
     ``perform`` returns the value and the three partial derivatives; the
-    pullback scales the latter by the upstream gradient.  Outside the region
-    where the evaluator converges the system is at or past the stability wall,
-    so the value is :math:`-\infty` (the limit of :math:`\log|A|` there) and
-    the proposal is rejected.
+    pullback scales the latter by the upstream gradient.  Outside the stable
+    region the evaluator raises, so the value is :math:`-\infty` (the limit of
+    :math:`\log|A|` at its edge) and the proposal is rejected.
 
     Parameters
     ----------

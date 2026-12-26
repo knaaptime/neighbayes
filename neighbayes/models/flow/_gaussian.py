@@ -34,14 +34,14 @@ from .._base._shared import beta_prior_rv
 from .._mixins._designs import FlowDesigns
 from ._flow import FlowModel, _Aspatial
 
-_RESOLVENT_ONLY = (
-    "{name} with the unrestricted filter samples by the resolvent-gradient "
-    "sampler only; pass separable=True for a PyMC (NUTS) model."
+_GIBBS_ONLY = (
+    "{name} with the unrestricted filter has only the Gibbs sampler; "
+    "pass separable=True for a PyMC (NUTS) model."
 )
 
 
 class _ResolventFit:
-    """``fit`` of the unrestricted filter: the resolvent sampler, or NUTS."""
+    """``fit`` of the unrestricted filter: Gibbs, or NUTS."""
 
     def _fit_static(
         self,
@@ -65,20 +65,20 @@ class _ResolventFit:
         Parameters
         ----------
         sampler : {"gibbs", "nuts", None}, default None
-            ``"gibbs"`` (the default) runs the resolvent-gradient sampler:
-            MALA with a Laplace metric on the spatial parameters given ``σ²``,
-            ``β`` integrated out, then conjugate Gibbs for ``β, σ²``; its
-            accuracy improves with the flow sample size ``N``;
-            ``"nuts"`` runs PyMC.  ``robust=True`` takes NUTS.
+            ``"gibbs"`` (the default) runs MALA with a Laplace metric on the
+            spatial parameters given ``σ²``, ``β`` integrated out, then
+            conjugate Gibbs for ``β, σ²``; ``"nuts"`` runs PyMC.
+            ``robust=True`` takes NUTS.
         backend : str, optional
             For Gibbs, what runs the resolvent estimator of the
-            log-determinant (the model's ``logdet_method``): ``"auto"``
-            (default; JAX when the ``backend`` extra is installed, else NumPy), ``"jax"`` or
-            ``"numpy"``; the exact trace series runs on NumPy.  For NUTS,
-            ``"pymc"`` (the default), ``"nutpie"``, ``"numpyro"`` or
+            log-determinant (``logdet_method="resolvent"``): ``"auto"``
+            (default; JAX when the ``backend`` extra is installed, else
+            NumPy), ``"jax"`` or ``"numpy"``; the AAA fit runs on NumPy.  For
+            NUTS, ``"pymc"`` (the default), ``"nutpie"``, ``"numpyro"`` or
             ``"blackjax"``.
         step_size, n_probes, n_quad : float/int
-            Resolvent sampler parameters (Gibbs path only).
+            The MALA step, and the resolvent estimator's probes and quadrature
+            nodes (Gibbs path only).
         n_jobs : int, default -1
             Parallel workers for the Gibbs path (``-1`` = all CPUs).
         idata_kwargs : dict, optional
@@ -87,7 +87,7 @@ class _ResolventFit:
             on either sampler.  Off by default, as in PyMC.
         """
         if sampler is None:
-            # The resolvent sampler is Gaussian; Student-t errors need NUTS.
+            # The Gibbs sampler is Gaussian; Student-t errors need NUTS.
             sampler = "nuts" if self.robust else "gibbs"
         elif sampler == "gibbs" and self.robust:
             raise NotImplementedError(
@@ -107,13 +107,17 @@ class _ResolventFit:
                 **sample_kwargs,
             )
         self._pymc_model = None
+        logdet = self._flow_logdet_choice(backend, sample_kwargs)
         self._idata = self._sample_resolvent(
             draws=draws,
             tune=tune,
             chains=chains,
             step_size=step_size,
             n_probes=n_probes,
-            logdet_method=self._flow_logdet_choice(backend, sample_kwargs),
+            logdet_method=logdet,
+            logdet_value_and_grad=(
+                self._unrestricted_logdet if logdet == "aaa" else None
+            ),
             n_quad=n_quad,
             coord_names=list(self._feature_names) or None,
             random_seed=random_seed,
@@ -328,8 +332,8 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
         y_t = \rho_d W_d y_t + \rho_o W_o y_t + \rho_w W_w y_t + X_t\beta
             + \varepsilon_t
 
-    The unrestricted flow's ``fit()`` runs the resolvent-gradient sampler;
-    ``sampler="nuts"`` runs PyMC with the exact trace-series Jacobian.
+    The unrestricted flow's ``fit()`` runs a Gibbs sampler with a gradient step
+    on the spatial parameters; ``sampler="nuts"`` runs PyMC.
     ``separable=True`` pins :math:`\rho_w = -\rho_d\rho_o` and samples by NUTS.
     """
 
@@ -340,14 +344,13 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
     separable : bool, default False
         Pin ``ρ_w = -ρ_d ρ_o``.
     logdet_method : str, optional
-        The unrestricted filter takes ``"trace_series"`` (the default: exact,
-        from trace moments of ``W``, or its eigenvalues where a directed ``W``'s
-        series is slow) or ``"resolvent"`` (the stochastic resolvent estimator,
-        run on ``fit(backend=...)``).  The separable filter takes the
-        single-``W`` methods (``"eigenvalue"``, ``"cheb"``, ``"aaa"``,
-        ``"spline"``, ``"stochastic"``) with ``logdet_decomp``.
+        The unrestricted filter takes ``"aaa"`` (the default: one rational fit to
+        ``log|I − μW|``, 48 sparse factorizations) or ``"resolvent"`` (the
+        stochastic resolvent estimator, run on ``fit(backend=...)``).  The
+        separable filter takes the single-``W`` methods (``"eigenvalue"``,
+        ``"cheb"``, ``"aaa"``, ``"spline"``, ``"stochastic"``).
     logdet_decomp : {"auto", "chol", "lu"}, default "auto"
-        What supplies the separable filter's exact log-determinant values.
+        What supplies the exact log-determinant values.
     nonnegative_dependence : bool, default True
         The unrestricted filter's prior is flat over ``ρ_d, ρ_o, ρ_w`` in
         ``[rho_lower, rho_upper]`` where the filter is stable; True also holds
@@ -396,7 +399,7 @@ class SARFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
             # with the change of variables carried by log|A| per period.
             mu = rho_d * Wd_y_t + rho_o * Wo_y_t + rho_w * Ww_y_t + pt.dot(X_t, beta)
             _observe(self, mu, sigma, y_t)
-            logdet, _ = FlowLogdetOp(self._trace_logdet())(rho_d, rho_o, rho_w)
+            logdet, _ = FlowLogdetOp(self._unrestricted_logdet)(rho_d, rho_o, rho_w)
             pm.Potential(
                 "jacobian", self._flow_jacobian(logdet, 1 - rho_d - rho_o - rho_w, pt)
             )
@@ -459,8 +462,8 @@ class SEMFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
 
     The mean is :math:`X_t\beta`, so the effects are the closed form of
     :class:`OLSFlow` (Thomas-Agnan and LeSage 2014, Table 83.1).  The
-    unrestricted flow's ``fit()`` runs the resolvent-gradient sampler (GLS
-    Gibbs for ``β, σ²``); ``separable=True`` pins
+    unrestricted flow's ``fit()`` runs a Gibbs sampler with a gradient step on
+    the spatial parameters; ``separable=True`` pins
     :math:`\lambda_w = -\lambda_d\lambda_o` and samples by NUTS.
     """
 
@@ -504,7 +507,7 @@ class SEMFlow(_GaussianFlowConditional, FlowDesigns, _ResolventFit, FlowModel):
         )
 
     def _build_pymc_model_static(self) -> pm.Model:
-        raise NotImplementedError(_RESOLVENT_ONLY.format(name="SEMFlow"))
+        raise NotImplementedError(_GIBBS_ONLY.format(name="SEMFlow"))
 
     def _simulate_y_rep_static(
         self, lam_d, lam_o, lam_w, beta, sigma, rng

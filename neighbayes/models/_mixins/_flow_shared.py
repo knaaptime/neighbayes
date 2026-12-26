@@ -43,17 +43,14 @@ class FlowSharedMethods:
     def _flow_logdet_choice(self, backend: str | None, sample_kwargs: dict) -> str:
         """The unrestricted flow log-determinant the resolvent sampler runs.
 
-        ``"kron_traces"`` for the exact trace series (``logdet_method=
-        "trace_series"`` or ``None``), else the resolvent estimator on
-        ``"jax"`` or ``"numpy"`` (``backend``; ``"auto"`` takes JAX when the
-        ``backend`` extra is installed).
+        ``"aaa"`` for the fit to ``log|I − μW|`` (``logdet_method="aaa"`` or
+        ``None``), else the resolvent estimator on ``"jax"`` or ``"numpy"``
+        (``backend``; ``"auto"`` takes JAX when the ``backend`` extra is
+        installed).
         """
         backend = select_backend("gibbs", backend, sample_kwargs)
-        method = self.logdet_method
-        if method is None:
-            method = "trace_series"
-        if method == "trace_series":
-            return "kron_traces"
+        if self.logdet_method != "resolvent":
+            return "aaa"
         if backend == "auto":
             return "jax" if jax_available() else "numpy"
         return backend

@@ -15,9 +15,10 @@ The conditional log-posterior for the flow parameters ``ρ`` is
 where — crucially — ``A(ρ)y = y - ρ_d\,W_d y - ρ_o\,W_o y - ρ_w\,W_w y`` is *linear*
 in ``ρ`` using the precomputed spatial lags ``W_k y``, so the data term and its
 gradient are **exact and O(N)**.  Only the ``log|A|`` Jacobian and its gradient are
-non-trivial; these come from the scalable resolvent-Kronecker estimator
-(:mod:`neighbayes._logdet._flow_resolvent`), whose relative error *improves* with
-``N`` — replacing the noise-amplified ``"traces"`` value method.
+non-trivial; these come from one AAA fit to the single-``W`` function
+``log|I − μW|`` (:mod:`neighbayes._logdet._flow_aaa`), or, for a ``W`` too dense to
+factor, from the resolvent-Kronecker estimator
+(:mod:`neighbayes._logdet._flow_resolvent`), whose relative error improves with ``N``.
 
 The sampler draws ``ρ`` given ``σ²`` with ``β`` integrated out under its Normal
 prior (:class:`_Collapsed`), by MALA with a Laplace metric, then ``β`` and ``σ²``
@@ -27,10 +28,8 @@ step crawl (effective draws 2% of draws with ``β`` held, about half with it
 integrated, at the same cost per iteration).
 
 .. note::
-   Per-step this needs a handful of Kronecker GMRES solves; it is intended for the
-   GPU path (batched ``n x n`` matmuls) where it becomes competitive.  The exactness
-   of the ``ρ`` gradient/target coupling is unit-tested against finite differences of
-   the exact log-determinant; end-to-end ρ-ESS/sec is a GPU benchmark (see the plan).
+   With the resolvent estimator a step needs a handful of Kronecker GMRES solves,
+   which only a GPU (batched ``n x n`` matmuls) makes competitive.
 """
 
 from __future__ import annotations
@@ -41,6 +40,7 @@ import numpy as np
 import scipy.linalg
 from scipy.special import log_ndtr, ndtri_exp
 
+from ..._logdet._flow_aaa import FlowAAALogdet
 from ..._logdet._flow_resolvent import (
     FlowKron,
     flow_logdet_value,
@@ -53,21 +53,20 @@ from ._filters import STABILITY_MARGIN, spectrum_corners, stable_start
 def resolve_flow_logdet(W, method: str = "auto"):
     """Pick the unrestricted flow log-determinant backend.
 
-    ``"auto"`` and ``"kron_traces"`` use the exact trace-moment method
-    (:class:`~neighbayes._logdet._flow_kron_traces.FlowKronTraceLogdet`).
+    ``"auto"`` and ``"aaa"`` use one AAA fit to ``log|I − μW|``
+    (:class:`~neighbayes._logdet._flow_aaa.FlowAAALogdet`); ``"jax"`` and
+    ``"numpy"`` run the resolvent estimator.
 
     Returns ``(logdet_value_and_grad or None, resolved_method)``; ``None`` means
     each chain's target builds its own resolvent estimator.
     """
     if method == "auto":
-        method = "kron_traces"
-    if method == "kron_traces":
-        from ..._logdet._flow_kron_traces import FlowKronTraceLogdet
-
-        return FlowKronTraceLogdet(W), method
+        method = "aaa"
+    if method == "aaa":
+        return FlowAAALogdet(W), method
     if method not in ("jax", "numpy"):
         raise ValueError(
-            f"logdet_method must be 'auto', 'kron_traces', 'jax' or 'numpy', got {method!r}"
+            f"logdet_method must be 'auto', 'aaa', 'jax' or 'numpy', got {method!r}"
         )
     return None, method
 
@@ -856,8 +855,7 @@ def _sample_flow_chains(
     seeds = spawn_chain_seeds(random_seed, chains)
 
     if logdet_value_and_grad is None:
-        # Built once and shared by every chain: the exact method's trace moments
-        # are the one-time cost.
+        # Built once and shared by every chain: its factorizations are the cost.
         logdet_value_and_grad, logdet_method = resolve_flow_logdet(W, logdet_method)
     corners = spectrum_corners(W)
 
@@ -953,7 +951,7 @@ def sample_flow_resolvent(
     MALA-within-Gibbs chains, packaging ``rho_d, rho_o, rho_w, beta, sigma``.  ``T>1``
     handles the panel (stacked over ``T`` periods; log-det scaled by ``T``).
     ``logdet_method`` selects the log-det backend (see :func:`resolve_flow_logdet`;
-    ``"auto"`` is exact for undirected ``W``); ``logdet_value_and_grad`` overrides it
+    ``"auto"`` is the AAA fit); ``logdet_value_and_grad`` overrides it
     with any ``(ρ_d, ρ_o, ρ_w) -> (value, grad)`` callable.  The prior is flat over
     ``bounds``, one interval for all three parameters, where the filter is stable.
     The per-draw Jacobian ``log|A|`` is attached in ``sample_stats``; with

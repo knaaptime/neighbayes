@@ -1,4 +1,4 @@
-"""Correctness of the resolvent-gradient flow sampler's ρ-conditional target.
+"""Correctness of the unrestricted flow sampler's ρ-conditional target.
 
 The novel coupling is the ρ log-posterior given σ², β integrated out, and its
 gradient (exact data term + resolvent log-determinant).  We validate the gradient against a finite difference of
@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from neighbayes._logdet._flow_kron_traces import FlowKronTraceLogdet
+from neighbayes._logdet._flow_aaa import FlowAAALogdet
 from neighbayes.models import SARNegBinFlow
 from neighbayes.samplers.flow import _gaussian as fr
 from neighbayes.samplers.flow._gaussian import (
@@ -571,7 +571,7 @@ def _rho_chain(W, y, X, ld, chain, bounds=(-1.0, 1.0), **kw):
 )
 def test_the_trial_keeps_the_laplace_t_only_where_it_fits(rho, bounds, keeps):
     W, y, X = _rook_flow_data(7, rho, seed=3)
-    ld = FlowKronTraceLogdet(W)
+    ld = FlowAAALogdet(W)
     kept = [
         bool(_rho_chain(W, y, X, ld, c, bounds=bounds)["rho_independence"])
         for c in range(2)
@@ -584,7 +584,7 @@ def test_the_kept_laplace_t_samples_the_same_posterior_as_mala(monkeypatch):
     import arviz as az
 
     W, y, X = _rook_flow_data(7, (0.3, 0.25, -0.1), seed=3)
-    ld = FlowKronTraceLogdet(W)
+    ld = FlowAAALogdet(W)
 
     def run():
         out = [_rho_chain(W, y, X, ld, c, draws=2000) for c in range(2)]
@@ -613,7 +613,7 @@ def test_a_warmup_too_short_for_the_trial_keeps_mala(monkeypatch):
 
     monkeypatch.setattr(fr, "_LaplaceT", no_trial)
     W, y, X = _rook_flow_data(5, (0.3, 0.25, -0.1), seed=3)
-    out = _rho_chain(W, y, X, FlowKronTraceLogdet(W), 0, tune=2 * fr._LAPLACE_T_TRIAL)
+    out = _rho_chain(W, y, X, FlowAAALogdet(W), 0, tune=2 * fr._LAPLACE_T_TRIAL)
     assert not out["rho_independence"]
 
 
@@ -634,7 +634,7 @@ def test_the_prior_is_its_box_where_the_filter_is_stable():
 def test_bounds_with_no_stable_filter_raise(bounds):
     W, y, X = _rook_flow_data(4, (0.3, 0.25, -0.1), seed=3)
     with pytest.raises(ValueError, match="stable nowhere"):
-        _rho_chain(W, y, X, FlowKronTraceLogdet(W), 0, bounds=bounds)
+        _rho_chain(W, y, X, FlowAAALogdet(W), 0, bounds=bounds)
 
 
 METRIC = np.array([[1.0, 0.3, -0.5], [0.3, 0.8, -0.4], [-0.5, -0.4, 1.5]])
@@ -681,7 +681,7 @@ def test_a_chain_held_at_a_bound_samples_the_exact_posterior(rho, bounds):
     import arviz as az
 
     W, y, X = _rook_flow_data(5, rho, seed=3)
-    ld = FlowKronTraceLogdet(W)
+    ld = FlowAAALogdet(W)
     runs = [
         _rho_chain(W, y, X, ld, c, bounds=bounds, tune=600, draws=2500)
         for c in range(2)

@@ -52,6 +52,7 @@ def _aaa_algorithm(
     f: np.ndarray,
     tol: float = 1e-13,
     max_iter: int = 100,
+    admissible=None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Core AAA algorithm for rational approximation.
 
@@ -87,6 +88,10 @@ def _aaa_algorithm(
         best-iterate rule above protects against setting it too tight.
     max_iter : int, default 100
         Maximum number of AAA iterations (support points).
+    admissible : callable, optional
+        ``admissible(poles) -> bool``.  An iterate whose poles it refuses is
+        passed over, and the best of the others is returned.  The refusals break
+        up the descent of the residual, so the whole path is searched.
 
     Returns
     -------
@@ -184,6 +189,9 @@ def _aaa_algorithm(
         residual[non_support] = f_ns - r_ns
         # At support points, residual is 0 (interpolation)
 
+        if admissible is not None and not admissible(aaa_poles(sp_z, w)):
+            continue
+
         # Score this iterate and keep it if it is the best so far.  The score is
         # the max residual over the samples AAA did *not* interpolate, which is
         # the only error estimate available without further factorizations.
@@ -199,7 +207,7 @@ def _aaa_algorithm(
         else:
             # Conditioning has started to cost more than the extra pole buys.
             stalled += 1
-            if stalled >= 3:
+            if stalled >= 3 and admissible is None:
                 break
 
     if best is None:

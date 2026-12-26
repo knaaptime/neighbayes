@@ -95,7 +95,7 @@ class TestFlowModelConstruction:
         assert data["beta_o"].shape == (2,)
 
     def test_unrestricted_pymc_model_has_the_jacobian(self):
-        """The unrestricted SARFlow's NUTS model carries the trace-series Jacobian."""
+        """The unrestricted SARFlow's NUTS model carries the flow Jacobian."""
         from neighbayes.models.flow import SARFlow
 
         model = SARFlow(
@@ -591,7 +591,7 @@ class TestSARFlowSeparableLogdetMethods:
                 G,
                 separable=True,
                 col_names=out["col_names"],
-                logdet_method="trace_series",
+                logdet_method="resolvent",
             )
 
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 import numpy as np
 import scipy.sparse as sp
 
+from ..._logdet._flow_aaa import real_spectrum_bounds
 from ..._sparse_lu import CachedSparseSolver
 from .._utils._slice import start_inside
 from .._utils._sparse_solve import make_sar_solver
@@ -167,29 +168,6 @@ class FlowUnrestrictedFilter:
 
     def named(self, rho: dict) -> dict:
         return rho
-
-
-def real_spectrum_bounds(W) -> tuple[float, float]:
-    """``(λ_min, λ_max)``: the extreme real parts of ``W``'s eigenvalues.
-
-    ``eigsh`` assumes a symmetric matrix and misreads a row-standardized
-    ``W``, which is not one: it put λ_max at 1.0101 on a 6 × 6 rook grid,
-    where it is exactly 1, and λ_min at −0.61 on a 4-nearest-neighbor graph,
-    where it is −0.56.  Small ``W`` is decomposed densely; larger ``W`` goes to
-    ARPACK's non-symmetric driver, and if that does not converge, to the
-    Gershgorin bound ``±max_i Σ_j |W_ij|``, which is valid but loose.
-    """
-    W = sp.csc_matrix(W, dtype=np.float64)
-    if W.shape[0] <= 256:
-        real = np.linalg.eigvals(W.toarray()).real
-        return float(real.min()), float(real.max())
-    try:
-        hi = sp.linalg.eigs(W, k=1, which="LR", return_eigenvectors=False)
-        lo = sp.linalg.eigs(W, k=1, which="SR", return_eigenvectors=False)
-    except sp.linalg.ArpackNoConvergence:
-        radius = float(abs(W).sum(axis=1).max())
-        return -radius, radius
-    return float(lo.real[0]), float(hi.real[0])
 
 
 #: The least eigenvalue of a stable unrestricted system.

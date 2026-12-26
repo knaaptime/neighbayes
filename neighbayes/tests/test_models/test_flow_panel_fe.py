@@ -97,12 +97,12 @@ def test_flow_logdet_op_gradient():
     import pytensor
     import pytensor.tensor as pt
 
-    from neighbayes._logdet._flow_kron_traces import FlowKronTraceLogdet
+    from neighbayes._logdet._flow_aaa import FlowAAALogdet
     from neighbayes._ops import FlowLogdetOp
 
     W = sp.csr_matrix(_data()["G"].sparse)
     r = pt.dvector("r")
-    value, _ = FlowLogdetOp(FlowKronTraceLogdet(W))(r[0], r[1], r[2])
+    value, _ = FlowLogdetOp(FlowAAALogdet(W))(r[0], r[1], r[2])
     f = pytensor.function([r], [value, pytensor.grad(value, r)])
     x0 = np.array([0.3, 0.2, 0.1])
     _, g = f(x0)

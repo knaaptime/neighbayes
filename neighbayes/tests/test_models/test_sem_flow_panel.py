@@ -101,7 +101,7 @@ class TestSemFlowPanelConstruction:
             T=self.T,
             col_names=self.data["col_names"],
         )
-        with pytest.raises(NotImplementedError, match="resolvent"):
+        with pytest.raises(NotImplementedError, match="only the Gibbs sampler"):
             model._build_pymc_model()
 
 

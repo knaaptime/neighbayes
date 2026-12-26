@@ -672,9 +672,9 @@ $$y_{ij} \sim \operatorname{NegBin}(\mu_{ij}, \alpha), \quad \log \boldsymbol{\m
 $$y = \rho_d W_d y + \rho_o W_o y + \rho_w W_w y + X\beta + \varepsilon$$
 
 One class: `separable=True` gives the separable form below, and `T` a panel.
-The unrestricted flow's `fit()` runs the resolvent-gradient sampler and
-`sampler="nuts"` PyMC with the exact trace-series Jacobian; the separable flow
-samples by NUTS. `robust=True` (Student-t errors, fixed $\nu$) needs NUTS.
+The unrestricted flow's `fit()` runs a Gibbs sampler with a gradient step on the
+spatial parameters, and `sampler="nuts"` runs PyMC; the separable flow samples by
+NUTS. `robust=True` (Student-t errors, fixed $\nu$) needs NUTS.
 
 ### SARFlow, separable
 
@@ -1149,11 +1149,12 @@ interpolant is refit on that ρ range (recorded in
 singularity, and `stochastic` grows its probe pool until the bias it leaves is
 small against the posterior sd.
 
-**Flows.** The unrestricted three-ρ flow models take `"trace_series"` (the
-default: exact, from trace moments of the $n \times n$ $W$, or from its
-eigenvalues where a directed $W$'s series is slow or diverges) or `"resolvent"`
-(a stochastic resolvent estimator whose accuracy improves with the flow sample
-size, run on `fit(backend=...)`). The separable flows factor the
+**Flows.** The unrestricted three-ρ flow models take `"aaa"` (the default) or
+`"resolvent"`. The first fits $\log|I - \mu W|$ once, from 48 sparse
+factorizations on `chol` or `lu`; the poles and residues of that fit give the
+$n^2 \times n^2$ log-determinant and its gradient in closed form, at the same cost
+for every $n$. The second is a stochastic resolvent estimator, run on
+`fit(backend=...)`, for weights too dense to factor. The separable flows factor the
 log-determinant into $n \times n$ terms and take the single-$W$ methods above.
 
 Cutoffs are configurable through the environment:

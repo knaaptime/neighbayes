@@ -197,7 +197,7 @@ def test_no_draws_give_no_values(case):
 
 def test_unknown_method_raises():
     with pytest.raises(ValueError, match="Unknown logdet method"):
-        fit_key(WEIGHTS["rook"], "trace_series")
+        fit_key(WEIGHTS["rook"], "resolvent")
 
 
 class TestFitsAreKept:

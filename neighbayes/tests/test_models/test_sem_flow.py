@@ -140,7 +140,7 @@ class TestSemFlowConstruction:
             self.G,
             col_names=self.col_names,
         )
-        with pytest.raises(NotImplementedError, match="resolvent"):
+        with pytest.raises(NotImplementedError, match="only the Gibbs sampler"):
             model._build_pymc_model()
 
 
