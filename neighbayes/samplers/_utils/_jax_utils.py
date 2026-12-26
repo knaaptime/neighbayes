@@ -50,7 +50,9 @@ def run_chains_in_threads(fn, per_chain_args):
       n=625: 7.5 ms against 0.9 ms per sweep, even for a single chain.
     - ``jax.vmap`` lowers every ``lax.cond`` whose predicate differs across
       chains to ``select``, so the sparse solves in untaken branches (Krylov
-      rebuilds, direct-solve fallbacks) run on every sweep.
+      rebuilds, direct-solve fallbacks) run on every sweep.  It also makes every
+      chain wait for the slowest in each rejection loop: the Gaussian sampler
+      with Student-t errors runs 2.4 times faster in threads at n=1,600.
     - Dispatching the chains asynchronously from one thread runs them one
       after another.
 

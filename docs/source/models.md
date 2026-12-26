@@ -1009,7 +1009,7 @@ For any Gibbs sampler, `backend` selects the execution path:
 | Value | Behavior |
 |---|---|
 | `"auto"` | **default** — JAX when installed and supported by the family, else NumPy |
-| `"jax"` | the sweep compiled into one XLA program; chains run in parallel, vectorized under `jax.vmap` for the Gaussian families and one thread per chain for the others |
+| `"jax"` | the sweep compiled into one XLA program; chains run in parallel, one thread each |
 | `"numpy"` | pure NumPy/SciPy; chains as separate processes via `joblib`, controlled by `n_jobs` |
 
 Both backends implement the same sampler and target the same posterior.

@@ -19,6 +19,7 @@ import numpy as np
 import pytest
 import scipy.sparse as sp
 from scipy.stats import norm
+from scipy.stats import t as t_dist
 
 from neighbayes._logdet import fit_key
 from neighbayes.samplers._utils._sweeps import run_sweeps
@@ -34,10 +35,6 @@ from neighbayes.samplers.gaussian._core import (
     _sem_log_density_given_sigma2,
     _sem_precision_terms,
     initialize,
-)
-from neighbayes.samplers.gaussian._loglik import (
-    sar_pointwise_loglik_vectorized,
-    sem_pointwise_loglik_vectorized,
 )
 from neighbayes.samplers.panel._re_core import REGibbsPriors, _sample_beta_conjugate
 from neighbayes.tests.helpers import W_to_graph, make_rook_W
@@ -354,68 +351,50 @@ class TestSigma2Block:
 
 
 # ===================================================================
-# Unit tests: pointwise log-likelihood
+# The stored log-likelihood
 # ===================================================================
 
 
-class TestPointwiseLogLik:
-    """Tests for pointwise log-likelihood functions."""
+@pytest.mark.parametrize("backend", ["numpy", pytest.param("jax", marks=requires_jax)])
+@pytest.mark.parametrize("robust", [False, True])
+@pytest.mark.parametrize("kind", ["SAR", "SEM"])
+def test_stored_joint_density_is_the_likelihood(kind, robust, backend):
+    """``log_joint`` is log p(y | θ), the Jacobian included, at each kept draw."""
+    from neighbayes import models
 
-    def test_sar_vectorized_matches_per_draw(self):
-        """Each draw is the normal density plus an equal share of the Jacobian."""
-        y, X, W_dense, n = _make_sar_data()
-        Wy = W_dense @ y
-        W_sparse = sp.csr_matrix(W_dense)
-        logdet = fit_key(W_sparse, "eigenvalue")
-
-        n_keep = 10
-        rng = np.random.default_rng(42)
-        rho_draws = rng.uniform(0.1, 0.5, n_keep)
-        beta_draws = rng.standard_normal((n_keep, X.shape[1]))
-        sigma_draws = np.abs(rng.standard_normal(n_keep)) + 0.5
-
-        # Vectorized
-        ll_vec = sar_pointwise_loglik_vectorized(
-            rho_draws, beta_draws, sigma_draws, y, X, Wy, logdet.values, n
+    make = _make_sar_data if kind == "SAR" else _make_sem_data
+    y, X, W, n = make()
+    model = getattr(models, kind)(
+        y=y, X=X, W=W_to_graph(W), robust=robust, logdet_method="eigenvalue"
+    )
+    idata = model.fit(
+        sampler="gibbs",
+        backend=backend,
+        draws=6,
+        tune=4,
+        chains=2,
+        random_seed=1,
+        n_jobs=1,
+        progressbar=False,
+        idata_kwargs={"log_likelihood": True},
+    )
+    logdet = fit_key(sp.csr_matrix(W), "eigenvalue")
+    post = {k: v.values for k, v in idata.posterior.data_vars.items()}
+    rho = post["rho" if kind == "SAR" else "lam"]
+    for c, d in np.ndindex(rho.shape):
+        if kind == "SAR":
+            eps = y - rho[c, d] * (W @ y) - X @ post["beta"][c, d]
+        else:
+            u = y - X @ post["beta"][c, d]
+            eps = u - rho[c, d] * (W @ u)
+        errors = t_dist(model._nu) if robust else norm()
+        sigma = post["sigma"][c, d]
+        want = np.sum(errors.logpdf(eps / sigma) - np.log(sigma)) + logdet.value(
+            rho[c, d]
         )
-
-        # Per-draw
-        ll_per = np.empty((n_keep, n))
-        for g in range(n_keep):
-            mu = rho_draws[g] * Wy + X @ beta_draws[g]
-            ll_per[g] = (
-                norm.logpdf(y, mu, sigma_draws[g]) + logdet.value(rho_draws[g]) / n
-            )
-
-        np.testing.assert_allclose(ll_vec, ll_per, rtol=1e-10)
-
-    def test_sem_vectorized_matches_per_draw(self):
-        """Each draw is the normal density plus an equal share of the Jacobian."""
-        y, X, W_dense, n = _make_sem_data()
-        W_sparse = sp.csr_matrix(W_dense)
-        logdet = fit_key(W_sparse, "eigenvalue")
-
-        n_keep = 10
-        rng = np.random.default_rng(42)
-        lam_draws = rng.uniform(0.1, 0.5, n_keep)
-        beta_draws = rng.standard_normal((n_keep, X.shape[1]))
-        sigma_draws = np.abs(rng.standard_normal(n_keep)) + 0.5
-
-        # Vectorized
-        ll_vec = sem_pointwise_loglik_vectorized(
-            lam_draws, beta_draws, sigma_draws, y, X, W_sparse, logdet.values, n
+        np.testing.assert_allclose(
+            idata.log_joint["obs"].values[c, d], want, rtol=1e-10
         )
-
-        # Per-draw
-        ll_per = np.empty((n_keep, n))
-        for g in range(n_keep):
-            resid = y - X @ beta_draws[g]
-            eps = resid - lam_draws[g] * (W_sparse @ resid)
-            ll_per[g] = (
-                norm.logpdf(eps, 0.0, sigma_draws[g]) + logdet.value(lam_draws[g]) / n
-            )
-
-        np.testing.assert_allclose(ll_vec, ll_per, rtol=1e-10)
 
 
 # ===================================================================
@@ -1203,7 +1182,7 @@ class TestInformativeOutput:
 
 
 class TestChainParallelism:
-    """Tests for chain parallelism (n_jobs for NumPy, vectorized chains for JAX)."""
+    """Every chain arrives, however the chains run."""
 
     def test_sequential_numpy(self):
         """n_jobs=1 runs NumPy chains sequentially."""
@@ -1262,8 +1241,8 @@ class TestChainParallelism:
         assert "posterior" in idata.children
         assert idata.posterior["beta"].shape[0] == 2  # 2 chains
 
-    def test_vectorized_jax(self):
-        """The JAX path runs every chain, vectorized."""
+    def test_jax_threads(self):
+        """JAX chains run in threads of this process."""
         pytest.importorskip("jax")
         from neighbayes.models.cross_section.sar import SAR
 
@@ -1281,51 +1260,3 @@ class TestChainParallelism:
         )
         assert "posterior" in idata.children
         assert idata.posterior["beta"].shape[0] == 2  # 2 chains
-
-    def test_vectorized_runner_valid_results(self):
-        """JAX vectorized runner returns valid multi-chain slice results."""
-        pytest.importorskip("jax")
-        import scipy.sparse as sp
-
-        from neighbayes._logdet import jax_evaluator
-        from neighbayes.samplers.gaussian._jax import (
-            run_chains_jax_gibbs_vectorized,
-        )
-
-        y, X, W_dense, n = _make_sar_data()
-        Wy = W_dense @ y
-        W_sparse = sp.csr_matrix(W_dense)
-
-        priors = GaussianGibbsPriors()
-        W_sparse = sp.csr_matrix(W_dense)
-        logdet = fit_key(W_sparse, "eigenvalue", priors.rho_lower, priors.rho_upper)
-        from scipy.linalg import cho_factor
-
-        chains = 4
-        results = run_chains_jax_gibbs_vectorized(
-            y=y,
-            X=X,
-            W_sparse=W_sparse,
-            Wy=Wy,
-            logdet_param_fn=jax_evaluator(logdet.kind),
-            logdet_params=logdet.jax_params(),
-            logdet_vec_fn=logdet.values,
-            priors=priors,
-            init=initialize(y, X, cho_factor(X.T @ X), priors),
-            draws=50,
-            tune=50,
-            thin=1,
-            jax_seeds=list(range(chains)),
-            model_type="sar",
-            progressbar=False,
-        )
-
-        # Verify results are valid
-        assert len(results) == chains
-        for r in results:
-            assert "rho" in r
-            assert "beta" in r
-            assert "sigma" in r
-            assert "mh_accept_rate" in r
-            # Accept rate should be between 0 and 1 (inclusive)
-            assert 0 <= r["mh_accept_rate"] <= 1

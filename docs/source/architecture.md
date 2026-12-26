@@ -217,14 +217,15 @@ to know before calling it:
 : Whether the family handles a Student-t likelihood, so the base class can raise one
   clear error instead of each sampler re-checking.
 
-Every sampler's chains run through one loop per backend. A NumPy sampler is a chain
+Chains run through one loop per backend. A NumPy sampler is a chain
 object with `sweep(tuning)`, one Gibbs sweep, and `draw(pointwise)`, its current values
 by name, run by
 [`_utils/_sweeps.py`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/samplers/_utils/_sweeps.py).
 A JAX sampler is a function `sweep(state, key, tuning, data)`, compiled and run in chunks
 by [`_utils/_jax_utils.py`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/samplers/_utils/_jax_utils.py).
 Both loops can stop halfway through warmup, refit the log-determinant where the chains
-have settled, and resume.
+have settled, and resume. The Gaussian flows with three free spatial parameters are the
+exception: their Metropolis-adjusted Langevin chain keeps its own loop.
 
 ### Two samplers behind one object
 

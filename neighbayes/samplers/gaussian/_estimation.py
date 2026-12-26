@@ -16,7 +16,7 @@ import scipy.sparse as sp
 from scipy.linalg import cho_factor
 
 from ..._lazy_deps import xr
-from ..._logdet import Logdet, jax_evaluator
+from ..._logdet import Logdet
 from ..._logdet._probe_check import WarmupProbes
 from ..._logdet._warmup import WarmupJacobian
 from .._utils._idata import gibbs_to_inference_data
@@ -130,15 +130,14 @@ class GaussianGibbs:
             ``-1`` uses all CPUs.  When ``n_jobs=1``, chains run
             sequentially with progress bars.  When ``n_jobs>1``
             (or ``-1``), chains run in parallel via ``joblib``.
-            Ignored for the JAX path, whose chains run vectorized under
-            ``jax.vmap``.
+            Ignored on JAX, whose chains run in threads of this process.
         progressbar : bool, default True
             Show per-chain progress bars.
         backend : {"jax", "numpy"}
             Where the chains run.
         slice_width : float or None, default None
-            Initial step-out width for the ρ/λ slice sampler on JAX, by default
-            a tenth of the prior's range.  NumPy chains adapt their own.
+            The width the ρ/λ slice starts warmup on in JAX, which tunes it, by
+            default a tenth of the prior's range.
         log_likelihood : bool, default False
             Store the pointwise log-likelihood (one value per draw and
             observation) for LOO/WAIC, as PyMC's
@@ -214,32 +213,25 @@ class GaussianGibbs:
         )
 
     def _jax_chains(self, *, chains, random_seed, slice_width, **run) -> list[dict]:
-        """The chains on JAX, vectorized on one device."""
-        from ._jax import run_chains_jax_gibbs_vectorized
+        """The chains on JAX, one thread each."""
+        from ._jax import run_gaussian_jax
 
-        wj = self.warmup_jacobian
         XtX_cho = cho_factor(self.X.T @ self.X)
-        return run_chains_jax_gibbs_vectorized(
-            y=self.y,
-            X=self.X,
-            W_sparse=self.W_sparse,
-            Wy=self.Wy,
-            logdet_param_fn=jax_evaluator(self.logdet.kind, self.logdet.T),
-            logdet_params=self.logdet.jax_params(None if wj is None else wj.capacity),
-            # Late-bound: a refit replaces ``self.logdet`` partway through the
-            # run, and the retained draws' log-likelihood must follow it.
-            logdet_vec_fn=lambda rho: self.logdet.values(rho),
-            priors=self.priors,
-            init=initialize(self.y, self.X, XtX_cho, self.priors),
-            jax_seeds=jax_chain_seeds(random_seed, chains),
-            model_type=self.model_type,
-            slice_width=slice_width,
-            refit_hook=self._jax_adaptation_hook(wj)
-            if wj is not None and wj.adapts(run["tune"])
-            else None,
+        return run_gaussian_jax(
+            self.y,
+            self.X,
+            self.W_sparse,
+            self.priors,
+            self.logdet,
+            initialize(self.y, self.X, XtX_cho, self.priors),
+            error=self.spatial_name == "lam",
+            seeds=jax_chain_seeds(random_seed, chains),
             nu=self.nu,
             n_eff=self.n_eff,
             jacobian_shift=self.jacobian_shift,
+            slice_width=slice_width,
+            adapter=self.warmup_jacobian,
+            model_type=self.model_type,
             **run,
         )
 
@@ -276,24 +268,6 @@ class GaussianGibbs:
             rho_max=self.priors.rho_upper,
         )
         return wj if wj.active else None
-
-    def _jax_adaptation_hook(self, wj: WarmupJacobian):
-        """The hook a JAX runner calls halfway through warmup, with ρ by chain.
-
-        Returns ``(params, rho_min, rho_max)`` for the adapted fit, or ``None`` to keep
-        the installed one.  The parameters keep the shape of the warmup fit's, so the
-        compiled step is reused.  The retained draws are produced under the adapted
-        fit, so their pointwise log-likelihood switches to it too.
-        """
-
-        def _hook(rho_by_chain, *, draws, chains):
-            adapted = wj.adapt(rho_by_chain, draws=draws, chains=chains)
-            if adapted is None:
-                return None
-            self.logdet = adapted
-            return adapted.jax_params(wj.capacity), adapted.rho_min, adapted.rho_max
-
-        return _hook
 
     def _build_cache(self) -> GaussianGibbsCache:
         """Build the GibbsCache from model data."""
@@ -352,70 +326,26 @@ class GaussianGibbs:
             jacobian_shift=self.jacobian_shift,
         )
 
-    def _assemble_idata(
-        self, chain_results: list[dict], log_likelihood: bool
-    ) -> xr.DataTree:
-        """Convert chain output dicts to DataTree.
+    def _assemble_idata(self, chains: list[dict], log_likelihood: bool) -> xr.DataTree:
+        """The chains' draws as a DataTree, with σ² beside σ.
 
-        Parameters
-        ----------
-        chain_results : list of dict
-            One dict per chain, each containing parameter trace arrays.
-
-        Returns
-        -------
-        xr.DataTree
+        σ² is the variable the PyMC model names, so bridge sampling can evaluate
+        that model's log density at these draws.
         """
-        spatial_param = self.spatial_name
 
-        # Stack chain results
-        posterior_samples = {}
-        for key in [spatial_param, "sigma"]:
-            arrays = [c[key] for c in chain_results]
-            posterior_samples[key] = np.stack(arrays, axis=0)  # (chains, n_keep)
+        def stack(name):
+            return np.stack([c[name] for c in chains])
 
-        # Also expose sigma² so downstream consumers (e.g. bridge sampling) can
-        # evaluate the PyMC model logp, which treats sigma² as the free RV.
-        posterior_samples["sigma2"] = posterior_samples["sigma"] ** 2
-
-        # beta has shape (n_keep, k) per chain
-        posterior_samples["beta"] = np.stack(
-            [c["beta"] for c in chain_results], axis=0
-        )  # (chains, n_keep, k)
-
-        # Feature names for coords
-        coords = {"coefficient": self.feature_names}
-        dims = {"beta": ["coefficient"]}
-
-        # Sample stats: acceptance rate, and — when the pointwise
-        # log-likelihood was stored — its per-draw sum ``lp`` (which includes
-        # the Jacobian correction for SAR/SEM).  Broadcasting the per-chain
-        # ``mh_accept_rate`` scalar across draws gives ArviZ a uniform
-        # ``(chain, draw)``-shaped stat without per-step tracking.
-        n_keep = posterior_samples[spatial_param].shape[1]
-        accept_per_chain = np.array(
-            [c.get("mh_accept_rate", 1.0) for c in chain_results],
-            dtype=np.float64,
-        )
-        acceptance_rate = np.broadcast_to(
-            accept_per_chain[:, None], (len(chain_results), n_keep)
-        ).copy()
-        sample_stats = {"acceptance_rate": acceptance_rate}
-        pointwise = None
-        if log_likelihood:
-            log_lik = np.stack(
-                [c["log_lik"] for c in chain_results], axis=0
-            )  # (chains, n_keep, n)
-            sample_stats["lp"] = log_lik.sum(axis=-1)
-            pointwise = {"obs": log_lik}
-
-        idata = gibbs_to_inference_data(
-            posterior_samples=posterior_samples,
-            log_likelihood=pointwise,
+        sigma = stack("sigma")
+        return gibbs_to_inference_data(
+            posterior_samples={
+                self.spatial_name: stack(self.spatial_name),
+                "sigma": sigma,
+                "sigma2": sigma**2,
+                "beta": stack("beta"),
+            },
+            log_likelihood={"obs": stack("log_lik")} if log_likelihood else None,
             observed_data={"obs": self.y},
-            coords=coords,
-            dims=dims,
-            sample_stats=sample_stats,
+            coords={"coefficient": self.feature_names},
+            dims={"beta": ["coefficient"]},
         )
-
-        return idata

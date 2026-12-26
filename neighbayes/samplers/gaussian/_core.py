@@ -49,6 +49,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 import scipy.sparse as sp
 from scipy.linalg import cho_factor, cho_solve, solve_triangular
+from scipy.special import gammaln
 
 from ..._logdet import Logdet
 from ...models.priors import GaussianGibbsPriors
@@ -58,7 +59,6 @@ from .._utils._slice import (
     slice_sample_1d_adaptive,
     start_inside,
 )
-from ._loglik import _eps_log_density
 
 # ---------------------------------------------------------------------------
 # State and configuration dataclasses
@@ -449,6 +449,21 @@ def _weighted_cache(
     return replace(cache, **fields)
 
 
+def _error_log_density(
+    eps: np.ndarray, sigma: float, nu: float | None = None
+) -> np.ndarray:
+    """Pointwise Normal(0, σ) or, with ``nu``, Student-t log density."""
+    if nu is None:
+        return -0.5 * (eps / sigma) ** 2 - np.log(sigma) - 0.5 * np.log(2.0 * np.pi)
+    return (
+        gammaln(0.5 * (nu + 1.0))
+        - gammaln(0.5 * nu)
+        - 0.5 * np.log(nu * np.pi)
+        - np.log(sigma)
+        - 0.5 * (nu + 1.0) * np.log1p((eps / sigma) ** 2 / nu)
+    )
+
+
 def _pointwise_loglik(
     state: GaussianGibbsState, y: np.ndarray, X: np.ndarray, cache: GaussianGibbsCache
 ) -> np.ndarray:
@@ -458,7 +473,7 @@ def _pointwise_loglik(
     path stores) for robust models.
     """
     eps = _residual(state, y, X, cache)
-    ll = _eps_log_density(eps, np.sqrt(state.sigma2), cache.nu)
+    ll = _error_log_density(eps, np.sqrt(state.sigma2), cache.nu)
     ll = ll + _jacobian(cache, state.rho) / eps.shape[0]
     return np.where(np.isfinite(ll), ll, -1e10)
 

@@ -185,3 +185,16 @@ def test_a_fit_resumes_with_its_probe_check(tmp_path, monkeypatch):
             plain.posterior[name].values, resumed.posterior[name].values
         )
     assert resumed.attrs["logdet_probes"] == plain.attrs["logdet_probes"] > 50
+
+
+@pytest.mark.parametrize("kind", ["SAR", "SEM"])
+def test_a_gaussian_fit_has_the_same_name_in_every_process(kind):
+    """Its sweep's key holds no object whose repr is an address."""
+    from neighbayes import dgp, models
+    from neighbayes.samplers._utils import _jax_utils
+
+    d = getattr(dgp, f"simulate_{kind.lower()}")(n_side=5, seed=1)
+    model = getattr(models, kind)(y=d["y"], X=d["X"], W=d["W_sparse"])
+    model.fit(backend="jax", draws=2, tune=2, chains=1, progressbar=False)
+    keys = [repr(k) for k in _jax_utils._SWEEPS if k[0] == "gaussian"]
+    assert keys and not any(" at 0x" in k for k in keys)
