@@ -1793,7 +1793,7 @@
       <td>1.0158</td>
       <td>406.1574</td>
       <td>326.4813</td>
-      <td>1.0025</td>
+      <td>1.0028</td>
       <td>0.0004</td>
       <td>0.0003</td>
     </tr>
@@ -2666,7 +2666,7 @@
 Sequential sampling (1 chains in 1 job)
 NUTS: [lam, beta, unit_effect_sd, unit_effect_raw]
 Sampling 1 chain for 220 tune and 220 draw iterations (220 + 220 draws total) took 3 seconds.
-There were 4 divergences after tuning. Increase `target_accept` or reparameterize.
+There were 5 divergences after tuning. Increase `target_accept` or reparameterize.
 Only one chain was sampled, this makes it impossible to run some convergence checks
 </code></pre></div>
 </div>
@@ -2702,75 +2702,75 @@ Only one chain was sampled, this makes it impossible to run some convergence che
   <tbody>
     <tr>
       <th>Intercept</th>
-      <td>0.7720</td>
-      <td>0.5085</td>
-      <td>0.1742</td>
-      <td>1.7316</td>
-      <td>9.6307</td>
-      <td>15.4648</td>
+      <td>0.6484</td>
+      <td>0.4352</td>
+      <td>-0.1033</td>
+      <td>1.2876</td>
+      <td>8.4875</td>
+      <td>11.8875</td>
       <td>NaN</td>
-      <td>0.1924</td>
-      <td>0.1990</td>
+      <td>0.1517</td>
+      <td>0.1387</td>
     </tr>
     <tr>
       <th>x1</th>
-      <td>0.8684</td>
-      <td>0.0414</td>
-      <td>0.8111</td>
-      <td>0.9372</td>
-      <td>138.6734</td>
-      <td>140.9939</td>
+      <td>0.8666</td>
+      <td>0.0458</td>
+      <td>0.7946</td>
+      <td>0.9376</td>
+      <td>138.6638</td>
+      <td>159.3471</td>
       <td>NaN</td>
-      <td>0.0035</td>
-      <td>0.0022</td>
+      <td>0.0039</td>
+      <td>0.0026</td>
     </tr>
     <tr>
       <th>x2</th>
-      <td>-0.6250</td>
-      <td>0.0404</td>
-      <td>-0.6849</td>
-      <td>-0.5597</td>
-      <td>169.5181</td>
-      <td>161.5745</td>
+      <td>-0.6264</td>
+      <td>0.0390</td>
+      <td>-0.6911</td>
+      <td>-0.5721</td>
+      <td>137.8053</td>
+      <td>154.9344</td>
       <td>NaN</td>
-      <td>0.0031</td>
+      <td>0.0033</td>
       <td>0.0021</td>
     </tr>
     <tr>
       <th>x3</th>
-      <td>0.5367</td>
-      <td>0.0397</td>
-      <td>0.4760</td>
-      <td>0.6010</td>
-      <td>210.1608</td>
-      <td>99.7827</td>
+      <td>0.5329</td>
+      <td>0.0367</td>
+      <td>0.4731</td>
+      <td>0.5907</td>
+      <td>188.8922</td>
+      <td>207.3592</td>
       <td>NaN</td>
-      <td>0.0026</td>
-      <td>0.0026</td>
+      <td>0.0027</td>
+      <td>0.0016</td>
     </tr>
     <tr>
       <th>lam</th>
-      <td>0.3603</td>
-      <td>0.2232</td>
-      <td>-0.0339</td>
-      <td>0.6915</td>
-      <td>11.4742</td>
-      <td>38.1171</td>
+      <td>0.3700</td>
+      <td>0.1659</td>
+      <td>0.1151</td>
+      <td>0.6393</td>
+      <td>5.9389</td>
+      <td>39.9246</td>
       <td>NaN</td>
-      <td>0.0644</td>
-      <td>0.0410</td>
+      <td>0.0705</td>
+      <td>0.0178</td>
     </tr>
     <tr>
       <th>unit_effect_sd</th>
-      <td>1.3410</td>
-      <td>0.1456</td>
-      <td>1.1136</td>
-      <td>1.5750</td>
-      <td>50.3908</td>
-      <td>103.3151</td>
+      <td>1.4028</td>
+      <td>0.1591</td>
+      <td>1.1683</td>
+      <td>1.6797</td>
+      <td>26.9961</td>
+      <td>30.7382</td>
       <td>NaN</td>
-      <td>0.0206</td>
-      <td>0.0096</td>
+      <td>0.0309</td>
+      <td>0.0185</td>
     </tr>
   </tbody>
 </table>
@@ -2800,8 +2800,8 @@ Only one chain was sampled, this makes it impossible to run some convergence che
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Unit-effects RMSE: 0.4537
-SEMProbit semip-style pass rate: 0.8
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Unit-effects RMSE: 0.3620
+SEMProbit semip-style pass rate: 1.0
 </code></pre></div>
 </div>
 <div class="output text_html"><div>
@@ -2835,45 +2835,45 @@ SEMProbit semip-style pass rate: 0.8
       <th>0</th>
       <td>lam</td>
       <td>0.45</td>
-      <td>0.360279</td>
-      <td>0.089721</td>
-      <td>19.937925</td>
+      <td>0.370049</td>
+      <td>0.079951</td>
+      <td>17.766778</td>
       <td>True</td>
     </tr>
     <tr>
       <th>1</th>
       <td>Intercept</td>
       <td>0.40</td>
-      <td>0.772032</td>
-      <td>0.372032</td>
-      <td>93.007888</td>
-      <td>False</td>
+      <td>0.648389</td>
+      <td>0.248389</td>
+      <td>62.097303</td>
+      <td>True</td>
     </tr>
     <tr>
       <th>2</th>
       <td>x1</td>
       <td>0.80</td>
-      <td>0.868440</td>
-      <td>0.068440</td>
-      <td>8.554951</td>
+      <td>0.866575</td>
+      <td>0.066575</td>
+      <td>8.321915</td>
       <td>True</td>
     </tr>
     <tr>
       <th>3</th>
       <td>x2</td>
       <td>-0.60</td>
-      <td>-0.625028</td>
-      <td>0.025028</td>
-      <td>4.171351</td>
+      <td>-0.626366</td>
+      <td>0.026366</td>
+      <td>4.394377</td>
       <td>True</td>
     </tr>
     <tr>
       <th>4</th>
       <td>x3</td>
       <td>0.50</td>
-      <td>0.536656</td>
-      <td>0.036656</td>
-      <td>7.331139</td>
+      <td>0.532929</td>
+      <td>0.032929</td>
+      <td>6.585883</td>
       <td>True</td>
     </tr>
   </tbody>

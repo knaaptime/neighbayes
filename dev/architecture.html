@@ -1838,6 +1838,12 @@ identical data — the check the package’s own validation notebooks run.</p>
 <p>There is one model code path. Acceleration is selected at run time and degrades to a
 working default rather than an error:</p>
 <ul class="simple">
+<li><p><strong>PyMC</strong> is optional. The <code class="docutils literal notranslate"><span class="pre">nuts</span></code> extra installs it, for NUTS and the models that have no
+Gibbs sampler. Without it those fits raise an error that names the extra; importing a
+model, its Gibbs sampler, impacts, diagnostics and bridge sampling never ask for it.</p></li>
+<li><p><strong>polyagamma</strong> is optional too, in an extra of its own name. The aspatial count models draw
+Pólya–Gamma variables with it, as do three flow models on NumPy. Those fits check for it
+before they start their chains.</p></li>
 <li><p><strong>JAX</strong> is optional. <code class="docutils literal notranslate"><span class="pre">backend=&quot;auto&quot;</span></code> uses it when the <code class="docutils literal notranslate"><span class="pre">backend</span></code> extra is installed and the
 family prefers it, NumPy otherwise. Requesting <code class="docutils literal notranslate"><span class="pre">&quot;jax&quot;</span></code> explicitly without JAX
 installed raises, because a silent downgrade of an explicit request would be
@@ -1854,7 +1860,7 @@ sparse, one factorization serves both the forward and adjoint solves.</p></li>
 </ul>
 <p>Heavy dependencies load lazily. PyMC and ArviZ together cost roughly three seconds to
 import and are needed only when a model is <em>fit</em>, never when a model class is
-<em>imported</em>, so they are deferred behind proxies in <code class="docutils literal notranslate"><span class="pre">_lazy_deps.py</span></code> following
+<em>imported</em>, so they load through proxies in <code class="docutils literal notranslate"><span class="pre">_lazy_deps.py</span></code> following
 <a class="reference external" href="https://scientific-python.org/specs/spec-0001/">SPEC 1</a>. JAX imports stay inside
 function bodies for the same reason.</p>
 <h2 id="every-model-has-a-simulator">Every model has a simulator<a class="headerlink" href="#every-model-has-a-simulator" title="Link to this heading">¶</a></h2>

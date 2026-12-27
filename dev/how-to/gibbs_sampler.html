@@ -1609,7 +1609,7 @@ tuning difference — and this is the cheapest validation available.</p>
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (4 chains in 2 jobs)
 NUTS: [rho, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 7 seconds.
+Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 8 seconds.
 </code></pre></div>
 </div>
 <div class="output text_html"><div>
@@ -1638,12 +1638,12 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
     <tr>
       <th>rho</th>
       <td>0.4030</td>
-      <td>0.4048</td>
+      <td>0.4052</td>
     </tr>
     <tr>
       <th>sigma</th>
       <td>10.4994</td>
-      <td>10.4798</td>
+      <td>10.4999</td>
     </tr>
   </tbody>
 </table>
@@ -1690,20 +1690,20 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
   <tbody>
     <tr>
       <th>Gibbs</th>
-      <td>1.745</td>
+      <td>1.762</td>
       <td>7314.566</td>
-      <td>4191.309</td>
+      <td>4152.207</td>
       <td>6239.035</td>
-      <td>3575.020</td>
+      <td>3541.667</td>
       <td>1.000</td>
     </tr>
     <tr>
       <th>NUTS</th>
-      <td>10.194</td>
-      <td>3685.889</td>
-      <td>361.590</td>
-      <td>4840.827</td>
-      <td>474.891</td>
+      <td>11.031</td>
+      <td>3932.734</td>
+      <td>356.514</td>
+      <td>4936.012</td>
+      <td>447.464</td>
       <td>1.001</td>
     </tr>
   </tbody>
@@ -1782,20 +1782,20 @@ path’s threads.</p>
   <tbody>
     <tr>
       <th>numpy</th>
-      <td>1.820</td>
+      <td>1.705</td>
       <td>7412.433</td>
-      <td>4071.806</td>
+      <td>4346.483</td>
       <td>6685.959</td>
-      <td>3672.739</td>
+      <td>3920.495</td>
       <td>1.0</td>
     </tr>
     <tr>
       <th>jax</th>
-      <td>0.138</td>
+      <td>0.127</td>
       <td>7314.566</td>
-      <td>53175.696</td>
+      <td>57635.928</td>
       <td>6239.035</td>
-      <td>45356.757</td>
+      <td>49161.157</td>
       <td>1.0</td>
     </tr>
   </tbody>
@@ -1831,11 +1831,11 @@ sampler adapts from there during warmup.</p>
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>draws kept per chain with thin=2: 1000
 </code></pre></div>
 </div>
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>seconds             1.991
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>seconds             1.932
 ess rho          3918.201
-ess/sec rho      1967.653
+ess/sec rho      2028.560
 ess sigma        3752.431
-ess/sec sigma    1884.407
+ess/sec sigma    1942.736
 max rhat            1.000
 Name: slice_width=0.25, thin=2, dtype: float64
 </code></pre></div>
@@ -1928,21 +1928,21 @@ On a small problem the exact answer is free, so there is no excuse not to.</p>
       <th>eigenvalue</th>
       <td>0.4030</td>
       <td>0.1281</td>
-      <td>0.1449</td>
+      <td>0.1280</td>
       <td>7314.5664</td>
     </tr>
     <tr>
       <th>cheb on chol</th>
       <td>0.3665</td>
       <td>0.1248</td>
-      <td>1.2156</td>
+      <td>1.1889</td>
       <td>7055.9765</td>
     </tr>
     <tr>
       <th>stochastic</th>
       <td>0.4024</td>
       <td>0.1281</td>
-      <td>1.3272</td>
+      <td>1.3054</td>
       <td>7357.0988</td>
     </tr>
   </tbody>
@@ -2133,7 +2133,7 @@ the implied mean of its neighbors through <span class="math notranslate nohighli
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/8e5c3ab9f7c87bd00cd36320f34930c138a3713534956056c4ce5d189927d62f.svg" src="../_images/8e5c3ab9f7c87bd00cd36320f34930c138a3713534956056c4ce5d189927d62f.svg" />
+<img alt="../_images/d6f2bc0f1246df06c2a83e47a5f43bf38a6af38f8fb0c3ebb410ca9fa88d38c9.svg" src="../_images/d6f2bc0f1246df06c2a83e47a5f43bf38a6af38f8fb0c3ebb410ca9fa88d38c9.svg" />
 </div>
 </div>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Link to this heading">¶</a></h2>

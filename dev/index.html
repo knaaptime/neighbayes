@@ -1372,11 +1372,15 @@ diagnostics, with a decision tree for specification search, and posterior decomp
 of direct, indirect, and total effects. Every model (almost) has a custom Gibbs sampler
 for <a class="reference external" href="https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135">better mixing</a> (with both numpy and jax implementations), but can fall back to PyMC if requested.</p>
 <h2 id="installation">Installation<a class="headerlink" href="#installation" title="Link to this heading">¶</a></h2>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>neighbayes
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"neighbayes[nuts,polyagamma]"</span>
 </code></pre></div>
 </div>
+<p>That fits every model. Both extras are optional: <code class="docutils literal notranslate"><span class="pre">nuts</span></code> installs PyMC, for the aspatial
+models, the dynamic panels, and a few others; <code class="docutils literal notranslate"><span class="pre">polyagamma</span></code> is for the Gibbs samplers of the
+aspatial count models. Without them, <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">neighbayes</span></code> fits most of the spatial
+models.</p>
 <p>Requires Python 3.12+. The <a class="reference external" href="https://knaaptime.com/neighbayes/stable/installation.html">installation guide</a>
-covers development installs and the optional JAX backend.</p>
+covers the extras and development installs.</p>
 <h2 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Link to this heading">¶</a></h2>
 <p>Model-by-model user guides, the diagnostics battery, effects interpretation, and the
 API reference are at <a class="reference external" href="https://knaaptime.com/neighbayes/stable/">knaaptime.com/neighbayes</a>.</p>

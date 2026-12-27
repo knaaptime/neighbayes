@@ -1777,7 +1777,7 @@
 <h1 id="neighbayes-config-enable-compile-cache">neighbayes.config.enable_compile_cache<a class="headerlink" href="#neighbayes-config-enable-compile-cache" title="Link to this heading">¶</a></h1>
 <dl class="py function objdesc">
 <dt class="sig sig-object highlight py" id="neighbayes.config.enable_compile_cache">
-<span class="sig-prename descclassname"><span class="pre">neighbayes.config.</span></span><span class="sig-name descname"><span class="pre">enable_compile_cache</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.config.enable_compile_cache.path" title="neighbayes.config.enable_compile_cache.path (Python parameter) — Root directory for the caches."><span class="n"><span class="pre">path</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/config.py#L16-L65"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.config.enable_compile_cache" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">neighbayes.config.</span></span><span class="sig-name descname"><span class="pre">enable_compile_cache</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.config.enable_compile_cache.path" title="neighbayes.config.enable_compile_cache.path (Python parameter) — Root directory for the caches."><span class="n"><span class="pre">path</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/config.py#L17-L69"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.config.enable_compile_cache" title="Link to this definition">¶</a></dt>
 <dd><p>Enable persistent on-disk compile caches for JAX and PyTensor.</p>
 <p>JAX-backed NUTS samplers (<code class="docutils literal notranslate"><span class="pre">&quot;numpyro&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;blackjax&quot;</span></code>) and the
 PyTensor-compiled PyMC sampler can both reuse compiled artifacts
@@ -1787,9 +1787,9 @@ sets:</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">jax.config.update(&quot;jax_compilation_cache_dir&quot;,</span> <span class="pre">&lt;path&gt;/&quot;jax&quot;)</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pytensor.config.compiledir</span> <span class="pre">=</span> <span class="pre">&lt;path&gt;/&quot;pytensor&quot;</span></code></p></li>
 </ul>
-<p>Both subdirectories are created if they do not already exist. The
-helper is idempotent and safe to call from notebooks or scripts at
-startup.</p>
+<p>A library that is not installed is skipped. Both subdirectories are
+created if they do not already exist. The helper is idempotent and
+safe to call from notebooks or scripts at startup.</p>
 <dl class="field-list simple">
 <dt class="field-odd" id="neighbayes.config.enable_compile_cache-parameters">Parameters<span class="colon">:</span><a class="headerlink" href="#neighbayes.config.enable_compile_cache-parameters" title="Permalink to this headline">¶</a></dt>
 <dd class="field-odd"><dl class="simple api-field highlight">

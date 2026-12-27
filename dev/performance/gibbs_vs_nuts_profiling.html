@@ -1915,29 +1915,29 @@ SDEM: y=(49,), X=(49, 2)
 Model: SAR
 ============================================================
   Running SAR/NUTS...
-7.5s  ρ̂=0.4058  r̂=1.001  ESS=4225
+7.7s  ρ̂=0.4058  r̂=1.001  ESS=4225
   Running SAR/Gibbs-NumPy...
-1.8s  ρ̂=0.4060  r̂=1.000  ESS=7008
+1.7s  ρ̂=0.4060  r̂=1.000  ESS=7008
   Running SAR/Gibbs-JAX...
-1.4s  ρ̂=0.4079  r̂=1.000  ESS=6504
+1.5s  ρ̂=0.4079  r̂=1.000  ESS=6504
 
 ============================================================
 Model: SEM
 ============================================================
   Running SEM/NUTS...
-8.3s  ρ̂=0.7668  r̂=1.001  ESS=2916
+8.5s  ρ̂=0.7668  r̂=1.001  ESS=3318
   Running SEM/Gibbs-NumPy...
-4.3s  ρ̂=0.7689  r̂=1.000  ESS=6125
+4.0s  ρ̂=0.7689  r̂=1.000  ESS=6125
   Running SEM/Gibbs-JAX...
-1.2s  ρ̂=0.7683  r̂=1.002  ESS=5485
+1.4s  ρ̂=0.7683  r̂=1.002  ESS=5485
 
 ============================================================
 Model: SDM
 ============================================================
   Running SDM/NUTS...
-6.7s  ρ̂=0.2803  r̂=1.001  ESS=2930
+7.0s  ρ̂=0.2803  r̂=1.001  ESS=2930
   Running SDM/Gibbs-NumPy...
-2.1s  ρ̂=0.2800  r̂=1.001  ESS=6115
+2.0s  ρ̂=0.2800  r̂=1.001  ESS=6115
   Running SDM/Gibbs-JAX...
 1.3s  ρ̂=0.2786  r̂=1.001  ESS=6330
 
@@ -1945,9 +1945,9 @@ Model: SDM
 Model: SDEM
 ============================================================
   Running SDEM/NUTS...
-6.4s  ρ̂=0.4483  r̂=1.002  ESS=4556
+6.5s  ρ̂=0.4483  r̂=1.002  ESS=4556
   Running SDEM/Gibbs-NumPy...
-4.8s  ρ̂=0.4494  r̂=1.000  ESS=6615
+4.5s  ρ̂=0.4494  r̂=1.000  ESS=6615
   Running SDEM/Gibbs-JAX...
 1.4s  ρ̂=0.4507  r̂=1.000  ESS=6121
 
@@ -1965,7 +1965,7 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
 Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (4 chains in 2 jobs)
 NUTS: [rho, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 5 seconds.
+Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 6 seconds.
 Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (4 chains in 2 jobs)
 NUTS: [lam, beta, sigma2]
@@ -2014,152 +2014,152 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
 <div class="cell_output docutils container">
 <div class="output text_html"><style type="text/css">
 </style>
-<table id="T_ef8e4">
+<table id="T_bd26c">
   <thead>
     <tr>
       <th class="blank level0" >&nbsp;</th>
-      <th id="T_ef8e4_level0_col0" class="col_heading level0 col0" >Model</th>
-      <th id="T_ef8e4_level0_col1" class="col_heading level0 col1" >Sampler</th>
-      <th id="T_ef8e4_level0_col2" class="col_heading level0 col2" >Time (s)</th>
-      <th id="T_ef8e4_level0_col3" class="col_heading level0 col3" >Intercept</th>
-      <th id="T_ef8e4_level0_col4" class="col_heading level0 col4" >σ̂</th>
-      <th id="T_ef8e4_level0_col5" class="col_heading level0 col5" >ρ̂/λ̂</th>
-      <th id="T_ef8e4_level0_col6" class="col_heading level0 col6" >max R̂</th>
-      <th id="T_ef8e4_level0_col7" class="col_heading level0 col7" >min ESS</th>
+      <th id="T_bd26c_level0_col0" class="col_heading level0 col0" >Model</th>
+      <th id="T_bd26c_level0_col1" class="col_heading level0 col1" >Sampler</th>
+      <th id="T_bd26c_level0_col2" class="col_heading level0 col2" >Time (s)</th>
+      <th id="T_bd26c_level0_col3" class="col_heading level0 col3" >Intercept</th>
+      <th id="T_bd26c_level0_col4" class="col_heading level0 col4" >σ̂</th>
+      <th id="T_bd26c_level0_col5" class="col_heading level0 col5" >ρ̂/λ̂</th>
+      <th id="T_bd26c_level0_col6" class="col_heading level0 col6" >max R̂</th>
+      <th id="T_bd26c_level0_col7" class="col_heading level0 col7" >min ESS</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th id="T_ef8e4_level0_row0" class="row_heading level0 row0" >0</th>
-      <td id="T_ef8e4_row0_col0" class="data row0 col0" >SAR</td>
-      <td id="T_ef8e4_row0_col1" class="data row0 col1" >NUTS</td>
-      <td id="T_ef8e4_row0_col2" class="data row0 col2" >7.5</td>
-      <td id="T_ef8e4_row0_col3" class="data row0 col3" >1.3214</td>
-      <td id="T_ef8e4_row0_col4" class="data row0 col4" >0.8371</td>
-      <td id="T_ef8e4_row0_col5" class="data row0 col5" >0.4058</td>
-      <td id="T_ef8e4_row0_col6" class="data row0 col6" >1.001000</td>
-      <td id="T_ef8e4_row0_col7" class="data row0 col7" >4225</td>
+      <th id="T_bd26c_level0_row0" class="row_heading level0 row0" >0</th>
+      <td id="T_bd26c_row0_col0" class="data row0 col0" >SAR</td>
+      <td id="T_bd26c_row0_col1" class="data row0 col1" >NUTS</td>
+      <td id="T_bd26c_row0_col2" class="data row0 col2" >7.7</td>
+      <td id="T_bd26c_row0_col3" class="data row0 col3" >1.3214</td>
+      <td id="T_bd26c_row0_col4" class="data row0 col4" >0.8371</td>
+      <td id="T_bd26c_row0_col5" class="data row0 col5" >0.4058</td>
+      <td id="T_bd26c_row0_col6" class="data row0 col6" >1.001000</td>
+      <td id="T_bd26c_row0_col7" class="data row0 col7" >4225</td>
     </tr>
     <tr>
-      <th id="T_ef8e4_level0_row1" class="row_heading level0 row1" >1</th>
-      <td id="T_ef8e4_row1_col0" class="data row1 col0" >SAR</td>
-      <td id="T_ef8e4_row1_col1" class="data row1 col1" >Gibbs-NumPy</td>
-      <td id="T_ef8e4_row1_col2" class="data row1 col2" >1.8</td>
-      <td id="T_ef8e4_row1_col3" class="data row1 col3" >1.3187</td>
-      <td id="T_ef8e4_row1_col4" class="data row1 col4" >0.8381</td>
-      <td id="T_ef8e4_row1_col5" class="data row1 col5" >0.4060</td>
-      <td id="T_ef8e4_row1_col6" class="data row1 col6" >1.000000</td>
-      <td id="T_ef8e4_row1_col7" class="data row1 col7" >7008</td>
+      <th id="T_bd26c_level0_row1" class="row_heading level0 row1" >1</th>
+      <td id="T_bd26c_row1_col0" class="data row1 col0" >SAR</td>
+      <td id="T_bd26c_row1_col1" class="data row1 col1" >Gibbs-NumPy</td>
+      <td id="T_bd26c_row1_col2" class="data row1 col2" >1.7</td>
+      <td id="T_bd26c_row1_col3" class="data row1 col3" >1.3187</td>
+      <td id="T_bd26c_row1_col4" class="data row1 col4" >0.8381</td>
+      <td id="T_bd26c_row1_col5" class="data row1 col5" >0.4060</td>
+      <td id="T_bd26c_row1_col6" class="data row1 col6" >1.000000</td>
+      <td id="T_bd26c_row1_col7" class="data row1 col7" >7008</td>
     </tr>
     <tr>
-      <th id="T_ef8e4_level0_row2" class="row_heading level0 row2" >2</th>
-      <td id="T_ef8e4_row2_col0" class="data row2 col0" >SAR</td>
-      <td id="T_ef8e4_row2_col1" class="data row2 col1" >Gibbs-JAX</td>
-      <td id="T_ef8e4_row2_col2" class="data row2 col2" >1.4</td>
-      <td id="T_ef8e4_row2_col3" class="data row2 col3" >1.3158</td>
-      <td id="T_ef8e4_row2_col4" class="data row2 col4" >0.8368</td>
-      <td id="T_ef8e4_row2_col5" class="data row2 col5" >0.4079</td>
-      <td id="T_ef8e4_row2_col6" class="data row2 col6" >1.000000</td>
-      <td id="T_ef8e4_row2_col7" class="data row2 col7" >6504</td>
+      <th id="T_bd26c_level0_row2" class="row_heading level0 row2" >2</th>
+      <td id="T_bd26c_row2_col0" class="data row2 col0" >SAR</td>
+      <td id="T_bd26c_row2_col1" class="data row2 col1" >Gibbs-JAX</td>
+      <td id="T_bd26c_row2_col2" class="data row2 col2" >1.5</td>
+      <td id="T_bd26c_row2_col3" class="data row2 col3" >1.3158</td>
+      <td id="T_bd26c_row2_col4" class="data row2 col4" >0.8368</td>
+      <td id="T_bd26c_row2_col5" class="data row2 col5" >0.4079</td>
+      <td id="T_bd26c_row2_col6" class="data row2 col6" >1.000000</td>
+      <td id="T_bd26c_row2_col7" class="data row2 col7" >6504</td>
     </tr>
     <tr>
-      <th id="T_ef8e4_level0_row3" class="row_heading level0 row3" >3</th>
-      <td id="T_ef8e4_row3_col0" class="data row3 col0" >SEM</td>
-      <td id="T_ef8e4_row3_col1" class="data row3 col1" >NUTS</td>
-      <td id="T_ef8e4_row3_col2" class="data row3 col2" >8.3</td>
-      <td id="T_ef8e4_row3_col3" class="data row3 col3" >1.0241</td>
-      <td id="T_ef8e4_row3_col4" class="data row3 col4" >0.9340</td>
-      <td id="T_ef8e4_row3_col5" class="data row3 col5" >0.7668</td>
-      <td id="T_ef8e4_row3_col6" class="data row3 col6" >1.001000</td>
-      <td id="T_ef8e4_row3_col7" class="data row3 col7" >2916</td>
+      <th id="T_bd26c_level0_row3" class="row_heading level0 row3" >3</th>
+      <td id="T_bd26c_row3_col0" class="data row3 col0" >SEM</td>
+      <td id="T_bd26c_row3_col1" class="data row3 col1" >NUTS</td>
+      <td id="T_bd26c_row3_col2" class="data row3 col2" >8.5</td>
+      <td id="T_bd26c_row3_col3" class="data row3 col3" >1.0300</td>
+      <td id="T_bd26c_row3_col4" class="data row3 col4" >0.9333</td>
+      <td id="T_bd26c_row3_col5" class="data row3 col5" >0.7668</td>
+      <td id="T_bd26c_row3_col6" class="data row3 col6" >1.001000</td>
+      <td id="T_bd26c_row3_col7" class="data row3 col7" >3318</td>
     </tr>
     <tr>
-      <th id="T_ef8e4_level0_row4" class="row_heading level0 row4" >4</th>
-      <td id="T_ef8e4_row4_col0" class="data row4 col0" >SEM</td>
-      <td id="T_ef8e4_row4_col1" class="data row4 col1" >Gibbs-NumPy</td>
-      <td id="T_ef8e4_row4_col2" class="data row4 col2" >4.3</td>
-      <td id="T_ef8e4_row4_col3" class="data row4 col3" >1.0427</td>
-      <td id="T_ef8e4_row4_col4" class="data row4 col4" >0.9330</td>
-      <td id="T_ef8e4_row4_col5" class="data row4 col5" >0.7689</td>
-      <td id="T_ef8e4_row4_col6" class="data row4 col6" >1.000000</td>
-      <td id="T_ef8e4_row4_col7" class="data row4 col7" >6125</td>
+      <th id="T_bd26c_level0_row4" class="row_heading level0 row4" >4</th>
+      <td id="T_bd26c_row4_col0" class="data row4 col0" >SEM</td>
+      <td id="T_bd26c_row4_col1" class="data row4 col1" >Gibbs-NumPy</td>
+      <td id="T_bd26c_row4_col2" class="data row4 col2" >4.0</td>
+      <td id="T_bd26c_row4_col3" class="data row4 col3" >1.0427</td>
+      <td id="T_bd26c_row4_col4" class="data row4 col4" >0.9330</td>
+      <td id="T_bd26c_row4_col5" class="data row4 col5" >0.7689</td>
+      <td id="T_bd26c_row4_col6" class="data row4 col6" >1.000000</td>
+      <td id="T_bd26c_row4_col7" class="data row4 col7" >6125</td>
     </tr>
     <tr>
-      <th id="T_ef8e4_level0_row5" class="row_heading level0 row5" >5</th>
-      <td id="T_ef8e4_row5_col0" class="data row5 col0" >SEM</td>
-      <td id="T_ef8e4_row5_col1" class="data row5 col1" >Gibbs-JAX</td>
-      <td id="T_ef8e4_row5_col2" class="data row5 col2" >1.2</td>
-      <td id="T_ef8e4_row5_col3" class="data row5 col3" >1.0479</td>
-      <td id="T_ef8e4_row5_col4" class="data row5 col4" >0.9335</td>
-      <td id="T_ef8e4_row5_col5" class="data row5 col5" >0.7683</td>
-      <td id="T_ef8e4_row5_col6" class="data row5 col6" >1.002000</td>
-      <td id="T_ef8e4_row5_col7" class="data row5 col7" >5485</td>
+      <th id="T_bd26c_level0_row5" class="row_heading level0 row5" >5</th>
+      <td id="T_bd26c_row5_col0" class="data row5 col0" >SEM</td>
+      <td id="T_bd26c_row5_col1" class="data row5 col1" >Gibbs-JAX</td>
+      <td id="T_bd26c_row5_col2" class="data row5 col2" >1.4</td>
+      <td id="T_bd26c_row5_col3" class="data row5 col3" >1.0479</td>
+      <td id="T_bd26c_row5_col4" class="data row5 col4" >0.9335</td>
+      <td id="T_bd26c_row5_col5" class="data row5 col5" >0.7683</td>
+      <td id="T_bd26c_row5_col6" class="data row5 col6" >1.002000</td>
+      <td id="T_bd26c_row5_col7" class="data row5 col7" >5485</td>
     </tr>
     <tr>
-      <th id="T_ef8e4_level0_row6" class="row_heading level0 row6" >6</th>
-      <td id="T_ef8e4_row6_col0" class="data row6 col0" >SDM</td>
-      <td id="T_ef8e4_row6_col1" class="data row6 col1" >NUTS</td>
-      <td id="T_ef8e4_row6_col2" class="data row6 col2" >6.7</td>
-      <td id="T_ef8e4_row6_col3" class="data row6 col3" >1.2868</td>
-      <td id="T_ef8e4_row6_col4" class="data row6 col4" >1.1628</td>
-      <td id="T_ef8e4_row6_col5" class="data row6 col5" >0.2803</td>
-      <td id="T_ef8e4_row6_col6" class="data row6 col6" >1.001000</td>
-      <td id="T_ef8e4_row6_col7" class="data row6 col7" >2930</td>
+      <th id="T_bd26c_level0_row6" class="row_heading level0 row6" >6</th>
+      <td id="T_bd26c_row6_col0" class="data row6 col0" >SDM</td>
+      <td id="T_bd26c_row6_col1" class="data row6 col1" >NUTS</td>
+      <td id="T_bd26c_row6_col2" class="data row6 col2" >7.0</td>
+      <td id="T_bd26c_row6_col3" class="data row6 col3" >1.2868</td>
+      <td id="T_bd26c_row6_col4" class="data row6 col4" >1.1628</td>
+      <td id="T_bd26c_row6_col5" class="data row6 col5" >0.2803</td>
+      <td id="T_bd26c_row6_col6" class="data row6 col6" >1.001000</td>
+      <td id="T_bd26c_row6_col7" class="data row6 col7" >2930</td>
     </tr>
     <tr>
-      <th id="T_ef8e4_level0_row7" class="row_heading level0 row7" >7</th>
-      <td id="T_ef8e4_row7_col0" class="data row7 col0" >SDM</td>
-      <td id="T_ef8e4_row7_col1" class="data row7 col1" >Gibbs-NumPy</td>
-      <td id="T_ef8e4_row7_col2" class="data row7 col2" >2.1</td>
-      <td id="T_ef8e4_row7_col3" class="data row7 col3" >1.2832</td>
-      <td id="T_ef8e4_row7_col4" class="data row7 col4" >1.1644</td>
-      <td id="T_ef8e4_row7_col5" class="data row7 col5" >0.2800</td>
-      <td id="T_ef8e4_row7_col6" class="data row7 col6" >1.001000</td>
-      <td id="T_ef8e4_row7_col7" class="data row7 col7" >6115</td>
+      <th id="T_bd26c_level0_row7" class="row_heading level0 row7" >7</th>
+      <td id="T_bd26c_row7_col0" class="data row7 col0" >SDM</td>
+      <td id="T_bd26c_row7_col1" class="data row7 col1" >Gibbs-NumPy</td>
+      <td id="T_bd26c_row7_col2" class="data row7 col2" >2.0</td>
+      <td id="T_bd26c_row7_col3" class="data row7 col3" >1.2832</td>
+      <td id="T_bd26c_row7_col4" class="data row7 col4" >1.1644</td>
+      <td id="T_bd26c_row7_col5" class="data row7 col5" >0.2800</td>
+      <td id="T_bd26c_row7_col6" class="data row7 col6" >1.001000</td>
+      <td id="T_bd26c_row7_col7" class="data row7 col7" >6115</td>
     </tr>
     <tr>
-      <th id="T_ef8e4_level0_row8" class="row_heading level0 row8" >8</th>
-      <td id="T_ef8e4_row8_col0" class="data row8 col0" >SDM</td>
-      <td id="T_ef8e4_row8_col1" class="data row8 col1" >Gibbs-JAX</td>
-      <td id="T_ef8e4_row8_col2" class="data row8 col2" >1.3</td>
-      <td id="T_ef8e4_row8_col3" class="data row8 col3" >1.2873</td>
-      <td id="T_ef8e4_row8_col4" class="data row8 col4" >1.1648</td>
-      <td id="T_ef8e4_row8_col5" class="data row8 col5" >0.2786</td>
-      <td id="T_ef8e4_row8_col6" class="data row8 col6" >1.001000</td>
-      <td id="T_ef8e4_row8_col7" class="data row8 col7" >6330</td>
+      <th id="T_bd26c_level0_row8" class="row_heading level0 row8" >8</th>
+      <td id="T_bd26c_row8_col0" class="data row8 col0" >SDM</td>
+      <td id="T_bd26c_row8_col1" class="data row8 col1" >Gibbs-JAX</td>
+      <td id="T_bd26c_row8_col2" class="data row8 col2" >1.3</td>
+      <td id="T_bd26c_row8_col3" class="data row8 col3" >1.2873</td>
+      <td id="T_bd26c_row8_col4" class="data row8 col4" >1.1648</td>
+      <td id="T_bd26c_row8_col5" class="data row8 col5" >0.2786</td>
+      <td id="T_bd26c_row8_col6" class="data row8 col6" >1.001000</td>
+      <td id="T_bd26c_row8_col7" class="data row8 col7" >6330</td>
     </tr>
     <tr>
-      <th id="T_ef8e4_level0_row9" class="row_heading level0 row9" >9</th>
-      <td id="T_ef8e4_row9_col0" class="data row9 col0" >SDEM</td>
-      <td id="T_ef8e4_row9_col1" class="data row9 col1" >NUTS</td>
-      <td id="T_ef8e4_row9_col2" class="data row9 col2" >6.4</td>
-      <td id="T_ef8e4_row9_col3" class="data row9 col3" >0.9803</td>
-      <td id="T_ef8e4_row9_col4" class="data row9 col4" >1.1632</td>
-      <td id="T_ef8e4_row9_col5" class="data row9 col5" >0.4483</td>
-      <td id="T_ef8e4_row9_col6" class="data row9 col6" >1.002000</td>
-      <td id="T_ef8e4_row9_col7" class="data row9 col7" >4556</td>
+      <th id="T_bd26c_level0_row9" class="row_heading level0 row9" >9</th>
+      <td id="T_bd26c_row9_col0" class="data row9 col0" >SDEM</td>
+      <td id="T_bd26c_row9_col1" class="data row9 col1" >NUTS</td>
+      <td id="T_bd26c_row9_col2" class="data row9 col2" >6.5</td>
+      <td id="T_bd26c_row9_col3" class="data row9 col3" >0.9803</td>
+      <td id="T_bd26c_row9_col4" class="data row9 col4" >1.1632</td>
+      <td id="T_bd26c_row9_col5" class="data row9 col5" >0.4483</td>
+      <td id="T_bd26c_row9_col6" class="data row9 col6" >1.002000</td>
+      <td id="T_bd26c_row9_col7" class="data row9 col7" >4556</td>
     </tr>
     <tr>
-      <th id="T_ef8e4_level0_row10" class="row_heading level0 row10" >10</th>
-      <td id="T_ef8e4_row10_col0" class="data row10 col0" >SDEM</td>
-      <td id="T_ef8e4_row10_col1" class="data row10 col1" >Gibbs-NumPy</td>
-      <td id="T_ef8e4_row10_col2" class="data row10 col2" >4.8</td>
-      <td id="T_ef8e4_row10_col3" class="data row10 col3" >0.9871</td>
-      <td id="T_ef8e4_row10_col4" class="data row10 col4" >1.1667</td>
-      <td id="T_ef8e4_row10_col5" class="data row10 col5" >0.4494</td>
-      <td id="T_ef8e4_row10_col6" class="data row10 col6" >1.000000</td>
-      <td id="T_ef8e4_row10_col7" class="data row10 col7" >6615</td>
+      <th id="T_bd26c_level0_row10" class="row_heading level0 row10" >10</th>
+      <td id="T_bd26c_row10_col0" class="data row10 col0" >SDEM</td>
+      <td id="T_bd26c_row10_col1" class="data row10 col1" >Gibbs-NumPy</td>
+      <td id="T_bd26c_row10_col2" class="data row10 col2" >4.5</td>
+      <td id="T_bd26c_row10_col3" class="data row10 col3" >0.9871</td>
+      <td id="T_bd26c_row10_col4" class="data row10 col4" >1.1667</td>
+      <td id="T_bd26c_row10_col5" class="data row10 col5" >0.4494</td>
+      <td id="T_bd26c_row10_col6" class="data row10 col6" >1.000000</td>
+      <td id="T_bd26c_row10_col7" class="data row10 col7" >6615</td>
     </tr>
     <tr>
-      <th id="T_ef8e4_level0_row11" class="row_heading level0 row11" >11</th>
-      <td id="T_ef8e4_row11_col0" class="data row11 col0" >SDEM</td>
-      <td id="T_ef8e4_row11_col1" class="data row11 col1" >Gibbs-JAX</td>
-      <td id="T_ef8e4_row11_col2" class="data row11 col2" >1.4</td>
-      <td id="T_ef8e4_row11_col3" class="data row11 col3" >0.9926</td>
-      <td id="T_ef8e4_row11_col4" class="data row11 col4" >1.1656</td>
-      <td id="T_ef8e4_row11_col5" class="data row11 col5" >0.4507</td>
-      <td id="T_ef8e4_row11_col6" class="data row11 col6" >1.000000</td>
-      <td id="T_ef8e4_row11_col7" class="data row11 col7" >6121</td>
+      <th id="T_bd26c_level0_row11" class="row_heading level0 row11" >11</th>
+      <td id="T_bd26c_row11_col0" class="data row11 col0" >SDEM</td>
+      <td id="T_bd26c_row11_col1" class="data row11 col1" >Gibbs-JAX</td>
+      <td id="T_bd26c_row11_col2" class="data row11 col2" >1.4</td>
+      <td id="T_bd26c_row11_col3" class="data row11 col3" >0.9926</td>
+      <td id="T_bd26c_row11_col4" class="data row11 col4" >1.1656</td>
+      <td id="T_bd26c_row11_col5" class="data row11 col5" >0.4507</td>
+      <td id="T_bd26c_row11_col6" class="data row11 col6" >1.000000</td>
+      <td id="T_bd26c_row11_col7" class="data row11 col7" >6121</td>
     </tr>
   </tbody>
 </table>
@@ -2234,35 +2234,35 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
   <tbody>
     <tr>
       <th>SAR</th>
-      <td>7.52</td>
-      <td>1.43</td>
-      <td>1.79</td>
-      <td>0.19</td>
-      <td>0.24</td>
+      <td>7.73</td>
+      <td>1.52</td>
+      <td>1.73</td>
+      <td>0.20</td>
+      <td>0.22</td>
     </tr>
     <tr>
       <th>SDEM</th>
-      <td>6.39</td>
-      <td>1.36</td>
-      <td>4.84</td>
+      <td>6.51</td>
+      <td>1.37</td>
+      <td>4.48</td>
       <td>0.21</td>
-      <td>0.76</td>
+      <td>0.69</td>
     </tr>
     <tr>
       <th>SDM</th>
-      <td>6.66</td>
-      <td>1.32</td>
-      <td>2.09</td>
-      <td>0.20</td>
-      <td>0.31</td>
+      <td>7.02</td>
+      <td>1.31</td>
+      <td>2.03</td>
+      <td>0.19</td>
+      <td>0.29</td>
     </tr>
     <tr>
       <th>SEM</th>
-      <td>8.35</td>
-      <td>1.24</td>
-      <td>4.29</td>
-      <td>0.15</td>
-      <td>0.51</td>
+      <td>8.46</td>
+      <td>1.36</td>
+      <td>3.99</td>
+      <td>0.16</td>
+      <td>0.47</td>
     </tr>
   </tbody>
 </table>
@@ -2330,7 +2330,7 @@ NUTS: [lam, beta, sigma2]
 Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 5 seconds.
 </code></pre></div>
 </div>
-<img alt="../_images/a34880d8fc3bc18e802df0ee022bd0a47dbea9fbe097c19b1fd84ed2347a0633.png" src="../_images/a34880d8fc3bc18e802df0ee022bd0a47dbea9fbe097c19b1fd84ed2347a0633.png" />
+<img alt="../_images/f8849e0a7990716901a8995a2509233f26c2d6dac9fdcb2ec9282536615c4a07.png" src="../_images/f8849e0a7990716901a8995a2509233f26c2d6dac9fdcb2ec9282536615c4a07.png" />
 </div>
 </div>
 <h2 id="b-diagnostics-gibbs-mixing-for-sem-sdem">6b. Diagnostics: Gibbs Mixing for SEM/SDEM<a class="headerlink" href="#b-diagnostics-gibbs-mixing-for-sem-sdem" title="Link to this heading">¶</a></h2>
@@ -2420,26 +2420,26 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>n = 100 (side=10)
   NUTS: 4.2s
-  Gibbs-NumPy: 1.7s
+  Gibbs-NumPy: 1.4s
   Gibbs-JAX: 1.3s
   NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
 
 n = 400 (side=20)
-  NUTS: 4.1s
-  Gibbs-NumPy: 1.6s
-  Gibbs-JAX: 1.3s
+  NUTS: 4.2s
+  Gibbs-NumPy: 1.5s
+  Gibbs-JAX: 1.5s
   NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
 
 n = 2500 (side=50)
   NUTS: 4.4s
-  Gibbs-NumPy: 1.6s
+  Gibbs-NumPy: 1.5s
   Gibbs-JAX: 1.4s
   NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
 
 n = 5625 (side=75)
   NUTS: 4.5s
-  Gibbs-NumPy: 2.4s
-  Gibbs-JAX: 1.3s
+  Gibbs-NumPy: 2.2s
+  Gibbs-JAX: 1.4s
   NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
 
 Scaling benchmark complete.
@@ -2507,7 +2507,7 @@ NUTS[blackjax]: [rho, beta, sigma2]
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/602f4f1a12d03236063672c5948ef942f3c284565e90b2b5c42674464c8c48d3.png" src="../_images/602f4f1a12d03236063672c5948ef942f3c284565e90b2b5c42674464c8c48d3.png" />
+<img alt="../_images/7f825f46f583fdb96b6b48a1eafeb0483a0b8555e26a16ebb4bc20f06a385fd8.png" src="../_images/7f825f46f583fdb96b6b48a1eafeb0483a0b8555e26a16ebb4bc20f06a385fd8.png" />
 </div>
 </div>
 <div class="cell docutils container">
@@ -2587,27 +2587,27 @@ NUTS[blackjax]: [rho, beta, sigma2]
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>n = 100 (side=10)
-  NUTS: 4.3s
-  Gibbs-NumPy: 3.1s
-  Gibbs-JAX: 1.4s
+  NUTS: 4.0s
+  Gibbs-NumPy: 2.7s
+  Gibbs-JAX: 1.5s
   NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
 
 n = 400 (side=20)
   NUTS: 4.4s
-  Gibbs-NumPy: 4.1s
-  Gibbs-JAX: 1.2s
+  Gibbs-NumPy: 2.7s
+  Gibbs-JAX: 1.3s
   NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
 
 n = 2500 (side=50)
-  NUTS: 4.8s
-  Gibbs-NumPy: 4.7s
-  Gibbs-JAX: 1.4s
+  NUTS: 4.4s
+  Gibbs-NumPy: 2.9s
+  Gibbs-JAX: 1.3s
   NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
 
 n = 5625 (side=75)
-  NUTS: 5.1s
-  Gibbs-NumPy: 4.8s
-  Gibbs-JAX: 1.4s
+  NUTS: 4.8s
+  Gibbs-NumPy: 4.4s
+  Gibbs-JAX: 1.5s
   NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
 
 Scaling benchmark complete.
@@ -2616,7 +2616,7 @@ Scaling benchmark complete.
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
 Multiprocess sampling (2 chains in 2 jobs)
 NUTS: [lam, beta, sigma2]
-Sampling 2 chains for 1_000 tune and 2_000 draw iterations (2_000 + 4_000 draws total) took 3 seconds.
+Sampling 2 chains for 1_000 tune and 2_000 draw iterations (2_000 + 4_000 draws total) took 2 seconds.
 We recommend running at least 4 chains for robust computation of convergence diagnostics
 /home/runner/micromamba/envs/test/lib/python3.14/site-packages/neighbayes/models/_base/_shared.py:859: FutureWarning: `nuts_sampler_kwargs` is deprecated. Pass NUTS keyword arguments via the `nuts={...}` argument to `pm.sample`.
   self._idata = pm.sample(
@@ -2673,7 +2673,7 @@ NUTS[blackjax]: [lam, beta, sigma2]
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/966af5d1e0ce2e626ef68adcf94c9697780a9525fcba7e29478831160b8c90cc.png" src="../_images/966af5d1e0ce2e626ef68adcf94c9697780a9525fcba7e29478831160b8c90cc.png" />
+<img alt="../_images/82bdb30029e0657f8db9d193284aef6ac92346c542705d008648977e4e54675e.png" src="../_images/82bdb30029e0657f8db9d193284aef6ac92346c542705d008648977e4e54675e.png" />
 </div>
 </div>
 <p>Gibbs is <strong>way</strong> faster with better ESS than NUTS. The JAX-based Gibbs sampler wins across the board in time/ESS tradeoff.</p>

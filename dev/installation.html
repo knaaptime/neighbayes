@@ -1403,11 +1403,26 @@
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>neighbayes
 </code></pre></div>
 </div>
+<p>That fits most of the spatial models, by Gibbs sampling. Three extras add to it, and a fit
+that lacks one says which to install:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;neighbayes[nuts]&quot;</span></code> installs PyMC. <code class="docutils literal notranslate"><span class="pre">sampler=&quot;nuts&quot;</span></code> needs it, and so do the
+models without a Gibbs sampler: the cross-sectional aspatial models (<code class="docutils literal notranslate"><span class="pre">OLS</span></code>, <code class="docutils literal notranslate"><span class="pre">SLX</span></code>, <code class="docutils literal notranslate"><span class="pre">Logit</span></code>,
+<code class="docutils literal notranslate"><span class="pre">Probit</span></code>, <code class="docutils literal notranslate"><span class="pre">NegBin</span></code>), <code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code>, OLS and SLX panels, the dynamic panels, the Tobits, <code class="docutils literal notranslate"><span class="pre">SDEM</span></code>
+and <code class="docutils literal notranslate"><span class="pre">SEMProbit</span></code> with random effects, and <code class="docutils literal notranslate"><span class="pre">SARFlow</span></code> and <code class="docutils literal notranslate"><span class="pre">SEMFlow</span></code> with <code class="docutils literal notranslate"><span class="pre">robust=True</span></code> or
+<code class="docutils literal notranslate"><span class="pre">separable=True</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;neighbayes[polyagamma]&quot;</span></code> installs polyagamma, for the Gibbs samplers of the
+aspatial count models (the <code class="docutils literal notranslate"><span class="pre">NegBin</span></code>, <code class="docutils literal notranslate"><span class="pre">ZINB</span></code> and <code class="docutils literal notranslate"><span class="pre">HurdleNegBin</span></code> panels, and <code class="docutils literal notranslate"><span class="pre">NegBinFlow</span></code>),
+and, without JAX, of the unrestricted <code class="docutils literal notranslate"><span class="pre">SARNegBinFlow</span></code>, <code class="docutils literal notranslate"><span class="pre">SARZINBFlow</span></code> and
+<code class="docutils literal notranslate"><span class="pre">SARHurdleNegBinFlow</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;neighbayes[backend]&quot;</span></code> installs JAX and what the JAX Gibbs samplers use, and
+the other NUTS samplers PyMC can run (nutpie, NumPyro, BlackJAX).</p></li>
+</ul>
 <h2 id="installing-a-development-from-source">Installing a development from source<a class="headerlink" href="#installing-a-development-from-source" title="Link to this heading">¶</a></h2>
 <p>For working with a development version, we recommend <a class="reference external" href="https://github.com/conda-forge/miniforge">miniforge</a>. To get started, clone this repository or download it manually then <code class="docutils literal notranslate"><span class="pre">cd</span></code> into the directory and run the following commands:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code>conda<span class="w"> </span>env<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> </span>environment.yml
 conda<span class="w"> </span>activate<span class="w"> </span>neighbayes
-pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
+pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[nuts,polyagamma]"</span>
 </code></pre></div>
 </div>
 <p>The environment includes <a class="reference external" href="https://pixi.prefix.dev/latest/">pixi</a>, which runs the project’s commands and installs nothing:</p>
