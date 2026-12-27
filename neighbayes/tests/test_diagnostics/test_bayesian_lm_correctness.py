@@ -1,10 +1,10 @@
 """Mathematical correctness tests for Bayesian LM diagnostics.
 
-Strategy: build a "degenerate posterior" with a single draw pinned to an
-explicit point estimate (OLS / SAR / SLX / SEM coefficients with sigma = 1).
-Under this construction the Bayesian-LM formula collapses to the classical
-LM formula, so each statistic can be checked against an independent hand
-computation to numerical precision (``atol=1e-10``).
+Strategy: build a "degenerate posterior" with a single draw pinned to the
+least-squares estimate.  Under this construction the Bayesian-LM formula
+collapses to the classical LM formula, with the score's mean and variance at
+the estimated coefficients, so each statistic can be checked against an
+independent hand computation to numerical precision (``atol=1e-10``).
 
 This file complements :mod:`neighbayes.tests.test_bayesian_diagnostics`,
 which verifies output shapes / df / p-value bounds. Here we verify the
@@ -52,9 +52,20 @@ def _make_data(n: int = 16, k_wx: int = 2, seed: int = 0):
     WX = rng.normal(size=(n, k_wx))
     beta_true = np.array([1.0, -0.5])
     y = X @ beta_true + rng.normal(scale=0.5, size=n)
-    W_dense, W_sp = _ring_W(n)
-    T_ww = float(W_sp.power(2).sum() + W_sp.multiply(W_sp.T).sum())
-    return y, X, WX, W_dense, W_sp, T_ww
+    return y, X, WX, _ring_W(n)[1]
+
+
+def _at_the_estimate(L, Z, e):
+    """``sigma^2 = e'e / (n - k)``, and the mean and variance of ``e'Lu / sigma^2``.
+
+    With ``e = Mu``, ``M`` the projection off ``Z``, they are ``tr(ML)`` and
+    ``tr(ML'ML + MLML)``, the variance net of the estimation of ``sigma^2``.
+    """
+    df = Z.shape[0] - Z.shape[1]
+    M = np.eye(Z.shape[0]) - Z @ np.linalg.pinv(Z)
+    MLM = M @ (L @ M)
+    mean = np.trace(MLM)
+    return e @ e / df, mean, np.sum(MLM * (MLM + MLM.T)) - 2.0 * mean**2 / df
 
 
 # ---------------------------------------------------------------------------
@@ -116,21 +127,21 @@ class TestClosedFormLagError:
 
     def test_lm_lag_matches_closed_form(self):
         # Anselin (1996) eq. 13: LM = (e'Wy)^2 / (sigma^4 * T_ww + sigma^2 * ||M_X W X beta||^2)
-        y, X, _WX, _Wd, W_sp, T_ww = _make_data(n=20, k_wx=0)
+        y, X, _WX, W_sp = _make_data(n=20, k_wx=0)
         WX_empty = np.empty((y.size, 0))
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
-        sigma_hat = 1.234  # non-unity to catch sigma-scaling bugs
-        model = _mock_ols(y, X, WX_empty, W_sp, beta_hat, sigma_hat=sigma_hat)
-
         e = y - X @ beta_hat
+        s2, mean, T_ww = _at_the_estimate(W_sp, X, e)
+        model = _mock_ols(y, X, WX_empty, W_sp, beta_hat, sigma_hat=np.sqrt(s2))
+
         Wy = np.asarray(W_sp @ y)
         WXb = np.asarray(W_sp @ (X @ beta_hat))
         # ||M_X v||^2 = v'v - v'X(X'X)^{-1}X'v
         XtWXb = X.T @ WXb
         proj = float(XtWXb @ np.linalg.solve(X.T @ X, XtWXb))
         mx_quad = float(WXb @ WXb) - proj
-        S = float(e @ Wy)
-        V = sigma_hat**4 * T_ww + sigma_hat**2 * mx_quad
+        S = float(e @ Wy) - s2 * mean
+        V = s2**2 * T_ww + s2 * mx_quad
         expected = S * S / V
 
         result = bayesian_lm_lag_test(model)
@@ -139,16 +150,16 @@ class TestClosedFormLagError:
 
     def test_lm_error_matches_closed_form(self):
         # Anselin (1996) eq. 9: LM = (e'We)^2 / (sigma^4 * T_ww)
-        y, X, _WX, _Wd, W_sp, T_ww = _make_data(n=20, k_wx=0)
+        y, X, _WX, W_sp = _make_data(n=20, k_wx=0)
         WX_empty = np.empty((y.size, 0))
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
-        sigma_hat = 0.7  # non-unity to catch sigma-scaling bugs
-        model = _mock_ols(y, X, WX_empty, W_sp, beta_hat, sigma_hat=sigma_hat)
-
         e = y - X @ beta_hat
+        s2, mean, T_ww = _at_the_estimate(W_sp, X, e)
+        model = _mock_ols(y, X, WX_empty, W_sp, beta_hat, sigma_hat=np.sqrt(s2))
+
         We = np.asarray(W_sp @ e)
-        S = float(e @ We)
-        V = sigma_hat**4 * T_ww
+        S = float(e @ We) - s2 * mean
+        V = s2**2 * T_ww
         expected = S * S / V
 
         result = bayesian_lm_error_test(model)
@@ -160,15 +171,15 @@ class TestClosedFormJoint:
 
     def test_lm_sdm_joint_matches_closed_form(self):
         # Koley-Bera (2024): joint SDM with M_X-projected info matrix.
-        y, X, WX, _Wd, W_sp, T_ww = _make_data(n=24, k_wx=2)
+        y, X, WX, W_sp = _make_data(n=24, k_wx=2)
         Wy = np.asarray(W_sp @ y)
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
-        sigma_hat = 1.3  # non-unity to catch sigma-scaling bugs
-        model = _mock_ols(y, X, WX, W_sp, beta_hat, sigma_hat=sigma_hat)
-
         e = y - X @ beta_hat
+        s2, mean, T_ww = _at_the_estimate(W_sp, X, e)
+        model = _mock_ols(y, X, WX, W_sp, beta_hat, sigma_hat=np.sqrt(s2))
+
         WXb = np.asarray(W_sp @ (X @ beta_hat))
-        g_rho = float(e @ Wy)
+        g_rho = float(e @ Wy) - s2 * mean
         g_gamma = WX.T @ e
         g = np.concatenate([[g_rho], g_gamma])
         p = 1 + WX.shape[1]
@@ -182,10 +193,9 @@ class TestClosedFormJoint:
         mx_gg = (WX.T @ WX) - XtWX.T @ np.linalg.solve(XtX, XtWX)
 
         V = np.zeros((p, p))
-        V[0, 0] = sigma_hat**4 * T_ww + sigma_hat**2 * mx_quad
-        V[0, 1:] = sigma_hat**2 * np.asarray(mx_cross).ravel()
-        V[1:, 0] = sigma_hat**2 * np.asarray(mx_cross).ravel()
-        V[1:, 1:] = sigma_hat**2 * mx_gg
+        V[0, 0] = s2**2 * T_ww + s2 * mx_quad
+        V[0, 1:] = V[1:, 0] = s2 * np.asarray(mx_cross).ravel()
+        V[1:, 1:] = s2 * mx_gg
         expected = float(g @ np.linalg.solve(V, g))
 
         result = bayesian_lm_sdm_joint_test(model)
@@ -194,14 +204,14 @@ class TestClosedFormJoint:
 
     def test_lm_slx_error_joint_matches_closed_form(self):
         # Koley-Bera (2024) lm_slxerr: block-diagonal V => LM = LM_err + LM_wx
-        y, X, WX, _Wd, W_sp, T_ww = _make_data(n=24, k_wx=2)
+        y, X, WX, W_sp = _make_data(n=24, k_wx=2)
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
-        sigma_hat = 0.85  # non-unity
-        model = _mock_ols(y, X, WX, W_sp, beta_hat, sigma_hat=sigma_hat)
-
         e = y - X @ beta_hat
+        s2, mean, T_ww = _at_the_estimate(W_sp, X, e)
+        model = _mock_ols(y, X, WX, W_sp, beta_hat, sigma_hat=np.sqrt(s2))
+
         We = np.asarray(W_sp @ e)
-        g_lam = float(e @ We)
+        g_lam = float(e @ We) - s2 * mean
         g_gamma = WX.T @ e
 
         XtWX = X.T @ WX
@@ -209,8 +219,8 @@ class TestClosedFormJoint:
 
         p = 1 + WX.shape[1]
         V = np.zeros((p, p))
-        V[0, 0] = sigma_hat**4 * T_ww
-        V[1:, 1:] = sigma_hat**2 * mx_gg
+        V[0, 0] = s2**2 * T_ww
+        V[1:, 1:] = s2 * mx_gg
 
         lm_lambda = g_lam * g_lam / V[0, 0]
         lm_gamma = float(g_gamma @ np.linalg.solve(V[1:, 1:], g_gamma))
@@ -229,27 +239,27 @@ class TestClosedFormRobust:
     ``J_rr = T_WW + ||M_Z W Z delta||^2 / sigma^2``, ``J_ll = J_rl = T_WW``.
     """
 
-    def _slx(self, sigma_hat):
-        y, X, WX, _Wd, W_sp, T_ww = _make_data(n=24, k_wx=2)
+    def _slx(self):
+        y, X, WX, W_sp = _make_data(n=24, k_wx=2)
         Z = np.hstack([X, WX])
         delta = np.linalg.lstsq(Z, y, rcond=None)[0]
-        model = _mock_slx(y, X, WX, W_sp, delta, sigma_hat=sigma_hat)
         e = y - Z @ delta
-        s2 = sigma_hat**2
-        g_r = float(e @ (W_sp @ y)) / s2
-        g_l = float(e @ (W_sp @ e)) / s2
+        s2, mean, T_ww = _at_the_estimate(W_sp, Z, e)
+        model = _mock_slx(y, X, WX, W_sp, delta, sigma_hat=np.sqrt(s2))
+        g_r = float(e @ (W_sp @ y)) / s2 - mean
+        g_l = float(e @ (W_sp @ e)) / s2 - mean
         WZd = np.asarray(W_sp @ (Z @ delta))
         mz = float(WZd @ WZd) - float((Z.T @ WZd) @ np.linalg.solve(Z.T @ Z, Z.T @ WZd))
         return model, g_r, g_l, T_ww + mz / s2, T_ww
 
     def test_robust_lm_lag_sdm_matches_closed_form(self):
-        model, g_r, g_l, J_rr, T = self._slx(sigma_hat=1.4)
+        model, g_r, g_l, J_rr, T = self._slx()
         expected = (g_r - g_l) ** 2 / (J_rr - T)
         result = bayesian_robust_lm_lag_sdm_test(model)
         assert result.lm_samples[0] == pytest.approx(expected, rel=1e-10)
 
     def test_robust_lm_error_sdem_matches_closed_form(self):
-        model, g_r, g_l, J_rr, T = self._slx(sigma_hat=0.6)
+        model, g_r, g_l, J_rr, T = self._slx()
         expected = (g_l - T / J_rr * g_r) ** 2 / (T * (1.0 - T / J_rr))
         result = bayesian_robust_lm_error_sdem_test(model)
         assert result.lm_samples[0] == pytest.approx(expected, rel=1e-10)
@@ -288,7 +298,7 @@ class TestResolveXForBeta:
 
 
 # ===========================================================================
-# Phase 5 — Panel closed-form tests (T-multiplier verification)
+# Phase 5 — Panel closed-form tests
 # ===========================================================================
 
 
@@ -300,9 +310,7 @@ def _make_panel_data(N: int = 5, T: int = 4, k_wx: int = 2, seed: int = 0):
     WX = rng.normal(size=(n, k_wx))
     beta_true = np.array([0.5, 1.0])
     y = X @ beta_true + rng.normal(scale=0.4, size=n)
-    Wn, Wn_sp = _ring_W(N)
-    T_ww = float(Wn_sp.power(2).sum() + Wn_sp.multiply(Wn_sp.T).sum())
-    return y, X, WX, Wn_sp, T_ww
+    return y, X, WX, _ring_W(N)[1]
 
 
 def _panel_lag(W_sp, v, N, T):
@@ -332,24 +340,21 @@ def _mock_panel_ols(y, X, WX, Wn_sp, beta_hat, sigma_hat, N, T, draws=1):
 class TestPanelClosedForm:
     def test_panel_lm_lag_matches_closed_form(self):
         N, T_per = 5, 4
-        y, X, WX, Wn_sp, T_ww = _make_panel_data(N=N, T=T_per, k_wx=0)
+        y, X, WX, Wn_sp = _make_panel_data(N=N, T=T_per, k_wx=0)
         WX_empty = np.empty((y.size, 0))
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
-        sigma_hat = 0.8
-        model = _mock_panel_ols(y, X, WX_empty, Wn_sp, beta_hat, sigma_hat, N, T_per)
-
-        # Hand replicate the implementation:
         e = y - X @ beta_hat
+        s2, mean, T_ww = _at_the_estimate(sp.kron(sp.eye(T_per), Wn_sp), X, e)
+        model = _mock_panel_ols(y, X, WX_empty, Wn_sp, beta_hat, np.sqrt(s2), N, T_per)
+
         Wy = _panel_lag(Wn_sp, np.asarray(y), N, T_per)
-        S = float(e @ Wy)
+        S = float(e @ Wy) - s2 * mean
         y_hat = X @ beta_hat
         Wy_hat = _panel_lag(Wn_sp, y_hat, N, T_per)
         XtX_inv = np.linalg.inv(X.T @ X)
         M_Wy = Wy_hat - X @ (XtX_inv @ (X.T @ Wy_hat))
         WbMWb = float(Wy_hat @ M_Wy)
-        # Note the **T** multiplier on T_ww — this is the panel correction
-        J_val = WbMWb + T_per * T_ww * sigma_hat**2
-        expected = S * S / (sigma_hat**2 * J_val)
+        expected = S * S / (s2 * (WbMWb + T_ww * s2))
 
         result = bayesian_panel_lm_lag_test(model)
         assert result.df == 1
@@ -357,18 +362,15 @@ class TestPanelClosedForm:
 
     def test_panel_lm_error_matches_closed_form(self):
         N, T_per = 5, 4
-        y, X, WX, Wn_sp, T_ww = _make_panel_data(N=N, T=T_per, k_wx=0)
+        y, X, WX, Wn_sp = _make_panel_data(N=N, T=T_per, k_wx=0)
         WX_empty = np.empty((y.size, 0))
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
-        sigma_hat = 0.8
-        model = _mock_panel_ols(y, X, WX_empty, Wn_sp, beta_hat, sigma_hat, N, T_per)
-
         e = y - X @ beta_hat
-        We = _panel_lag(Wn_sp, e, N, T_per)
-        S = float(e @ We)
-        # V = sigma^4 * T * tr(W'W + W²) — note the T multiplier
-        V = sigma_hat**4 * T_per * T_ww
-        expected = S * S / V
+        s2, mean, T_ww = _at_the_estimate(sp.kron(sp.eye(T_per), Wn_sp), X, e)
+        model = _mock_panel_ols(y, X, WX_empty, Wn_sp, beta_hat, np.sqrt(s2), N, T_per)
+
+        S = float(e @ _panel_lag(Wn_sp, e, N, T_per)) - s2 * mean
+        expected = S * S / (s2**2 * T_ww)
 
         result = bayesian_panel_lm_error_test(model)
         assert result.lm_samples[0] == pytest.approx(expected, rel=1e-10, abs=1e-12)
@@ -380,7 +382,7 @@ class TestPanelClosedForm:
         the same mean give the same statistic however wide they are.
         """
         N, T_per = 5, 4
-        y, X, WX, Wn_sp, T_ww = _make_panel_data(N=N, T=T_per, k_wx=0)
+        y, X, WX, Wn_sp = _make_panel_data(N=N, T=T_per, k_wx=0)
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
         sigma_hat = 0.8
 
@@ -433,7 +435,7 @@ class TestPanelClosedForm:
         the same mean give the same statistic however wide they are.
         """
         N, T_per = 5, 4
-        y, X, WX, Wn_sp, T_ww = _make_panel_data(N=N, T=T_per, k_wx=0)
+        y, X, WX, Wn_sp = _make_panel_data(N=N, T=T_per, k_wx=0)
         beta_hat = np.linalg.lstsq(X, y, rcond=None)[0]
         sigma_hat = 0.8
 

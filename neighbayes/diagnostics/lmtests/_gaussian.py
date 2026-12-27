@@ -48,7 +48,27 @@ Bera 2021),
     J^*_{TT} = J_{TT} - J_{TF}J_{FF}^{-1}J_{FT},
 
 which is the score at the maximum to first order, with the efficient
-information.  A robust test also removes the directions :math:`R` that its
+information.
+
+These are the moments of a score at the true :math:`\delta`.  At its estimate the
+disturbances are projected off the columns of :math:`BZ`, and a quadratic form in
+them has another mean and variance: with :math:`M` that projection,
+:math:`\mathbf y^\top W^\top\varepsilon/\sigma^2` at the OLS null has mean
+:math:`\mathrm{tr}(MW)`, not :math:`\mathrm{tr}\,W`.  The difference grows with the
+columns of :math:`X`, and a dummy for each of many groups makes the uncorrected
+tests reject a true null most of the time.  The scores of :math:`\rho`,
+:math:`\lambda` and the variances therefore take the mean and variance they have at
+the estimate (:cite:p:`mccullagh1990SimpleMethod`), which for the parameters of the
+covariance are the score and information of the restricted likelihood.  With
+:math:`V` the covariance of :math:`\mathbf u`, :math:`V_j` its derivative (:math:`G_AV
++ VG_A^\top` for :math:`\rho`) and :math:`P = V^{-1} -
+V^{-1}Z(Z^\top V^{-1}Z)^{-1}Z^\top V^{-1}`, the traces above become
+
+.. math::
+    \tfrac12\mathrm{tr}(V^{-1}V_j) \to \tfrac12\mathrm{tr}(PV_j), \qquad
+    \tfrac12\mathrm{tr}(V^{-1}V_iV^{-1}V_j) \to \tfrac12\mathrm{tr}(PV_iPV_j).
+
+A robust test also removes the directions :math:`R` that its
 alternative leaves at zero (Bera and Yoon 1993):
 
 .. math::
@@ -577,6 +597,64 @@ def _filtered_mean_information(d: _Design, par: _Parameters) -> np.ndarray:
     return np.triu(J) + np.triu(J, 1).T
 
 
+def _estimation(parts, par: _Parameters, J: np.ndarray, free: np.ndarray):
+    r"""What estimating :math:`\delta` takes from the scores' mean and information.
+
+    ``parts`` are the independent samples of the null, each with whether its
+    disturbances carry the random effects, ``J`` their information and ``free`` the
+    coefficients the null estimates.  Returned for ``rho``, ``lam``, ``sigma2`` and,
+    with random effects, ``tau``: :math:`\tfrac12\mathrm{tr}(V^{-1}V_j) -
+    \tfrac12\mathrm{tr}(PV_j)`, and the same difference in the information, at the
+    posterior mean.
+
+    With :math:`S` the covariance of :math:`B\mathbf u`, :math:`S_j` its
+    derivative and :math:`Q = BZR` for the root :math:`RR^\top = (Z^\top
+    V^{-1}Z)^{-1}`, they are :math:`\tfrac12\mathrm{tr}\,A_j` and
+    :math:`\mathrm{tr}(Q^\top S^{-1}S_iS^{-1}S_jS^{-1}Q) -
+    \tfrac12\mathrm{tr}(A_iA_j)`, with :math:`A_j = Q^\top S^{-1}S_jS^{-1}Q`.
+    """
+    root = _inverse_root(J[np.ix_(free, free)])
+    rho, lam, s2 = (float(v[-1]) for v in (par.rho, par.lam, par.sigma2))
+    q, k = 3 + (par.tau is not None), root.shape[1]
+    A, E = np.zeros((q, k, k)), np.zeros((q, q))
+    for d, random in parts:
+        tau = float(par.tau[-1]) if random else 0.0
+        P = _Shrinkage(d.W).at(lam, tau / (s2 + tau)) if tau and lam else None
+
+        def G(v, r, transpose=False, d=d):
+            """``W(I - rW)^{-1} v`` or its transpose, on the observation axis."""
+            if r:
+                lu = CachedSparseSolver([d.W], d.N).factorize([-r])
+                v = lu.solve_factored(v.reshape(-1, d.N).T, transpose).T.reshape(
+                    v.shape
+                )
+            return d.lag(v, transpose)
+
+        def BBt(v, d=d):
+            v = v - lam * d.lag(v, transpose=True)
+            return v - lam * d.lag(v)
+
+        def S_inv(v, P=P, tau=tau):
+            return v / (s2 + tau) if P is None else P(v.T).T / s2
+
+        Q = (np.hstack([d.X, d.WX])[:, free] @ root).T  # (k, n)
+        Q = Q - lam * d.lag(Q)
+        SQ = S_inv(Q)
+        Gt = G(SQ, rho, transpose=True)
+        S_Q = [
+            G(Q, rho) + s2 * Gt + (tau * BBt(Gt) if tau else 0.0),
+            s2 * (G(SQ, lam) + G(SQ, lam, transpose=True)),
+            SQ,
+        ]
+        if q == 4:
+            S_Q.append(BBt(SQ) if random else np.zeros_like(SQ))
+        for j, v in enumerate(S_Q):
+            A[j] += SQ @ v.T
+            Sv = S_inv(v)
+            E[:, j] += [np.sum(u * Sv) for u in S_Q]
+    return np.trace(A, axis1=1, axis2=2) / 2.0, E - np.einsum("iab,jba->ij", A, A) / 2.0
+
+
 @dataclass
 class GaussianScores:
     """Per-draw scores and posterior-mean information of one Gaussian null fit.
@@ -584,7 +662,9 @@ class GaussianScores:
     The parameter order is ``delta`` (``k_x`` columns of ``X``, then ``k_wx``
     of ``WX``), ``rho``, ``lam``, ``sigma2``, and with random unit effects
     ``tau``, ``T`` times their variance; ``free`` indexes the ones the null
-    estimates.
+    estimates.  ``scores`` and ``info`` are the likelihood's; a test adds ``shift``
+    to the first and takes ``lost`` from the second, for the estimation of
+    ``delta`` (:func:`_estimation`).
     """
 
     k_x: int
@@ -594,6 +674,8 @@ class GaussianScores:
     info: np.ndarray  # (p, p)
     score_bar: np.ndarray  # (p,), at the posterior-mean parameters
     wx_scale: np.ndarray  # (k_wx,), sd(WX_k) / sd(WX beta)
+    shift: np.ndarray  # (p,)
+    lost: np.ndarray  # (p, p)
 
     def index(self, name: str) -> list[int]:
         p = self.k_x + self.k_wx
@@ -655,15 +737,21 @@ def gaussian_scores(model) -> GaussianScores:
         g, J_within = _sample_scores(within, par, model._logdet_gradient)
         scores[:, :-1] += g
         J[:-1, :-1] += J_within
+        parts = [(within, False), (means, True)]
     else:
         scores, J = _sample_scores(d, par, model._logdet_gradient)
+        parts = [(d, False)]
 
     p_z = k_x + k_wx
     fixed = set() if d.durbin else set(range(k_x, p_z))
     fixed |= (set() if has_rho else {p_z}) | (set() if has_lam else {p_z + 1})
     free = np.array([i for i in range(J.shape[0]) if i not in fixed])
     wx_scale = d.WX.std(axis=0) / np.std(d.lag(d.X @ par.delta[-1, :k_x]))
-    out = GaussianScores(k_x, k_wx, free, scores[:-1], J, scores[-1], wx_scale)
+    shift, lost = np.zeros(J.shape[0]), np.zeros_like(J)
+    shift[p_z:], lost[p_z:, p_z:] = _estimation(parts, par, J, free[free < p_z])
+    out = GaussianScores(
+        k_x, k_wx, free, scores[:-1], J, scores[-1], wx_scale, shift, lost
+    )
     _CACHE[model] = (idata, out)
     return out
 
@@ -748,8 +836,8 @@ def orthogonal_lm(
         scale += list(gs.wx_scale) if wx else [1.0]
     g = np.vstack([gs.scores, gs.score_bar])
     return efficient_lm(
-        g,
-        gs.info,
+        g + gs.shift,
+        gs.info - gs.lost,
         gs.free,
         T,
         R,

@@ -326,6 +326,66 @@ def test_random_effects_are_integrated_out(null):
     np.testing.assert_allclose(gs.info, info, rtol=1e-6, atol=1e-6)
 
 
+def _estimation_dense(L, Z, theta, effects=0.0, h=1e-5):
+    """``tr(V^-1 V_j) / 2 - tr(P V_j) / 2`` and the information's difference, densely.
+
+    ``V`` is the covariance of ``y`` at ``theta = (rho, lam, s2, tau)`` with spatial
+    lag ``L``, and ``P`` its inverse with the columns of ``Z`` projected out.
+    """
+    eye = np.eye(len(L))
+
+    def cov(t):
+        A, B = (np.linalg.inv(eye - r * L) for r in t[:2])
+        return A @ (t[2] * B @ B.T + t[3] * effects) @ A.T
+
+    V_inv = np.linalg.inv(cov(theta))
+    U = np.linalg.solve(eye - theta[0] * L, Z)
+    P = V_inv - V_inv @ U @ np.linalg.pinv(U.T @ V_inv @ U) @ U.T @ V_inv
+    dV = _gradient(cov, theta, h)
+    moments = [
+        (np.einsum("ajj->a", K) / 2, np.einsum("aij,bji->ab", K, K) / 2)
+        for K in (V_inv @ dV, P @ dV)
+    ]
+    return moments[0][0] - moments[1][0], moments[0][1] - moments[1][1]
+
+
+def _assert_estimation(gs, k, shift, lost):
+    q = gs.shift.size - k
+    assert not gs.shift[:k].any() and not gs.lost[:k].any()
+    np.testing.assert_allclose(gs.shift[k:], shift[:q], rtol=1e-6, atol=1e-6)
+    np.testing.assert_allclose(gs.lost[k:, k:], lost[:q, :q], rtol=1e-6, atol=1e-6)
+
+
+@pytest.mark.parametrize("null", NULLS)
+def test_moments_are_those_at_the_estimated_coefficients(null):
+    c = NULLS[null]
+    gs = gaussian_scores(_mock(np.ones(N), c["beta"], c.get("rho"), c.get("lam"), 1.7))
+    theta = np.array([c.get("rho", 0.0), c.get("lam", 0.0), 1.7, 0.0])
+    _assert_estimation(gs, KZ, *_estimation_dense(WD, Z[:, : len(c["beta"])], theta))
+
+
+@pytest.mark.parametrize("spatial", ["rho", "lam"])
+@pytest.mark.parametrize("panel", [*PANELS, "random"])
+def test_panel_moments_are_those_at_the_estimated_coefficients(panel, spatial):
+    unit, time = PANELS.get(panel, (False, False))
+    X, WX, m, shift, n_eff = _panel_parts(unit, time)
+    s2a = 0.6 if panel == "random" else None
+    par = {spatial: 0.35}
+    beta = [1.0, 0.3, -0.2]
+    y = np.ones(NP * TP)
+    gs = gaussian_scores(
+        _panel_mock(y, X, WX, beta, m, shift, n_eff, s2=1.3, s2a=s2a, **par)
+    )
+    # Demeaned data have n_eff coordinates, on the range of the demeaning.
+    F = np.linalg.svd(_demean(np.eye(NP * TP), unit, time))[0][:, :n_eff]
+    L = F.T @ np.kron(I_T, WN) @ F
+    theta = np.array([par.get("rho", 0.0), par.get("lam", 0.0), 1.3, TP * (s2a or 0.0)])
+    effects = np.kron(np.ones((TP, TP)), np.eye(NP)) / TP if s2a else np.zeros_like(L)
+    if s2a:
+        L, F = np.kron(I_T, WN), np.eye(NP * TP)
+    _assert_estimation(gs, 5, *_estimation_dense(L, F.T @ X, theta, effects))
+
+
 @pytest.mark.validation
 @pytest.mark.parametrize("spatial", ["rho", "lam"])
 @pytest.mark.parametrize("panel", ["unit FE", "two-way FE"])

@@ -6,11 +6,11 @@ from `neighbayes.diagnostics.lmtests` or through `spatial_diagnostics()` and
 
 The tests and their nulls are those of Knaap (2026), whose OLS decision tree the
 specification search extends.
-The construction differs from the paper's in two ways: the score at each draw is
+The construction differs from the paper's in three ways. The score at each draw is
 orthogonalized to the parameters the null estimates, where the paper uses the
-raw score, and the reported statistic is the test at the posterior-mean
+raw score. The reported statistic is the test at the posterior-mean
 parameters, where the paper reports the posterior mean of the per-draw
-statistic.
+statistic. And the score's mean and variance allow for the estimated coefficients.
 
 ## Gaussian models
 
@@ -53,9 +53,30 @@ test also removes the directions its alternative leaves at zero (Bera & Yoon
 | LM-Error-SDM | $\lambda = 0$ | SDM | | 1 |
 | LM-Lag-SDEM | $\rho = 0$ | SDEM | | 1 |
 
-At a degenerate posterior on the OLS estimate the tests are the classical ones:
-Anselin et al. (1996)'s LM-lag, LM-error and their robust pair, and the WX and
-joint tests of Koley & Bera (2024).
+At a degenerate posterior on the OLS estimate, and without the correction below, the
+tests are the classical ones: Anselin et al. (1996)'s LM-lag, LM-error and their
+robust pair, and the WX and joint tests of Koley & Bera (2024).
+
+### Many covariates
+
+The classical lag and error tests take the coefficients as known. Estimating them
+projects the errors off the columns of $X$, and the score $e^\top We/\sigma^2$ then has
+mean $\mathrm{tr}(MW)$ and not $\mathrm{tr}\,W = 0$, with $M = I - X(X^\top X)^{-1}X^\top$.
+The difference is small for a few covariates and grows with their number. With a
+dummy for each block of 25 units, the classical 5% LM-Error rejects a correct OLS in 13%
+of datasets at 400 units and 63% at 2,500. A larger sample makes it worse, because it
+has more blocks.
+
+The Gaussian tests here take the score's mean and variance at the estimated
+coefficients (McCullagh & Tibshirani 1990). At the OLS null that replaces
+$\mathrm{tr}\,W$ by $\mathrm{tr}(MW)$ and $\mathrm{tr}(W^\top W + W^2)$ by
+$\mathrm{tr}(MW^\top MW + MWMW)$, and at the other nulls $M$ projects in the metric of
+the fitted error covariance. For $\lambda$ and the variances the result is the score of
+the restricted likelihood. The tests then reject a correct OLS, SAR or SEM with
+those dummies in 4 to 7% of datasets, test by test. With a few covariates they are
+close to `spreg`'s, and with many they are not.
+
+The correction does not reach the logit, probit and negative binomial tests below.
 
 ### The test's estimate
 
