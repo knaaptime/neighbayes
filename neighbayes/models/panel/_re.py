@@ -35,11 +35,9 @@ the convention used by all other panel classes in this package.
 from __future__ import annotations
 
 import numpy as np
-import pytensor.tensor as pt
-from pytensor import sparse as pts
 
 from ..._backends.sampler_helpers import use_jax_likelihood
-from ..._lazy_deps import pm, xr
+from ..._lazy_deps import pm, pt, pts, xr
 from ...samplers._registry import register
 from .._base._shared import beta_prior_rv
 

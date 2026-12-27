@@ -2,7 +2,7 @@
 #
 # This file exists to make the lower bounds in pyproject.toml real: an
 # untested floor is not a floor.  Pins here must track the ``dependencies``
-# there — if you raise one, raise the other.
+# and the ``nuts`` and ``polyagamma`` extras there — if you raise one, raise the other.
 #
 # It previously pinned only ``python=3.12`` and listed ``arviz`` twice (once
 # capped, once free), so it tested "3.12 plus latest everything" and no
@@ -13,8 +13,6 @@ channels:
 dependencies:
   - python=3.12
   # runtime floors — keep in sync with pyproject.toml
-  - pymc=6.3
-  - pytensor=3.3.2
   - arviz=1.2  # arviz-plots 1.1 fails to import under matplotlib >= 3.11
   - libpysal=4.9
   - formulaic=1.2  # 1.0 and 1.1 cannot build a design from a GeoDataFrame
@@ -22,8 +20,16 @@ dependencies:
   - numpy=2.1
   - scipy=1.15
   - pandas=2.2
-  - polyagamma=2.0
   - scikit-sparse=0.5
+  - numba=0.61
+  - joblib=1.4
+  - platformdirs=4.2
+  - rich=13.7
+  - xarray=2025.1
+  # the floors of the ``nuts`` and ``polyagamma`` extras
+  - polyagamma=2.0
+  - pymc=6.3
+  - pytensor=3.3.2
   - matplotlib=3.9  # PyMC's progress bar imports it without declaring it
   # test-only and optional extras float: this job pins the runtime floor,
   # not the developer toolchain

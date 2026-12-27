@@ -22,10 +22,9 @@ from typing import Optional, Union
 
 import numpy as np
 import pandas as pd
-import pytensor.tensor as pt
 import scipy.sparse as sp
 
-from ..._lazy_deps import pm, xr
+from ..._lazy_deps import pm, pt, xr
 from ..._logdet import (
     fit_key,
     logdet_key,

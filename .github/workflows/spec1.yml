@@ -5,6 +5,9 @@ name: SPEC 1 Compliance
 # The unit tests install the package in editable mode, which reads the source
 # tree. This job installs a wheel, as a user would, because lazy_loader reads the
 # .pyi stubs at run time: a wheel without them cannot be imported.
+#
+# Its environment holds the declared dependencies only, so it is also where the
+# package runs without PyMC, polyagamma and JAX.
 
 on:
   push:
@@ -37,11 +40,14 @@ jobs:
       - name: setup micromamba
         uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39  # v3.2.1
         with:
-          environment-file: ci/314-latest.yml
+          environment-file: ci/314-minimal.yml
           micromamba-version: "latest"
 
       - name: install the wheel
         run: "pip install . --no-deps"
+
+      - name: check that the environment holds the declared dependencies only
+        run: "pip check && ! python -c 'import pymc' && ! python -c 'import polyagamma'"
 
       # The next two run away from the checkout, so that the installed package is
       # what is tested. pytest hides the reason a package cannot be imported.
@@ -49,6 +55,6 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: "python -c 'import neighbayes'"
 
-      - name: test lazy loading
+      - name: test lazy loading, and fitting without the extras
         working-directory: ${{ runner.temp }}
-        run: "pytest --pyargs neighbayes.tests.test_imports -v"
+        run: "pytest --pyargs neighbayes.tests.test_imports neighbayes.tests.test_optional_dependencies -v"

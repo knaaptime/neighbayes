@@ -30,11 +30,10 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-import pytensor.tensor as pt
 import scipy.sparse as sp
 from libpysal.graph import Graph
 
-from ..._lazy_deps import pm, xr
+from ..._lazy_deps import pm, pt, pts, xr
 from ..._sparse_lu import CachedSparseSolver
 from ...samplers._registry import register
 from ...samplers.multilevel import (
@@ -782,8 +781,6 @@ class Multilevel(SpatialModel):
 
     def _build_pymc_model(self) -> pm.Model:
         """Non-centered PyMC model with the same priors as the Gibbs sampler."""
-        from pytensor import sparse as pts
-
         from ..._ops import SparseSARSolveOp
 
         vp = self._variance_priors()

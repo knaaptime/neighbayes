@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import augax
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -24,7 +25,7 @@ from ..._jax_dispatch import ensure_x64
 from .._utils._glm_equation import const_col
 from .._utils._jax_draws import dispersion_draw
 from .._utils._jax_slice import jax_slice_sample_1d
-from .._utils._jax_utils import cached_sweep, make_pg_draw, run_chains_chunked
+from .._utils._jax_utils import cached_sweep, run_chains_chunked
 from .._utils._sparsax_lu import set_sparsax_lu_cache_size
 from ..polya_gamma import _truncated_jax as truncated
 from ..polya_gamma._truncated import hurdle_loglik_pointwise
@@ -59,7 +60,7 @@ def _binary_step(spec, d, st, k_omega, k_eq, k_sd, tuning):
     """The binary equation: Pólya–Gamma logit on every cell."""
     positive = d["pos"].astype(jnp.float64)
     eta = jnp.clip(st["binary"]["eta"], -30.0, 30.0)
-    omega = make_pg_draw()(jnp.ones(eta.size), eta.ravel(), k_omega)
+    omega = augax.pg_sample(jnp.ones(eta.size), eta.ravel(), k_omega)
     omega = omega.reshape(spec.shape)
     eq = equation.update(
         spec.binary,

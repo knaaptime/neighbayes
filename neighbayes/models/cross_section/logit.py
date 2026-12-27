@@ -12,9 +12,8 @@ by Bayesian LM spatial-specification diagnostics applied after fitting.
 from __future__ import annotations
 
 import numpy as np
-import pytensor.tensor as pt
 
-from ..._lazy_deps import pm
+from ..._lazy_deps import pm, pt
 from .._base._shared import beta_prior_rv
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel

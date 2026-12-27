@@ -14,6 +14,8 @@ from typing import Mapping, Optional
 
 import numpy as np
 
+from ..._lazy_deps import pm, pt
+
 
 def nb_alpha_fixed(priors: Mapping) -> Optional[float]:
     """The validated ``alpha_fixed`` value of a priors mapping, or ``None``."""
@@ -32,10 +34,6 @@ def nb_alpha_rv(alpha_fixed: Optional[float], alpha_nu: float, alpha_sigma: floa
     The fixed case is still recorded as ``alpha`` (a ``Deterministic``), so
     downstream code reading ``posterior["alpha"]`` works either way.
     """
-    import pytensor.tensor as pt
-
-    from ..._lazy_deps import pm
-
     if alpha_fixed is None:
         return pm.HalfStudentT("alpha", nu=alpha_nu, sigma=alpha_sigma)
     return pm.Deterministic("alpha", pt.constant(float(alpha_fixed), dtype="float64"))

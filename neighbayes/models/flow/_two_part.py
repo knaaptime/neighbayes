@@ -17,11 +17,10 @@ from __future__ import annotations
 from typing import Optional
 
 import numpy as np
-import pytensor.tensor as pt
 import scipy.sparse as sp
 
 from ..._backends.sampler_helpers import select_backend
-from ..._lazy_deps import pm, xr
+from ..._lazy_deps import pm, pt, xr
 from ..._sparse_lu import kron_solve_matrix
 from .._mixins._two_part_count import TwoPartCountMixin
 from ._flow import FlowModel
@@ -133,6 +132,9 @@ class TwoPartFlowMixin(TwoPartCountMixin):
                 **self._jax_run(store_effects, chains, random_seed, **run),
             )
         else:
+            from ...samplers._utils._polyagamma import require_polyagamma
+
+            require_polyagamma()
             results = self._run_count_chains(
                 self._flow_chain(model, tune),
                 chains=chains,

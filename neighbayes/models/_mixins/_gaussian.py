@@ -34,7 +34,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..._backends.sampler_helpers import use_jax_likelihood
-from ..._lazy_deps import pm
+from ..._lazy_deps import pm, pt
 from ...samplers._registry import register
 from .._base._shared import beta_prior_rv
 
@@ -126,8 +126,6 @@ class GaussianLikelihoodMixin:
         ``_n_effective`` independent observations (Lee & Yu 2010), so the
         surplus is returned.  A no-op wherever the two counts agree.
         """
-        import pytensor.tensor as pt
-
         surplus = int(np.asarray(self._y).shape[0]) - int(self._n_effective)
         if surplus:
             pm.Potential("fe_dof", 0.5 * surplus * pt.log(sigma2))
@@ -212,8 +210,6 @@ class GaussianLikelihoodMixin:
 
     def _build_pymc_model_no_jacobian(self) -> pm.Model:
         """Build PyMC model for OLS or SLX (no spatial autoregressive term)."""
-        import pytensor.tensor as pt
-
         self._validate_wx_columns()
         Z = self._design_matrix()
         names = self._design_names()
@@ -268,8 +264,6 @@ class GaussianLikelihoodMixin:
         unchanged.  The Potential form stays the default because it is the
         benchmarked-fast graph for the C/Numba backend.
         """
-        import pytensor.tensor as pt
-
         self._validate_wx_columns()
         Z = self._design_matrix()
         names = self._design_names()
@@ -375,8 +369,6 @@ class GaussianLikelihoodMixin:
         natively instead of reconstructing it afterwards.  Otherwise the
         benchmarked ``pm.Potential`` formulation is used.
         """
-        import pytensor.tensor as pt
-
         self._validate_wx_columns()
         Z = self._design_matrix()
         names = self._design_names()

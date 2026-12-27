@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import augax
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -18,7 +19,7 @@ from jax.scipy.special import gammaln
 
 from ..._jax_dispatch import ensure_x64
 from .._utils._jax_draws import dispersion_draw
-from .._utils._jax_utils import cached_sweep, make_pg_draw, run_chains_chunked
+from .._utils._jax_utils import cached_sweep, run_chains_chunked
 from .._utils._sparsax_lu import set_sparsax_lu_cache_size
 from ..polya_gamma._zinb import _zinb_loglik_pointwise, start_gamma
 from . import _equation_jax as equation
@@ -43,7 +44,7 @@ class Spec:
 def _selection_step(spec, d, st, k_omega, k_eq, tuning):
     """The selection equation: Pólya–Gamma logit on the latent allocation."""
     eta = jnp.clip(st["sel"]["eta"], -30.0, 30.0)
-    omega = make_pg_draw()(jnp.ones(d["y"].size), eta.ravel(), k_omega)
+    omega = augax.pg_sample(jnp.ones(d["y"].size), eta.ravel(), k_omega)
     omega = omega.reshape(spec.shape)
     response = (st["z"] - 0.5) / omega
     sel = equation.update(spec.sel, d["sel"], st["sel"], omega, response, k_eq, tuning)
@@ -68,7 +69,7 @@ def _count_step(spec, d, st, k_omega, k_eq, k_sd, tuning):
     y, off, z, alpha = d["y"], d["off"], st["z"], st["alpha"]
     psi = jnp.clip(st["cnt"]["eta"] + off - jnp.log(alpha), -30.0, 30.0)
     h = jnp.maximum(y + alpha, 1e-3)
-    omega = make_pg_draw()(h.ravel(), psi.ravel(), k_omega).reshape(spec.shape)
+    omega = augax.pg_sample(h.ravel(), psi.ravel(), k_omega).reshape(spec.shape)
     safe = jnp.where(z > 0, omega, 1.0)
     response = 0.5 * (y - alpha) / safe + jnp.log(alpha) - off
     cnt = equation.update(

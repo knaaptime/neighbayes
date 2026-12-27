@@ -16,7 +16,7 @@ This module provides four small helpers used by ``fit()`` methods:
 * :func:`prepare_idata_kwargs` — strip ``log_likelihood=True`` for JAX backends
   on potential-only models where PyMC's JAX path would crash.
 * :func:`prepare_compile_kwargs` — auto-inject ``compile_kwargs={"mode": "NUMBA"}``
-  when the resolved sampler is ``"pymc"`` and ``numba`` is importable.
+  when the resolved sampler is ``"pymc"``.
 * :func:`prepare_mp_context` — keep ``pm.sample`` from forking a process that
   uses Apple's Accelerate or has loaded JAX.
 """
@@ -204,8 +204,7 @@ def prepare_compile_kwargs(
 ) -> dict:
     """Inject ``compile_kwargs={"mode": "NUMBA"}`` for the PyMC sampler.
 
-    Numba is a soft dependency; when it is importable the C/PyTensor
-    backend used by ``nuts_sampler="pymc"`` is materially faster under
+    The PyTensor graphs of ``nuts_sampler="pymc"`` run materially faster under
     the NUMBA mode.  This helper sets that compile mode by default while
     leaving JAX-backed (``"blackjax"``, ``"numpyro"``) and Rust-backed
     (``"nutpie"``) samplers untouched — they ignore ``compile_kwargs``.
@@ -220,8 +219,7 @@ def prepare_compile_kwargs(
 
     * ``"pymc"`` sampler:
         - ``"compile_kwargs"`` already present → unchanged.
-        - ``numba`` importable → adds ``compile_kwargs={"mode": "NUMBA"}``.
-        - ``numba`` missing → unchanged + one-time ``UserWarning``.
+        - Otherwise → adds ``compile_kwargs={"mode": "NUMBA"}``.
     * ``"blackjax"`` / ``"numpyro"`` sampler:
         - ``nuts_sampler_kwargs["chain_method"]`` already present → unchanged.
         - Otherwise → inserts ``"chain_method": "vectorized"``.
@@ -251,14 +249,6 @@ def prepare_compile_kwargs(
     if nuts_sampler != "pymc":
         return out
     if "compile_kwargs" in out:
-        return out
-    if not _has_module("numba"):
-        _warn_once(
-            ("numba_missing",),
-            "numba is not installed; the PyMC NUTS sampler will use PyTensor's "
-            "default C compile mode.  Install 'numba' to enable the faster "
-            "NUMBA backend.",
-        )
         return out
     out["compile_kwargs"] = {"mode": "NUMBA"}
     return out

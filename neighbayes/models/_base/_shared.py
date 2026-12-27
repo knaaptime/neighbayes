@@ -24,7 +24,7 @@ from ..._backends.sampler_helpers import (
     prepare_mp_context,
     use_jax_likelihood,
 )
-from ..._lazy_deps import pm, xr
+from ..._lazy_deps import pm, pt, xr
 from ..._logdet import Logdet, fit_key
 
 
@@ -1277,8 +1277,6 @@ class SharedSpatialMethods:
 
     def _symbolic_jacobian(self, rho):
         """The whole Jacobian term as a PyTensor expression, for ``pm.Potential``."""
-        import pytensor.tensor as pt
-
         term = self._jacobian_logdet.symbolic(rho)
         m = self._jacobian_shift
         return term - m * pt.log1p(-rho) if m else term

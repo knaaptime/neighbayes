@@ -39,7 +39,7 @@ from typing import Optional
 
 import numpy as np
 
-from ..._lazy_deps import xr
+from ..._lazy_deps import pm, pt, xr
 from .._base._nb import nb_alpha_fixed
 from ..priors import CountGibbsPriors
 
@@ -508,8 +508,10 @@ class CountPanelFEMixin:
         """Pólya–Gamma Gibbs on the materialized design
         (:mod:`neighbayes.samplers.polya_gamma`); ``run`` as :meth:`_run_count_chains`."""
         from ...samplers._utils._glm_equation import count_equation
+        from ...samplers._utils._polyagamma import require_polyagamma
         from ...samplers.polya_gamma._negbin import PGNegBinChain, warn_pg_information
 
+        require_polyagamma()
         data, filt, fe = self._gibbs_data(), self._count_filter(), self._count_fe_spec()
         priors = self._with_period_priors(self._count_priors())
         y, offset = data["y"], data["offset"]
@@ -602,10 +604,6 @@ class CountPanelFEMixin:
         :meth:`_count_fe_priors`) name and price a second set of effects (the
         hurdle's zero part, ``*_zero``).
         """
-        import pytensor.tensor as pt
-
-        from ..._lazy_deps import pm
-
         fp = self._count_fe_priors() if fe_priors is None else fe_priors
         inner = outer = 0.0
         if self._fe_groups:

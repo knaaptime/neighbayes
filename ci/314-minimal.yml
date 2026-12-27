@@ -1,0 +1,23 @@
+# The dependencies pyproject.toml declares and nothing optional: no PyMC, polyagamma or JAX.
+# spec1.yml installs the wheel here, so a dependency that is used but not declared
+# fails there.
+name: test
+channels:
+  - conda-forge
+dependencies:
+  - python=3.14
+  - arviz
+  - libpysal
+  - formulaic
+  - lazy_loader
+  - numpy
+  - scipy
+  - pandas
+  - scikit-sparse
+  - numba
+  - joblib
+  - platformdirs
+  - rich
+  - xarray
+  - pip
+  - pytest

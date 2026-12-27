@@ -23,11 +23,10 @@ from __future__ import annotations
 from typing import Optional
 
 import numpy as np
-import pytensor.tensor as pt
 import scipy.sparse as sp
 
 from ..._backends.sampler_helpers import select_backend
-from ..._lazy_deps import pm, xr
+from ..._lazy_deps import pm, pt, xr
 from ..._sparse_lu import kron_solve_matrix
 from ...graph import flow_lags
 from .._base._shared import beta_prior_rv
