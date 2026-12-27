@@ -487,8 +487,8 @@ def _filtered_mean_scores(d: _Design, par: _Parameters, logdet_gradient):
     def terms(lam, s, c):
         """Each row's quadratic forms in ``u``, then the three traces of ``P``."""
         P.at(lam, s)
-        BU = P.B(U)
-        R = P(BU)
+        B_U = P.B(U)
+        R = P(B_U)
         BtR = P.B(R, transpose=True)
         traces = np.zeros(3)
         for eye in P.chunks():
@@ -497,7 +497,7 @@ def _filtered_mean_scores(d: _Design, par: _Parameters, logdet_gradient):
             for k, M in enumerate((eye, P.B(Bt), W @ Bt)):  # I, BB', WB'
                 traces[k] += float(sp.csc_matrix(M).multiply(col).sum())
         forms = [
-            c @ np.column_stack([BU[:, 1:], P.B(Wy)]).T.dot(R).T,
+            c @ np.column_stack([B_U[:, 1:], P.B(Wy)]).T.dot(R).T,
             *(
                 np.einsum("di,ij,dj->d", c, M, c)
                 for M in (WU.T @ R, R.T @ R, BtR.T @ BtR, (W.T @ R).T @ BtR)
