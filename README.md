@@ -51,7 +51,7 @@ pip install "neighbayes[nuts,polyagamma]"
 That fits every model. Both extras are optional: `nuts` installs PyMC, for the aspatial
 models, the dynamic panels, and a few others; `polyagamma` is for the Gibbs samplers of the
 aspatial count models. Without them, `pip install neighbayes` fits most of the spatial
-models.
+models. A third, `jax`, runs the Gibbs samplers on JAX.
 
 Requires Python 3.12+. The [installation guide](https://knaaptime.com/neighbayes/stable/installation.html)
 covers the extras and development installs.

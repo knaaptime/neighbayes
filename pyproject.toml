@@ -64,8 +64,18 @@ nuts = [
     "pytensor>=3.3.2",
     "matplotlib>=3.9",  # PyMC's progress bar imports it without declaring it
 ]
+nutpie = ["nutpie"]
+jax = [
+    # the Gibbs samplers (JAX_GIBBS_MODULES in _backends/sampler_helpers.py)
+    "jax>=0.11.1",
+    "equinox>=0.13",
+    "sparsax>=0.12",
+    "augax>=0.4",
+    # PyMC's NUTS on JAX
+    "numpyro",
+    "blackjax<1.6",  # PyMC 6.5 passes an argument that 1.6 removed
+]
 viz = ["graphviz"]
-backend = ['dm-tree', 'blackjax', 'numpyro', 'nutpie', 'equinox', 'sparsax', 'augax']
 cv = ["spml"]
 
 [dependency-groups]

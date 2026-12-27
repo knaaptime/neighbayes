@@ -27,8 +27,3 @@ dependencies:
   - ruff
   - sp-repo-review
   - pip
-  # optional
-# - blackjax
-# - numpyro
-# - pip
-#   - pip:

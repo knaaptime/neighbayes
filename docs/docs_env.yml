@@ -26,7 +26,7 @@ dependencies:
   - pip:
     - sparsax
     - augax
-    - blackjax
+    - blackjax<1.6  # PyMC 6.5 passes an argument that 1.6 removed
     - nutpie
     - numpyro
     - equinox

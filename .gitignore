@@ -110,7 +110,7 @@ docs/source/user-guide/cache
 
 .pytest_cache/
 
-reference
+/reference/
 scratch/
 .claude/*
 # Added by code-review-graph

@@ -197,7 +197,7 @@ to know before calling it:
 
 `backends`
 : Which of `{"jax", "numpy"}` the family supports; `"auto"` takes JAX when the family
-  supports it and the `backend` extra is installed. The JAX path solves with sparse
+  supports it and the `jax` extra is installed. The JAX path solves with sparse
   factorizations (sparsax), compiles once per model structure, and draws Pólya–Gamma
   variables exactly (augax), where the NumPy path's draws carry a known bias in the
   `polyagamma` package and warn. The Gaussian random-effects panels, the count panels
@@ -253,7 +253,7 @@ working default rather than an error:
 - **polyagamma** is optional too, in an extra of its own name. The aspatial count models draw
   Pólya–Gamma variables with it, as do three flow models on NumPy. Those fits check for it
   before they start their chains.
-- **JAX** is optional. `backend="auto"` uses it when the `backend` extra is installed and the
+- **JAX** is optional. `backend="auto"` uses it when the `jax` extra is installed and the
   family prefers it, NumPy otherwise. Requesting `"jax"` explicitly without JAX
   installed raises, because a silent downgrade of an explicit request would be
   misleading.

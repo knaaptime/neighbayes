@@ -44,6 +44,9 @@ def _has_module(name: str) -> bool:
 GIBBS_BACKENDS = ("auto", "jax", "numpy")
 NUTS_BACKENDS = ("pymc", "nutpie", "numpyro", "blackjax")
 
+#: The extra that installs each NUTS backend PyMC does not bring.
+_NUTS_BACKEND_EXTRAS = {"nutpie": "nutpie", "numpyro": "jax", "blackjax": "jax"}
+
 
 def select_backend(sampler: str, backend: str | None, sample_kwargs: dict) -> str:
     """The executor that ``fit(sampler=..., backend=...)`` names.
@@ -52,7 +55,8 @@ def select_backend(sampler: str, backend: str | None, sample_kwargs: dict) -> st
     :func:`jax_available` and the model has a JAX kernel, else NumPy),
     ``"jax"`` or ``"numpy"``;
     NUTS on ``"pymc"`` (the default), ``"nutpie"``, ``"numpyro"`` or
-    ``"blackjax"``.  ``None`` takes the sampler's default.
+    ``"blackjax"``.  ``None`` takes the sampler's default.  A NUTS backend that
+    is not installed raises ``ImportError`` here, before PyMC builds the model.
     """
     retired = {"gibbs_backend", "nuts_sampler"} & sample_kwargs.keys()
     if retired:
@@ -66,10 +70,16 @@ def select_backend(sampler: str, backend: str | None, sample_kwargs: dict) -> st
         raise ValueError(
             f"backend for sampler={sampler!r} must be one of {valid}, got {backend!r}."
         )
+    extra = _NUTS_BACKEND_EXTRAS.get(backend)
+    if extra and not _has_module(backend):
+        raise ImportError(
+            f"backend={backend!r} requires {backend}, which is not installed. "
+            f"Install with: pip install 'neighbayes[nuts,{extra}]'"
+        )
     return backend
 
 
-#: What the JAX Gibbs kernels import, all declared by the ``backend`` extra.
+#: What the JAX Gibbs kernels import, all declared by the ``jax`` extra.
 JAX_GIBBS_MODULES = ("jax", "equinox", "sparsax", "augax")
 
 
