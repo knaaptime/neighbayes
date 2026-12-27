@@ -65,7 +65,10 @@ class SpatialDiscreteMixin:
     parameters beyond the spatial one and ``beta`` in ``_extra_params``.
     """
 
-    _lm_tests_underived = True
+    _no_lm_tests = (
+        "Those with its process as their null are not derived; run "
+        "spatial_diagnostics() on the aspatial model's fit."
+    )
     _extra_params: tuple[str, ...] = ()
     _chain_kw: dict = {}
     #: Why the family has no NUTS path.

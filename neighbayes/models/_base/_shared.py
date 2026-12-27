@@ -1611,12 +1611,15 @@ class SharedSpatialMethods:
         from ...diagnostics.lmtests.registry import get_diagnostic_suite
 
         suite = get_diagnostic_suite(self)
-        if suite is None and self._lm_tests_underived:
-            raise ValueError(
-                f"The LM tests with {type(self).__name__}'s process as "
-                "their null are not derived.  The tests for it are the aspatial "
-                "model's: run spatial_diagnostics() on that fit."
+        reason = self._no_lm_tests
+        if getattr(self, "robust", False):
+            reason = (
+                "They are derived for normal errors; fit the model with "
+                "robust=False and run them there, where they keep their size "
+                "under Student-t errors."
             )
+        if reason:
+            raise ValueError(f"This {type(self).__name__} has no LM tests.  {reason}")
         if suite is None:
             raise ValueError(
                 f"No diagnostic suite registered for {type(self).__name__}. "
@@ -1663,9 +1666,8 @@ class SharedSpatialMethods:
         leaves open the lag-and-``WX`` and error-and-``WX`` pairs resolved
         above.  Panel models
         run the ``Panel-`` tests through the same trees
-        (:cite:p:`elhorst2014SpatialEconometrics`), and the Tobit classes the
-        same trees with Tobit leaves.  The logit, probit and NB at their
-        aspatial null read their tests as a pair of their own.
+        (:cite:p:`elhorst2014SpatialEconometrics`).  The logit, probit and NB
+        at their aspatial null read their tests as a pair of their own.
 
         Parameters
         ----------

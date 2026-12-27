@@ -150,8 +150,8 @@ class SpatialModel(SharedSpatialMethods, ABC):
     _model_type: str = ""
     _likelihood: str = ""
     _gibbs_key: tuple[str, str] | None = None
-    #: Whether the LM tests with this model as their null are still to be derived.
-    _lm_tests_underived: bool = False
+    #: Why the class has no LM tests, and what to test instead.
+    _no_lm_tests: str | None = None
     _is_panel: bool = False
 
     # Emit a ResourceWarning before materializing very large dense panel

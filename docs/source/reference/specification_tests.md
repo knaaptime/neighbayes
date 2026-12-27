@@ -93,7 +93,11 @@ there: it has not rejected, so WX goes ahead if Robust LM-WX rejects, and the
 smaller p-value of the two decides otherwise. The error and WX go to the smaller
 p-value. The SDM and SDEM read their one test. The trees name
 SARAR and GNS where the tests point, though neighbayes does not fit them; panel
-and Tobit models follow the same trees.
+models follow the same trees.
+
+The tests take normal errors and an uncensored outcome. A model fitted with
+`robust=True` refuses them: fit it with `robust=False`, whose tests keep their size
+when the errors are Student-t. The Tobit models have none.
 
 ## Logit, probit and negative binomial
 

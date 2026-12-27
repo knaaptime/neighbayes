@@ -196,23 +196,17 @@ def _tree_tests(node):
 
 
 def _cross_sections():
-    from neighbayes.models import SARTobit, SDMTobit, SEMTobit
     from neighbayes.tests.helpers import W_to_graph, make_line_W
 
     rng = np.random.default_rng(0)
     xs = dict(y=rng.standard_normal(6), X=rng.standard_normal((6, 2)))
     W = W_to_graph(make_line_W(6))
     yield from (cls(**xs, W=W) for cls in (OLS, SAR, SEM, SLX, SDM, SDEM))
-    yield from (cls(**xs, W=W, censoring=0.0) for cls in (SARTobit, SEMTobit, SDMTobit))
 
 
 def _panels():
-    from neighbayes.models import SARTobit, SEMTobit
-
     for cls, design, _ in EXPECTED_PANEL_REGISTRIES:
         yield _panel(cls, **design)
-    for cls in (SARTobit, SEMTobit):
-        yield _panel(cls, censoring=0.0)
 
 
 @pytest.mark.parametrize(
@@ -229,6 +223,26 @@ def test_every_test_a_tree_reads_is_in_the_models_suite(model):
     spec = dt.get_panel_spec(name) if model._panel_diagnostics else dt.get_spec(name)
     labels = {label for _, label in get_diagnostic_suite(model).tests}
     assert _tree_tests(spec) <= labels, sorted(_tree_tests(spec) - labels)
+
+
+def test_fits_whose_tests_are_not_derived_say_so():
+    """A Tobit's data are the observed ones, and a Student-t score is not the normal's."""
+    import arviz as az
+
+    from neighbayes.models import SARTobit
+    from neighbayes.tests.helpers import W_to_graph, make_line_W
+
+    rng = np.random.default_rng(0)
+    data = dict(y=rng.standard_normal(6), X=rng.standard_normal((6, 2)))
+    data["W"] = W_to_graph(make_line_W(6))
+    for model, match in (
+        (SARTobit(**data, censoring=0.0), "censored outcome"),
+        (OLS(**data, robust=True), "robust=False"),
+        (_panel(SAR, robust=True), "robust=False"),
+    ):
+        model._idata = az.from_dict({"posterior": {"beta": np.zeros((1, 2, 2))}})
+        with pytest.raises(ValueError, match=match):
+            model.spatial_diagnostics()
 
 
 def test_count_suites_follow_the_design():

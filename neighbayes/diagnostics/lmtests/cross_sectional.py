@@ -55,8 +55,7 @@ def bayesian_lm_lag_test(model) -> BayesianLMTestResult:
 def bayesian_lm_error_test(model) -> BayesianLMTestResult:
     r"""LM test for an omitted spatial error process (H₀: λ = 0).
 
-    The score test of :math:`\lambda` at an OLS, SLX, SAR or SDM fit (the
-    Tobit suites use it at their SAR and SDM nulls).  At a degenerate
+    The score test of :math:`\lambda` at an OLS, SLX, SAR or SDM fit.  At a degenerate
     posterior on the OLS estimate it is Anselin's LM-error,
     :math:`(e^\top W e)^2/(\sigma^4 T_{WW})`.
 

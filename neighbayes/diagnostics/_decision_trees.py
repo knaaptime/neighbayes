@@ -389,7 +389,7 @@ def render(
 
 
 # ---------------------------------------------------------------------------
-# Gaussian and Tobit decision tree specs
+# Gaussian decision tree specs
 # ---------------------------------------------------------------------------
 #
 # Every fitted model whose tree can extend it in two directions reads its four
@@ -483,10 +483,10 @@ def _stronger(a: str, b: str, to_a: str, to_b: str, key: str) -> TreeNode:
     )
 
 
-def _settle(a: _Direction, b: _Direction, key: str, prefix: str, family: str):
+def _settle(a: _Direction, b: _Direction, key: str, prefix: str):
     """Both plain tests reject: the robust pair picks, the stronger on a tie."""
     ra, rb = prefix + a.robust, prefix + b.robust
-    to_a, to_b = a.model + family, b.model + family
+    to_a, to_b = a.model, b.model
     # Each tie-break is built anew, so the renderers draw both.
     return _test(
         ra,
@@ -495,18 +495,16 @@ def _settle(a: _Direction, b: _Direction, key: str, prefix: str, family: str):
     )
 
 
-def _pair_spec(null: str, *, prefix: str = "", family: str = "") -> TreeNode:
+def _pair_spec(null: str, *, prefix: str = "") -> TreeNode:
     """The tree of a model that leaves two directions untested.
 
-    ``prefix`` is the suite's test-label prefix (``"Panel-"`` for panels) and
-    ``family`` the leaves' suffix (``"Tobit"`` for the Tobit classes).
+    ``prefix`` is the suite's test-label prefix (``"Panel-"`` for panels).
     """
     a, b = _DIRECTION_PAIRS[null]
-    to_a, to_b = a.model + family, b.model + family
     return _test(
         prefix + a.test,
-        _test(prefix + b.test, _settle(a, b, null, prefix, family), to_a),
-        _test(prefix + b.test, to_b, null + family),
+        _test(prefix + b.test, _settle(a, b, null, prefix), a.model),
+        _test(prefix + b.test, b.model, null),
     )
 
 
@@ -545,22 +543,17 @@ def _ols_spec(*, prefix: str = "") -> TreeNode:
         prefix + lag.test,
         _test(
             prefix + error.test,
-            _settle(lag, error, "OLS", prefix, ""),
+            _settle(lag, error, "OLS", prefix),
             _test(wx, lag_wx, "SAR"),
         ),
         _test(prefix + error.test, _test(wx, error_wx, "SEM"), _test(wx, "SLX", "OLS")),
     )
 
 
-def _single_spec(null: str, *, prefix: str = "", family: str = "") -> TreeNode:
+def _single_spec(null: str, *, prefix: str = "") -> TreeNode:
     """The tree of a model that leaves one direction untested."""
     name, model = _SINGLE_DIRECTION[null]
-    return TreeNode(
-        kind="test",
-        name=prefix + name,
-        if_true=model + family,
-        if_false=null + family,
-    )
+    return _test(prefix + name, model, null)
 
 
 def _glm_spec(family: str) -> TreeNode:
@@ -607,9 +600,6 @@ _CROSS_SECTIONAL_SPECS: dict[str, Callable[[], TreeNode]] = {
     "OLS": _ols_spec,
     **{null: partial(_pair_spec, null) for null in ("SAR", "SEM", "SLX")},
     **{null: partial(_single_spec, null) for null in _SINGLE_DIRECTION},
-    "SARTobit": partial(_pair_spec, "SAR", family="Tobit"),
-    "SEMTobit": partial(_pair_spec, "SEM", family="Tobit"),
-    "SDMTobit": partial(_single_spec, "SDM", family="Tobit"),
 }
 
 
@@ -635,17 +625,14 @@ _PANEL_SPECS: dict[str, Callable[[], TreeNode]] = {
     **{
         null: partial(_single_spec, null, prefix="Panel-") for null in _SINGLE_DIRECTION
     },
-    "SARTobit": partial(_pair_spec, "SAR", prefix="Panel-", family="Tobit"),
-    "SEMTobit": partial(_pair_spec, "SEM", prefix="Panel-", family="Tobit"),
 }
 
 
 def get_panel_spec(model_type: str) -> TreeNode | str:
     """Return the panel decision tree for ``model_type``.
 
-    The model type is the class name: a Gaussian process (``"SAR"``, for its
-    fixed-effects, random-effects and dynamic panels alike) or a Tobit
-    (``"SARTobit"``, for its pooled panel).  Falls back to a leaf if not found.
+    The model type is the class name (``"SAR"`` for its fixed-effects,
+    random-effects and dynamic panels alike).  Falls back to a leaf if not found.
     """
     factory = _PANEL_SPECS.get(model_type)
     return model_type if factory is None else factory()

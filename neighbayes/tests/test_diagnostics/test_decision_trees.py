@@ -219,20 +219,6 @@ class TestGetPanelSpec:
         assert "OLS" in result
 
 
-class TestGetPanelTobitSpec:
-    """Panel Tobit decision trees mirror cross-sectional Tobit specs."""
-
-    def test_sar_tobit_none_sig(self):
-        tree = get_panel_spec("SARTobit")
-        result, path = evaluate(tree, sig_lookup=lambda _: False)
-        assert result == "SARTobit"
-
-    def test_sem_tobit_none_sig(self):
-        tree = get_panel_spec("SEMTobit")
-        result, path = evaluate(tree, sig_lookup=lambda _: False)
-        assert result == "SEMTobit"
-
-
 # ---------------------------------------------------------------------------
 # The classical rule, at every tree that tests two directions
 # ---------------------------------------------------------------------------
@@ -253,16 +239,9 @@ _PAIR_TREES = [
     ),
 ]
 _TREES = [
-    pytest.param(getter, null + family, labels, (a + family, b + family), id=label)
+    pytest.param(getter, null, [prefix + x for x in names], (a, b), id=prefix + null)
     for null, *names, a, b in _PAIR_TREES
-    for getter, prefix, family, label in (
-        (get_spec, "", "", null),
-        (get_panel_spec, "Panel-", "", f"Panel-{null}"),
-        (get_spec, "", "Tobit", f"{null}Tobit"),
-        (get_panel_spec, "Panel-", "Tobit", f"Panel-{null}Tobit"),
-    )
-    if not (family and null in ("OLS", "SLX"))
-    for labels in [[prefix + name for name in names]]
+    for getter, prefix in ((get_spec, ""), (get_panel_spec, "Panel-"))
 ]
 
 # p-values of (plain a, plain b, robust a, robust b), and the leaf they reach.
@@ -303,7 +282,6 @@ def test_two_direction_trees_follow_the_classical_rule(
     [
         (get_spec, "SDM", "LM-Error-SDM", "GNS"),
         (get_spec, "SDEM", "LM-Lag-SDEM", "GNS"),
-        (get_spec, "SDMTobit", "LM-Error-SDM", "GNSTobit"),
         (get_panel_spec, "SDM", "Panel-LM-Error-SDM", "GNS"),
         (get_panel_spec, "SDEM", "Panel-LM-Lag-SDEM", "GNS"),
     ],

@@ -285,9 +285,6 @@ class TestCrossSectionalDiagnosticsDecision:
             ),
             ("sdm.SDM", {"LM-Error-SDM": 0.01}, "GNS"),
             ("sdem.SDEM", {"LM-Lag-SDEM": 0.5}, "SDEM"),
-            ("tobit.SARTobit", {"LM-WX": 0.01, "LM-Error": 0.5}, "SDMTobit"),
-            ("tobit.SEMTobit", {"LM-Lag": 0.01, "LM-WX": 0.5}, "SARARTobit"),
-            ("tobit.SDMTobit", {"LM-Error-SDM": 0.01}, "GNSTobit"),
         ],
     )
     def test_decision(self, W_graph, monkeypatch, cls_name, pvalues, expected):
@@ -298,10 +295,7 @@ class TestCrossSectionalDiagnosticsDecision:
             importlib.import_module(f"neighbayes.models.cross_section.{module}"), name
         )
         rng = np.random.default_rng(0)
-        extra = {"censoring": 0.0} if name.endswith("Tobit") else {}
-        model = cls(
-            y=rng.standard_normal(4), X=rng.standard_normal((4, 2)), W=W_graph, **extra
-        )
+        model = cls(y=rng.standard_normal(4), X=rng.standard_normal((4, 2)), W=W_graph)
         df = pd.DataFrame({"p_value": list(pvalues.values())}, index=list(pvalues))
         monkeypatch.setattr(model, "spatial_diagnostics", lambda: df)
         assert (
