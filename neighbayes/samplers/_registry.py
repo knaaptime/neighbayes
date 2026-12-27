@@ -148,7 +148,7 @@ def resolve_backend_for(requested: str, backends, *, jax_ok: bool) -> str:
         detail = f" (missing: {', '.join(missing)})" if missing else ""
         raise ImportError(
             f"backend='jax' requires JAX and the packages its kernels import{detail}. "
-            "Install with: pip install 'neighbayes[backend]'"
+            "Install with: pip install 'neighbayes[jax]'"
         )
     return _jax_backend() if requested == "jax" else requested
 

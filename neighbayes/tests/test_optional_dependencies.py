@@ -1,6 +1,6 @@
-"""PyMC and polyagamma are optional: NUTS needs one, some count samplers the other.
+"""PyMC, polyagamma, JAX and nutpie are optional, and a fit that lacks one says so.
 
-Each test runs in its own interpreter, where neither can be imported.
+Each test runs in its own interpreter, where PyMC and polyagamma cannot be imported.
 ``spec1.yml`` also runs this file where neither is installed, nor JAX.
 """
 
@@ -115,6 +115,25 @@ def test_a_pymc_model_says_what_to_install(fit):
 def test_a_polya_gamma_fit_says_what_to_install(fit):
     """Before any chain starts, so the message is not a worker's traceback."""
     assert "pip install 'neighbayes[polyagamma]'" in _error(fit)
+
+
+@pytest.mark.parametrize(
+    ("missing", "backend", "extras"),
+    [
+        ("augax", "jax", "jax"),
+        ("numpyro", "numpyro", "nuts,jax"),
+        ("blackjax", "blackjax", "nuts,jax"),
+        ("nutpie", "nutpie", "nuts,nutpie"),
+    ],
+)
+def test_a_missing_backend_says_what_to_install(missing, backend, extras):
+    sampler = "gibbs" if backend == "jax" else "nuts"
+    message = _error(
+        f"sys.modules[{missing!r}] = None; "
+        f"build('SAR').fit(sampler={sampler!r}, backend={backend!r})"
+    )
+    assert missing in message
+    assert f"pip install 'neighbayes[{extras}]'" in message
 
 
 def test_the_compile_cache_skips_a_missing_library(tmp_path):

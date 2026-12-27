@@ -10,7 +10,7 @@ Currently, neighbayes supports Python >= [3.12]. Please make sure that you are o
 pip install neighbayes
 ```
 
-That fits most of the spatial models, by Gibbs sampling. Three extras add to it, and a fit
+That fits most of the spatial models, by Gibbs sampling. Four extras add to it, and a fit
 that lacks one says which to install:
 
 - `pip install "neighbayes[nuts]"` installs PyMC. `sampler="nuts"` needs it, and so do the
@@ -22,8 +22,10 @@ that lacks one says which to install:
   aspatial count models (the `NegBin`, `ZINB` and `HurdleNegBin` panels, and `NegBinFlow`),
   and, without JAX, of the unrestricted `SARNegBinFlow`, `SARZINBFlow` and
   `SARHurdleNegBinFlow`.
-- `pip install "neighbayes[backend]"` installs JAX and what the JAX Gibbs samplers use, and
-  the other NUTS samplers PyMC can run (nutpie, NumPyro, BlackJAX).
+- `pip install "neighbayes[jax]"` installs JAX and what the JAX Gibbs samplers use (equinox,
+  sparsax, augax). They then run by default wherever a model has one. It also installs NumPyro
+  and BlackJAX, which run PyMC's models by NUTS on JAX when `nuts` is installed too.
+- `pip install "neighbayes[nuts,nutpie]"` adds nutpie, another NUTS backend for PyMC's models.
 
 ## Installing a development from source
 
@@ -32,7 +34,7 @@ For working with a development version, we recommend [miniforge]. To get started
 ```bash
 conda env create -f environment.yml
 conda activate neighbayes
-pip install -e ".[nuts,polyagamma]"
+pip install -e ".[nuts,polyagamma,jax]"
 ```
 
 The environment includes [pixi], which runs the project's commands and installs nothing:

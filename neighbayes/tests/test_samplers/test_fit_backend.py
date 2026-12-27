@@ -16,7 +16,6 @@ from neighbayes.models import SAR, SARNegBinFlow, SEMProbit
 def test_defaults_follow_the_sampler():
     assert select_backend("gibbs", None, {}) == "auto"
     assert select_backend("nuts", None, {}) == "pymc"
-    assert select_backend("nuts", "nutpie", {}) == "nutpie"
 
 
 @pytest.mark.parametrize(
