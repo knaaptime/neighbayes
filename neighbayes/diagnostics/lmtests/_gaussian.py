@@ -90,7 +90,6 @@ bias the score of :math:`\sigma^2` and the information.
 
 from __future__ import annotations
 
-import warnings
 import weakref
 from dataclasses import dataclass, replace
 
@@ -98,7 +97,14 @@ import numpy as np
 import scipy.sparse as sp
 
 from ..._sparse_lu import CachedSparseSolver
-from .core import _get_posterior_draws, _resolve_X_for_beta, _safe_inv
+from .core import (
+    BayesianLMTestResult,
+    _get_posterior_draws,
+    _inverse_root,
+    _lm_result,
+    _resolve_X_for_beta,
+    _wx_names,
+)
 
 
 @dataclass
@@ -666,58 +672,48 @@ def efficient_lm(
     free,
     T: list[int],
     R: list[int],
+    coefs: tuple[str, ...],
     *,
-    test_name: str,
-) -> tuple[np.ndarray, float, int]:
-    """Per-draw LM of the efficient (and robust) score, the statistic and its df.
+    test_type: str,
+    details: dict | None = None,
+) -> BayesianLMTestResult:
+    """The test of the coefficients ``T``, named ``coefs``, from the null's scores.
 
     ``g`` holds one row per draw and a last row at the posterior-mean
     parameters, ``J`` the information there; ``free`` indexes the
-    parameters the null estimates, ``T`` the tested ones and ``R`` those the
-    test is robust to.  ``df`` is the rank of the score's variance: the data may
-    leave a tested direction inside those the test removes, and with every one
-    inside, the statistic is NaN.
+    parameters the null estimates and ``R`` those the test is robust to.
     """
     F = np.asarray(free)
-    J_FF_inv = _safe_inv(J[np.ix_(F, F)], f"J_FF ({test_name})")
+    R_F = _inverse_root(J[np.ix_(F, F)])
 
     def orth(S, U):
         """Scores of ``S`` and their information with ``U``, net of ``F``."""
-        g_S = g[:, S] - g[:, F] @ (J_FF_inv @ J[np.ix_(F, S)])
-        J_SU = J[np.ix_(S, U)] - J[np.ix_(S, F)] @ J_FF_inv @ J[np.ix_(F, U)]
-        return g_S, J_SU
+        B_S, B_U = R_F.T @ J[np.ix_(F, S)], R_F.T @ J[np.ix_(F, U)]
+        return g[:, S] - (g[:, F] @ R_F) @ B_S, J[np.ix_(S, U)] - B_S.T @ B_U
 
     g_T, V = orth(T, T)
     if R:
         g_R, J_RR = orth(R, R)
         _, J_TR = orth(T, R)
-        coef = _safe_inv(J_RR, f"J_RR ({test_name})") @ J_TR.T
-        g_T = g_T - g_R @ coef
-        V = V - J_TR @ coef
-    scale = 1.0 / np.sqrt(np.diag(J)[T])
-    size, axes = np.linalg.eigh(V * np.outer(scale, scale))
-    known = size > 1e-8
-    df = int(known.sum())
-    if df == 0:
-        warnings.warn(
-            f"{test_name}: the data cannot tell the tested direction from those "
-            "the null estimates and the test is robust to.",
-            RuntimeWarning,
-            stacklevel=2,
-        )
-        return np.full(len(g) - 1, np.nan), np.nan, len(T)
-    LM = np.sum(((g_T * scale) @ axes[:, known]) ** 2 / size[known], axis=1)
-    return LM[:-1], float(LM[-1]), df
+        R_R = _inverse_root(J_RR, np.diag(J)[R], tol=1e-8)
+        B = R_R.T @ J_TR.T
+        g_T, V = g_T - (g_R @ R_R) @ B, V - B.T @ B
+    total = np.diag(J)[T]
+    return _lm_result(g_T, V, coefs, test_type=test_type, total=total, details=details)
 
 
 def orthogonal_lm(
-    model, tested: tuple[str, ...], robust: tuple[str, ...] = (), *, test_name: str
-) -> tuple[np.ndarray, float, int]:
-    """The efficient (and robust) score test: per-draw LM, statistic and df.
+    model,
+    tested: tuple[str, ...],
+    robust: tuple[str, ...] = (),
+    *,
+    test_type: str,
+    details: dict | None = None,
+) -> BayesianLMTestResult:
+    """The efficient (and robust) score test of a Gaussian fit.
 
     ``tested`` and ``robust`` name directions among ``"theta"`` (the ``WX``
-    block), ``"rho"`` and ``"lam"``.  The statistic is the test at the
-    posterior-mean parameters.
+    block), ``"rho"`` and ``"lam"``.
     """
     gs = gaussian_scores(model)
     free = set(gs.free.tolist())
@@ -730,11 +726,15 @@ def orthogonal_lm(
         )
     if free & set(T):
         raise ValueError(
-            f"{test_name} tests {', '.join(tested)} = 0, which "
+            f"{test_type} tests {', '.join(tested)} = 0, which "
             f"{type(model).__name__} estimates."
         )
     # A direction the null estimates is already orthogonalized away.
     R = [i for name in robust for i in gs.index(name) if i not in free]
-    # The posterior-mean score rides along as the last row.
+    coefs = tuple(
+        c for name in tested for c in (_wx_names(model) if name == "theta" else [name])
+    )
     g = np.vstack([gs.scores, gs.score_bar])
-    return efficient_lm(g, gs.info, gs.free, T, R, test_name=test_name)
+    return efficient_lm(
+        g, gs.info, gs.free, T, R, coefs, test_type=test_type, details=details
+    )

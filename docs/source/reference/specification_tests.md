@@ -56,6 +56,26 @@ At a degenerate posterior on the OLS estimate the tests are the classical ones:
 Anselin et al. (1996)'s LM-lag, LM-error and their robust pair, and the WX and
 joint tests of Koley & Bera (2024).
 
+### The test's estimate
+
+Every test carries an estimate of the coefficients it tests (Knaap 2026b),
+
+$$\tilde\psi = V^{-1}g^*_T, \qquad V = J_{TT} - J_{TF}J_{FF}^{-1}J_{FT},$$
+
+with covariance $V^{-1}$. The statistic is the estimate's squared distance from
+zero, $\tilde\psi^\top V\tilde\psi$, which for one coefficient is
+$(\tilde\psi/\mathrm{sd})^2$. The table shows it as `estimate` and `estimate_sd`.
+A test of several coefficients has one estimate for each, in its
+`BayesianLMTestResult`.
+
+The estimate is one step from the fitted model toward the model that adds the
+coefficient. For $WX$ the step reaches that model's fit, and for a lag or an error
+it overshoots strong dependence: from the OLS fit a $\rho$ of 0.6 comes out near
+0.7. A plain test's estimate takes the other terms to be absent, and absorbs them
+when they are not. A robust test's estimate leaves the terms it is robust to
+free, so the robust lag and error estimates are the two coordinates of one step
+toward a model with both.
+
 ### Panels
 
 The same tests serve the panels: pooled panels stack their periods, fixed
@@ -187,6 +207,8 @@ suite; neither, yet, do the count flows.
 - Knaap, E. (2026). "A Bayesian Lagrange-multiplier framework for spatial
   cross-section, panel and flow models." *Spatial Economic Analysis*, 1–22.
   <https://doi.org/10.1080/17421772.2026.2747002>
+- Knaap, E. (2026b). "Lagrange multipliers and indirect inference: A novel
+  estimator for spatial autoregressive models." Working paper.
 - Doğan, O., Taşpınar, S., Bera, A.K. (2021). "A Bayesian robust chi-squared
   test for testing simple hypotheses." *Journal of Econometrics*, 222(2),
   933–958.

@@ -20,20 +20,14 @@ All public test functions return :class:`BayesianLMTestResult`.
 """
 
 from neighbayes.diagnostics.lmtests._gaussian import orthogonal_lm
-from neighbayes.diagnostics.lmtests.core import (
-    BayesianLMTestResult,
-    _finalize_lm,
-)
+from neighbayes.diagnostics.lmtests.core import BayesianLMTestResult
 
 
 def _score_test(
     model, tested, robust=(), *, test_type: str, wx: bool = False
 ) -> BayesianLMTestResult:
-    LM, statistic, df = orthogonal_lm(model, tested, robust, test_name=test_type)
     details = {"k_wx": int(model._WX.shape[1])} if wx else None
-    return _finalize_lm(
-        LM, test_type=test_type, df=df, details=details, statistic=statistic
-    )
+    return orthogonal_lm(model, tested, robust, test_type=test_type, details=details)
 
 
 def bayesian_lm_lag_test(model) -> BayesianLMTestResult:

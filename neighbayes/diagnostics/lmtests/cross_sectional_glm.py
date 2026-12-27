@@ -72,10 +72,9 @@ from ._glm import (
 )
 from .core import (
     BayesianLMTestResult,
-    _finalize_lm,
     _get_posterior_draws,
-    _lm_scalar,
-    _lm_vector,
+    _lm_result,
+    _wx_names,
 )
 
 
@@ -200,14 +199,12 @@ def bayesian_glm_lm_lag_test(model) -> BayesianLMTestResult:
         Per-draw LM samples, summary statistics, ``df = 1``.
     """
     sc = _scores(model, "bayesian_glm_lm_lag_test")
-    score = sc.s + sc.q
-    return _lm_scalar(
-        score[:-1],
+    return _lm_result(
+        sc.s + sc.q,
         sc.I_s + sc.V_q,
+        ("rho",),
         test_type="bayesian_glm_lm_lag",
-        df=1,
         details=_details(model, sc, s_mean=float(sc.s[-1]), q_mean=float(sc.q[-1])),
-        score_bar=score[-1],
     )
 
 
@@ -223,13 +220,12 @@ def bayesian_glm_lm_error_test(model) -> BayesianLMTestResult:
         Per-draw LM samples, summary statistics, ``df = 1``.
     """
     sc = _scores(model, "bayesian_glm_lm_error_test")
-    return _lm_scalar(
-        sc.q[:-1],
+    return _lm_result(
+        sc.q,
         sc.V_q,
+        ("lam",),
         test_type="bayesian_glm_lm_error",
-        df=1,
         details=_details(model, sc, q_mean=float(sc.q[-1])),
-        score_bar=sc.q[-1],
     )
 
 
@@ -247,13 +243,12 @@ def bayesian_glm_robust_lm_lag_test(model) -> BayesianLMTestResult:
         Per-draw LM samples, summary statistics, ``df = 1``.
     """
     sc = _scores(model, "bayesian_glm_robust_lm_lag_test")
-    return _lm_scalar(
-        sc.s[:-1],
+    return _lm_result(
+        sc.s,
         sc.I_s,
+        ("rho",),
         test_type="bayesian_glm_robust_lm_lag",
-        df=1,
         details=_details(model, sc, s_mean=float(sc.s[-1])),
-        score_bar=sc.s[-1],
     )
 
 
@@ -271,14 +266,13 @@ def bayesian_glm_robust_lm_error_test(model) -> BayesianLMTestResult:
     """
     sc = _scores(model, "bayesian_glm_robust_lm_error_test")
     I_s, V_q = sc.I_s, sc.V_q
-    norm = (I_s + V_q) * I_s * V_q + 1e-12
-    LM = (I_s * sc.q - V_q * sc.s) ** 2 / norm
-    return _finalize_lm(
-        LM[:-1],
+    return _lm_result(
+        (I_s * sc.q - V_q * sc.s) / (I_s + V_q),
+        I_s * V_q / (I_s + V_q),
+        ("lam",),
         test_type="bayesian_glm_robust_lm_error",
-        df=1,
+        total=[V_q],
         details=_details(model, sc),
-        statistic=LM[-1],
     )
 
 
@@ -293,13 +287,12 @@ def bayesian_glm_lm_sarma_test(model) -> BayesianLMTestResult:
         Per-draw LM samples, summary statistics, ``df = 2``.
     """
     sc = _scores(model, "bayesian_glm_lm_sarma_test")
-    LM = sc.s**2 / (sc.I_s + 1e-12) + sc.q**2 / (sc.V_q + 1e-12)
-    return _finalize_lm(
-        LM[:-1],
+    return _lm_result(
+        np.column_stack([sc.s + sc.q, sc.q]),
+        np.array([[sc.I_s + sc.V_q, sc.V_q], [sc.V_q, sc.V_q]]),
+        ("rho", "lam"),
         test_type="bayesian_glm_lm_sarma",
-        df=2,
         details=_details(model, sc),
-        statistic=LM[-1],
     )
 
 
@@ -327,14 +320,13 @@ def bayesian_glm_lm_wx_test(model) -> BayesianLMTestResult:
     X = np.asarray(model._X, dtype=np.float64)
     g = _orthogonal(sc.e @ WX, sc.g_beta, X, WX, sc.omega)
     V = _weighted_mx_cross(X, WX, WX, sc.omega)
-    return _lm_vector(
-        g[:-1],
+    return _lm_result(
+        g,
         V,
-        score_bar=g[-1],
+        tuple(_wx_names(model)),
         test_type="bayesian_glm_lm_wx",
-        df=k_wx,
+        total=sc.omega @ WX**2,
         details=_details(model, sc, k_wx=k_wx),
-        label="V_theta_theta (GLM LM-WX)",
     )
 
 
@@ -368,11 +360,11 @@ def bayesian_glm_moran_working_test(model) -> BayesianLMTestResult:
     We = (W @ e_tilde.T).T
     S = np.einsum("di,di,di->d", e_tilde, omega, We)
     V = _weighted_T_ww(W, omega.mean(axis=0))
-    return _lm_scalar(
-        S,
+    return _lm_result(
+        np.r_[S, S.mean()],
         V,
+        ("lam",),
         test_type="bayesian_glm_moran_working",
-        df=1,
         details={"model_type": getattr(model, "_model_type", None)},
     )
 

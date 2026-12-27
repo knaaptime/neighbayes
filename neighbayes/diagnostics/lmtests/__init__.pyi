@@ -2,22 +2,13 @@ from .core import (
     BayesianLMTestResult as BayesianLMTestResult,
 )
 from .core import (
-    _finalize_lm as _finalize_lm,
-)
-from .core import (
     _get_posterior_draws as _get_posterior_draws,
 )
 from .core import (
-    _lm_scalar as _lm_scalar,
-)
-from .core import (
-    _lm_vector as _lm_vector,
+    _lm_result as _lm_result,
 )
 from .core import (
     _resolve_X_for_beta as _resolve_X_for_beta,
-)
-from .core import (
-    _safe_inv as _safe_inv,
 )
 from .cross_sectional import (
     bayesian_lm_error_from_sar_test as bayesian_lm_error_from_sar_test,

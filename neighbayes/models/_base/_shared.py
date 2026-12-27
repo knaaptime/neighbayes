@@ -1504,29 +1504,29 @@ class SharedSpatialMethods:
 
         rows: dict[str, dict] = {}
         raw_results: dict[str, BayesianLMTestResult] = {}
+        columns = (
+            "statistic", "df", "p_value", "estimate", "estimate_sd",
+            "lm_median", "lm_lower", "lm_upper",
+        )  # fmt: skip
 
         for test_fn, label in tests:
             try:
                 result = test_fn(model)
-                rows[label] = {
-                    "statistic": result.statistic,
-                    "median": result.median,
-                    "df": result.df,
-                    "p_value": result.bayes_pvalue,
-                    "ci_lower": result.credible_interval[0],
-                    "ci_upper": result.credible_interval[1],
-                }
-                raw_results[label] = result
             except (ValueError, np.linalg.LinAlgError) as exc:
-                rows[label] = {
-                    "statistic": np.nan,
-                    "median": np.nan,
-                    "df": np.nan,
-                    "p_value": np.nan,
-                    "ci_lower": np.nan,
-                    "ci_upper": np.nan,
-                    "error": str(exc),
-                }
+                rows[label] = dict.fromkeys(columns, np.nan) | {"error": str(exc)}
+                continue
+            single = len(result.coefs) == 1
+            values = (
+                result.statistic,
+                result.df,
+                result.bayes_pvalue,
+                result.estimate[0] if single else np.nan,
+                result.estimate_sd[0] if single else np.nan,
+                result.median,
+                *result.credible_interval,
+            )
+            rows[label] = dict(zip(columns, values, strict=True))
+            raw_results[label] = result
 
         df = pd.DataFrame.from_dict(rows, orient="index")
         df.index.name = "test"
@@ -1560,18 +1560,29 @@ class SharedSpatialMethods:
         pandas.DataFrame
             DataFrame indexed by test name with columns:
 
-            ==============  =====================================================
-            Column          Description
-            ==============  =====================================================
-            statistic       The test at the posterior mean of the restricted
-                            fit, :math:`g_{T\\cdot R}(\\bar\\theta)^\\top V^{-1}
-                            g_{T\\cdot R}(\\bar\\theta)`
-            median          Median of the per-draw quadratic forms
-            df              Degrees of freedom for the :math:`\\chi^2` reference
-            p_value         Bayesian p-value: ``1 - chi2.cdf(statistic, df)``
-            ci_lower        2.5% quantile of the per-draw quadratic forms
-            ci_upper        97.5% quantile of the per-draw quadratic forms
-            ==============  =====================================================
+            ===============  ====================================================
+            Column           Description
+            ===============  ====================================================
+            statistic        The test at the posterior mean of the restricted
+                             fit, :math:`g_{T\\cdot R}(\\bar\\theta)^\\top V^{-1}
+                             g_{T\\cdot R}(\\bar\\theta)`
+            df               Degrees of freedom for the :math:`\\chi^2` reference
+            p_value          Bayesian p-value: ``1 - chi2.cdf(statistic, df)``
+            estimate         The test's estimate of the coefficient it tests;
+                             ``statistic`` is ``(estimate / estimate_sd)**2``
+            estimate_sd      The estimate's standard deviation
+            lm_median        Median of the per-draw quadratic forms
+            lm_lower         Their 2.5% quantile
+            lm_upper         Their 97.5% quantile
+            ===============  ====================================================
+
+            The estimate is one step from this fit toward the model that adds
+            the coefficient (:cite:p:`knaap2026LMEstimators`).  A robust test's
+            holds with the direction it is robust to free as well, a plain test's
+            with every other direction at zero.  A test of several coefficients
+            has one estimate for each, which the table leaves out and the test's
+            :class:`~neighbayes.diagnostics.lmtests.core.BayesianLMTestResult`
+            carries.
 
             The per-draw quadratic forms evaluate the score at each posterior
             draw; their median and quantiles describe the posterior of the
@@ -1598,12 +1609,11 @@ class SharedSpatialMethods:
         --------
         >>> ols = OLS(formula="price ~ income + crime", data=df, W=w)
         >>> ols.fit()
-        >>> ols.spatial_diagnostics()
-                         statistic  median  df  p_value  ci_lower  ci_upper
-        LM-Lag                3.21    2.98   1    0.073      0.12      8.54
-        LM-Error              5.67    5.34   1    0.017      0.34     12.10
-        LM-SDM-Joint          7.89    7.12   4    0.096      1.23     18.32
-        LM-SLX-Error-Joint    6.45    5.98   4    0.168      0.89     15.67
+        >>> ols.spatial_diagnostics().iloc[:3, :5]
+                      statistic  df  p_value  estimate  estimate_sd
+        LM-Lag             3.21   1    0.073      0.09         0.05
+        LM-Error           5.67   1    0.017      0.14         0.06
+        LM-SDM-Joint       7.89   4    0.096       NaN          NaN
         """
         self._require_fit()
         self._require_W()

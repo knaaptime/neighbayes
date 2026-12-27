@@ -505,20 +505,20 @@ class TestEstimatedDirectionsAreOrthogonalizedAway:
 
         y, X, WX, W_dense, W_sparse = _make_data_with_wx(n=20, k_wx=2)
         model = _make_mock_sdm_model(y, X, WX, W_sparse, draws=200)
-        plain = orthogonal_lm(model, ("lam",), (), test_name="plain")
-        robust = orthogonal_lm(model, ("lam",), ("rho",), test_name="robust")
-        np.testing.assert_allclose(robust[0], plain[0])
-        assert robust[1] == plain[1]
+        plain = orthogonal_lm(model, ("lam",), (), test_type="plain")
+        robust = orthogonal_lm(model, ("lam",), ("rho",), test_type="robust")
+        np.testing.assert_allclose(robust.lm_samples, plain.lm_samples)
+        assert robust.statistic == plain.statistic
 
     def test_sdem_lag_test_robust_to_the_error_is_the_plain_one(self):
         from neighbayes.diagnostics.lmtests._gaussian import orthogonal_lm
 
         y, X, WX, W_dense, W_sparse = _make_data_with_wx(n=20, k_wx=2)
         model = _make_mock_sdem_model(y, X, WX, W_sparse, draws=200)
-        plain = orthogonal_lm(model, ("rho",), (), test_name="plain")
-        robust = orthogonal_lm(model, ("rho",), ("lam",), test_name="robust")
-        np.testing.assert_allclose(robust[0], plain[0])
-        assert robust[1] == plain[1]
+        plain = orthogonal_lm(model, ("rho",), (), test_type="plain")
+        robust = orthogonal_lm(model, ("rho",), ("lam",), test_type="robust")
+        np.testing.assert_allclose(robust.lm_samples, plain.lm_samples)
+        assert robust.statistic == plain.statistic
 
 
 class TestOLSNullIdentities:
@@ -538,7 +538,7 @@ class TestOLSNullIdentities:
         model = self._model()
 
         def stat(tested, robust=()):
-            return orthogonal_lm(model, tested, robust, test_name="t")[1]
+            return orthogonal_lm(model, tested, robust, test_type="t").statistic
 
         joint = stat(("rho", "theta"))
         assert joint == pytest.approx(stat(("lam", "theta")), rel=1e-10)
@@ -553,7 +553,7 @@ class TestOLSNullIdentities:
         model = self._model()
 
         def stat(tested, robust=()):
-            return orthogonal_lm(model, tested, robust, test_name="t")[1]
+            return orthogonal_lm(model, tested, robust, test_type="t").statistic
 
         assert stat(("rho",), ("theta",)) == pytest.approx(stat(("lam",)), rel=1e-10)
         assert stat(("lam",), ("theta",)) == pytest.approx(stat(("lam",)), rel=1e-10)
@@ -1035,9 +1035,11 @@ class TestSpatialDiagnosticsMethod:
         assert "statistic" in df.columns
         assert "p_value" in df.columns
         assert "df" in df.columns
-        assert "median" in df.columns
-        assert "ci_lower" in df.columns
-        assert "ci_upper" in df.columns
+        assert {"lm_median", "lm_lower", "lm_upper"} <= set(df.columns)
+        one = df["df"] == 1
+        np.testing.assert_allclose(
+            df.statistic[one], (df.estimate[one] / df.estimate_sd[one]) ** 2
+        )
         # No 'significant' column
         assert "significant" not in df.columns
         assert df.attrs["model_type"] == "OLS"

@@ -59,7 +59,6 @@ import scipy.sparse as sp
 from neighbayes.diagnostics.lmtests._gaussian import efficient_lm
 from neighbayes.diagnostics.lmtests.core import (
     BayesianLMTestResult,
-    _finalize_lm,
     _get_posterior_draws,
 )
 
@@ -238,10 +237,7 @@ def _flow_test(
     names = (*_LAGS, *_ERRORS)
     T = [k + names.index(d) for d in tested]
     R = [k + names.index(d) for d in robust]
-    LM, statistic, df = efficient_lm(g, J, free, T, R, test_name=test_type)
-    return _finalize_lm(
-        LM, test_type=test_type, df=df, details=details, statistic=statistic
-    )
+    return efficient_lm(g, J, free, T, R, tested, test_type=test_type, details=details)
 
 
 def bayesian_lm_flow_destination_test(model) -> BayesianLMTestResult:
