@@ -593,6 +593,7 @@ class GaussianScores:
     scores: np.ndarray  # (draws, p)
     info: np.ndarray  # (p, p)
     score_bar: np.ndarray  # (p,), at the posterior-mean parameters
+    wx_scale: np.ndarray  # (k_wx,), sd(WX_k) / sd(WX beta)
 
     def index(self, name: str) -> list[int]:
         p = self.k_x + self.k_wx
@@ -661,7 +662,8 @@ def gaussian_scores(model) -> GaussianScores:
     fixed = set() if d.durbin else set(range(k_x, p_z))
     fixed |= (set() if has_rho else {p_z}) | (set() if has_lam else {p_z + 1})
     free = np.array([i for i in range(J.shape[0]) if i not in fixed])
-    out = GaussianScores(k_x, k_wx, free, scores[:-1], J, scores[-1])
+    wx_scale = d.WX.std(axis=0) / np.std(d.lag(d.X @ par.delta[-1, :k_x]))
+    out = GaussianScores(k_x, k_wx, free, scores[:-1], J, scores[-1], wx_scale)
     _CACHE[model] = (idata, out)
     return out
 
@@ -675,6 +677,7 @@ def efficient_lm(
     coefs: tuple[str, ...],
     *,
     test_type: str,
+    size_scale: np.ndarray | None = None,
     details: dict | None = None,
 ) -> BayesianLMTestResult:
     """The test of the coefficients ``T``, named ``coefs``, from the null's scores.
@@ -698,8 +701,15 @@ def efficient_lm(
         R_R = _inverse_root(J_RR, np.diag(J)[R], tol=1e-8)
         B = R_R.T @ J_TR.T
         g_T, V = g_T - (g_R @ R_R) @ B, V - B.T @ B
-    total = np.diag(J)[T]
-    return _lm_result(g_T, V, coefs, test_type=test_type, total=total, details=details)
+    return _lm_result(
+        g_T,
+        V,
+        coefs,
+        test_type=test_type,
+        total=np.diag(J)[T],
+        size_scale=size_scale,
+        details=details,
+    )
 
 
 def orthogonal_lm(
@@ -731,10 +741,20 @@ def orthogonal_lm(
         )
     # A direction the null estimates is already orthogonalized away.
     R = [i for name in robust for i in gs.index(name) if i not in free]
-    coefs = tuple(
-        c for name in tested for c in (_wx_names(model) if name == "theta" else [name])
-    )
+    coefs, scale = [], []
+    for name in tested:
+        wx = name == "theta"
+        coefs += _wx_names(model) if wx else [name]
+        scale += list(gs.wx_scale) if wx else [1.0]
     g = np.vstack([gs.scores, gs.score_bar])
     return efficient_lm(
-        g, gs.info, gs.free, T, R, coefs, test_type=test_type, details=details
+        g,
+        gs.info,
+        gs.free,
+        T,
+        R,
+        tuple(coefs),
+        test_type=test_type,
+        size_scale=np.array(scale),
+        details=details,
     )

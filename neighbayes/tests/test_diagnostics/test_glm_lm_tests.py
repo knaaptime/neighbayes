@@ -217,7 +217,7 @@ def test_probit_decision_tree(rho, latent, leaf):
     y, X, W = _probit_dgp(seed=33, n_side=30, rho=rho, latent=latent)
     m = Probit(y=y, X=X, W=W_to_graph(W))
     m.fit(draws=500, tune=500, chains=2, progressbar=False, random_seed=0, cores=1)
-    assert m.spatial_diagnostics_decision(format="model") == leaf
+    assert m.spatial_diagnostics_decision(0.1, format="model") == leaf
 
 
 # ---------------------------------------------------------------------------

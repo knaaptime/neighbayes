@@ -108,6 +108,7 @@ class _Scores:
     q: np.ndarray  # (draws,) error scores e'Wh
     V_q: float
     omega: np.ndarray  # (n,) Fisher weights at the posterior mean
+    sd_a: float  # sd(W X beta) at the posterior mean
 
 
 # The scores of one fit serve every test in its suite.
@@ -172,6 +173,7 @@ def _scores(model, test_name: str) -> _Scores:
         q=np.einsum("di,di->d", e, (W @ h.T).T),
         V_q=_error_variance(W, omega, tau, kappa),
         omega=omega,
+        sd_a=float(a_bar.std()),
     )
     _CACHE[model] = (idata, out)
     return out
@@ -326,6 +328,7 @@ def bayesian_glm_lm_wx_test(model) -> BayesianLMTestResult:
         tuple(_wx_names(model)),
         test_type="bayesian_glm_lm_wx",
         total=sc.omega @ WX**2,
+        size_scale=WX.std(axis=0) / sc.sd_a,
         details=_details(model, sc, k_wx=k_wx),
     )
 

@@ -46,6 +46,11 @@ class BayesianLMTestResult:
     estimate_cov : np.ndarray
         Its covariance :math:`V^{-1}`.  The statistic is the estimate's squared
         distance from zero in it, :math:`\tilde\psi^\top V\tilde\psi`.
+    size_scale : np.ndarray
+        What puts each estimate on the scale of :math:`\rho`: 1 for
+        :math:`\rho` and :math:`\lambda`, and
+        :math:`\mathrm{sd}(WX_k)/\mathrm{sd}(WX\beta)` for a covariate's lag,
+        whose ``size`` is then the :math:`\rho` that moves the mean as much.
     lm_samples : np.ndarray
         The LM form of the score at each posterior draw.  These summarize the
         posterior, not the test.
@@ -69,6 +74,7 @@ class BayesianLMTestResult:
     coefs: tuple[str, ...]
     estimate: np.ndarray
     estimate_cov: np.ndarray
+    size_scale: np.ndarray
     lm_samples: np.ndarray
     test_type: str
     details: dict[str, Any] = field(default_factory=dict)
@@ -77,6 +83,16 @@ class BayesianLMTestResult:
     def estimate_sd(self) -> np.ndarray:
         """Standard deviations of ``estimate``."""
         return np.sqrt(np.diag(self.estimate_cov))
+
+    @property
+    def size(self) -> np.ndarray:
+        """``estimate`` on the scale of :math:`\\rho`."""
+        return self.estimate * self.size_scale
+
+    @property
+    def size_sd(self) -> np.ndarray:
+        """Standard deviations of ``size``."""
+        return self.estimate_sd * self.size_scale
 
     @property
     def mean(self) -> float:
@@ -95,7 +111,7 @@ class BayesianLMTestResult:
         """Convert the test result to a dictionary."""
         names = (
             "statistic", "df", "bayes_pvalue", "coefs", "estimate", "estimate_sd",
-            "lm_samples", "mean", "median", "credible_interval", "test_type",
+            "size", "size_sd", "lm_samples", "mean", "median", "credible_interval", "test_type",
         )  # fmt: skip
         return {name: getattr(self, name) for name in names} | self.details
 
@@ -139,6 +155,7 @@ def _lm_result(
     *,
     test_type: str,
     total: np.ndarray | None = None,
+    size_scale: np.ndarray | None = None,
     details: dict[str, Any] | None = None,
 ) -> BayesianLMTestResult:
     """The test of the efficient scores ``g`` of ``coefs``, whose information is ``V``.
@@ -170,6 +187,7 @@ def _lm_result(
         coefs=tuple(coefs),
         estimate=root @ (root.T @ g[-1]) if identified else np.full(q, np.nan),
         estimate_cov=root @ root.T if identified else np.full((q, q), np.nan),
+        size_scale=np.ones(q) if size_scale is None else np.asarray(size_scale),
         lm_samples=LM[:-1],
         test_type=test_type,
         details={"n_draws": len(g) - 1, **(details or {})},

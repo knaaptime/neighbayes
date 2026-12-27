@@ -122,3 +122,18 @@ def test_a_wx_estimate_is_the_slx_fit():
     slx = np.linalg.lstsq(np.hstack([X, WX]), y, rcond=None)[0]
     np.testing.assert_allclose(result.estimate, slx[X.shape[1] :])
     assert result.coefs == tuple(f"W*{x}" for x in model._wx_feature_names)
+
+
+@pytest.mark.parametrize("cls", [OLS, SEM, Logit])
+def test_a_wx_size_is_the_rho_that_moves_the_mean_as_much(cls):
+    model = _model(cls)
+    results = model.spatial_diagnostics().attrs["_raw_results"]
+    mean = model._idata.posterior["beta"].mean(("chain", "draw")).values
+    WXb = np.asarray(model._W_sparse @ (model._X @ mean))
+    wx = results["LM-WX"]
+    np.testing.assert_allclose(
+        wx.size, wx.estimate * model._WX.std(axis=0) / WXb.std(), rtol=1e-6
+    )
+    np.testing.assert_allclose(wx.size_sd / wx.estimate_sd, wx.size / wx.estimate)
+    lag = results["LM-Lag"]
+    np.testing.assert_array_equal(lag.size, lag.estimate)

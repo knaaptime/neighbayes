@@ -4,7 +4,8 @@ The Lagrange-multiplier tests choose a spatial specification. They are called di
 from `neighbayes.diagnostics.lmtests` or through `spatial_diagnostics()` and
 `spatial_diagnostics_decision()` on any fitted model.
 
-The tests, their nulls, and the OLS decision tree are those of Knaap (2026).
+The tests and their nulls are those of Knaap (2026), whose OLS decision tree the
+specification search extends.
 The construction differs from the paper's in two ways: the score at each draw is
 orthogonalized to the parameters the null estimates, where the paper uses the
 raw score, and the reported statistic is the test at the posterior-mean
@@ -95,25 +96,81 @@ are one statistic, which splits two ways: LM-SDM-Joint = LM-Lag + Robust LM-WX
 LM-Lag-SDM, is therefore LM-Error there, and the error and WX tests robust to
 each other are the plain ones; the OLS suite runs none of these duplicates.
 
-### Decision rule
+### Specification search
 
-`spatial_diagnostics_decision()` reads a fitted model's tests by the rule of
-Anselin et al. (1996), the one `spreg`'s `stge_classic` implements. A model that
-leaves two directions untested (OLS: lag and error; SAR: WX and error; SEM: lag
-and WX; SLX: lag and error) is kept when neither plain test rejects, and gains
-the direction whose plain test rejects when one does. When both do, it gains the
-direction whose robust test rejects, or, when both or neither do, the one with
-the smaller robust p-value. A plain test is valid when the other direction is
-absent and a robust one either way, at a cost in power, so the robust pair only
-settles a double rejection. The OLS fit also leaves WX untested, and a lone WX
-rejection there adds it (the SLX). The lag and the error together go to their
-robust pair whether or not WX also rejects, and the SAR or SEM fit then tests WX.
-The lag and WX go to Koley & Bera's robust pair, whose lag test is LM-Error
-there: it has not rejected, so WX goes ahead if Robust LM-WX rejects, and the
-smaller p-value of the two decides otherwise. The error and WX go to the smaller
-p-value. The SDM and SDEM read their one test. The trees name
-SARAR and GNS where the tests point, though neighbayes does not fit them; panel
-models follow the same trees.
+`spatial_diagnostics_decision(negligible)` names the model to fit next. It asks two
+things of each term a fitted model leaves out: whether it is there, and whether it
+is large enough to matter. `negligible` is the largest $\rho$ or $\lambda$ you would
+ignore, and it has no default, because it depends on the question and not on the
+data. With its 95% posterior interval, a term is
+
+| Verdict | Test | Interval |
+|---|---|---|
+| present | rejects | not inside $(-d, d)$ |
+| negligible | either | inside $(-d, d)$ |
+| undetermined | does not reject | reaches beyond $(-d, d)$ |
+
+with $d$ the value of `negligible`. Significance alone would add a negligible term in
+a large sample and drop an undetermined one in a small sample. `negligible=0` gives
+that search.
+
+The width of the interval comes from the sample. On a rook lattice the LM-Error
+interval is the estimate ± 0.13 at 400 units and ± 0.05 at 2,500, so with 400 units
+no error process can be shown to be smaller than 0.1.
+
+A covariate's lag has the units of its covariate, so the search measures it by the
+$\rho$ that would move the mean as much,
+$\theta_k\,\mathrm{sd}(WX_k)/\mathrm{sd}(WX\hat\beta)$. A test of several
+coefficients calls them negligible only when each one is.
+
+The verdicts are read by the rule of Anselin et al. (1996), the one `spreg`'s
+`stge_classic` implements, with "present" in place of "significant". A plain test
+is valid when the other terms are absent and a robust one either way, at a cost in
+power, so the robust pair settles only two plain tests that both find their term:
+
+1. No term is present: keep the model.
+2. One is: add it.
+3. Two are: add the one its robust test still finds. If a lag and an error both
+   are, fit the SDM; otherwise the smaller robust p-value decides.
+
+| Fitted | Term present | Next |
+|---|---|---|
+| OLS | lag; error; WX | SAR; SEM; SLX |
+| OLS | lag and error; error and WX | SDM; SDEM |
+| SAR | WX or error | SDM |
+| SEM | lag; WX | SDM; SDEM |
+| SLX | lag; error | SDM; SDEM |
+| SDEM | lag | SDM |
+
+At the OLS fit the lag and the error go to their robust pair whether or not WX is
+also present, and the SAR or SEM fit then tests WX. The lag and WX go to Koley &
+Bera's robust pair, whose lag test is LM-Error there. That test has not found its
+term, so WX goes ahead if Robust LM-WX finds it, and otherwise the smaller p-value
+of the two decides. Panel models follow the same trees.
+
+A robust test is exact only near its null, and a strong error process can pass for
+a lag beside it. In simulated data from an SEM with $\lambda = 0.8$ the search ends at
+the SDM in about one dataset in six. The SDM nests the SEM and the SAR, so it is
+still a correct model there, with more coefficients than it needs.
+
+`format="table"` gives every size, interval and verdict, and the trees list the terms
+the recommended model leaves out that are not negligible.
+
+### The Durbin models
+
+No model in neighbayes has both a lag and an error process, so data that need both
+go to the SDM. It has the error's $WX$ terms, and its one $\rho$ takes up some of
+$\lambda$, so it overstates the indirect impacts. In simulated data with
+$\rho = \lambda = 0.3$ and 2,500 units, the SDM's indirect impact is about 40% too large,
+the SAR's twice the truth and the SDEM's about 30% too small. The direct impacts are
+within 1% in both Durbin models. The SDM's own LM-Error-SDM test reports what is
+left.
+
+The search does not choose between the SDM and the SDEM, since neither nests the
+other. Data from an SDEM with strong $WX$ terms lead from OLS to the SDM, because at
+the OLS fit $WX\theta$ looks like a lag. Fit both and compare them with
+`bayes_factor_compare_models`. At a few hundred units the data often cannot tell
+them apart, and then the two indirect impacts are the answer to report.
 
 The tests take normal errors and an uncensored outcome. A model fitted with
 `robust=True` refuses them: fit it with `robust=False`, whose tests keep their size
@@ -142,18 +199,18 @@ working residuals that is not the score test of a fitted model. A fitted
 spatial model has no suite: the tests with a SAR or SEM as their null
 are not derived.
 
-`Logit.spatial_diagnostics_decision()` and `NegBin.spatial_diagnostics_decision()`
-read the tests as a pair (the table names the logit's classes; the negative
+`spatial_diagnostics_decision()` on a `Logit`, `Probit` or `NegBin` gives each test the
+same verdict and reads them as a pair (the table names the logit's classes; the negative
 binomial's are `SARNegBin`, `SEMNegBin` and `SDEMNegBin`). A SAR
 moves both terms, in the proportion its one $\rho$ implies; Robust LM-Error
 measures the departure from that proportion.
 
 | Robust LM-Lag | LM-Error | Robust LM-Error | Recommendation |
 |---|---|---|---|
-| significant | — | not | `SARLogit` |
-| significant | — | significant | `SDEMLogit` |
-| not | significant | significant | `SEMLogit` |
-| not | significant | not | `SEMLogit` or `SARLogit` |
+| present | — | not | `SARLogit` |
+| present | — | present | `SDEMLogit` |
+| not | present | present | `SEMLogit` |
+| not | present | not | `SEMLogit` or `SARLogit` |
 | not | not | — | `Logit` |
 
 A spillover that moves without its share of the error term leads to the SDEM,
@@ -198,8 +255,15 @@ directions in which $W_kX\beta$ leaves the columns of $X$. With a dummy per orig
 and per destination and no covariate that varies by pair, there are none, and the
 test returns NaN with a warning.
 
-The decision tree reads the joint test: `SARFlow` if it rejects, `OLSFlow`
-if not. A fitted `SARFlow` estimates the lags these tests test, so it has no
+The search sets the three lags jointly against the three error lags jointly, each
+coefficient judged on its own size: `SARFlow` if only the lags are present, `SEMFlow`
+if only the error lags are, `OLSFlow` if neither is. With both it names the one whose
+robust test alone finds its term. Often both robust tests do, because each is exact
+only near its null, or neither does. The answer is then `SARFlow or SEMFlow`: fit the
+two and compare them. In simulated flows among 25 units with
+$\rho_d = 0.35$, $\rho_o = 0.25$ and $\rho_w = 0.1$, both robust tests reject in 99% of
+datasets, and the likelihood of the fitted models favors the `SARFlow` in all of them.
+A fitted `SARFlow` estimates the lags these tests test, so it has no
 suite; neither, yet, do the count flows.
 
 ## Sources

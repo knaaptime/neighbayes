@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import inspect
 import warnings
-from functools import cached_property, partial
+from functools import cached_property
 from typing import Any, Optional, Union
 
 import numpy as np
@@ -476,10 +476,6 @@ class SharedSpatialMethods:
     def _implementation(self, name: str):
         """The bound method that method ``name`` runs (see ``GaussianDesigns``)."""
         return getattr(self, name)
-
-    # Panel decision trees use "Panel-"-prefixed test names, "panel_"-prefixed
-    # predicate keys, and the panel spec registry; a panel SpatialModel sets it.
-    _panel_diagnostics = False
 
     @property
     def _nonintercept_indices(self) -> list[int]:
@@ -1638,115 +1634,89 @@ class SharedSpatialMethods:
         return self._run_lm_diagnostics(self, suite.tests)
 
     def spatial_diagnostics_decision(
-        self, alpha: float = 0.05, format: str = "graphviz"
+        self, negligible: float, alpha: float = 0.05, format: str = "graphviz"
     ) -> Any:
-        """Return a model-selection decision from Bayesian LM test results.
+        """The model to fit next, from the size and significance of what is missing.
 
-        One rule reads every fitted model's tests: the specific-to-general
-        rule of :cite:t:`anselin1996SimpleDiagnostic`, which ``spreg``'s
-        ``stge_classic`` implements.  A model that leaves two directions
-        untested runs a plain and a robust LM test for each:
+        Each LM test estimates the term it tests, and the search asks of each
+        whether it is there and whether it is large enough to matter.  With its
+        ``1 - alpha`` posterior interval, a term is
 
-        1. Neither plain test is significant → keep the model.
-        2. One is → add that direction.
-        3. Both are → add the direction whose robust test is significant; if
-           both or neither are, the one with the smaller robust p-value.
+        - *present* when its test rejects at ``alpha`` and the interval is not
+          inside ``(-negligible, negligible)``;
+        - *negligible* when the interval is inside, whether or not the test
+          rejects;
+        - *undetermined* when the test does not reject and the interval reaches
+          beyond: the data do not say.
 
-        A plain test is valid when the other direction is absent and a robust
-        one is valid either way, at a cost in power, so the robust pair only
-        chooses between two plain rejections.  The SDM and SDEM leave one
-        direction, and its test decides.  The directions, and the models they
-        lead to:
+        A search on significance alone adds the second in a large sample and
+        treats the third as absent in a small one.
 
-        - OLS: lag → SAR, error → SEM, ``WX`` → SLX.  With three directions
-          untested, the lag and the error together go to their robust pair
-          whether or not ``WX`` also rejects (the SAR or SEM then tests it);
-          the lag and ``WX`` go to the robust pair of
-          :cite:t:`koley2024UseNot`, whose lag test is LM-Error at the OLS fit;
-          the error and ``WX``, whose scores are uncorrelated there, to the
-          smaller p-value.
-        - SAR: ``WX`` → SDM, error → SARAR.
-        - SEM: lag → SARAR, ``WX`` → SDEM.
+        The tests are read by the rule of :cite:t:`anselin1996SimpleDiagnostic`.
+        A plain test is valid when the other terms are absent and a robust one
+        either way, at a cost in power, so the robust pair settles only two plain
+        tests that both find their term:
+
+        1. No term is present → keep the model.
+        2. One is → add it.
+        3. Two are → add the one its robust test still finds.  If a lag and an
+           error both are, fit the SDM; otherwise the smaller robust p-value
+           decides.
+
+        The terms, and the models they lead to:
+
+        - OLS: lag → SAR, error → SEM, ``WX`` → SLX, lag and error → SDM, error
+          and ``WX`` → SDEM.  The lag and the error go to their robust pair
+          whether or not ``WX`` is also present, and the SAR or SEM fit then tests
+          it; the lag and ``WX`` go to the robust pair of
+          :cite:t:`koley2024UseNot`.
+        - SAR: ``WX`` or error → SDM.
+        - SEM: lag → SDM, ``WX`` → SDEM.
         - SLX: lag → SDM, error → SDEM.
-        - SDM: error → GNS.  SDEM: lag → GNS.
+        - SDEM: lag → SDM.  The SDM is the largest model, and is kept.
+        - OLSFlow: lags → SARFlow, error lags → SEMFlow; with both, the one whose
+          robust test alone finds its term, or else ``"SARFlow or SEMFlow"``, to
+          fit and compare.
 
-        SARAR and GNS are where the tests point; neighbayes does not fit them.
-        The ``WX`` tests are those of :cite:t:`koley2024UseNot`.  The OLS tree
-        is Figure 1 of :cite:t:`knaap2026BayesianLagrangemultiplier`, which
-        leaves open the lag-and-``WX`` and error-and-``WX`` pairs resolved
-        above.  Panel models
-        run the ``Panel-`` tests through the same trees
-        (:cite:p:`elhorst2014SpatialEconometrics`).  The logit, probit and NB
-        at their aspatial null read their tests as a pair of their own.
+        No model has both a lag and an error process.  The logit, probit and NB
+        at their aspatial null read their tests as a pair of their own, and a
+        panel's go through the cross-section's trees
+        (:cite:p:`elhorst2014SpatialEconometrics`).  The OLS tree extends
+        Figure 1 of :cite:t:`knaap2026BayesianLagrangemultiplier`.
 
         Parameters
         ----------
+        negligible : float
+            The largest :math:`\\rho` or :math:`\\lambda` that would not matter
+            for the question at hand.  A covariate's lag is measured on the same
+            scale, by the :math:`\\rho` that moves the mean as much:
+            :math:`\\theta_k\\,\\mathrm{sd}(WX_k)/\\mathrm{sd}(WX\\beta)`.  At 0 the
+            search goes by significance alone.
         alpha : float, default 0.05
-            Significance level for the Bayesian p-values.
-        format : {"graphviz", "ascii", "model"}, default "graphviz"
-            Output format. ``"model"`` returns the recommended-model name
-            string. ``"ascii"`` returns an indented box-drawing rendering
-            of the full decision tree with the chosen path highlighted.
-            ``"graphviz"`` returns a :class:`graphviz.Digraph` object that
-            renders inline in Jupyter; if the optional ``graphviz`` package
-            is not installed a :class:`UserWarning` is issued and the
-            ASCII rendering is returned instead.
+            Significance level of the tests, and one minus the probability of the
+            intervals.
+        format : {"graphviz", "ascii", "model", "table"}, default "graphviz"
+            ``"model"`` returns the model's name.  ``"table"`` returns each
+            tested coefficient's size, interval, p-value and verdict.
+            ``"ascii"`` returns the decision tree in plain text with the path
+            taken and the terms still open, and ``"graphviz"`` the same as a
+            :class:`graphviz.Digraph`, which renders in Jupyter; without the
+            optional ``graphviz`` package it warns and returns the ASCII tree.
 
         Returns
         -------
-        str or graphviz.Digraph
-            Recommended model name when ``format="model"``, an ASCII tree
-            string when ``format="ascii"``, or a ``graphviz.Digraph`` when
-            ``format="graphviz"`` (with ASCII fallback on missing dep).
+        str, pandas.DataFrame or graphviz.Digraph
 
         See Also
         --------
-        spatial_diagnostics : Compute the Bayesian LM test statistics.
-
-        References
-        ----------
-        :cite:t:`koley2024UseNot`, :cite:t:`anselin1996SimpleDiagnostic`,
-        :cite:t:`elhorst2014SpatialEconometrics`
+        spatial_diagnostics : Compute the Bayesian LM tests.
         """
-        from ...diagnostics import _decision_trees as _dt
+        from ...diagnostics._decision_trees import search
 
-        diag = self.spatial_diagnostics()
-        model_type = self.__class__.__name__
-
-        def _sig(test_name: str) -> bool:
-            if test_name not in diag.index:
-                return False
-            pval = diag.loc[test_name, "p_value"]
-            return not np.isnan(pval) and pval < alpha
-
-        def _p_le(test_a: str, test_b: str) -> bool:
-            return diag.loc[test_a, "p_value"] <= diag.loc[test_b, "p_value"]
-
-        panel = self._panel_diagnostics
-        predicate_lookup = {
-            key: partial(_p_le, a, b) for key, (a, b) in _dt.PREDICATE_PAIRS.items()
-        }
-
-        spec = _dt.get_panel_spec(model_type) if panel else _dt.get_spec(model_type)
-        decision, path = _dt.evaluate(
-            spec,
-            sig_lookup=_sig,
-            predicate_lookup=predicate_lookup,
-        )
-
-        # Build p-value lookup for renderers (only test rows present).
-        p_values: dict[str, float] = {}
-        for test_name in diag.index:
-            pv = diag.loc[test_name, "p_value"]
-            if not np.isnan(pv):
-                p_values[str(test_name)] = float(pv)
-
-        return _dt.render(
-            spec,
-            path,
-            decision,
-            p_values=p_values,
+        return search(
+            type(self).__name__,
+            self.spatial_diagnostics().attrs["_raw_results"],
+            negligible,
             alpha=alpha,
-            fmt=format,
-            title=f"{model_type} decision tree (alpha={alpha})",
+            format=format,
         )

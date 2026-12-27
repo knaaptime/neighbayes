@@ -1120,7 +1120,7 @@ class TestSpatialDiagnosticsMethod:
         y, X, W_dense, W_sparse = make_sar_sem_data(n=16)
         model = self._make_model_with_class(y, X, W_sparse, OLS)
 
-        decision = model.spatial_diagnostics_decision(format="model")
+        decision = model.spatial_diagnostics_decision(0.1, format="model")
         assert isinstance(decision, str)
         assert len(decision) > 0
 
@@ -1132,7 +1132,7 @@ class TestSpatialDiagnosticsMethod:
         model = self._make_model_with_class(y, X, W_sparse, OLS)
 
         # With very small n and random data, p-values are often > 0.05
-        decision = model.spatial_diagnostics_decision(alpha=0.001, format="model")
+        decision = model.spatial_diagnostics_decision(0.1, alpha=0.001, format="model")
         assert decision == "OLS"
 
     def test_spatial_diagnostics_requires_fit(self):
@@ -1172,79 +1172,6 @@ class TestSpatialDiagnosticsMethod:
         assert len(raw) == 8
         for result in raw.values():
             assert isinstance(result, BayesianLMTestResult)
-
-    # ------------------------------------------------------------------
-    # Decision-tree branch coverage (regression tests for the
-    # SDM/SDEM lookup fixes and the OLS robust-pair upgrade).
-    # ------------------------------------------------------------------
-
-    def test_sdm_decision_uses_lm_error_sdm(self, monkeypatch):
-        """SDM decision must consult LM-Error-SDM (not the old LM-Error)."""
-        from neighbayes.models import SDM
-
-        y, X, WX, W_dense, W_sparse = _make_data_with_wx(n=20, k_wx=2)
-        model = self._make_model_with_class(y, X, W_sparse, SDM, WX=WX)
-
-        df = pd.DataFrame({"p_value": [0.001]}, index=["LM-Error-SDM"])
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: df)
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "GNS"
-
-        df2 = pd.DataFrame({"p_value": [0.9]}, index=["LM-Error-SDM"])
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: df2)
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SDM"
-
-    def test_sdem_decision_uses_lm_lag_sdem(self, monkeypatch):
-        """SDEM decision must consult LM-Lag-SDEM (not the old LM-Lag)."""
-        from neighbayes.models import SDEM
-
-        y, X, WX, W_dense, W_sparse = _make_data_with_wx(n=20, k_wx=2)
-        model = self._make_model_with_class(y, X, W_sparse, SDEM, WX=WX)
-
-        df = pd.DataFrame({"p_value": [0.001]}, index=["LM-Lag-SDEM"])
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: df)
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "GNS"
-
-        df2 = pd.DataFrame({"p_value": [0.9]}, index=["LM-Lag-SDEM"])
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: df2)
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SDEM"
-
-    def test_ols_decision_uses_robust_pair_when_both_naive_significant(
-        self, monkeypatch
-    ):
-        """OLS branch should disambiguate via Robust-LM-Lag/Robust-LM-Error."""
-        from neighbayes.models import OLS
-
-        y, X, W_dense, W_sparse = make_sar_sem_data(n=16)
-        model = self._make_model_with_class(y, X, W_sparse, OLS)
-
-        def make_df(rlag_p, rerr_p):
-            return pd.DataFrame(
-                {"p_value": [0.001, 0.001, rlag_p, rerr_p]},
-                index=[
-                    "LM-Lag",
-                    "LM-Error",
-                    "Robust-LM-Lag",
-                    "Robust-LM-Error",
-                ],
-            )
-
-        # Robust-Lag fires only -> SAR
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: make_df(0.001, 0.9))
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SAR"
-
-        # Robust-Error fires only -> SEM
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: make_df(0.9, 0.001))
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SEM"
-
-        # Both robust fire -> route via robust p-value tie-break.  Equal
-        # robust p-values resolve in favor of SAR (lag <= error).  We
-        # never escalate directly to SARAR from OLS.
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: make_df(0.001, 0.001))
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SAR"
-
-        # Both robust fire, error robust strictly smaller -> SEM wins.
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: make_df(0.01, 0.0001))
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SEM"
 
 
 # ---------------------------------------------------------------------------

@@ -358,7 +358,7 @@ def test_decision_tree_names_the_generating_form(simulate, leaf):
     d = simulate()
     m = NegBin(y=d["y"], X=d["X"], W=d["W_sparse"])
     m.fit(draws=500, tune=500, chains=2, progressbar=False, random_seed=0, cores=1)
-    assert m.spatial_diagnostics_decision(format="model") == leaf
+    assert m.spatial_diagnostics_decision(0.1, format="model") == leaf
 
 
 # ---------------------------------------------------------------------------
