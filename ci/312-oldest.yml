@@ -60,7 +60,7 @@ dependencies:
     - scipy==1.15.*
     - jax # force from pip to allow windows
     - augax
-    - blackjax
+    - blackjax<1.6  # as in the jax extra
     - numpyro
     - sparsax
     - equinox

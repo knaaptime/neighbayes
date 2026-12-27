@@ -58,6 +58,18 @@ def test_flow_and_nuts_only_models_check_the_backend():
         m.fit(backend="jax")
 
 
+@pytest.mark.requires_jax
+def test_blackjax_samples():
+    """PyMC does not cap BlackJAX, whose 1.6 dropped an argument PyMC passes."""
+    pytest.importorskip("blackjax")
+    model = _sar()
+    idata = model.fit(
+        sampler="nuts", backend="blackjax", draws=5, tune=5, chains=1,
+        random_seed=1, progressbar=False,
+    )  # fmt: skip
+    assert idata.posterior["beta"].shape[:2] == (1, 5)
+
+
 def test_nutpie_samples_under_the_default_priors():
     """Its compiler refused the coefficients' prior, a shared covariance."""
     pytest.importorskip("nutpie")

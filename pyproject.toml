@@ -73,7 +73,7 @@ jax = [
     "augax>=0.4",
     # PyMC's NUTS on JAX
     "numpyro",
-    "blackjax",
+    "blackjax<1.6",  # PyMC 6.5 passes an argument that 1.6 removed
 ]
 viz = ["graphviz"]
 cv = ["spml"]
