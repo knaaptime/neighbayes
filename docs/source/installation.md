@@ -48,7 +48,8 @@ You can also [fork] the [knaaptime/neighbayes] repo and create a local clone of 
 
 ```bash
 conda env create -f docs/docs_env.yml
-conda activate neighbayes
+conda activate neighbayes-docs
+pip install --no-deps -e . git+https://github.com/ljwolf/geovalidate
 cd docs && make html
 ```
 

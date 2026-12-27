@@ -1,4 +1,4 @@
-name: test
+name: neighbayes-docs
 channels:
   - conda-forge
 dependencies:
