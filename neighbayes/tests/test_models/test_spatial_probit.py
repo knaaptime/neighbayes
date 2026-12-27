@@ -113,7 +113,7 @@ def test_jax_backend_runs(cls):
 
 
 def test_probit_does_not_need_augax(monkeypatch):
-    """The probit's scales are fixed at one: no Kolmogorov draw."""
+    """On NumPy the scales are fixed at one: no Kolmogorov draw."""
     import builtins
 
     real = builtins.__import__
@@ -125,7 +125,11 @@ def test_probit_does_not_need_augax(monkeypatch):
 
     d = dgp.simulate_sar_probit(n_side=5, seed=5)
     monkeypatch.setattr(builtins, "__import__", no_augax)
-    post = SARProbit(y=d["y"], X=d["X"], W=d["W_sparse"]).fit(**QUICK).posterior
+    post = (
+        SARProbit(y=d["y"], X=d["X"], W=d["W_sparse"])
+        .fit(backend="numpy", **QUICK)
+        .posterior
+    )
     assert np.all(np.isfinite(post["rho"].values))
 
 
