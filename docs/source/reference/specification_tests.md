@@ -61,9 +61,9 @@ joint tests of Koley & Bera (2024).
 The same tests serve the panels: pooled panels stack their periods, fixed
 effects use the transformed likelihood of Lee & Yu (2010) that the demeaned
 data give (traces counted $T - 1$ times under unit effects, the direction
-$\mathbf 1$ removed under time effects), random unit effects enter as
-coefficients carrying their prior, and a dynamic panel conditions on its first
-period with the lagged outcome as a regressor; the functions carry the
+$\mathbf 1$ removed under time effects), random unit effects are integrated out
+of the likelihood (Baltagi, Song & Koh 2003), and a dynamic panel conditions on
+its first period with the lagged outcome as a regressor; the functions carry the
 `bayesian_panel_lm_*` prefix.
 
 ### Relations among the tests
@@ -176,6 +176,9 @@ suite; neither, yet, do the count flows.
 - Anselin, L., Bera, A.K., Florax, R., Yoon, M.J. (1996). "Simple diagnostic
   tests for spatial dependence." *Regional Science and Urban Economics*, 26(1),
   77–104.
+- Baltagi, B.H., Song, S.H., Koh, W. (2003). "Testing panel data regression
+  models with spatial error correlation." *Journal of Econometrics*, 117(1),
+  123–150.
 - LeSage, J.P., Pace, R.K. (2008). "Spatial Econometric Modeling of
   Origin–Destination Flows." *Journal of Regional Science*, 48(5), 941–967.
 - Lee, L.-F., Yu, J. (2010). "Estimation of spatial autoregressive panel data

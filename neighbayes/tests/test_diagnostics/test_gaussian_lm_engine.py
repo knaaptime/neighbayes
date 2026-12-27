@@ -212,103 +212,63 @@ def _panel_parts(unit, time):
     )
 
 
-def _panel_loglik(
-    y, X, WX, delta, rho, lam, s2, m, shift, n_eff, time, alpha=None, s2a=None
-):
-    """The Lee-Yu transformed (or random-effects) log-likelihood, densely."""
+def _panel_loglik(y, X, WX, delta, rho, lam, s2, m, shift, n_eff, time):
+    """The Lee-Yu transformed log-likelihood, densely."""
     J = np.eye(NP) - np.ones((NP, NP)) / NP
     L = np.kron(I_T, J @ WN) if time else np.kron(I_T, WN)
     Zp = np.hstack([X, WX])
     u = y - rho * (L @ y) - Zp @ delta
-    if alpha is not None:
-        u = u - np.tile(alpha, TP)
     eps = u - lam * (L @ u)
     A, B = np.eye(NP) - rho * WN, np.eye(NP) - lam * WN
-    ll = (
+    return (
         -0.5 * n_eff * np.log(2 * np.pi * s2)
         + m * (np.linalg.slogdet(A)[1] + np.linalg.slogdet(B)[1])
         - shift * (np.log(1 - rho) + np.log(1 - lam))
         - eps @ eps / (2 * s2)
     )
-    if alpha is not None:
-        ll -= 0.5 * alpha @ alpha / s2a
-    return ll
 
 
-def _panel_mock(
-    y, X, WX, beta, m, shift, n_eff, rho=None, lam=None, s2=1.0, alpha=None, s2a=None
-):
+def _panel_mock(y, X, WX, beta, m, shift, n_eff, rho=None, lam=None, s2=1.0, s2a=None):
     from neighbayes.tests.test_diagnostics._lm_mocks import panel_mock
 
     mo = panel_mock(X, WNS, NP, TP)
     mo._y, mo._X, mo._WX, mo._W_sparse = y, X, WX, WNS
     mo._jacobian_T, mo._jacobian_shift, mo._n_effective = m, shift, n_eff
-    post = {"beta": np.asarray(beta)[None, None, :], "sigma": np.array([[np.sqrt(s2)]])}
-    if rho is not None:
-        post["rho"] = np.array([[rho]])
-    if lam is not None:
-        post["lam"] = np.array([[lam]])
-    if alpha is not None:
-        post["unit_effect"] = alpha[None, None, :]
-        post["unit_effect_sd"] = np.array([[np.sqrt(s2a)]])
+    draws = {"rho": rho, "lam": lam, "sigma": np.sqrt(s2)}
+    if s2a is not None:
+        draws["unit_effect_sd"] = np.sqrt(s2a)
+    post = {k: np.reshape(v, (1, -1)) for k, v in draws.items() if v is not None}
+    post["beta"] = np.atleast_2d(beta)[None]
     mo.inference_data = az.from_dict({"posterior": post})
     return mo
 
 
 PANELS = {
-    "pooled": (False, False, False),
-    "unit FE": (True, False, False),
-    "two-way FE": (True, True, False),
-    "time FE": (False, True, False),
-    "random effects": (False, False, True),
+    "pooled": (False, False),
+    "unit FE": (True, False),
+    "two-way FE": (True, True),
+    "time FE": (False, True),
 }
 
 
 @pytest.mark.parametrize("spatial", ["rho", "lam"])
 @pytest.mark.parametrize("panel", PANELS)
 def test_panel_scores_are_the_loglikelihood_gradient(panel, spatial):
-    unit, time, re = PANELS[panel]
+    unit, time = PANELS[panel]
     X, WX, m, shift, n_eff = _panel_parts(unit, time)
     rng = np.random.default_rng(7)
     y = _demean(rng.standard_normal(NP * TP) + 2.0, unit, time)
     beta = np.array([1.0, 0.3, -0.2])
     delta = np.r_[beta, 0.0, 0.0]
     par = {"rho": 0.3} if spatial == "rho" else {"lam": 0.4}
-    alpha = rng.standard_normal(NP) * 0.5 if re else None
-    s2a = 0.7 if re else None
-    gs = gaussian_scores(
-        _panel_mock(
-            y, X, WX, beta, m, shift, n_eff, s2=1.3, alpha=alpha, s2a=s2a, **par
-        )
-    )
-    rho, lam = par.get("rho", 0.0), par.get("lam", 0.0)
+    gs = gaussian_scores(_panel_mock(y, X, WX, beta, m, shift, n_eff, s2=1.3, **par))
+    theta = np.r_[delta, par.get("rho", 0.0), par.get("lam", 0.0), 1.3]
     k = delta.size
-    if re:
-        theta = np.r_[delta, alpha, rho, lam, 1.3]
 
-        def f(t):
-            return _panel_loglik(
-                y,
-                X,
-                WX,
-                t[:k],
-                t[k + NP],
-                t[k + NP + 1],
-                t[k + NP + 2],
-                m,
-                shift,
-                n_eff,
-                time,
-                t[k : k + NP],
-                s2a,
-            )
-    else:
-        theta = np.r_[delta, rho, lam, 1.3]
-
-        def f(t):
-            return _panel_loglik(
-                y, X, WX, t[:k], t[k], t[k + 1], t[k + 2], m, shift, n_eff, time
-            )
+    def f(t):
+        return _panel_loglik(
+            y, X, WX, t[:k], t[k], t[k + 1], t[k + 2], m, shift, n_eff, time
+        )
 
     h = 1e-6
     ref = np.array(
@@ -317,12 +277,61 @@ def test_panel_scores_are_the_loglikelihood_gradient(panel, spatial):
     np.testing.assert_allclose(gs.scores[0], ref, rtol=1e-6, atol=1e-6)
 
 
+def _re_moments(theta):
+    """Mean and covariance of ``y`` with the random effects integrated out."""
+    delta, (rho, lam, s2, tau) = theta[:5], theta[5:]
+    A = np.kron(I_T, np.linalg.inv(np.eye(NP) - rho * WN))
+    B = np.kron(I_T, np.linalg.inv(np.eye(NP) - lam * WN))
+    effects = np.kron(np.ones((TP, TP)), np.eye(NP)) * tau / TP
+    V = A @ (s2 * B @ B.T + effects) @ A.T
+    return A @ np.hstack([XP, WXP]) @ delta, V
+
+
+def _re_loglik(y, theta):
+    mean, V = _re_moments(theta)
+    e = y - mean
+    return -0.5 * (np.linalg.slogdet(V)[1] + e @ np.linalg.solve(V, e))
+
+
+def _gradient(f, theta, h=1e-5):
+    steps = np.eye(theta.size) * h
+    return np.array([(f(theta + e) - f(theta - e)) / (2 * h) for e in steps])
+
+
+@pytest.mark.parametrize("null", ["pooled", "rho", "lam"])
+def test_random_effects_are_integrated_out(null):
+    """Scores at the draws and the mean, and the information, of the dense model."""
+    rng = np.random.default_rng(9)
+    y = rng.standard_normal(NP * TP) + 2.0
+    D = 40
+    beta = np.array([1.0, 0.3, -0.2]) + 0.1 * rng.standard_normal((D, 3))
+    s2, s2a = rng.uniform(1.0, 1.6, D), rng.uniform(0.3, 1.0, D)
+    par = {} if null == "pooled" else {null: rng.uniform(0.3, 0.5, D)}
+    model = _panel_mock(y, XP, WXP, beta, TP, 0.0, NP * TP, s2=s2, s2a=s2a, **par)
+    gs = gaussian_scores(model)
+
+    zero = np.zeros(D)
+    rho, lam = par.get("rho", zero), par.get("lam", zero)
+    draws = np.column_stack([beta, zero, zero, rho, lam, s2, TP * s2a])
+    theta = draws.mean(axis=0)
+    score = [_gradient(lambda t: _re_loglik(y, t), at) for at in (*draws, theta)]
+    np.testing.assert_allclose(gs.score_bar, score[-1], rtol=1e-5, atol=1e-5)
+    # At a SEM's draws the scores are interpolated.
+    np.testing.assert_allclose(gs.scores, score[:-1], rtol=1e-3, atol=1e-3)
+
+    V = _re_moments(theta)[1]
+    d_mean = _gradient(lambda t: _re_moments(t)[0], theta)
+    K = np.linalg.solve(V, _gradient(lambda t: _re_moments(t)[1], theta))
+    info = d_mean @ np.linalg.solve(V, d_mean.T) + np.einsum("aij,bji->ab", K, K) / 2
+    np.testing.assert_allclose(gs.info, info, rtol=1e-6, atol=1e-6)
+
+
 @pytest.mark.validation
 @pytest.mark.parametrize("spatial", ["rho", "lam"])
 @pytest.mark.parametrize("panel", ["unit FE", "two-way FE"])
 def test_panel_information_is_the_scores_expected_outer_product(panel, spatial):
     """Monte Carlo ``E[g g']`` of the transformed likelihood, with effects in the DGP."""
-    unit, time, _ = PANELS[panel]
+    unit, time = PANELS[panel]
     X, WX, m, shift, n_eff = _panel_parts(unit, time)
     beta = np.array([1.0, 0.3, -0.2])
     delta = np.r_[beta, 0.0, 0.0]
