@@ -30,7 +30,7 @@ from ._two_part import TwoPartFlowMixin
 class SARHurdleNegBinFlow(
     TwoPartFlowMixin, FlowCountDesigns, HurdleMixin, _FlowCount, FlowModel
 ):
-    r"""Reduced-form SAR hurdle negative binomial flow model (separable).
+    r"""SAR hurdle negative binomial flow model (separable).
 
     .. math::
 

@@ -50,6 +50,9 @@ jobs:
       - name: Install package
         run: pip install . --no-deps
 
+      - name: Install geovalidate, which is on neither PyPI nor conda-forge
+        run: pip install --no-deps "git+https://github.com/ljwolf/geovalidate@ab72fa3336a6bcecefd4b69184a06307df1fe24e"
+
       - name: Make docs
         run: cd docs; make html
 

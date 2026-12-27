@@ -134,6 +134,7 @@ class WarmupJacobian:
         self.window: RefitWindow | None = None
         self.check: AAACheck | None = None
         self._interval = self.prior
+        self._scouting = False
 
     @classmethod
     def for_sampler(
@@ -198,6 +199,7 @@ class WarmupJacobian:
         fitter, cap = self._fitter, self.capacity
         lo, hi = self.prior
         self.window, self.check, self._interval = None, None, self.prior
+        self._scouting = False
         if not self.adapts(tune):
             fit = fitter._fit(lo, hi, cap=cap)
             if self.aaa_check:
@@ -214,6 +216,7 @@ class WarmupJacobian:
             return fitter.aaa_fit(lo, hi, AAA_PILOT_NODES)
         if self.refit and fitter.scout_order(lo, hi) < cap:
             fit = fitter._fit(lo, hi, tol=fitter.scout_tol)
+            self._scouting = True
             _log.info(
                 f"logdet_refit: warmup on a {fit.order}-node scouting interpolant "
                 f"(against {cap} for the un-refitted run)"
@@ -229,7 +232,8 @@ class WarmupJacobian:
         run's, are the interface :class:`._probe_check.WarmupProbes` shares and
         are unused.  The refit runs first, when it applies and its window is
         materially narrower than the interval in use; the returned interval is then
-        the sampler's new support.  The AAA node check runs next, on whichever fit
+        the sampler's new support.  When it does not apply, a scouting fit gives way
+        to the prior interval's full fit.  The AAA node check runs next, on whichever fit
         is installed.  Each adaptation runs once per fit, so the factorization
         context is released afterwards.
         """
@@ -248,6 +252,8 @@ class WarmupJacobian:
                 )
                 self._interval = (new.rho_min, new.rho_max)
                 _log.info(f"logdet_refit: rebuilt Jacobian on {self.window}")
+            elif self._scouting:
+                new = fitter._fit(lo_p, hi_p, cap=cap)
         if self.aaa_check:
             fit, changed = self._node_check(warmup_draws)
             if changed:

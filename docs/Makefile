@@ -12,10 +12,10 @@ help:
 	@$(SPHINXBUILD) -M help "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
 
 clearnbs:
-	jupyter nbconvert --clear-output --inplace source/tutorial/*.ipynb source/how-to/*.ipynb
+	jupyter nbconvert --clear-output --inplace source/*/*.ipynb
 
 
-.PHONY: help Makefile
+.PHONY: help clearnbs Makefile
 
 
 # Catch-all target: route all unknown targets to Sphinx using the new

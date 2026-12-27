@@ -1,4 +1,4 @@
-r"""Latent SEM negative binomial.
+r"""SEM negative binomial.
 
 .. math::
 
@@ -23,7 +23,7 @@ from ._spatial_negbin import SpatialNegBinMixin
 
 
 class SEMNegBin(CountDesigns, SpatialNegBinMixin, SpatialModel):
-    r"""Bayesian latent SEM negative binomial, sampled by an exact Gibbs sweep.
+    r"""Bayesian SEM negative binomial, sampled by an exact Gibbs sweep.
 
     .. math::
 

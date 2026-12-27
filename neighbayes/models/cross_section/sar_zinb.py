@@ -1,6 +1,6 @@
-r"""Zero-inflated SAR negative binomial: the latent model.
+r"""Zero-inflated SAR negative binomial.
 
-Each part is a latent SAR propagating its own disturbance, a unit active when
+Each part is a SAR propagating its own disturbance, a unit active when
 its logistic utility is positive and its count then Poisson given the log-mean
 (:mod:`._spatial_two_part`).  Given time it is a panel.
 
@@ -36,7 +36,7 @@ class SARZINB(
     CountPanelFEMixin,
     SpatialModel,
 ):
-    """Bayesian zero-inflated SAR negative binomial, the latent model.
+    """Bayesian zero-inflated SAR negative binomial.
 
     Parameters
     ----------
@@ -124,7 +124,7 @@ class SARZINB(
 
     Notes
     -----
-    Each part is a latent SAR propagating its own disturbance: a unit is active
+    Each part is a SAR propagating its own disturbance: a unit is active
     when its logistic utility is positive, and its count is then Poisson given
     the log-mean (:mod:`neighbayes.samplers.two_part`).  ``fit()`` runs a
     Gibbs sampler; there is no NUTS path.

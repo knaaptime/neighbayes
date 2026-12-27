@@ -1,4 +1,4 @@
-r"""Latent spatial Durbin error negative binomial.
+r"""Spatial Durbin error negative binomial.
 
 .. math::
 
@@ -6,7 +6,7 @@ r"""Latent spatial Durbin error negative binomial.
     \eta = X\beta + WX\theta + (I - \lambda W)^{-1}\varepsilon, \qquad
     \varepsilon_i = \log\gamma_i,\; \gamma_i \sim \mathrm{Gamma}(\alpha, \alpha)
 
-The latent SEM negative binomial with the covariates' spillover as separate
+The SEM negative binomial with the covariates' spillover as separate
 coefficients: ``WX theta`` carries the spillover and :math:`\lambda` the
 clustering of the disturbance, the pattern the GLM tests show when the
 spillover and error terms are both significant out of the proportion one
@@ -24,7 +24,7 @@ from ._spatial_negbin import SpatialNegBinMixin
 
 
 class SDEMNegBin(CountDesigns, SpatialNegBinMixin, SpatialModel):
-    r"""Bayesian latent SDEM negative binomial, sampled as :class:`SEMNegBin` is.
+    r"""Bayesian SDEM negative binomial, sampled as :class:`SEMNegBin` is.
 
     .. math::
 

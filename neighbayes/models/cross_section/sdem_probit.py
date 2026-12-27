@@ -1,4 +1,4 @@
-r"""Latent spatial Durbin error probit.
+r"""Spatial Durbin error probit.
 
 .. math::
 
@@ -6,7 +6,7 @@ r"""Latent spatial Durbin error probit.
     y^* = X\beta + WX\theta + (I - \lambda W)^{-1}\varepsilon, \qquad
     \varepsilon_i \sim N(0, 1)
 
-The latent SEM probit with the covariates' spillover as separate
+The SEM probit with the covariates' spillover as separate
 coefficients: ``WX theta`` carries the spillover and :math:`\lambda` the
 clustering of the disturbance, the pattern the GLM tests show when the
 spillover and error terms are both significant out of the proportion one
@@ -24,7 +24,7 @@ from ._spatial_binary import SpatialProbitMixin
 
 
 class SDEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
-    r"""Bayesian latent SDEM probit, sampled by the latent probit's exact Gibbs sweep.
+    r"""Bayesian SDEM probit, sampled by the exact Gibbs sweep of :class:`SEMProbit`.
 
     .. math::
 

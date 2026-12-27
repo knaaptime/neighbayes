@@ -1,4 +1,4 @@
-r"""Latent SEM probit, and the SEM probit with random unit effects.
+r"""SEM probit, and the SEM probit with random unit effects.
 
 .. math::
 
@@ -45,7 +45,7 @@ from ._spatial_binary import SpatialProbitMixin
 
 
 class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
-    r"""Bayesian latent SEM probit, or the SEM probit with random unit effects.
+    r"""Bayesian SEM probit, or the SEM probit with random unit effects.
 
     .. math::
 
@@ -53,7 +53,7 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
         (I - \lambda W)(y^* - X\beta) = \varepsilon, \qquad
         \varepsilon_i \sim N(0, 1).
 
-    The latent SEM is sampled by an exact Gibbs sweep: the latent utilities
+    Without unit effects an exact Gibbs sweep samples it: the latent utilities
     (Albert & Chib 1993), :math:`\lambda` with :math:`\beta` integrated out,
     then :math:`\beta`, on JAX by default (``backend="numpy"`` for the compiled
     NumPy sweep).  There is no NUTS path, the likelihood being an orthant
@@ -96,11 +96,11 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
         with unit effects, ``unit_effect_sd_sigma`` (default 2.0), the
         half-normal scale of :math:`\sigma_c`.
     logdet_method, logdet_decomp
-        As for :class:`~neighbayes.models.SEM` (the latent SEM only).
+        As for :class:`~neighbayes.models.SEM` (without unit effects only).
 
     Notes
     -----
-    The latent SEM's impacts are :math:`\beta` on the latent index (the SEM
+    The impacts are :math:`\beta` on the latent index (an SEM
     has no spillovers), or on :math:`P(y_i = 1)` with
     ``scale="probability"``; :meth:`fitted_probabilities` simulates the
     utilities, whose marginal variances the multiplier makes unequal.  With
@@ -148,7 +148,7 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
 
     @classmethod
     def _resolve_design(cls, kw: dict) -> tuple[str, dict]:
-        """The latent SEM, or ``"random"``: random unit effects over repeated observations."""
+        """No unit effects, or ``"random"`` ones over repeated observations."""
         name = cls.__name__
         unit_col, units = kw.pop("unit_col", None), kw.pop("units", None)
         if kw.get("unit_effects") != "random":
@@ -184,8 +184,8 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
     def impacts(self, return_posterior_samples: bool = False, scale: str = "index"):
         r"""Direct, indirect and total impacts on the latent index or probability scale.
 
-        ``scale="probability"`` gives the effects on :math:`P(y_i = 1)`: for
-        the latent SEM the derivative carries the density of the propagated
+        ``scale="probability"`` gives the effects on :math:`P(y_i = 1)`:
+        without unit effects the derivative carries the density of the propagated
         normal disturbance at the threshold (Monte Carlo per posterior draw,
         conditioning on all but the unit's own disturbance), with unit
         effects the average marginal effect :math:`\phi(x_j'\beta +

@@ -102,7 +102,7 @@ _register("neighbayes.models.cross_section.tobit.SARTobit", SAR_SUITE)
 _register("neighbayes.models.cross_section.tobit.SEMTobit", SEM_SUITE)
 _register("neighbayes.models.cross_section.tobit.SDMTobit", SDM_SUITE)
 
-# The latent SARs, SEMs and SDEMs have none: the tests at their nulls are not
+# The SARs, SEMs and SDEMs have none: the tests at their nulls are not
 # derived.  The aspatial fits below test for them.
 
 # Aspatial GLMs; the count panels have no suite.

@@ -2,7 +2,7 @@ r"""GLM helpers for the Bayesian LM tests of the logit, probit and NB families.
 
 Score quantities
 ----------------
-The score tests of the latent SAR and SEM (Knaap, esda_triad) are built from
+The score tests of the SAR and SEM are built from
 per-unit quantities at the restricted fit's linear predictor :math:`\eta_i`,
 with the units independent under the null:
 
@@ -92,7 +92,7 @@ def nb_dispersion_draws(model, idata, n_draws: int) -> np.ndarray:
 
 
 # ---------------------------------------------------------------------------
-# Score quantities (latent SAR / SEM score tests)
+# Score quantities (SAR / SEM score tests)
 # ---------------------------------------------------------------------------
 
 

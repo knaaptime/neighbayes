@@ -1,4 +1,4 @@
-r"""Spatial autoregressive negative binomial: the latent SAR.
+r"""Spatial autoregressive negative binomial.
 
 ``SARNegBin`` propagates the negative binomial's own gamma disturbance through
 the multiplier (:mod:`._spatial_negbin`).  Given time it is a panel, which takes
@@ -17,7 +17,7 @@ from ._spatial_negbin import SpatialNegBinMixin
 
 
 class SARNegBin(CountDesigns, SpatialNegBinMixin, CountPanelFEMixin, SpatialModel):
-    r"""Bayesian SAR negative binomial, the latent SAR.
+    r"""Bayesian SAR negative binomial.
 
     The multiplier propagates the negative binomial's own
     disturbance as well as the covariates:

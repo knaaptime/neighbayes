@@ -8,19 +8,7 @@ API reference
 Models
 ------
 
-A model class names a process and a family: ``SAR``, ``SARLogit``,
-``SARNegBinFlow``. Panel structure, effects, dynamics, and the flow restriction
-are arguments to the same class:
-
-- ``time_col`` (formula mode) or ``T`` (matrix mode) makes the model a panel;
-- ``unit_effects`` (``pair_effects`` for flows) is ``None``, ``"fixed"``, or
-  ``"random"``, and ``time_effects=True`` adds fixed time effects;
-- ``dynamic=True`` adds the time lag :math:`y_{t-1}`, and ``dynamic="restricted"``
-  gives the restricted dynamic SDM;
-- ``separable=True`` pins :math:`\rho_w = -\rho_o \rho_d` in a flow model.
-
-A combination the package does not implement raises when the model is
-constructed.
+:doc:`models/index` says which designs each class takes.
 
 .. currentmodule:: neighbayes.models
 
@@ -94,8 +82,8 @@ Multilevel
    Multilevel
    Level
 
-Default Gibbs Priors
----------------------
+Priors for Gibbs sampling
+-------------------------
 
 .. currentmodule:: neighbayes.models.priors
 
@@ -109,14 +97,15 @@ Default Gibbs Priors
    BinaryGibbsPriors
    REGibbsPriors
 
-Default NUTS Priors
----------------------
+Priors for NUTS
+---------------
 
 .. currentmodule:: neighbayes.models.priors
 
 .. autosummary::
    :toctree: generated/
 
+   BasePriors
    OLSPriors
    SLXPriors
    SARPriors
@@ -129,11 +118,13 @@ Default NUTS Priors
    SARTobitPriors
    SEMTobitPriors
    SDMTobitPriors
+   ProbitPriors
    SARProbitPriors
    SEMProbitPriors
    SEMProbitREPriors
    SARLogitPriors
    SEMLogitPriors
+   PanelBinaryPriors
    PanelBasePriors
    PanelOLSPriors
    PanelSARPriors
@@ -160,8 +151,8 @@ Default NUTS Priors
    PanelSDEMDynamicPriors
 
 
-Bayesian Diagnostics
---------------------
+Specification tests
+-------------------
 
 .. currentmodule:: neighbayes.diagnostics.lmtests
 
@@ -187,10 +178,11 @@ Bayesian Diagnostics
    bayesian_robust_lm_lag_sem_test
    bayesian_robust_lm_wx_sem_test
 
-GLM Bayesian LM Tests
-^^^^^^^^^^^^^^^^^^^^^
+Logit, probit and negative binomial
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-LM tests for the logit, probit and NB families, at the GLM null (Logit, Probit, NegBin): the score tests of the latent SAR and SEM, a WX test, and a Moran diagnostic on working residuals.
+The tests at a fitted ``Logit``, ``Probit`` or ``NegBin``: the score tests of the SAR and SEM, a WX test, and
+a Moran diagnostic on the working residuals.
 
 .. autosummary::
    :toctree: generated/
@@ -204,8 +196,8 @@ LM tests for the logit, probit and NB families, at the GLM null (Logit, Probit, 
    bayesian_glm_moran_working_test
 
 
-Panel Bayesian LM Tests
-^^^^^^^^^^^^^^^^^^^^^^^
+Panels
+^^^^^^
 
 .. autosummary::
    :toctree: generated/
@@ -228,8 +220,8 @@ Panel Bayesian LM Tests
    bayesian_panel_robust_lm_wx_sem_test
 
 
-Flow Bayesian LM Tests
-^^^^^^^^^^^^^^^^^^^^^^
+Flows
+^^^^^
 
 .. autosummary::
    :toctree: generated/
@@ -250,11 +242,11 @@ Flow Bayesian LM Tests
    bayesian_panel_robust_lm_flow_od_test
 
 
-Diagnostic Test Suites
-^^^^^^^^^^^^^^^^^^^^^^
+Test suites
+^^^^^^^^^^^
 
-Pre-bundled collections of LM tests used by ``model.spatial_diagnostics()``
-and the decision-tree renderers.
+The collections of LM tests that ``model.spatial_diagnostics()`` runs and the
+decision trees read.
 
 .. autosummary::
    :toctree: generated/
@@ -280,8 +272,8 @@ and the decision-tree renderers.
    NEGBIN_SUITE
 
 
-Bayesian Model Comparison
-^^^^^^^^^^^^^^^^^^^^^^^^^
+Model comparison
+----------------
 
 .. currentmodule:: neighbayes.diagnostics
 
@@ -290,10 +282,14 @@ Bayesian Model Comparison
 
    ModelComparison
    bayes_factor_compare_models
+   log_marginal_likelihood
+   compile_log_posterior
+   bic_to_bf
+   post_prob
 
 
-MCMC Efficiency
-^^^^^^^^^^^^^^^
+Sampler diagnostics
+-------------------
 
 .. autosummary::
    :toctree: generated/
@@ -302,8 +298,8 @@ MCMC Efficiency
    spatial_mcmc_diagnostic
 
 
-Spatial Cross-Validation
-^^^^^^^^^^^^^^^^^^^^^^^^
+Cross-validation
+----------------
 
 .. autosummary::
    :toctree: generated/
@@ -312,20 +308,20 @@ Spatial Cross-Validation
    spatial_kfold
 
 
-Data Generating Processes
--------------------------
+Simulators
+----------
 
 .. note::
 
-   The cross-sectional and (scalar) panel DGP simulators accept ``W``
+   The simulators of unit outcomes accept ``W``
    (Graph/sparse/dense) and ``gdf`` inputs.  You may provide both
    together; in that case ``W`` is used for simulation and is checked
    against ``gdf`` for dimensional compatibility (a ``ValueError`` is
    raised when they do not describe the same number of spatial units).
 
-   The flow DGPs below take ``G`` (libpysal Graph), ``gdf``, ``n``, and
+   The flow simulators take ``G`` (libpysal Graph), ``gdf``, ``n``, and
    ``knn_k`` instead.  All four are optional: when none is supplied the
-   DGP synthesizes a point grid via
+   simulator synthesizes a point grid via
    :func:`~neighbayes.dgp.utils.synth_point_geodataframe` and builds a
    row-standardized KNN graph automatically.
 
@@ -368,24 +364,18 @@ Data Generating Processes
    simulate_multilevel
 
 
-Flow Data Generating Processes
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Flows
+^^^^^
 
-Each flow DGP accepts ``n``, ``G``, ``gdf``, and ``knn_k`` as optional
-arguments and (unless ``gamma_dist=0.0``) appends a ``log_distance``
+Unless ``gamma_dist=0.0``, each flow simulator appends a ``log_distance``
 column ``log(1 + d_{ij})`` with default coefficient ``gamma_dist=-0.5``.
 
 Each flow simulator takes ``separable``, ``T``, ``pair_effects``, and
-``time_effects`` as its model class does.  The Gaussian flow DGPs
-(``simulate_sar_flow`` and ``simulate_sem_flow``) default to
-``distribution="lognormal"``, returning strictly-positive flows
-``y = exp(eta)`` where ``eta`` is the latent SAR-filtered linear
-predictor (also exposed in the result dict as ``"eta_vec"`` /
-``"eta"``).  Pass ``distribution="normal"`` to recover the legacy
-Gaussian-on-y behavior.  The Gaussian-likelihood flow models in
-``neighbayes.models.flow`` operate on the latent scale, so fit on
-``np.log(y)`` to recover the SAR parameters.  The Negative
-Binomial DGPs are unchanged.
+``time_effects`` as its model class does.  ``simulate_sar_flow`` and
+``simulate_sem_flow`` draw lognormal flows by default: ``y_vec`` in the result is
+``exp(eta_vec)``, with ``eta_vec`` from the Gaussian model, so fit the Gaussian flow
+models to ``np.log(y_vec)``.  ``distribution="normal"`` returns ``eta_vec`` itself as
+``y_vec``.
 
 .. autosummary::
    :toctree: generated/
@@ -400,9 +390,8 @@ Binomial DGPs are unchanged.
    simulate_sar_hurdle_negbin_flow
 
 
-
-Graph Utilities
----------------
+Flow graphs and designs
+-----------------------
 
 .. currentmodule:: neighbayes.graph
 
@@ -417,7 +406,7 @@ Graph Utilities
    od_weights
 
 
-Log-Determinants
+Log-determinants
 ----------------
 
 ``fit_logdet`` fits :math:`\log|I - \rho W|` once and returns one of the four
@@ -438,10 +427,8 @@ in PyTensor and in JAX.
    jax_evaluator
 
 
-
-
-Runtime Configuration
----------------------
+Configuration
+-------------
 
 Opt-in helpers that change how fits run, not what they estimate: a persistent
 compile cache, and on-disk checkpoints that let a long JAX Gibbs fit resume

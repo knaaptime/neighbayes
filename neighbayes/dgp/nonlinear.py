@@ -1,7 +1,7 @@
 """Nonlinear and censored DGP functions.
 
 Simulates data from spatial Tobit, logit and probit models: the left-censored
-SAR, SEM, and SDM Tobit; the latent SAR, SEM and SDEM logit and probit; and the
+SAR, SEM, and SDM Tobit; the SAR, SEM and SDEM logit and probit; and the
 SEM probit with random unit effects.
 """
 
@@ -128,7 +128,7 @@ def _sar_binary(
     link, *, W, gdf, n_side, rho, beta, err_hetero, rng, seed, contiguity,
     create_gdf, geometry_type,
 ) -> dict:  # fmt: skip
-    """The latent SAR of a binary link."""
+    """The SAR of a binary link."""
     rng = ensure_rng(rng, seed)
     W_sparse, Wg = resolve_weights(W=W, gdf=gdf, n_side=n_side, contiguity=contiguity)
     n_obs = W_sparse.shape[0]
@@ -167,7 +167,7 @@ def _sem_binary(
     link, *, W, gdf, n_side, lam, beta, err_hetero, rng, seed, contiguity,
     create_gdf, geometry_type, theta=None, durbin=False,
 ) -> dict:  # fmt: skip
-    """The latent SEM of a binary link, or with ``durbin`` the latent SDEM."""
+    """The SEM of a binary link, or with ``durbin`` the SDEM."""
     rng = ensure_rng(rng, seed)
     W_sparse, Wg = resolve_weights(W=W, gdf=gdf, n_side=n_side, contiguity=contiguity)
     n_obs = W_sparse.shape[0]
@@ -223,7 +223,7 @@ def simulate_sar_logit(
 
     DGP
     ---
-    The latent SAR that :class:`~neighbayes.models.SARLogit` fits,
+    The SAR that :class:`~neighbayes.models.SARLogit` fits,
     ``y* = (I - rho W)^{-1} (X beta + eps)``, ``eps`` iid standard logistic,
     ``y = 1(y* > 0)``.
 
@@ -284,7 +284,7 @@ def simulate_sem_logit(
     create_gdf: bool = False,
     geometry_type: str = "polygon",
 ) -> dict:
-    """Simulate the latent SEM logit that :class:`~neighbayes.models.SEMLogit` fits.
+    """Simulate the SEM logit that :class:`~neighbayes.models.SEMLogit` fits.
 
     DGP
     ---
@@ -335,7 +335,7 @@ def simulate_sdem_logit(
     create_gdf: bool = False,
     geometry_type: str = "polygon",
 ) -> dict:
-    """Simulate the latent SDEM logit that :class:`~neighbayes.models.SDEMLogit` fits.
+    """Simulate the SDEM logit that :class:`~neighbayes.models.SDEMLogit` fits.
 
     DGP
     ---
@@ -424,7 +424,7 @@ def simulate_sem_probit(
     DGP
     ---
     ``y* = X beta + (I - lam W)^{-1} eps``, ``eps`` iid standard normal,
-    ``y = 1(y* > 0)``: the latent SEM.  With ``unit_effects="random"`` each
+    ``y = 1(y* > 0)``.  With ``unit_effects="random"`` each
     unit is observed ``obs_per_unit`` times (default 25) and its effect
     follows the error process, ``c = (I - lam W)^{-1} unit_effect_sd v``,
     ``y ~ Bernoulli(Phi(X beta + c[unit]))``.
@@ -469,7 +469,7 @@ def simulate_sdem_probit(
     create_gdf: bool = False,
     geometry_type: str = "polygon",
 ) -> dict:
-    """Simulate the latent SDEM probit that :class:`~neighbayes.models.SDEMProbit` fits.
+    """Simulate the SDEM probit that :class:`~neighbayes.models.SDEMProbit` fits.
 
     DGP
     ---

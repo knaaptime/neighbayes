@@ -567,9 +567,9 @@ def _glm_spec(family: str) -> TreeNode:
     r"""A GLM's tests, read as a pair (:mod:`.lmtests.cross_sectional_glm`).
 
     ``family`` is the aspatial class (``"Logit"``, ``"Probit"``, ``"NegBin"``),
-    whose latent SAR, SEM and SDEM classes the leaves name.  At the GLM null the
-    latent SAR's score splits into the spillover term (``Robust-LM-Lag``) and the
-    error term (``LM-Error``, the latent SEM's score), and ``Robust-LM-Error``
+    whose SAR, SEM and SDEM classes the leaves name.  At the GLM null the
+    SAR's score splits into the spillover term (``Robust-LM-Lag``) and the
+    error term (``LM-Error``, the SEM's score), and ``Robust-LM-Error``
     tests whether they move in the proportion one :math:`\rho` implies:
 
     - spillover, with the error term in proportion → the SAR;

@@ -1,4 +1,4 @@
-r"""SAR probit: the latent SAR.
+r"""SAR probit.
 
 .. math::
 
@@ -29,7 +29,7 @@ class SARProbit(
     CountPanelFEMixin,
     SpatialModel,
 ):
-    r"""Bayesian SAR probit, the latent SAR.
+    r"""Bayesian SAR probit.
 
     .. math::
 
@@ -42,7 +42,7 @@ class SARProbit(
     the utilities by color class, or with ``backend="numpy"`` one at a time.
     There is no NUTS path, the likelihood being an orthant probability.
 
-    As a panel (``time_col`` or ``T``) the latent SAR is
+    As a panel (``time_col`` or ``T``) the SAR is
     :math:`(I - \rho W) y^*_t = X_t\beta + c + \varepsilon_t`, sampled on the
     NumPy backend.  ``unit_effects="random"`` draws the unit effects
     :math:`c` independently; ``unit_effects="spatial"`` gives them a SAR of

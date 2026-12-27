@@ -1,4 +1,4 @@
-r"""SAR logit: the latent SAR.
+r"""SAR logit.
 
 .. math::
 
@@ -27,7 +27,7 @@ class SARLogit(
     CountPanelFEMixin,
     SpatialModel,
 ):
-    """Bayesian SAR logit, the latent SAR.
+    """Bayesian SAR logit.
 
     .. math::
 

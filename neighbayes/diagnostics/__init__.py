@@ -2,8 +2,8 @@
 
 This sub-package provides:
 
-- **Bayesian LM tests** — Lagrange-multiplier-style specification tests
-  evaluated over posterior draws rather than point estimates.
+- **Bayesian LM tests** — Lagrange-multiplier specification tests evaluated
+  at the posterior mean, with an interval from the posterior draws.
 - **Bayes factor comparison** — exact (quadrature), bridge-sampling and
   BIC-based model comparison.
 

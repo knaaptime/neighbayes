@@ -56,7 +56,7 @@ def _pop_design(kw: dict, *, pair: bool = False, spatial: bool = False) -> tuple
     if unit == "spatial" and not pair:
         if not spatial:
             raise NotImplementedError(
-                "unit_effects='spatial' is implemented for the latent SAR probit "
+                "unit_effects='spatial' is implemented for the SAR probit "
                 "and logit panels (SARProbit, SARLogit)."
             )
     elif unit not in _UNIT_VALUES:

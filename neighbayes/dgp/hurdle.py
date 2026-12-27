@@ -80,7 +80,7 @@ def simulate_sar_hurdle_negbin(
     geometry_type: str = "polygon",
     offset: np.ndarray | None = None,
 ) -> dict:
-    r"""Simulate the latent SAR hurdle negative binomial :class:`SARHurdleNegBin` fits.
+    r"""Simulate the SAR hurdle negative binomial :class:`SARHurdleNegBin` fits.
 
     .. math::
 

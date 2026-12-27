@@ -65,6 +65,7 @@ myst_enable_extensions = [
     "dollarmath",
     "html_image",
 ]
+myst_heading_anchors = 3
 
 bibtex_bibfiles = ["_static/references.bib"]
 bibtex_reference_style = "author_year"
@@ -117,8 +118,8 @@ html_theme_options = {
     "repo_name": "knaaptime/neighbayes",
     "features": [
         # "navigation.expand",
-        # "navigation.tabs",
-        # "navigation.tabs.sticky",
+        "navigation.tabs",
+        "navigation.tabs.sticky",
         # "toc.integrate",
         "navigation.sections",
         # "navigation.instant",
@@ -174,6 +175,8 @@ nb_execution_mode = "force"
 nb_execution_timeout = -1
 nb_kernel_rgx_aliases = {".*": "python3"}
 nb_merge_streams = True
+# The samplers report progress on stderr.
+nb_output_stderr = "remove"
 nb_execution_raise_on_error = True
 nb_execution_show_tb = True
 autodoc_typehints = "none"

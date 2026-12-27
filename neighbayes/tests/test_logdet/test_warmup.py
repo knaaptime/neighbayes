@@ -68,6 +68,20 @@ def test_refit_narrows_the_support(W):
     assert wj.check is None
 
 
+@pytest.mark.parametrize(
+    "draws", [_draws(0.4, sd=0.13), np.full(400, 0.4)], ids=["wide", "stuck"]
+)
+def test_scouting_fit_never_outlives_warmup(W, draws):
+    """Without a narrower window to refit on, the prior interval gets its full fit."""
+    wj = WarmupJacobian(W, "chol_cheb", aaa_check=False)
+    scout = wj.initial(tune=100)
+    ev = wj.adapt(draws, draws=1000, chains=4)
+    assert ev is not None and ev.order > scout.order
+    assert (ev.rho_min, ev.rho_max) == wj.prior and wj.window is None
+    exact = np.linalg.slogdet(np.eye(W.shape[0]) - 0.8 * W.toarray())[1]
+    assert ev.value(0.8) == pytest.approx(exact, abs=1e-6)
+
+
 def test_refit_then_check_runs_on_the_window(W):
     wj = WarmupJacobian(W, "chol_aaa")
     wj.initial(tune=100)
