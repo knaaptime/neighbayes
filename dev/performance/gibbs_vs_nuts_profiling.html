@@ -14,14 +14,14 @@
         <link rel="prev" href="logdet_profiling.html">
       
       
-        <link rel="next" href="sem_backend_profiling.html">
+        <link rel="next" href="sampling_backend_profiling.html">
       
       
       <link rel="icon" href="../_static/pysal_favicon.ico">
     
     
       
-        <title>Gibbs vs NUTS Profiling: Cross-Sectional Models - neighbayes</title>
+        <title>Gibbs and NUTS - neighbayes</title>
       
     
     
@@ -72,7 +72,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#setup" class="md-skip">
+        <a href="#by-model" class="md-skip">
           Skip to content
         </a>
       
@@ -90,7 +90,7 @@
 
   
 
-<header class="md-header md-header--shadow" data-md-component="header">
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../index.html" title="neighbayes" class="md-header__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -109,7 +109,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Gibbs vs NUTS Profiling: Cross-Sectional Models
+              Gibbs and NUTS
             
           </span>
         </div>
@@ -216,6 +216,104 @@
     
   </nav>
   
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Home</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Get started</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../how-to/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>User guide</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../reference/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Reference</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="../background.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Background</span>
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
 </header>
     
     <div class="md-container" data-md-component="container">
@@ -223,8 +321,6 @@
       
       
       
-        
-          
         
       
       <main class="md-main" data-md-component="main">
@@ -238,8 +334,10 @@
                     
 
 
+  
 
-<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
     <a href="../index.html" title="neighbayes" class="md-nav__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -292,12 +390,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../installation.html" class="md-nav__link">
+      <a href="../tutorial/index.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Installation</span>
+    <span>Get started</span>
     
   </span>
   
@@ -313,520 +411,96 @@
   
   
   
+  
+    <li class="md-nav__item">
+      <a href="../how-to/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>User guide</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Reference</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
     
     
       
         
         
       
+      
+        
+      
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
         
           
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../background.html" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
-    <span>Tutorial</span>
+    <span>Background</span>
     
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Tutorial</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/quickstart.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Getting Started with neighbayes</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
             
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_spatial_models.html" class="md-nav__link">
+          </div>
         
-  
-  
-  <span class="md-ellipsis">
-    <span>Bayesian spatial models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Spatial panel models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>How-<wbr>to guides</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4">
-            <span class="md-nav__icon md-icon"></span>
-            <span>How-<wbr>to guides</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/priors.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to set priors</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/gibbs_sampler.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to choose and configure the Gibbs sampler</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/spatial_logit.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit a spatial logit model</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/negbin_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate spatial negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/zinb_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit zero-<wbr>inflated SAR negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/poisson_flow.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate Poisson origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/tobit_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/tobit_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit panel models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/panel_flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate panel flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/bayesian_lmtests.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run Bayesian LM specification tests</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/spatial_cv_demo.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run spatial block cross-<wbr>validation</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/prediction.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to predict at new locations</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Explanation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
           <label class="md-nav__title" for="__nav_5">
             <span class="md-nav__icon md-icon"></span>
-            <span>Explanation</span>
+            <span>Background</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -878,176 +552,6 @@
 
               
             
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Reference</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Reference</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Supported Models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>API reference</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../references.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>References</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
-        
-          
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Validation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Validation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
               
                 
   
@@ -1061,7 +565,7 @@
   
   
   <span class="md-ellipsis">
-    <span>External Validation &amp; Replication</span>
+    <span>Validation</span>
     
   </span>
   
@@ -1071,57 +575,6 @@
   
 
               
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-    
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_8">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Performance</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -1134,13 +587,16 @@
     
     
       
+      
+        
+      
     
     
     <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_1" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -1149,7 +605,7 @@
   
   
   <span class="md-ellipsis">
-    <span>Performance &amp; Profiling</span>
+    <span>Performance</span>
     
   </span>
   
@@ -1157,16 +613,16 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_8_1" id="__nav_8_1_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_1_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_8_1">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5_4">
             <span class="md-nav__icon md-icon"></span>
-            <span>Performance &amp; Profiling</span>
+            <span>Performance</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -1183,7 +639,7 @@
   
   
   <span class="md-ellipsis">
-    <span>Log-<wbr>Determinant Methods</span>
+    <span>Log-<wbr>determinants</span>
     
   </span>
   
@@ -1214,7 +670,7 @@
   
   
   <span class="md-ellipsis">
-    <span>Gibbs vs NUTS <wbr>(SAR)</span>
+    <span>Gibbs and NUTS</span>
     
   </span>
   
@@ -1227,7 +683,7 @@
   
   
   <span class="md-ellipsis">
-    <span>Gibbs vs NUTS <wbr>(SAR)</span>
+    <span>Gibbs and NUTS</span>
     
   </span>
   
@@ -1249,90 +705,20 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#setup" class="md-nav__link">
+  <a href="#by-model" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Setup</span>
+      <span>By model</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#generate-synthetic-data" class="md-nav__link">
+  <a href="#by-number-of-units" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>1.<wbr> Generate Synthetic Data</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#define-the-profiling-function" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>2.<wbr> Define the Profiling Function</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#profile-all-models" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>3.<wbr> Profile All Models</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#results-summary" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>4.<wbr> Results Summary</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#speedup-comparison" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>5.<wbr> Speedup Comparison</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#posterior-comparison" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>6.<wbr> Posterior Comparison</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#b-diagnostics-gibbs-mixing-for-sem-sdem" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>6b.<wbr> Diagnostics:<wbr> Gibbs Mixing for SEM/SDEM</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#scaling-effect-of-n-on-gibbs-vs-nuts-time" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>7.<wbr> Scaling:<wbr> Effect of n on Gibbs vs NUTS Time</span>
+      <span>By number of units</span>
     </span>
   </a>
   
@@ -1355,36 +741,12 @@
   
   
     <li class="md-nav__item">
-      <a href="sem_backend_profiling.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Gibbs vs NUTS <wbr>(SEM)</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="sampling_backend_profiling.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>NUTS Sampling Backends</span>
+    <span>NUTS backends</span>
     
   </span>
   
@@ -1400,103 +762,6 @@
       
     </li>
   
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
-        
-          
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>For contributors</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
-            <span class="md-nav__icon md-icon"></span>
-            <span>For contributors</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Git<wbr>Hub</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes/releases" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Changelog</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
   
 
               
@@ -1533,90 +798,20 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#setup" class="md-nav__link">
+  <a href="#by-model" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Setup</span>
+      <span>By model</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#generate-synthetic-data" class="md-nav__link">
+  <a href="#by-number-of-units" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>1.<wbr> Generate Synthetic Data</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#define-the-profiling-function" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>2.<wbr> Define the Profiling Function</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#profile-all-models" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>3.<wbr> Profile All Models</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#results-summary" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>4.<wbr> Results Summary</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#speedup-comparison" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>5.<wbr> Speedup Comparison</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#posterior-comparison" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>6.<wbr> Posterior Comparison</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#b-diagnostics-gibbs-mixing-for-sem-sdem" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>6b.<wbr> Diagnostics:<wbr> Gibbs Mixing for SEM/SDEM</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#scaling-effect-of-n-on-gibbs-vs-nuts-time" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>7.<wbr> Scaling:<wbr> Effect of n on Gibbs vs NUTS Time</span>
+      <span>By number of units</span>
     </span>
   </a>
   
@@ -1646,558 +841,74 @@
   
   
 
-<h1 id="gibbs-vs-nuts-profiling-cross-sectional-models">Gibbs vs NUTS Profiling: Cross-Sectional Models<a class="headerlink" href="#gibbs-vs-nuts-profiling-cross-sectional-models" title="Link to this heading">¶</a></h1>
-<p>This notebook profiles the four Gaussian cross-sectional spatial models (SAR, SEM, SDM, SDEM) under both the <strong>NUTS</strong> and <strong>Gibbs</strong> sampling backends, comparing wall-clock time and posterior summary statistics.</p>
-<h2 id="setup">Setup<a class="headerlink" href="#setup" title="Link to this heading">¶</a></h2>
-<ul class="simple">
-<li><p><strong>NUTS</strong>: PyMC’s default NUTS sampler (via <code class="docutils literal notranslate"><span class="pre">nutpie</span></code> or <code class="docutils literal notranslate"><span class="pre">pymc</span></code>)</p></li>
-<li><p><strong>Gibbs (NumPy)</strong>: 3-block Gibbs with adaptive slice sampling, <code class="docutils literal notranslate"><span class="pre">n_jobs=-1</span></code> (parallel via joblib)</p></li>
-<li><p><strong>Gibbs (JAX)</strong>: the same sampler compiled with JAX, one thread per chain</p></li>
-</ul>
-<p>All models use the same synthetic data generated from a 6×6 rook-contiguity lattice (n=49, k=3).</p>
+<h1 id="gibbs-and-nuts">Gibbs and NUTS<a class="headerlink" href="#gibbs-and-nuts" title="Link to this heading">¶</a></h1>
+<p>The Gaussian spatial models can be sampled by Gibbs or by NUTS. A sampler’s speed is the number of
+effectively independent draws it gives per second, so the comparison here is by the effective sample
+size (ESS) of the spatial parameter per second. The times include compilation.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">arviz</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">az</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">libpysal.graph</span><span class="w"> </span><span class="kn">import</span> <span class="n">Graph</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes</span><span class="w"> </span><span class="kn">import</span> <span class="n">dgp</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SAR</span><span class="p">,</span> <span class="n">SDEM</span><span class="p">,</span> <span class="n">SDM</span><span class="p">,</span> <span class="n">SEM</span>
 
-<span class="c1"># Try importing JAX to check availability</span>
-<span class="k">try</span><span class="p">:</span>
-    <span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>  <span class="c1"># noqa: F401</span>
-
-    <span class="n">HAS_JAX</span> <span class="o">=</span> <span class="kc">True</span>
-<span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
-    <span class="n">HAS_JAX</span> <span class="o">=</span> <span class="kc">False</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"JAX available: </span><span class="si">{</span><span class="n">HAS_JAX</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>JAX available: True
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="generate-synthetic-data">1. Generate Synthetic Data<a class="headerlink" href="#generate-synthetic-data" title="Link to this heading">¶</a></h2>
-<p>We use a 7×7 rook-contiguity lattice (n=49) with 3 regressors (intercept + 2 covariates). Each model type generates data from its own DGP so the spatial parameter is well-identified.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">SIDE</span> <span class="o">=</span> <span class="mi">7</span>  <span class="c1"># 7x7 grid → n=49</span>
-<span class="n">SEED</span> <span class="o">=</span> <span class="mi">42</span>
-<span class="n">DRAWS</span> <span class="o">=</span> <span class="mi">2000</span>
-<span class="n">TUNE</span> <span class="o">=</span> <span class="mi">1000</span>
-<span class="n">CHAINS</span> <span class="o">=</span> <span class="mi">4</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">make_rook_W</span><span class="p">(</span><span class="n">side</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Row-standardized rook-contiguity weights on a side x side grid."""</span>
-    <span class="n">n</span> <span class="o">=</span> <span class="n">side</span> <span class="o">*</span> <span class="n">side</span>
-    <span class="n">W</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="n">n</span><span class="p">))</span>
-    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">side</span><span class="p">):</span>
-        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">side</span><span class="p">):</span>
-            <span class="n">i</span> <span class="o">=</span> <span class="n">r</span> <span class="o">*</span> <span class="n">side</span> <span class="o">+</span> <span class="n">c</span>
-            <span class="k">if</span> <span class="n">r</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="n">W</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">r</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">side</span> <span class="o">+</span> <span class="n">c</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
-            <span class="k">if</span> <span class="n">r</span> <span class="o">&lt;</span> <span class="n">side</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
-                <span class="n">W</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">r</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">side</span> <span class="o">+</span> <span class="n">c</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
-            <span class="k">if</span> <span class="n">c</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="n">W</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">r</span> <span class="o">*</span> <span class="n">side</span> <span class="o">+</span> <span class="p">(</span><span class="n">c</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)]</span> <span class="o">=</span> <span class="mi">1</span>
-            <span class="k">if</span> <span class="n">c</span> <span class="o">&lt;</span> <span class="n">side</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
-                <span class="n">W</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">r</span> <span class="o">*</span> <span class="n">side</span> <span class="o">+</span> <span class="p">(</span><span class="n">c</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]</span> <span class="o">=</span> <span class="mi">1</span>
-    <span class="n">row_sums</span> <span class="o">=</span> <span class="n">W</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">W</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">row_sums</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">row_sums</span><span class="p">)</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">W_to_graph</span><span class="p">(</span><span class="n">W_dense</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Graph</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Convert a dense weight matrix to a libpysal Graph."""</span>
-    <span class="n">n</span> <span class="o">=</span> <span class="n">W_dense</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">focal</span><span class="p">,</span> <span class="n">neighbor</span><span class="p">,</span> <span class="n">weight</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
-        <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">W_dense</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-                <span class="n">focal</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
-                <span class="n">neighbor</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">j</span><span class="p">)</span>
-                <span class="n">weight</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">W_dense</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">])</span>
-    <span class="k">return</span> <span class="n">Graph</span><span class="o">.</span><span class="n">from_arrays</span><span class="p">(</span>
-        <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">focal</span><span class="p">),</span>
-        <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">neighbor</span><span class="p">),</span>
-        <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">weight</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">),</span>
-    <span class="p">)</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">"r"</span><span class="p">)</span>
-
-
-<span class="n">W_dense</span> <span class="o">=</span> <span class="n">make_rook_W</span><span class="p">(</span><span class="n">SIDE</span><span class="p">)</span>
-<span class="n">W</span> <span class="o">=</span> <span class="n">W_to_graph</span><span class="p">(</span><span class="n">W_dense</span><span class="p">)</span>
-<span class="n">n</span> <span class="o">=</span> <span class="n">SIDE</span> <span class="o">*</span> <span class="n">SIDE</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"n = </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">, W shape = </span><span class="si">{</span><span class="n">W_dense</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>n = 49, W shape = (49, 49)
-</code></pre></div>
-</div>
-</div>
-</div>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.dgp</span><span class="w"> </span><span class="kn">import</span> <span class="n">simulate_sar</span><span class="p">,</span> <span class="n">simulate_sdem</span><span class="p">,</span> <span class="n">simulate_sdm</span><span class="p">,</span> <span class="n">simulate_sem</span>
-
-<span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">SEED</span><span class="p">)</span>
-
-<span class="c1"># SAR data</span>
-<span class="n">sar_out</span> <span class="o">=</span> <span class="n">simulate_sar</span><span class="p">(</span><span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
-<span class="n">y_sar</span><span class="p">,</span> <span class="n">X_sar</span> <span class="o">=</span> <span class="n">sar_out</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="n">sar_out</span><span class="p">[</span><span class="s2">"X"</span><span class="p">]</span>
-
-<span class="c1"># SEM data</span>
-<span class="n">sem_out</span> <span class="o">=</span> <span class="n">simulate_sem</span><span class="p">(</span><span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">lam</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
-<span class="n">y_sem</span><span class="p">,</span> <span class="n">X_sem</span> <span class="o">=</span> <span class="n">sem_out</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="n">sem_out</span><span class="p">[</span><span class="s2">"X"</span><span class="p">]</span>
-
-<span class="c1"># SDM data</span>
-<span class="n">sdm_out</span> <span class="o">=</span> <span class="n">simulate_sdm</span><span class="p">(</span><span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
-<span class="n">y_sdm</span><span class="p">,</span> <span class="n">X_sdm</span> <span class="o">=</span> <span class="n">sdm_out</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="n">sdm_out</span><span class="p">[</span><span class="s2">"X"</span><span class="p">]</span>
-
-<span class="c1"># SDEM data</span>
-<span class="n">sdem_out</span> <span class="o">=</span> <span class="n">simulate_sdem</span><span class="p">(</span><span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">lam</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng</span><span class="p">)</span>
-<span class="n">y_sdem</span><span class="p">,</span> <span class="n">X_sdem</span> <span class="o">=</span> <span class="n">sdem_out</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="n">sdem_out</span><span class="p">[</span><span class="s2">"X"</span><span class="p">]</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SAR:  y=</span><span class="si">{</span><span class="n">y_sar</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, X=</span><span class="si">{</span><span class="n">X_sar</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SEM:  y=</span><span class="si">{</span><span class="n">y_sem</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, X=</span><span class="si">{</span><span class="n">X_sem</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SDM:  y=</span><span class="si">{</span><span class="n">y_sdm</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, X=</span><span class="si">{</span><span class="n">X_sdm</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SDEM: y=</span><span class="si">{</span><span class="n">y_sdem</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, X=</span><span class="si">{</span><span class="n">X_sdem</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>SAR:  y=(49,), X=(49, 2)
-SEM:  y=(49,), X=(49, 2)
-SDM:  y=(49,), X=(49, 2)
-SDEM: y=(49,), X=(49, 2)
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="define-the-profiling-function">2. Define the Profiling Function<a class="headerlink" href="#define-the-profiling-function" title="Link to this heading">¶</a></h2>
-<p>We time each sampler configuration and collect:</p>
-<ul class="simple">
-<li><p><strong>Wall-clock time</strong> (seconds)</p></li>
-<li><p><strong>Posterior means</strong> for key parameters</p></li>
-<li><p><strong>R-hat</strong> and <strong>ESS</strong> diagnostics</p></li>
-</ul>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">profile_model</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">sampler_config</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Fit a model with a given sampler config and return timing + diagnostics."""</span>
-    <span class="n">t0</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
-    <span class="n">idata</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">sampler_config</span><span class="p">)</span>
-    <span class="n">elapsed</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">t0</span>
-
-    <span class="c1"># Extract spatial parameter name (rho for SAR/SDM, lam for SEM/SDEM)</span>
-    <span class="n">spatial_vars</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="o">.</span><span class="n">data_vars</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"lam"</span><span class="p">)]</span>
-    <span class="n">spatial_param</span> <span class="o">=</span> <span class="n">spatial_vars</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">spatial_vars</span> <span class="k">else</span> <span class="kc">None</span>
-
-    <span class="n">result</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">"label"</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span>
-        <span class="s2">"elapsed_s"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">elapsed</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-    <span class="p">}</span>
-
-    <span class="c1"># Posterior means (scalar parameters only)</span>
-    <span class="c1"># beta is (chain, draw, k) — report intercept (first coefficient)</span>
-    <span class="n">result</span><span class="p">[</span><span class="s2">"intercept_mean"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
-        <span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"beta"</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="p">[</span><span class="s2">"chain"</span><span class="p">,</span> <span class="s2">"draw"</span><span class="p">])</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="p">)</span>
-    <span class="n">result</span><span class="p">[</span><span class="s2">"sigma_mean"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"sigma"</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
-    <span class="k">if</span> <span class="n">spatial_param</span><span class="p">:</span>
-        <span class="n">result</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">spatial_param</span><span class="si">}</span><span class="s2">_mean"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="n">spatial_param</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
-
-    <span class="c1"># Diagnostics — include all parameters for thorough R-hat / ESS checks</span>
-    <span class="n">diag_vars</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"beta"</span><span class="p">,</span> <span class="s2">"sigma"</span><span class="p">]</span> <span class="o">+</span> <span class="p">([</span><span class="n">spatial_param</span><span class="p">]</span> <span class="k">if</span> <span class="n">spatial_param</span> <span class="k">else</span> <span class="p">[])</span>
-    <span class="n">summary</span> <span class="o">=</span> <span class="n">az</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="n">diag_vars</span><span class="p">)</span>
-    <span class="n">result</span><span class="p">[</span><span class="s2">"rhat_max"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">summary</span><span class="p">[</span><span class="s2">"r_hat"</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">()),</span> <span class="mi">3</span><span class="p">)</span>
-    <span class="n">result</span><span class="p">[</span><span class="s2">"ess_bulk_min"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">summary</span><span class="p">[</span><span class="s2">"ess_bulk"</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">())</span>
-
-    <span class="k">return</span> <span class="n">result</span>
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="profile-all-models">3. Profile All Models<a class="headerlink" href="#profile-all-models" title="Link to this heading">¶</a></h2>
-<p>We profile each of the 4 models under 3 sampler configurations:</p>
-<table class="docutils data align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>Config</p></th>
-<th class="head"><p>Backend</p></th>
-<th class="head"><p>Key settings</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>NUTS</p></td>
-<td><p>PyMC NUTS</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">target_accept=0.9</span></code></p></td>
-</tr>
-<tr class="row-odd"><td><p>Gibbs NumPy</p></td>
-<td><p>Slice sampling (adaptive)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">n_jobs=-1</span></code> (parallel via joblib)</p></td>
-</tr>
-<tr class="row-even"><td><p>Gibbs JAX</p></td>
-<td><p>Slice sampling (JIT)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">chain_method=&quot;vectorized&quot;</span></code> (default)</p></td>
-</tr>
-</tbody>
-</table>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">COMMON</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
-    <span class="n">draws</span><span class="o">=</span><span class="n">DRAWS</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="n">TUNE</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="n">CHAINS</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span>
-<span class="p">)</span>
-
-<span class="n">configs</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"NUTS"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">sampler</span><span class="o">=</span><span class="s2">"nuts"</span><span class="p">,</span> <span class="n">target_accept</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="o">**</span><span class="n">COMMON</span><span class="p">),</span>
-    <span class="s2">"Gibbs-NumPy"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">"numpy"</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="o">**</span><span class="n">COMMON</span><span class="p">),</span>
+<span class="n">RUN</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">SAMPLERS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"Gibbs, JAX"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">"jax"</span><span class="p">),</span>
+    <span class="s2">"Gibbs, NumPy"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">"numpy"</span><span class="p">),</span>
+    <span class="s2">"NUTS"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">sampler</span><span class="o">=</span><span class="s2">"nuts"</span><span class="p">),</span>
 <span class="p">}</span>
 
-<span class="k">if</span> <span class="n">HAS_JAX</span><span class="p">:</span>
-    <span class="n">configs</span><span class="p">[</span><span class="s2">"Gibbs-JAX"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">"jax"</span><span class="p">,</span> <span class="o">**</span><span class="n">COMMON</span><span class="p">)</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Configs: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">configs</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">profile</span><span class="p">(</span><span class="n">model_class</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">sampler</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Fit one model by one sampler, and summarize its spatial parameter."""</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">model_class</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="n">X</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"X"</span><span class="p">],</span> <span class="n">W</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"W_graph"</span><span class="p">])</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+    <span class="n">idata</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">SAMPLERS</span><span class="p">[</span><span class="n">sampler</span><span class="p">],</span> <span class="o">**</span><span class="n">RUN</span><span class="p">)</span>
+    <span class="n">seconds</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
+
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"rho"</span> <span class="k">if</span> <span class="s2">"rho"</span> <span class="ow">in</span> <span class="n">idata</span><span class="o">.</span><span class="n">posterior</span> <span class="k">else</span> <span class="s2">"lam"</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="n">az</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="n">name</span><span class="p">])</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"units"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"y"</span><span class="p">]),</span>
+        <span class="s2">"seconds"</span><span class="p">:</span> <span class="n">seconds</span><span class="p">,</span>
+        <span class="s2">"mean"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"mean"</span><span class="p">]),</span>
+        <span class="s2">"sd"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"sd"</span><span class="p">]),</span>
+        <span class="s2">"ESS"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"ess_bulk"</span><span class="p">]),</span>
+        <span class="s2">"ESS per second"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"ess_bulk"</span><span class="p">])</span> <span class="o">/</span> <span class="n">seconds</span><span class="p">,</span>
+    <span class="p">}</span>
 </code></pre></div>
 </div>
 </div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Configs: ['NUTS', 'Gibbs-NumPy', 'Gibbs-JAX']
-</code></pre></div>
 </div>
-</div>
-</div>
+<h2 id="by-model">By model<a class="headerlink" href="#by-model" title="Link to this heading">¶</a></h2>
+<p>Each model is fitted to 400 units simulated from it.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">simulated</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">SAR</span><span class="p">:</span> <span class="n">dgp</span><span class="o">.</span><span class="n">simulate_sar</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+    <span class="n">SEM</span><span class="p">:</span> <span class="n">dgp</span><span class="o">.</span><span class="n">simulate_sem</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">lam</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+    <span class="n">SDM</span><span class="p">:</span> <span class="n">dgp</span><span class="o">.</span><span class="n">simulate_sdm</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+    <span class="n">SDEM</span><span class="p">:</span> <span class="n">dgp</span><span class="o">.</span><span class="n">simulate_sdem</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">lam</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+<span class="p">}</span>
 
-<span class="n">models_and_data</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="p">(</span><span class="s2">"SAR"</span><span class="p">,</span> <span class="n">SAR</span><span class="p">,</span> <span class="n">y_sar</span><span class="p">,</span> <span class="n">X_sar</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">"SEM"</span><span class="p">,</span> <span class="n">SEM</span><span class="p">,</span> <span class="n">y_sem</span><span class="p">,</span> <span class="n">X_sem</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">"SDM"</span><span class="p">,</span> <span class="n">SDM</span><span class="p">,</span> <span class="n">y_sdm</span><span class="p">,</span> <span class="n">X_sdm</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">"SDEM"</span><span class="p">,</span> <span class="n">SDEM</span><span class="p">,</span> <span class="n">y_sdem</span><span class="p">,</span> <span class="n">X_sdem</span><span class="p">),</span>
-<span class="p">]</span>
-
-<span class="k">for</span> <span class="n">model_name</span><span class="p">,</span> <span class="n">ModelClass</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">X</span> <span class="ow">in</span> <span class="n">models_and_data</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="si">{</span><span class="s1">'='</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">60</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Model: </span><span class="si">{</span><span class="n">model_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'='</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">60</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-    <span class="k">for</span> <span class="n">config_name</span><span class="p">,</span> <span class="n">config</span> <span class="ow">in</span> <span class="n">configs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="n">label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model_name</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">config_name</span><span class="si">}</span><span class="s2">"</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  Running </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">..."</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="s2">" "</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-
-        <span class="n">model</span> <span class="o">=</span> <span class="n">ModelClass</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">)</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">result</span> <span class="o">=</span> <span class="n">profile_model</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
-            <span class="nb">print</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">result</span><span class="p">[</span><span class="s1">'elapsed_s'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">s  ρ̂=</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'rho_mean'</span><span class="p">,</span><span class="w"> </span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'lam_mean'</span><span class="p">,</span><span class="w"> </span><span class="s1">'N/A'</span><span class="p">))</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">  r̂=</span><span class="si">{</span><span class="n">result</span><span class="p">[</span><span class="s1">'rhat_max'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">  ESS=</span><span class="si">{</span><span class="n">result</span><span class="p">[</span><span class="s1">'ess_bulk_min'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-            <span class="p">)</span>
-        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="n">result</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span> <span class="s2">"elapsed_s"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)}</span>
-            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"FAILED: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-        <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Done! </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">results</span><span class="p">)</span><span class="si">}</span><span class="s2"> configurations profiled."</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>============================================================
-Model: SAR
-============================================================
-  Running SAR/NUTS...
-7.7s  ρ̂=0.4058  r̂=1.001  ESS=4225
-  Running SAR/Gibbs-NumPy...
-1.7s  ρ̂=0.4060  r̂=1.000  ESS=7008
-  Running SAR/Gibbs-JAX...
-1.5s  ρ̂=0.4079  r̂=1.000  ESS=6504
-
-============================================================
-Model: SEM
-============================================================
-  Running SEM/NUTS...
-8.5s  ρ̂=0.7668  r̂=1.001  ESS=3318
-  Running SEM/Gibbs-NumPy...
-4.0s  ρ̂=0.7689  r̂=1.000  ESS=6125
-  Running SEM/Gibbs-JAX...
-1.4s  ρ̂=0.7683  r̂=1.002  ESS=5485
-
-============================================================
-Model: SDM
-============================================================
-  Running SDM/NUTS...
-7.0s  ρ̂=0.2803  r̂=1.001  ESS=2930
-  Running SDM/Gibbs-NumPy...
-2.0s  ρ̂=0.2800  r̂=1.001  ESS=6115
-  Running SDM/Gibbs-JAX...
-1.3s  ρ̂=0.2786  r̂=1.001  ESS=6330
-
-============================================================
-Model: SDEM
-============================================================
-  Running SDEM/NUTS...
-6.5s  ρ̂=0.4483  r̂=1.002  ESS=4556
-  Running SDEM/Gibbs-NumPy...
-4.5s  ρ̂=0.4494  r̂=1.000  ESS=6615
-  Running SDEM/Gibbs-JAX...
-1.4s  ρ̂=0.4507  r̂=1.000  ESS=6121
-
-Done! 12 configurations profiled.
-</code></pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (4 chains in 2 jobs)
-NUTS: [rho, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 6 seconds.
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (4 chains in 2 jobs)
-NUTS: [lam, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 5 seconds.
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (4 chains in 2 jobs)
-NUTS: [rho, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 6 seconds.
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (4 chains in 2 jobs)
-NUTS: [lam, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 5 seconds.
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="results-summary">4. Results Summary<a class="headerlink" href="#results-summary" title="Link to this heading">¶</a></h2>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Build a clean results DataFrame</span>
-<span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="p">:</span>
-    <span class="k">if</span> <span class="s2">"error"</span> <span class="ow">in</span> <span class="n">r</span><span class="p">:</span>
-        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-            <span class="p">{</span><span class="s2">"Model/Sampler"</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"label"</span><span class="p">],</span> <span class="s2">"Time (s)"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"Error"</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]}</span>
-        <span class="p">)</span>
-        <span class="k">continue</span>
-    <span class="n">model_name</span><span class="p">,</span> <span class="n">config_name</span> <span class="o">=</span> <span class="n">r</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
-    <span class="n">spatial_key</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="s2">"rho_mean"</span> <span class="k">if</span> <span class="s2">"rho_mean"</span> <span class="ow">in</span> <span class="n">r</span> <span class="k">else</span> <span class="p">(</span><span class="s2">"lam_mean"</span> <span class="k">if</span> <span class="s2">"lam_mean"</span> <span class="ow">in</span> <span class="n">r</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
-    <span class="p">)</span>
-    <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-        <span class="p">{</span>
-            <span class="s2">"Model"</span><span class="p">:</span> <span class="n">model_name</span><span class="p">,</span>
-            <span class="s2">"Sampler"</span><span class="p">:</span> <span class="n">config_name</span><span class="p">,</span>
-            <span class="s2">"Time (s)"</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"elapsed_s"</span><span class="p">],</span>
-            <span class="s2">"Intercept"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"intercept_mean"</span><span class="p">],</span> <span class="mi">4</span><span class="p">),</span>
-            <span class="s2">"σ̂"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"sigma_mean"</span><span class="p">],</span> <span class="mi">4</span><span class="p">),</span>
-            <span class="s2">"ρ̂/λ̂"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">spatial_key</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)),</span> <span class="mi">4</span><span class="p">)</span> <span class="k">if</span> <span class="n">spatial_key</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-            <span class="s2">"max R̂"</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"rhat_max"</span><span class="p">],</span>
-            <span class="s2">"min ESS"</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"ess_bulk_min"</span><span class="p">],</span>
-        <span class="p">}</span>
-    <span class="p">)</span>
-
-<span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
-<span class="c1"># Drop duplicates in case cells were re-run</span>
-<span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"Model"</span><span class="p">,</span> <span class="s2">"Sampler"</span><span class="p">],</span> <span class="n">keep</span><span class="o">=</span><span class="s2">"last"</span><span class="p">)</span>
-<span class="n">df</span><span class="o">.</span><span class="n">style</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
-    <span class="p">{</span><span class="s2">"Time (s)"</span><span class="p">:</span> <span class="s2">"</span><span class="si">{:.1f}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"Intercept"</span><span class="p">:</span> <span class="s2">"</span><span class="si">{:.4f}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"σ̂"</span><span class="p">:</span> <span class="s2">"</span><span class="si">{:.4f}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"ρ̂/λ̂"</span><span class="p">:</span> <span class="s2">"</span><span class="si">{:.4f}</span><span class="s2">"</span><span class="p">}</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="n">sampler</span><span class="p">):</span> <span class="n">profile</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">sampler</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">model</span><span class="p">,</span> <span class="n">data</span> <span class="ow">in</span> <span class="n">simulated</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">sampler</span> <span class="ow">in</span> <span class="n">SAMPLERS</span>
+    <span class="p">}</span>
+<span class="p">)</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="s2">"units"</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"seconds"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">"mean"</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="s2">"sd"</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="s2">"ESS"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"ESS per second"</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span>
 <span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_html"><style type="text/css">
-</style>
-<table id="T_bd26c">
-  <thead>
-    <tr>
-      <th class="blank level0" >&nbsp;</th>
-      <th id="T_bd26c_level0_col0" class="col_heading level0 col0" >Model</th>
-      <th id="T_bd26c_level0_col1" class="col_heading level0 col1" >Sampler</th>
-      <th id="T_bd26c_level0_col2" class="col_heading level0 col2" >Time (s)</th>
-      <th id="T_bd26c_level0_col3" class="col_heading level0 col3" >Intercept</th>
-      <th id="T_bd26c_level0_col4" class="col_heading level0 col4" >σ̂</th>
-      <th id="T_bd26c_level0_col5" class="col_heading level0 col5" >ρ̂/λ̂</th>
-      <th id="T_bd26c_level0_col6" class="col_heading level0 col6" >max R̂</th>
-      <th id="T_bd26c_level0_col7" class="col_heading level0 col7" >min ESS</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th id="T_bd26c_level0_row0" class="row_heading level0 row0" >0</th>
-      <td id="T_bd26c_row0_col0" class="data row0 col0" >SAR</td>
-      <td id="T_bd26c_row0_col1" class="data row0 col1" >NUTS</td>
-      <td id="T_bd26c_row0_col2" class="data row0 col2" >7.7</td>
-      <td id="T_bd26c_row0_col3" class="data row0 col3" >1.3214</td>
-      <td id="T_bd26c_row0_col4" class="data row0 col4" >0.8371</td>
-      <td id="T_bd26c_row0_col5" class="data row0 col5" >0.4058</td>
-      <td id="T_bd26c_row0_col6" class="data row0 col6" >1.001000</td>
-      <td id="T_bd26c_row0_col7" class="data row0 col7" >4225</td>
-    </tr>
-    <tr>
-      <th id="T_bd26c_level0_row1" class="row_heading level0 row1" >1</th>
-      <td id="T_bd26c_row1_col0" class="data row1 col0" >SAR</td>
-      <td id="T_bd26c_row1_col1" class="data row1 col1" >Gibbs-NumPy</td>
-      <td id="T_bd26c_row1_col2" class="data row1 col2" >1.7</td>
-      <td id="T_bd26c_row1_col3" class="data row1 col3" >1.3187</td>
-      <td id="T_bd26c_row1_col4" class="data row1 col4" >0.8381</td>
-      <td id="T_bd26c_row1_col5" class="data row1 col5" >0.4060</td>
-      <td id="T_bd26c_row1_col6" class="data row1 col6" >1.000000</td>
-      <td id="T_bd26c_row1_col7" class="data row1 col7" >7008</td>
-    </tr>
-    <tr>
-      <th id="T_bd26c_level0_row2" class="row_heading level0 row2" >2</th>
-      <td id="T_bd26c_row2_col0" class="data row2 col0" >SAR</td>
-      <td id="T_bd26c_row2_col1" class="data row2 col1" >Gibbs-JAX</td>
-      <td id="T_bd26c_row2_col2" class="data row2 col2" >1.5</td>
-      <td id="T_bd26c_row2_col3" class="data row2 col3" >1.3158</td>
-      <td id="T_bd26c_row2_col4" class="data row2 col4" >0.8368</td>
-      <td id="T_bd26c_row2_col5" class="data row2 col5" >0.4079</td>
-      <td id="T_bd26c_row2_col6" class="data row2 col6" >1.000000</td>
-      <td id="T_bd26c_row2_col7" class="data row2 col7" >6504</td>
-    </tr>
-    <tr>
-      <th id="T_bd26c_level0_row3" class="row_heading level0 row3" >3</th>
-      <td id="T_bd26c_row3_col0" class="data row3 col0" >SEM</td>
-      <td id="T_bd26c_row3_col1" class="data row3 col1" >NUTS</td>
-      <td id="T_bd26c_row3_col2" class="data row3 col2" >8.5</td>
-      <td id="T_bd26c_row3_col3" class="data row3 col3" >1.0300</td>
-      <td id="T_bd26c_row3_col4" class="data row3 col4" >0.9333</td>
-      <td id="T_bd26c_row3_col5" class="data row3 col5" >0.7668</td>
-      <td id="T_bd26c_row3_col6" class="data row3 col6" >1.001000</td>
-      <td id="T_bd26c_row3_col7" class="data row3 col7" >3318</td>
-    </tr>
-    <tr>
-      <th id="T_bd26c_level0_row4" class="row_heading level0 row4" >4</th>
-      <td id="T_bd26c_row4_col0" class="data row4 col0" >SEM</td>
-      <td id="T_bd26c_row4_col1" class="data row4 col1" >Gibbs-NumPy</td>
-      <td id="T_bd26c_row4_col2" class="data row4 col2" >4.0</td>
-      <td id="T_bd26c_row4_col3" class="data row4 col3" >1.0427</td>
-      <td id="T_bd26c_row4_col4" class="data row4 col4" >0.9330</td>
-      <td id="T_bd26c_row4_col5" class="data row4 col5" >0.7689</td>
-      <td id="T_bd26c_row4_col6" class="data row4 col6" >1.000000</td>
-      <td id="T_bd26c_row4_col7" class="data row4 col7" >6125</td>
-    </tr>
-    <tr>
-      <th id="T_bd26c_level0_row5" class="row_heading level0 row5" >5</th>
-      <td id="T_bd26c_row5_col0" class="data row5 col0" >SEM</td>
-      <td id="T_bd26c_row5_col1" class="data row5 col1" >Gibbs-JAX</td>
-      <td id="T_bd26c_row5_col2" class="data row5 col2" >1.4</td>
-      <td id="T_bd26c_row5_col3" class="data row5 col3" >1.0479</td>
-      <td id="T_bd26c_row5_col4" class="data row5 col4" >0.9335</td>
-      <td id="T_bd26c_row5_col5" class="data row5 col5" >0.7683</td>
-      <td id="T_bd26c_row5_col6" class="data row5 col6" >1.002000</td>
-      <td id="T_bd26c_row5_col7" class="data row5 col7" >5485</td>
-    </tr>
-    <tr>
-      <th id="T_bd26c_level0_row6" class="row_heading level0 row6" >6</th>
-      <td id="T_bd26c_row6_col0" class="data row6 col0" >SDM</td>
-      <td id="T_bd26c_row6_col1" class="data row6 col1" >NUTS</td>
-      <td id="T_bd26c_row6_col2" class="data row6 col2" >7.0</td>
-      <td id="T_bd26c_row6_col3" class="data row6 col3" >1.2868</td>
-      <td id="T_bd26c_row6_col4" class="data row6 col4" >1.1628</td>
-      <td id="T_bd26c_row6_col5" class="data row6 col5" >0.2803</td>
-      <td id="T_bd26c_row6_col6" class="data row6 col6" >1.001000</td>
-      <td id="T_bd26c_row6_col7" class="data row6 col7" >2930</td>
-    </tr>
-    <tr>
-      <th id="T_bd26c_level0_row7" class="row_heading level0 row7" >7</th>
-      <td id="T_bd26c_row7_col0" class="data row7 col0" >SDM</td>
-      <td id="T_bd26c_row7_col1" class="data row7 col1" >Gibbs-NumPy</td>
-      <td id="T_bd26c_row7_col2" class="data row7 col2" >2.0</td>
-      <td id="T_bd26c_row7_col3" class="data row7 col3" >1.2832</td>
-      <td id="T_bd26c_row7_col4" class="data row7 col4" >1.1644</td>
-      <td id="T_bd26c_row7_col5" class="data row7 col5" >0.2800</td>
-      <td id="T_bd26c_row7_col6" class="data row7 col6" >1.001000</td>
-      <td id="T_bd26c_row7_col7" class="data row7 col7" >6115</td>
-    </tr>
-    <tr>
-      <th id="T_bd26c_level0_row8" class="row_heading level0 row8" >8</th>
-      <td id="T_bd26c_row8_col0" class="data row8 col0" >SDM</td>
-      <td id="T_bd26c_row8_col1" class="data row8 col1" >Gibbs-JAX</td>
-      <td id="T_bd26c_row8_col2" class="data row8 col2" >1.3</td>
-      <td id="T_bd26c_row8_col3" class="data row8 col3" >1.2873</td>
-      <td id="T_bd26c_row8_col4" class="data row8 col4" >1.1648</td>
-      <td id="T_bd26c_row8_col5" class="data row8 col5" >0.2786</td>
-      <td id="T_bd26c_row8_col6" class="data row8 col6" >1.001000</td>
-      <td id="T_bd26c_row8_col7" class="data row8 col7" >6330</td>
-    </tr>
-    <tr>
-      <th id="T_bd26c_level0_row9" class="row_heading level0 row9" >9</th>
-      <td id="T_bd26c_row9_col0" class="data row9 col0" >SDEM</td>
-      <td id="T_bd26c_row9_col1" class="data row9 col1" >NUTS</td>
-      <td id="T_bd26c_row9_col2" class="data row9 col2" >6.5</td>
-      <td id="T_bd26c_row9_col3" class="data row9 col3" >0.9803</td>
-      <td id="T_bd26c_row9_col4" class="data row9 col4" >1.1632</td>
-      <td id="T_bd26c_row9_col5" class="data row9 col5" >0.4483</td>
-      <td id="T_bd26c_row9_col6" class="data row9 col6" >1.002000</td>
-      <td id="T_bd26c_row9_col7" class="data row9 col7" >4556</td>
-    </tr>
-    <tr>
-      <th id="T_bd26c_level0_row10" class="row_heading level0 row10" >10</th>
-      <td id="T_bd26c_row10_col0" class="data row10 col0" >SDEM</td>
-      <td id="T_bd26c_row10_col1" class="data row10 col1" >Gibbs-NumPy</td>
-      <td id="T_bd26c_row10_col2" class="data row10 col2" >4.5</td>
-      <td id="T_bd26c_row10_col3" class="data row10 col3" >0.9871</td>
-      <td id="T_bd26c_row10_col4" class="data row10 col4" >1.1667</td>
-      <td id="T_bd26c_row10_col5" class="data row10 col5" >0.4494</td>
-      <td id="T_bd26c_row10_col6" class="data row10 col6" >1.000000</td>
-      <td id="T_bd26c_row10_col7" class="data row10 col7" >6615</td>
-    </tr>
-    <tr>
-      <th id="T_bd26c_level0_row11" class="row_heading level0 row11" >11</th>
-      <td id="T_bd26c_row11_col0" class="data row11 col0" >SDEM</td>
-      <td id="T_bd26c_row11_col1" class="data row11 col1" >Gibbs-JAX</td>
-      <td id="T_bd26c_row11_col2" class="data row11 col2" >1.4</td>
-      <td id="T_bd26c_row11_col3" class="data row11 col3" >0.9926</td>
-      <td id="T_bd26c_row11_col4" class="data row11 col4" >1.1656</td>
-      <td id="T_bd26c_row11_col5" class="data row11 col5" >0.4507</td>
-      <td id="T_bd26c_row11_col6" class="data row11 col6" >1.000000</td>
-      <td id="T_bd26c_row11_col7" class="data row11 col7" >6121</td>
-    </tr>
-  </tbody>
-</table>
-</div></div>
-</div>
-<h2 id="speedup-comparison">5. Speedup Comparison<a class="headerlink" href="#speedup-comparison" title="Link to this heading">¶</a></h2>
-<p>How much faster is Gibbs compared to NUTS for each model?</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Pivot to compare times (use drop_duplicates to guard against re-runs)</span>
-<span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">df</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="s2">"Time (s)"</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
-    <span class="n">pivot</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">"Model"</span><span class="p">,</span> <span class="s2">"Sampler"</span><span class="p">],</span> <span class="n">keep</span><span class="o">=</span><span class="s2">"last"</span><span class="p">)</span><span class="o">.</span><span class="n">pivot</span><span class="p">(</span>
-        <span class="n">index</span><span class="o">=</span><span class="s2">"Model"</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s2">"Sampler"</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="s2">"Time (s)"</span>
-    <span class="p">)</span>
-    <span class="k">if</span> <span class="s2">"NUTS"</span> <span class="ow">in</span> <span class="n">pivot</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
-        <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">pivot</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">col</span> <span class="o">!=</span> <span class="s2">"NUTS"</span><span class="p">:</span>
-                <span class="n">pivot</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="s2">/NUTS"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pivot</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">/</span> <span class="n">pivot</span><span class="p">[</span><span class="s2">"NUTS"</span><span class="p">]</span>
-        <span class="nb">print</span><span class="p">(</span><span class="s2">"Time relative to NUTS (&lt; 1 means faster):"</span><span class="p">)</span>
-        <span class="n">speedup_cols</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">pivot</span><span class="o">.</span><span class="n">columns</span> <span class="k">if</span> <span class="s2">"/NUTS"</span> <span class="ow">in</span> <span class="n">c</span><span class="p">]</span>
-        <span class="n">display</span><span class="p">(</span>
-            <span class="n">pivot</span><span class="p">[</span>
-                <span class="p">[</span><span class="s2">"NUTS"</span><span class="p">]</span>
-                <span class="o">+</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">pivot</span><span class="o">.</span><span class="n">columns</span> <span class="k">if</span> <span class="n">c</span> <span class="o">!=</span> <span class="s2">"NUTS"</span> <span class="ow">and</span> <span class="s2">"/NUTS"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">c</span><span class="p">]</span>
-                <span class="o">+</span> <span class="n">speedup_cols</span>
-            <span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
-        <span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">display</span><span class="p">(</span><span class="n">pivot</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
-<span class="k">else</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="s2">"No results to display."</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Time relative to NUTS (&lt; 1 means faster):
-</code></pre></div>
-</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -2215,17 +926,180 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
 <table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
-      <th>Sampler</th>
-      <th>NUTS</th>
-      <th>Gibbs-JAX</th>
-      <th>Gibbs-NumPy</th>
-      <th>Gibbs-JAX/NUTS</th>
-      <th>Gibbs-NumPy/NUTS</th>
+      <th></th>
+      <th></th>
+      <th>seconds</th>
+      <th>mean</th>
+      <th>sd</th>
+      <th>ESS</th>
+      <th>ESS per second</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th rowspan="3" valign="top">SAR</th>
+      <th>Gibbs, JAX</th>
+      <td>1.34</td>
+      <td>0.498</td>
+      <td>0.035</td>
+      <td>3394.0</td>
+      <td>2539.0</td>
     </tr>
     <tr>
-      <th>Model</th>
-      <th></th>
-      <th></th>
+      <th>Gibbs, NumPy</th>
+      <td>1.07</td>
+      <td>0.499</td>
+      <td>0.034</td>
+      <td>3839.0</td>
+      <td>3579.0</td>
+    </tr>
+    <tr>
+      <th>NUTS</th>
+      <td>4.87</td>
+      <td>0.498</td>
+      <td>0.035</td>
+      <td>2829.0</td>
+      <td>580.0</td>
+    </tr>
+    <tr>
+      <th rowspan="3" valign="top">SEM</th>
+      <th>Gibbs, JAX</th>
+      <td>0.88</td>
+      <td>0.457</td>
+      <td>0.058</td>
+      <td>3278.0</td>
+      <td>3732.0</td>
+    </tr>
+    <tr>
+      <th>Gibbs, NumPy</th>
+      <td>2.18</td>
+      <td>0.459</td>
+      <td>0.058</td>
+      <td>3256.0</td>
+      <td>1496.0</td>
+    </tr>
+    <tr>
+      <th>NUTS</th>
+      <td>5.51</td>
+      <td>0.458</td>
+      <td>0.055</td>
+      <td>3096.0</td>
+      <td>562.0</td>
+    </tr>
+    <tr>
+      <th rowspan="3" valign="top">SDM</th>
+      <th>Gibbs, JAX</th>
+      <td>1.35</td>
+      <td>0.474</td>
+      <td>0.047</td>
+      <td>3222.0</td>
+      <td>2394.0</td>
+    </tr>
+    <tr>
+      <th>Gibbs, NumPy</th>
+      <td>1.41</td>
+      <td>0.475</td>
+      <td>0.045</td>
+      <td>3499.0</td>
+      <td>2485.0</td>
+    </tr>
+    <tr>
+      <th>NUTS</th>
+      <td>4.47</td>
+      <td>0.475</td>
+      <td>0.046</td>
+      <td>1233.0</td>
+      <td>276.0</td>
+    </tr>
+    <tr>
+      <th rowspan="3" valign="top">SDEM</th>
+      <th>Gibbs, JAX</th>
+      <td>0.97</td>
+      <td>0.454</td>
+      <td>0.059</td>
+      <td>3301.0</td>
+      <td>3410.0</td>
+    </tr>
+    <tr>
+      <th>Gibbs, NumPy</th>
+      <td>2.31</td>
+      <td>0.455</td>
+      <td>0.058</td>
+      <td>3570.0</td>
+      <td>1545.0</td>
+    </tr>
+    <tr>
+      <th>NUTS</th>
+      <td>4.42</td>
+      <td>0.458</td>
+      <td>0.058</td>
+      <td>4316.0</td>
+      <td>978.0</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<p>The samplers agree on the posterior mean and standard deviation, as they should: both sample the same
+posterior. Gibbs gives more independent draws per second: its sweep is cheap, and it
+updates <span class="math notranslate nohighlight">\(\rho\)</span> with the coefficients integrated out.</p>
+<h2 id="by-number-of-units">By number of units<a class="headerlink" href="#by-number-of-units" title="Link to this heading">¶</a></h2>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">by_size</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+    <span class="p">[</span>
+        <span class="p">{</span><span class="s2">"sampler"</span><span class="p">:</span> <span class="n">sampler</span><span class="p">,</span> <span class="o">**</span><span class="n">profile</span><span class="p">(</span><span class="n">SAR</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">sampler</span><span class="p">)}</span>
+        <span class="k">for</span> <span class="n">data</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="n">dgp</span><span class="o">.</span><span class="n">simulate_sar</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="n">s</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">70</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">sampler</span> <span class="ow">in</span> <span class="n">SAMPLERS</span>
+    <span class="p">]</span>
+<span class="p">)</span>
+
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">sampler</span><span class="p">,</span> <span class="n">rows</span> <span class="ow">in</span> <span class="n">by_size</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"sampler"</span><span class="p">):</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">loglog</span><span class="p">(</span><span class="n">rows</span><span class="p">[</span><span class="s2">"units"</span><span class="p">],</span> <span class="n">rows</span><span class="p">[</span><span class="s2">"ESS per second"</span><span class="p">],</span> <span class="n">marker</span><span class="o">=</span><span class="s2">"o"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">sampler</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">xlabel</span><span class="o">=</span><span class="s2">"units"</span><span class="p">,</span> <span class="n">ylabel</span><span class="o">=</span><span class="s2">"ESS of $</span><span class="se">\\</span><span class="s2">rho$ per second"</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"SAR"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<img alt="../_images/c4cc2d9c1a156f462f565fdebe48a5a764086bff6a8dca618df2a9698fa270b0.png" src="../_images/c4cc2d9c1a156f462f565fdebe48a5a764086bff6a8dca618df2a9698fa270b0.png" />
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">by_size</span><span class="o">.</span><span class="n">pivot</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="s2">"units"</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s2">"sampler"</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>sampler</th>
+      <th>Gibbs, JAX</th>
+      <th>Gibbs, NumPy</th>
+      <th>NUTS</th>
+    </tr>
+    <tr>
+      <th>units</th>
       <th></th>
       <th></th>
       <th></th>
@@ -2233,450 +1107,33 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
   </thead>
   <tbody>
     <tr>
-      <th>SAR</th>
-      <td>7.73</td>
-      <td>1.52</td>
-      <td>1.73</td>
-      <td>0.20</td>
-      <td>0.22</td>
+      <th>100</th>
+      <td>0.91</td>
+      <td>1.42</td>
+      <td>4.29</td>
     </tr>
     <tr>
-      <th>SDEM</th>
-      <td>6.51</td>
-      <td>1.37</td>
-      <td>4.48</td>
-      <td>0.21</td>
-      <td>0.69</td>
+      <th>400</th>
+      <td>0.08</td>
+      <td>1.40</td>
+      <td>3.50</td>
     </tr>
     <tr>
-      <th>SDM</th>
-      <td>7.02</td>
-      <td>1.31</td>
-      <td>2.03</td>
-      <td>0.19</td>
-      <td>0.29</td>
+      <th>1600</th>
+      <td>1.88</td>
+      <td>1.44</td>
+      <td>4.63</td>
     </tr>
     <tr>
-      <th>SEM</th>
-      <td>8.46</td>
-      <td>1.36</td>
-      <td>3.99</td>
-      <td>0.16</td>
-      <td>0.47</td>
+      <th>4900</th>
+      <td>1.13</td>
+      <td>1.59</td>
+      <td>4.60</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
-<h2 id="posterior-comparison">6. Posterior Comparison<a class="headerlink" href="#posterior-comparison" title="Link to this heading">¶</a></h2>
-<p>Compare posterior distributions across samplers for each model. The Gibbs and NUTS posteriors should agree closely for well-identified parameters.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
-
-<span class="c1"># Re-fit all models and store idatas for comparison plots</span>
-<span class="n">idatas</span> <span class="o">=</span> <span class="p">{}</span>
-<span class="k">for</span> <span class="n">model_name</span><span class="p">,</span> <span class="n">ModelClass</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">X</span> <span class="ow">in</span> <span class="n">models_and_data</span><span class="p">:</span>
-    <span class="n">idatas</span><span class="p">[</span><span class="n">model_name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">config_name</span><span class="p">,</span> <span class="n">config</span> <span class="ow">in</span> <span class="n">configs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="n">label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model_name</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">config_name</span><span class="si">}</span><span class="s2">"</span>
-        <span class="n">model</span> <span class="o">=</span> <span class="n">ModelClass</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">)</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">idata</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">config</span><span class="p">)</span>
-            <span class="n">idatas</span><span class="p">[</span><span class="n">model_name</span><span class="p">][</span><span class="n">config_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">idata</span>
-        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-            <span class="k">pass</span>
-
-<span class="c1"># Plot comparison for each model</span>
-<span class="n">spatial_param_map</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"SAR"</span><span class="p">:</span> <span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"SEM"</span><span class="p">:</span> <span class="s2">"lam"</span><span class="p">,</span> <span class="s2">"SDM"</span><span class="p">:</span> <span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"SDEM"</span><span class="p">:</span> <span class="s2">"lam"</span><span class="p">}</span>
-
-<span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span> <span class="mi">8</span><span class="p">))</span>
-
-<span class="k">for</span> <span class="n">col</span><span class="p">,</span> <span class="n">model_name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">([</span><span class="s2">"SAR"</span><span class="p">,</span> <span class="s2">"SEM"</span><span class="p">,</span> <span class="s2">"SDM"</span><span class="p">,</span> <span class="s2">"SDEM"</span><span class="p">]):</span>
-    <span class="n">param</span> <span class="o">=</span> <span class="n">spatial_param_map</span><span class="p">[</span><span class="n">model_name</span><span class="p">]</span>
-    <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="n">param_name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">([</span><span class="n">param</span><span class="p">,</span> <span class="s2">"sigma"</span><span class="p">]):</span>
-        <span class="n">ax</span> <span class="o">=</span> <span class="n">axes</span><span class="p">[</span><span class="n">row</span><span class="p">,</span> <span class="n">col</span><span class="p">]</span>
-        <span class="k">for</span> <span class="n">config_name</span> <span class="ow">in</span> <span class="n">configs</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">config_name</span> <span class="ow">in</span> <span class="n">idatas</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">model_name</span><span class="p">,</span> <span class="p">{}):</span>
-                <span class="n">idata</span> <span class="o">=</span> <span class="n">idatas</span><span class="p">[</span><span class="n">model_name</span><span class="p">][</span><span class="n">config_name</span><span class="p">]</span>
-                <span class="n">samples</span> <span class="o">=</span> <span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="n">param_name</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span>
-                <span class="n">ax</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">samples</span><span class="p">,</span> <span class="n">bins</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">density</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">config_name</span><span class="p">)</span>
-        <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model_name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">param_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">row</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
-
-<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span><span class="s2">"Posterior Comparison: Gibbs vs NUTS"</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="mf">1.02</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">14</span><span class="p">)</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (4 chains in 2 jobs)
-NUTS: [rho, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 6 seconds.
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (4 chains in 2 jobs)
-NUTS: [lam, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 5 seconds.
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (4 chains in 2 jobs)
-NUTS: [rho, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 5 seconds.
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (4 chains in 2 jobs)
-NUTS: [lam, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 5 seconds.
-</code></pre></div>
-</div>
-<img alt="../_images/f8849e0a7990716901a8995a2509233f26c2d6dac9fdcb2ec9282536615c4a07.png" src="../_images/f8849e0a7990716901a8995a2509233f26c2d6dac9fdcb2ec9282536615c4a07.png" />
-</div>
-</div>
-<h2 id="b-diagnostics-gibbs-mixing-for-sem-sdem">6b. Diagnostics: Gibbs Mixing for SEM/SDEM<a class="headerlink" href="#b-diagnostics-gibbs-mixing-for-sem-sdem" title="Link to this heading">¶</a></h2>
-<p>The Gibbs sampler now uses <strong>collapsed</strong> updates for all spatial parameters:</p>
-<ul class="simple">
-<li><p><strong>SAR/SDM</strong>: <strong>Collapsed</strong> update for ρ — integrates out β and σ² analytically, giving a marginal density <code class="docutils literal notranslate"><span class="pre">log</span> <span class="pre">p(ρ</span> <span class="pre">|</span> <span class="pre">y)</span></code> that doesn’t depend on current β and σ² draws. This produces excellent mixing.</p></li>
-<li><p><strong>SEM/SDEM</strong>: <strong>Collapsed</strong> update for λ — also integrates out β and σ² analytically. The collapsed density includes an extra Jacobian term <code class="docutils literal notranslate"><span class="pre">-(1/2)log|X*^T</span> <span class="pre">X*|</span></code> because the transformed design matrix X* = (I - λW)X depends on λ (unlike SAR where X is fixed).</p></li>
-</ul>
-<p>The cell below compares trace plots and posterior summaries for the spatial parameter across samplers.</p>
-<h2 id="scaling-effect-of-n-on-gibbs-vs-nuts-time">7. Scaling: Effect of n on Gibbs vs NUTS Time<a class="headerlink" href="#scaling-effect-of-n-on-gibbs-vs-nuts-time" title="Link to this heading">¶</a></h2>
-<p>How does wall-clock time scale with the number of spatial units?</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">SCALE_DRAWS</span> <span class="o">=</span> <span class="mi">2000</span>
-<span class="n">SCALE_TUNE</span> <span class="o">=</span> <span class="mi">1000</span>
-<span class="n">SCALE_CHAINS</span> <span class="o">=</span> <span class="mi">2</span>
-<span class="n">SIDES</span> <span class="o">=</span> <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="mi">75</span><span class="p">]</span>  <span class="c1"># n = 16, 36, 64, 100</span>
-
-<span class="n">scale_results</span> <span class="o">=</span> <span class="p">[]</span>
-
-<span class="n">scale_configs</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"NUTS"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">sampler</span><span class="o">=</span><span class="s2">"nuts"</span><span class="p">,</span>
-        <span class="n">target_accept</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span>
-        <span class="n">draws</span><span class="o">=</span><span class="n">SCALE_DRAWS</span><span class="p">,</span>
-        <span class="n">tune</span><span class="o">=</span><span class="n">SCALE_TUNE</span><span class="p">,</span>
-        <span class="n">chains</span><span class="o">=</span><span class="n">SCALE_CHAINS</span><span class="p">,</span>
-        <span class="n">random_seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
-        <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-    <span class="p">),</span>
-    <span class="s2">"Gibbs-NumPy"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span>
-        <span class="n">backend</span><span class="o">=</span><span class="s2">"numpy"</span><span class="p">,</span>
-        <span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span>
-        <span class="n">draws</span><span class="o">=</span><span class="n">SCALE_DRAWS</span><span class="p">,</span>
-        <span class="n">tune</span><span class="o">=</span><span class="n">SCALE_TUNE</span><span class="p">,</span>
-        <span class="n">chains</span><span class="o">=</span><span class="n">SCALE_CHAINS</span><span class="p">,</span>
-        <span class="n">random_seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
-        <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-    <span class="p">),</span>
-<span class="p">}</span>
-<span class="k">if</span> <span class="n">HAS_JAX</span><span class="p">:</span>
-    <span class="n">scale_configs</span><span class="p">[</span><span class="s2">"Gibbs-JAX"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span>
-        <span class="n">backend</span><span class="o">=</span><span class="s2">"jax"</span><span class="p">,</span>
-        <span class="n">draws</span><span class="o">=</span><span class="n">SCALE_DRAWS</span><span class="p">,</span>
-        <span class="n">tune</span><span class="o">=</span><span class="n">SCALE_TUNE</span><span class="p">,</span>
-        <span class="n">chains</span><span class="o">=</span><span class="n">SCALE_CHAINS</span><span class="p">,</span>
-        <span class="n">random_seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
-        <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-    <span class="p">)</span>
-    <span class="n">scale_configs</span><span class="p">[</span><span class="s2">"NUTS-JAX"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">sampler</span><span class="o">=</span><span class="s2">"nuts"</span><span class="p">,</span>
-        <span class="n">backend</span><span class="o">=</span><span class="s2">"blackjax"</span><span class="p">,</span>
-        <span class="n">draws</span><span class="o">=</span><span class="n">SCALE_DRAWS</span><span class="p">,</span>
-        <span class="n">tune</span><span class="o">=</span><span class="n">SCALE_TUNE</span><span class="p">,</span>
-        <span class="n">chains</span><span class="o">=</span><span class="n">SCALE_CHAINS</span><span class="p">,</span>
-        <span class="n">random_seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
-        <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-    <span class="p">)</span>
-
-<span class="k">for</span> <span class="n">side</span> <span class="ow">in</span> <span class="n">SIDES</span><span class="p">:</span>
-    <span class="n">n</span> <span class="o">=</span> <span class="n">side</span> <span class="o">*</span> <span class="n">side</span>
-    <span class="n">W_dense_s</span> <span class="o">=</span> <span class="n">make_rook_W</span><span class="p">(</span><span class="n">side</span><span class="p">)</span>
-    <span class="n">W_s</span> <span class="o">=</span> <span class="n">W_to_graph</span><span class="p">(</span><span class="n">W_dense_s</span><span class="p">)</span>
-    <span class="n">rng_s</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">SEED</span><span class="p">)</span>
-    <span class="n">out_s</span> <span class="o">=</span> <span class="n">simulate_sar</span><span class="p">(</span><span class="n">W</span><span class="o">=</span><span class="n">W_s</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng_s</span><span class="p">)</span>
-    <span class="n">y_s</span><span class="p">,</span> <span class="n">X_s</span> <span class="o">=</span> <span class="n">out_s</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="n">out_s</span><span class="p">[</span><span class="s2">"X"</span><span class="p">]</span>
-
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">n = </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> (side=</span><span class="si">{</span><span class="n">side</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-    <span class="k">for</span> <span class="n">config_name</span><span class="p">,</span> <span class="n">config</span> <span class="ow">in</span> <span class="n">scale_configs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="n">label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"n=</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">config_name</span><span class="si">}</span><span class="s2">"</span>
-        <span class="n">model</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y_s</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X_s</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W_s</span><span class="p">)</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">result</span> <span class="o">=</span> <span class="n">profile_model</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
-            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">config_name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">result</span><span class="p">[</span><span class="s1">'elapsed_s'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">s"</span><span class="p">)</span>
-            <span class="n">result</span><span class="p">[</span><span class="s2">"n"</span><span class="p">]</span> <span class="o">=</span> <span class="n">n</span>
-            <span class="n">result</span><span class="p">[</span><span class="s2">"sampler"</span><span class="p">]</span> <span class="o">=</span> <span class="n">config_name</span>
-            <span class="n">scale_results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">config_name</span><span class="si">}</span><span class="s2">: FAILED (</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Scaling benchmark complete."</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>n = 100 (side=10)
-  NUTS: 4.2s
-  Gibbs-NumPy: 1.4s
-  Gibbs-JAX: 1.3s
-  NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
-
-n = 400 (side=20)
-  NUTS: 4.2s
-  Gibbs-NumPy: 1.5s
-  Gibbs-JAX: 1.5s
-  NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
-
-n = 2500 (side=50)
-  NUTS: 4.4s
-  Gibbs-NumPy: 1.5s
-  Gibbs-JAX: 1.4s
-  NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
-
-n = 5625 (side=75)
-  NUTS: 4.5s
-  Gibbs-NumPy: 2.2s
-  Gibbs-JAX: 1.4s
-  NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
-
-Scaling benchmark complete.
-</code></pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [rho, beta, sigma2]
-Sampling 2 chains for 1_000 tune and 2_000 draw iterations (2_000 + 4_000 draws total) took 3 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-/home/runner/micromamba/envs/test/lib/python3.14/site-packages/neighbayes/models/_base/_shared.py:859: FutureWarning: `nuts_sampler_kwargs` is deprecated. Pass NUTS keyword arguments via the `nuts={...}` argument to `pm.sample`.
-  self._idata = pm.sample(
-NUTS[blackjax]: [rho, beta, sigma2]
-/home/runner/micromamba/envs/test/lib/python3.14/site-packages/tqdm/auto.py:21: TqdmWarning: IProgress not found. Please update jupyter and ipywidgets. See https://ipywidgets.readthedocs.io/en/stable/user_install.html
-  from .autonotebook import tqdm as notebook_tqdm
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [rho, beta, sigma2]
-Sampling 2 chains for 1_000 tune and 2_000 draw iterations (2_000 + 4_000 draws total) took 3 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-/home/runner/micromamba/envs/test/lib/python3.14/site-packages/neighbayes/models/_base/_shared.py:859: FutureWarning: `nuts_sampler_kwargs` is deprecated. Pass NUTS keyword arguments via the `nuts={...}` argument to `pm.sample`.
-  self._idata = pm.sample(
-NUTS[blackjax]: [rho, beta, sigma2]
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [rho, beta, sigma2]
-Sampling 2 chains for 1_000 tune and 2_000 draw iterations (2_000 + 4_000 draws total) took 3 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-/home/runner/micromamba/envs/test/lib/python3.14/site-packages/neighbayes/models/_base/_shared.py:859: FutureWarning: `nuts_sampler_kwargs` is deprecated. Pass NUTS keyword arguments via the `nuts={...}` argument to `pm.sample`.
-  self._idata = pm.sample(
-NUTS[blackjax]: [rho, beta, sigma2]
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [rho, beta, sigma2]
-Sampling 2 chains for 1_000 tune and 2_000 draw iterations (2_000 + 4_000 draws total) took 3 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-/home/runner/micromamba/envs/test/lib/python3.14/site-packages/neighbayes/models/_base/_shared.py:859: FutureWarning: `nuts_sampler_kwargs` is deprecated. Pass NUTS keyword arguments via the `nuts={...}` argument to `pm.sample`.
-  self._idata = pm.sample(
-NUTS[blackjax]: [rho, beta, sigma2]
-</code></pre></div>
-</div>
-</div>
-</div>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Plot scaling results</span>
-<span class="k">if</span> <span class="n">scale_results</span><span class="p">:</span>
-    <span class="n">scale_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">scale_results</span><span class="p">)</span>
-    <span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>
-    <span class="k">for</span> <span class="n">sampler</span> <span class="ow">in</span> <span class="n">scale_df</span><span class="p">[</span><span class="s2">"sampler"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">():</span>
-        <span class="n">sub</span> <span class="o">=</span> <span class="n">scale_df</span><span class="p">[</span><span class="n">scale_df</span><span class="p">[</span><span class="s2">"sampler"</span><span class="p">]</span> <span class="o">==</span> <span class="n">sampler</span><span class="p">]</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">"n"</span><span class="p">)</span>
-        <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">sub</span><span class="p">[</span><span class="s2">"n"</span><span class="p">],</span> <span class="n">sub</span><span class="p">[</span><span class="s2">"elapsed_s"</span><span class="p">],</span> <span class="n">marker</span><span class="o">=</span><span class="s2">"o"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">sampler</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"Number of spatial units (n)"</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Wall-clock time (seconds)"</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"SAR Scaling: Gibbs vs NUTS (draws=</span><span class="si">{</span><span class="n">SCALE_DRAWS</span><span class="si">}</span><span class="s2">, tune=</span><span class="si">{</span><span class="n">SCALE_TUNE</span><span class="si">}</span><span class="s2">, chains=</span><span class="si">{</span><span class="n">SCALE_CHAINS</span><span class="si">}</span><span class="s2">)"</span>
-    <span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
-    <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
-    <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
-<span class="k">else</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="s2">"No scaling results to plot."</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<img alt="../_images/7f825f46f583fdb96b6b48a1eafeb0483a0b8555e26a16ebb4bc20f06a385fd8.png" src="../_images/7f825f46f583fdb96b6b48a1eafeb0483a0b8555e26a16ebb4bc20f06a385fd8.png" />
-</div>
-</div>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">SCALE_DRAWS</span> <span class="o">=</span> <span class="mi">2000</span>
-<span class="n">SCALE_TUNE</span> <span class="o">=</span> <span class="mi">1000</span>
-<span class="n">SCALE_CHAINS</span> <span class="o">=</span> <span class="mi">2</span>
-<span class="n">SIDES</span> <span class="o">=</span> <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="mi">75</span><span class="p">]</span>  <span class="c1"># n = 16, 36, 64, 100</span>
-
-<span class="n">scale_results</span> <span class="o">=</span> <span class="p">[]</span>
-
-<span class="n">scale_configs</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"NUTS"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">sampler</span><span class="o">=</span><span class="s2">"nuts"</span><span class="p">,</span>
-        <span class="n">target_accept</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span>
-        <span class="n">draws</span><span class="o">=</span><span class="n">SCALE_DRAWS</span><span class="p">,</span>
-        <span class="n">tune</span><span class="o">=</span><span class="n">SCALE_TUNE</span><span class="p">,</span>
-        <span class="n">chains</span><span class="o">=</span><span class="n">SCALE_CHAINS</span><span class="p">,</span>
-        <span class="n">random_seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
-        <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-    <span class="p">),</span>
-    <span class="s2">"Gibbs-NumPy"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span>
-        <span class="n">backend</span><span class="o">=</span><span class="s2">"numpy"</span><span class="p">,</span>
-        <span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span>
-        <span class="n">draws</span><span class="o">=</span><span class="n">SCALE_DRAWS</span><span class="p">,</span>
-        <span class="n">tune</span><span class="o">=</span><span class="n">SCALE_TUNE</span><span class="p">,</span>
-        <span class="n">chains</span><span class="o">=</span><span class="n">SCALE_CHAINS</span><span class="p">,</span>
-        <span class="n">random_seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
-        <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-    <span class="p">),</span>
-<span class="p">}</span>
-<span class="k">if</span> <span class="n">HAS_JAX</span><span class="p">:</span>
-    <span class="n">scale_configs</span><span class="p">[</span><span class="s2">"Gibbs-JAX"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span>
-        <span class="n">backend</span><span class="o">=</span><span class="s2">"jax"</span><span class="p">,</span>
-        <span class="n">draws</span><span class="o">=</span><span class="n">SCALE_DRAWS</span><span class="p">,</span>
-        <span class="n">tune</span><span class="o">=</span><span class="n">SCALE_TUNE</span><span class="p">,</span>
-        <span class="n">chains</span><span class="o">=</span><span class="n">SCALE_CHAINS</span><span class="p">,</span>
-        <span class="n">random_seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
-        <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-    <span class="p">)</span>
-    <span class="n">scale_configs</span><span class="p">[</span><span class="s2">"NUTS-JAX"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">sampler</span><span class="o">=</span><span class="s2">"nuts"</span><span class="p">,</span>
-        <span class="n">backend</span><span class="o">=</span><span class="s2">"blackjax"</span><span class="p">,</span>
-        <span class="n">draws</span><span class="o">=</span><span class="n">SCALE_DRAWS</span><span class="p">,</span>
-        <span class="n">tune</span><span class="o">=</span><span class="n">SCALE_TUNE</span><span class="p">,</span>
-        <span class="n">chains</span><span class="o">=</span><span class="n">SCALE_CHAINS</span><span class="p">,</span>
-        <span class="n">random_seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
-        <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-    <span class="p">)</span>
-
-<span class="k">for</span> <span class="n">side</span> <span class="ow">in</span> <span class="n">SIDES</span><span class="p">:</span>
-    <span class="n">n</span> <span class="o">=</span> <span class="n">side</span> <span class="o">*</span> <span class="n">side</span>
-    <span class="n">W_dense_s</span> <span class="o">=</span> <span class="n">make_rook_W</span><span class="p">(</span><span class="n">side</span><span class="p">)</span>
-    <span class="n">W_s</span> <span class="o">=</span> <span class="n">W_to_graph</span><span class="p">(</span><span class="n">W_dense_s</span><span class="p">)</span>
-    <span class="n">rng_s</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">SEED</span><span class="p">)</span>
-    <span class="n">out_s</span> <span class="o">=</span> <span class="n">simulate_sem</span><span class="p">(</span><span class="n">W</span><span class="o">=</span><span class="n">W_s</span><span class="p">,</span> <span class="n">lam</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">sigma</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">rng</span><span class="o">=</span><span class="n">rng_s</span><span class="p">)</span>
-    <span class="n">y_s</span><span class="p">,</span> <span class="n">X_s</span> <span class="o">=</span> <span class="n">out_s</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="n">out_s</span><span class="p">[</span><span class="s2">"X"</span><span class="p">]</span>
-
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">n = </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> (side=</span><span class="si">{</span><span class="n">side</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-    <span class="k">for</span> <span class="n">config_name</span><span class="p">,</span> <span class="n">config</span> <span class="ow">in</span> <span class="n">scale_configs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="n">label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"n=</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">config_name</span><span class="si">}</span><span class="s2">"</span>
-        <span class="n">model</span> <span class="o">=</span> <span class="n">SEM</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y_s</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X_s</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W_s</span><span class="p">)</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">result</span> <span class="o">=</span> <span class="n">profile_model</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
-            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">config_name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">result</span><span class="p">[</span><span class="s1">'elapsed_s'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">s"</span><span class="p">)</span>
-            <span class="n">result</span><span class="p">[</span><span class="s2">"n"</span><span class="p">]</span> <span class="o">=</span> <span class="n">n</span>
-            <span class="n">result</span><span class="p">[</span><span class="s2">"sampler"</span><span class="p">]</span> <span class="o">=</span> <span class="n">config_name</span>
-            <span class="n">scale_results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">config_name</span><span class="si">}</span><span class="s2">: FAILED (</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Scaling benchmark complete."</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>n = 100 (side=10)
-  NUTS: 4.0s
-  Gibbs-NumPy: 2.7s
-  Gibbs-JAX: 1.5s
-  NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
-
-n = 400 (side=20)
-  NUTS: 4.4s
-  Gibbs-NumPy: 2.7s
-  Gibbs-JAX: 1.3s
-  NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
-
-n = 2500 (side=50)
-  NUTS: 4.4s
-  Gibbs-NumPy: 2.9s
-  Gibbs-JAX: 1.3s
-  NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
-
-n = 5625 (side=75)
-  NUTS: 4.8s
-  Gibbs-NumPy: 4.4s
-  Gibbs-JAX: 1.5s
-  NUTS-JAX: FAILED (build_kernel.&lt;locals&gt;.kernel() got an unexpected keyword argument 'progress_bar')
-
-Scaling benchmark complete.
-</code></pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [lam, beta, sigma2]
-Sampling 2 chains for 1_000 tune and 2_000 draw iterations (2_000 + 4_000 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-/home/runner/micromamba/envs/test/lib/python3.14/site-packages/neighbayes/models/_base/_shared.py:859: FutureWarning: `nuts_sampler_kwargs` is deprecated. Pass NUTS keyword arguments via the `nuts={...}` argument to `pm.sample`.
-  self._idata = pm.sample(
-NUTS[blackjax]: [lam, beta, sigma2]
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [lam, beta, sigma2]
-Sampling 2 chains for 1_000 tune and 2_000 draw iterations (2_000 + 4_000 draws total) took 3 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-/home/runner/micromamba/envs/test/lib/python3.14/site-packages/neighbayes/models/_base/_shared.py:859: FutureWarning: `nuts_sampler_kwargs` is deprecated. Pass NUTS keyword arguments via the `nuts={...}` argument to `pm.sample`.
-  self._idata = pm.sample(
-NUTS[blackjax]: [lam, beta, sigma2]
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [lam, beta, sigma2]
-Sampling 2 chains for 1_000 tune and 2_000 draw iterations (2_000 + 4_000 draws total) took 3 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-/home/runner/micromamba/envs/test/lib/python3.14/site-packages/neighbayes/models/_base/_shared.py:859: FutureWarning: `nuts_sampler_kwargs` is deprecated. Pass NUTS keyword arguments via the `nuts={...}` argument to `pm.sample`.
-  self._idata = pm.sample(
-NUTS[blackjax]: [lam, beta, sigma2]
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [lam, beta, sigma2]
-Sampling 2 chains for 1_000 tune and 2_000 draw iterations (2_000 + 4_000 draws total) took 3 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-/home/runner/micromamba/envs/test/lib/python3.14/site-packages/neighbayes/models/_base/_shared.py:859: FutureWarning: `nuts_sampler_kwargs` is deprecated. Pass NUTS keyword arguments via the `nuts={...}` argument to `pm.sample`.
-  self._idata = pm.sample(
-NUTS[blackjax]: [lam, beta, sigma2]
-</code></pre></div>
-</div>
-</div>
-</div>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Plot scaling results</span>
-<span class="k">if</span> <span class="n">scale_results</span><span class="p">:</span>
-    <span class="n">scale_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">scale_results</span><span class="p">)</span>
-    <span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>
-    <span class="k">for</span> <span class="n">sampler</span> <span class="ow">in</span> <span class="n">scale_df</span><span class="p">[</span><span class="s2">"sampler"</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">():</span>
-        <span class="n">sub</span> <span class="o">=</span> <span class="n">scale_df</span><span class="p">[</span><span class="n">scale_df</span><span class="p">[</span><span class="s2">"sampler"</span><span class="p">]</span> <span class="o">==</span> <span class="n">sampler</span><span class="p">]</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">"n"</span><span class="p">)</span>
-        <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">sub</span><span class="p">[</span><span class="s2">"n"</span><span class="p">],</span> <span class="n">sub</span><span class="p">[</span><span class="s2">"elapsed_s"</span><span class="p">],</span> <span class="n">marker</span><span class="o">=</span><span class="s2">"o"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">sampler</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"Number of spatial units (n)"</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Wall-clock time (seconds)"</span><span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"SAR Scaling: Gibbs vs NUTS (draws=</span><span class="si">{</span><span class="n">SCALE_DRAWS</span><span class="si">}</span><span class="s2">, tune=</span><span class="si">{</span><span class="n">SCALE_TUNE</span><span class="si">}</span><span class="s2">, chains=</span><span class="si">{</span><span class="n">SCALE_CHAINS</span><span class="si">}</span><span class="s2">)"</span>
-    <span class="p">)</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
-    <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
-    <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
-<span class="k">else</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="s2">"No scaling results to plot."</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<img alt="../_images/82bdb30029e0657f8db9d193284aef6ac92346c542705d008648977e4e54675e.png" src="../_images/82bdb30029e0657f8db9d193284aef6ac92346c542705d008648977e4e54675e.png" />
-</div>
-</div>
-<p>Gibbs is <strong>way</strong> faster with better ESS than NUTS. The JAX-based Gibbs sampler wins across the board in time/ESS tradeoff.</p>
 
 
 
@@ -2740,12 +1197,14 @@ NUTS[blackjax]: [lam, beta, sigma2]
     </div>
     
     
-    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
+    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
     
       
         <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>
         <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
         <script src="../_static/copybutton.js?v=f281be69"></script>
+        <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+        <script id="MathJax-script" src="../_static/mathjax/tex-mml-chtml.js"></script>
     
   </body>
 </html>

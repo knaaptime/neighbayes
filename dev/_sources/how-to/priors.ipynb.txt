@@ -2,438 +2,282 @@
  "cells": [
   {
    "cell_type": "markdown",
-   "id": "0",
+   "id": "00-126b4d",
    "metadata": {},
    "source": [
-    "# How to set priors\n",
+    "# Priors\n",
     "\n",
-    "Every model in `neighbayes` takes a `priors=` argument. This guide covers what\n",
-    "the defaults are, how to override them, how the package stops you from\n",
-    "overriding them wrongly, and the one case where leaving them alone actually\n",
-    "changes an answer you might report.\n",
-    "\n",
-    "The short version: **the defaults are weakly informative and scaled to your\n",
-    "data, and you should usually leave them there.** Override when you have real\n",
-    "prior information, when you need to bound the spatial parameter, or when a\n",
-    "referee asks for a sensitivity analysis."
+    "Every model takes a `priors=` argument. The defaults are weakly informative and follow the scale of\n",
+    "your data. Change them when you have information about a coefficient, when theory bounds the spatial\n",
+    "parameter, or to see how much the results depend on them."
    ]
   },
   {
    "cell_type": "code",
    "execution_count": null,
-   "id": "1",
+   "id": "01-77c4ab",
    "metadata": {},
    "outputs": [],
    "source": [
-    "import contextlib\n",
-    "import io\n",
-    "\n",
     "import pandas as pd\n",
     "\n",
     "from neighbayes.dgp import simulate_sar\n",
     "from neighbayes.models import OLS, SAR, SLX\n",
-    "from neighbayes.models.priors import SARPriors, SEMPriors\n",
+    "from neighbayes.models.priors import SARPriors\n",
     "\n",
     "data = simulate_sar(n_side=20, rho=0.5, seed=3)\n",
     "y, X, W = data[\"y\"], data[\"X\"], data[\"W_graph\"]\n",
-    "print(f\"n = {len(y)}, k = {X.shape[1]}\")"
+    "RUN = dict(draws=1000, tune=500, chains=4, random_seed=1, progressbar=False)"
    ]
   },
   {
    "cell_type": "markdown",
-   "id": "2",
+   "id": "02-7255bc",
    "metadata": {},
    "source": [
-    "## Three ways to pass priors\n",
+    "## Read the priors of a model\n",
     "\n",
-    "`priors=` accepts `None`, a plain `dict`, or a typed dataclass. All three end up\n",
-    "in the same place — the dict and `None` forms are coerced to the dataclass at\n",
-    "construction."
+    "`priors_obj` holds the prior in use. Its class names the fields the model accepts."
    ]
   },
   {
    "cell_type": "code",
    "execution_count": null,
-   "id": "3",
+   "id": "03-66cace",
    "metadata": {},
    "outputs": [],
    "source": [
-    "m_default = SAR(y=y, X=X, W=W)  # None: defaults\n",
-    "m_dict = SAR(y=y, X=X, W=W, priors={\"rho_lower\": 0.0})  # dict of overrides\n",
-    "m_typed = SAR(y=y, X=X, W=W, priors=SARPriors(rho_lower=0.0))  # typed dataclass\n",
-    "\n",
-    "print(m_dict.priors_obj.rho_lower, m_typed.priors_obj.rho_lower)"
+    "SAR(y=y, X=X, W=W).priors_obj"
    ]
   },
   {
    "cell_type": "markdown",
-   "id": "4",
+   "id": "04-dad7e5",
    "metadata": {},
    "source": [
-    "Prefer the **typed** form in code you intend to keep. It gives you\n",
-    "autocomplete on the supported keys, and a type checker catches a bad field\n",
-    "before you run anything. The dict form is convenient in a notebook."
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "5",
-   "metadata": {},
-   "source": [
-    "## Inspect what a model resolved\n",
+    "`beta_mu`, `beta_sigma` and `sigma2_beta` are `None` because the model sets them from the data, as\n",
+    "described under [the defaults](#the-defaults).\n",
     "\n",
-    "Two public attributes. `priors_obj` is the dataclass; `priors` is a dict of the\n",
-    "keys that carry a concrete value."
+    "## Change them\n",
+    "\n",
+    "Pass a dictionary of the fields to change, or the prior class itself, whose fields an editor can\n",
+    "complete."
    ]
   },
   {
    "cell_type": "code",
    "execution_count": null,
-   "id": "6",
+   "id": "05-5b3be5",
    "metadata": {},
    "outputs": [],
    "source": [
-    "print(f\"class : {type(m_default.priors_obj).__name__}\")\n",
-    "print(f\"object: {m_default.priors_obj}\")\n",
-    "print()\n",
-    "print(f\"dict  : {m_default.priors}\")"
+    "SAR(y=y, X=X, W=W, priors=SARPriors(rho_lower=0.0)).priors_obj"
    ]
   },
   {
    "cell_type": "markdown",
-   "id": "7",
+   "id": "06-58bb06",
    "metadata": {},
    "source": [
-    "`type(model.priors_obj)` is also how you discover **which** dataclass a\n",
-    "given model wants — there are 39 of them and the mapping follows the model\n",
-    "hierarchy, so looking it up beats guessing."
+    "A scalar applies to every coefficient, and a list to each in the order of the design's columns."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "07-fd3b47",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "SAR(y=y, X=X, W=W, priors={\"beta_mu\": [0.0, 1.0], \"beta_sigma\": [10.0, 0.5]}).priors_obj"
    ]
   },
   {
    "cell_type": "markdown",
-   "id": "8",
+   "id": "08-717a6e",
    "metadata": {},
    "source": [
-    "## What the defaults actually are\n",
+    "A field the model does not have raises an error that lists the ones it has."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "09-911da2",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "try:\n",
+    "    SAR(y=y, X=X, W=W, priors={\"rho_low\": 0.0})\n",
+    "except TypeError as error:\n",
+    "    message = str(error)\n",
     "\n",
-    "Three fields come back as `None` above: `beta_mu`, `beta_sigma`, and\n",
-    "`sigma2_beta`. `None` here does not mean \"flat\" — it means **resolved from the\n",
-    "data at construction**.\n",
+    "message"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "10-fdca04",
+   "metadata": {},
+   "source": [
+    "## Bound the spatial parameter\n",
     "\n",
-    "### Coefficients: a data-scaled weakly-informative normal\n",
+    "The prior on $\\rho$ is uniform on $(-1, 1)$. If the process rules out negative dependence, as\n",
+    "contagion does, set `rho_lower` to zero. In the error models the fields are `lam_lower` and\n",
+    "`lam_upper`."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "11-62b999",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "bounded = SAR(y=y, X=X, W=W, priors={\"rho_lower\": 0.0}).fit(**RUN)\n",
     "\n",
-    "The default is Gelman et al.'s (2008), with normal priors in place of their\n",
-    "Cauchy ones. Every covariate is centered, so the intercept is the prediction at\n",
-    "average covariates, and each coefficient's scale follows the response and its own\n",
-    "covariate. For the Gaussian models:\n",
+    "float(bounded.posterior[\"rho\"].min())"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "12-1ea9ca",
+   "metadata": {},
+   "source": [
+    "(the-defaults)=\n",
+    "## The defaults\n",
     "\n",
-    "| Column | $\\mu$ | $\\sigma$ |\n",
+    "### Coefficients\n",
+    "\n",
+    "Coefficients have normal priors on the scales of Gelman et al. (2008). For the Gaussian models:\n",
+    "\n",
+    "| Column | Mean | Standard deviation |\n",
     "|---|---|---|\n",
     "| intercept, at average covariates | $\\overline{y}$ | $20\\,\\mathrm{sd}(y)$ |\n",
     "| slope on a numeric $x_j$ | $0$ | $2.5\\,\\mathrm{sd}(y) / \\mathrm{sd}(x_j)$ |\n",
     "| slope on a binary $x_j$ (values $a$, $b$) | $0$ | $5\\,\\mathrm{sd}(y) / \\lvert b - a \\rvert$ |\n",
     "\n",
-    "Dividing by $\\mathrm{sd}(x_j)$ is what makes this behave sensibly regardless of\n",
-    "the units your covariates happen to be in — a prior that is weak for income in\n",
-    "dollars would be crushing for income in millions.\n",
+    "Dividing by $\\mathrm{sd}(x_j)$ makes the prior the same whether income is in dollars or in thousands.\n",
     "\n",
-    "The design you pass is not centered, and neither are the coefficients you get\n",
-    "back: the prior is carried over to them exactly, as a multivariate normal in which\n",
-    "the intercept is correlated with each slope. Setting `beta_sigma` replaces it with\n",
-    "independent normals of the scales you give.\n",
+    "The prior is stated for centered covariates and carried over exactly to the design you pass, where\n",
+    "the intercept is correlated with each slope. Setting `beta_sigma` replaces it with independent normals.\n",
     "\n",
-    "The count, logit and probit models use the scale of their link in place of the\n",
-    "response's: with $u = 1$ for the log and logit links and $1/1.6$ for the probit,\n",
-    "the intercept is $N(0, (10u)^2)$ at average covariates, a numeric slope has scale\n",
-    "$1.25u/\\mathrm{sd}(x_j)$, and a binary one $2.5u/\\lvert b - a \\rvert$.\n",
+    "The count, logit and probit models use the scale of their link instead of the outcome's. With $u = 1$\n",
+    "for the log and the logit and $1/1.6$ for the probit, the intercept is $N(0, (10u)^2)$ at average\n",
+    "covariates, a numeric slope has standard deviation $1.25u/\\mathrm{sd}(x_j)$, and a binary one\n",
+    "$2.5u/\\lvert b - a \\rvert$.\n",
     "\n",
-    "### Noise variance: a scale-aware inverse gamma\n",
+    "### Error variance\n",
     "\n",
-    "$\\sigma^2 \\sim \\mathrm{InverseGamma}(\\alpha, \\beta)$ with $\\alpha = 2$ (finite\n",
-    "mean, weakly informative) and $\\beta$ resolved to $\\mathrm{Var}(y)$, so the\n",
-    "prior mean sits at roughly the observed variance. Following LeSage (2009), the\n",
-    "conjugate inverse gamma is what keeps the $\\sigma^2$ Gibbs block in closed form\n",
-    "— the Gaussian models use it for **both** NUTS and Gibbs so that the two paths\n",
-    "target exactly the same posterior.\n",
+    "$\\sigma^2$ has an inverse gamma prior with shape 2 and scale $\\mathrm{Var}(y)$, so its prior mean is the\n",
+    "variance of the outcome. Gibbs and NUTS use the same prior.\n",
     "\n",
-    "### Spatial parameter: bounded uniform\n",
+    "## Test the sensitivity\n",
     "\n",
-    "$\\rho \\sim \\mathrm{Uniform}(\\texttt{rho\\_lower}, \\texttt{rho\\_upper})$, default\n",
-    "$(-1, 1)$; `SEMPriors` spells the same fields `lam_lower` / `lam_upper`."
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "9",
-   "metadata": {},
-   "source": [
-    "## Overriding\n",
-    "\n",
-    "Set a scalar and it broadcasts to every coefficient; set a vector of length $p$\n",
-    "and it applies per coefficient, in design-matrix column order."
+    "Refit over a range of prior widths and see whether the estimates move. Small samples are where they\n",
+    "do. This one has 49 units."
    ]
   },
   {
    "cell_type": "code",
    "execution_count": null,
-   "id": "10",
+   "id": "13-08220e",
    "metadata": {},
    "outputs": [],
    "source": [
-    "m_scalar = SAR(y=y, X=X, W=W, priors={\"beta_sigma\": 5.0})\n",
-    "m_vector = SAR(y=y, X=X, W=W, priors={\"beta_mu\": [0.0, 1.0], \"beta_sigma\": [10.0, 0.5]})\n",
-    "\n",
-    "print(\"scalar :\", m_scalar.priors_obj.beta_sigma)\n",
-    "print(\"vector :\", m_vector.priors_obj.beta_mu, m_vector.priors_obj.beta_sigma)"
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "11",
-   "metadata": {},
-   "source": [
-    "### Bounding the spatial parameter\n",
-    "\n",
-    "The common substantive override. If theory rules out negative spatial\n",
-    "dependence — diffusion processes, contagion — say so, rather than letting the\n",
-    "sampler spend draws in a region you would not believe anyway."
-   ]
-  },
-  {
-   "cell_type": "code",
-   "execution_count": null,
-   "id": "12",
-   "metadata": {},
-   "outputs": [],
-   "source": [
-    "m_positive = SAR(y=y, X=X, W=W, priors={\"rho_lower\": 0.0})\n",
-    "idata_positive = m_positive.fit(\n",
-    "    draws=1000, tune=500, chains=4, random_seed=1, progressbar=False\n",
-    ")\n",
-    "\n",
-    "print(f\"rho posterior minimum: {float(idata_positive.posterior['rho'].min()):.4f}\")\n",
-    "print(\"(the prior bound is a hard constraint, not a nudge)\")"
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "13",
-   "metadata": {},
-   "source": [
-    "## Mistakes fail loudly\n",
-    "\n",
-    "A misspelled key is silently ignored in most libraries. Here it raises at\n",
-    "construction, with the allowed keys in the message."
-   ]
-  },
-  {
-   "cell_type": "code",
-   "execution_count": null,
-   "id": "14",
-   "metadata": {},
-   "outputs": [],
-   "source": [
-    "try:\n",
-    "    SAR(y=y, X=X, W=W, priors={\"rho_lo\": 0.0})\n",
-    "except TypeError as err:\n",
-    "    print(f\"TypeError: {err}\")"
-   ]
-  },
-  {
-   "cell_type": "code",
-   "execution_count": null,
-   "id": "15",
-   "metadata": {},
-   "outputs": [],
-   "source": [
-    "try:\n",
-    "    SAR(y=y, X=X, W=W, priors=SEMPriors())\n",
-    "except TypeError as err:\n",
-    "    print(f\"TypeError: {err}\")"
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "16",
-   "metadata": {},
-   "source": [
-    "The second case is why the typed form is worth using: `SEMPriors` and\n",
-    "`SARPriors` differ only in whether the spatial bounds are named `lam_*` or\n",
-    "`rho_*`, which is exactly the kind of thing that is easy to get wrong and hard\n",
-    "to notice."
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "17",
-   "metadata": {},
-   "source": [
-    "## The case where the default matters\n",
-    "\n",
-    ":::{warning} Wide priors are not \"uninformative\" for model comparison\n",
-    "Setting `beta_sigma` to a large value to be \"objective\" reproduces the legacy\n",
-    "near-improper prior, and it will change your Bayes factors by many nats. This\n",
-    "is the Bartlett–Lindley paradox: the marginal likelihood integrates the\n",
-    "likelihood against the prior, so spreading the prior over a wider region\n",
-    "dilutes the evidence for the model carrying more coefficients — regardless of\n",
-    "what the data say.\n",
-    ":::\n",
-    "\n",
-    "Compare a non-spatial `OLS` against `SLX`, which adds spatially lagged\n",
-    "covariates, under the default prior and under a deliberately diffuse one:"
-   ]
-  },
-  {
-   "cell_type": "code",
-   "execution_count": null,
-   "id": "18",
-   "metadata": {},
-   "outputs": [],
-   "source": [
-    "FIT_KW = dict(draws=1000, tune=500, chains=4, random_seed=1, progressbar=False)\n",
+    "small = simulate_sar(n_side=7, rho=0.5, seed=3)\n",
     "\n",
     "\n",
-    "def log_bf_slx_vs_ols(priors):\n",
-    "    from neighbayes.diagnostics.bayesfactor import bayes_factor_compare_models\n",
-    "\n",
-    "    with (\n",
-    "        contextlib.redirect_stdout(io.StringIO()),\n",
-    "        contextlib.redirect_stderr(io.StringIO()),\n",
-    "    ):\n",
-    "        ols = OLS(y=y, X=X, priors=priors)\n",
-    "        ols.fit(**FIT_KW)\n",
-    "        slx = SLX(y=y, X=X, W=W, priors=priors)\n",
-    "        slx.fit(**FIT_KW)\n",
-    "        table = bayes_factor_compare_models(\n",
-    "            [ols, slx], model_labels=[\"OLS\", \"SLX\"], log=True\n",
-    "        )\n",
-    "    return float(table.loc[\"SLX\", \"OLS\"])\n",
-    "\n",
-    "\n",
-    "rows = {\n",
-    "    \"default (data-scaled)\": log_bf_slx_vs_ols(None),\n",
-    "    \"beta_sigma = 1e6\": log_bf_slx_vs_ols({\"beta_sigma\": 1e6}),\n",
-    "}\n",
-    "pd.DataFrame({\"log BF (SLX vs OLS)\": rows}).round(3)"
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "19",
-   "metadata": {},
-   "source": [
-    "Same data, same models, same sampler. The only thing that changed is how\n",
-    "much prior mass sits in regions the data rule out — and the evidence swings by\n",
-    "more than ten log units.\n",
-    "\n",
-    "The direction is the tell. `SLX` carries the extra spatially-lagged covariates,\n",
-    "so it is the model that pays when the prior is spread thin: widening\n",
-    "`beta_sigma` dilutes the likelihood mass that its additional coefficients can\n",
-    "claim, and its Bayes factor falls. Push the prior wide enough and the richer\n",
-    "model loses on prior width alone, whatever the data say. That is the paradox,\n",
-    "and it does not go away by making the prior wider still — it gets worse.\n",
-    "\n",
-    "Neither number is \"wrong\"; they answer different questions. But the diffuse one\n",
-    "is not the neutral choice it looks like. If you compare models with Bayes\n",
-    "factors, **keep the default and say so**, or report the comparison across a\n",
-    "range of prior widths."
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "20",
-   "metadata": {},
-   "source": [
-    "## Sensitivity as routine practice\n",
-    "\n",
-    "Refitting across a grid of prior widths costs little and answers the question a\n",
-    "reader will ask. Do it on the **smallest** dataset you plan to report, because\n",
-    "that is where a prior can still move the answer — at $n = 400$ above, nothing\n",
-    "reasonable would."
-   ]
-  },
-  {
-   "cell_type": "code",
-   "execution_count": null,
-   "id": "21",
-   "metadata": {},
-   "outputs": [],
-   "source": [
-    "small = simulate_sar(n_side=7, rho=0.5, seed=3)  # 7 x 7 grid = 49 observations\n",
-    "ys, Xs, Ws = small[\"y\"], small[\"X\"], small[\"W_graph\"]\n",
-    "\n",
-    "rows = []\n",
-    "for width in (0.25, 1.0, 5.0, None):\n",
-    "    label = \"default\" if width is None else f\"beta_sigma={width:g}\"\n",
-    "    priors = None if width is None else {\"beta_sigma\": width}\n",
-    "    idata = SAR(y=ys, X=Xs, W=Ws, priors=priors).fit(**FIT_KW)\n",
-    "    rows.append(\n",
-    "        pd.Series(\n",
-    "            {\n",
-    "                \"rho mean\": float(idata.posterior[\"rho\"].mean()),\n",
-    "                \"beta[0] mean\": float(idata.posterior[\"beta\"][..., 0].mean()),\n",
-    "                \"beta[1] mean\": float(idata.posterior[\"beta\"][..., 1].mean()),\n",
-    "            },\n",
-    "            name=label,\n",
-    "        )\n",
+    "def posterior_means(width):\n",
+    "    model = SAR(\n",
+    "        y=small[\"y\"],\n",
+    "        X=small[\"X\"],\n",
+    "        W=small[\"W_graph\"],\n",
+    "        priors=None if width is None else {\"beta_sigma\": width},\n",
     "    )\n",
-    "pd.DataFrame(rows).round(3)"
+    "    model.fit(**RUN)\n",
+    "    return model.summary()[\"mean\"]\n",
+    "\n",
+    "\n",
+    "pd.DataFrame(\n",
+    "    {\n",
+    "        \"beta_sigma = 0.25\": posterior_means(0.25),\n",
+    "        \"beta_sigma = 1\": posterior_means(1.0),\n",
+    "        \"beta_sigma = 5\": posterior_means(5.0),\n",
+    "        \"default\": posterior_means(None),\n",
+    "    }\n",
+    ").T"
    ]
   },
   {
    "cell_type": "markdown",
-   "id": "22",
+   "id": "14-beca80",
    "metadata": {},
    "source": [
-    "Two things to read off this table.\n",
+    "The tightest prior pulls the slope `x1` toward zero, and the other parameters shift to make up for it.\n",
+    "From a width of 5 the estimates stop moving, and the default agrees with them.\n",
     "\n",
-    "**The coefficients shrink when the prior is tight and then stop.** At\n",
-    "`beta_sigma=0.25` the slope is pulled hard toward zero — the prior is narrow\n",
-    "relative to the scale of the data. By `beta_sigma=5` the posterior has stopped\n",
-    "caring, and the default sits on that plateau. Reaching the plateau is what tells\n",
-    "you an estimate is data-driven rather than an artifact of the prior; it is the\n",
-    "thing worth reporting, and it is cheap to check.\n",
+    "## Compare models under the default\n",
     "\n",
-    "**`rho` does not move at all.** `beta_sigma` is the prior on the coefficients;\n",
-    "the spatial parameter has its own, and shrinking $\\beta$ does not touch it. If\n",
-    "you want to probe sensitivity in $\\rho$, vary `rho_lower` / `rho_upper` —\n",
-    "varying the wrong hyperparameter and finding nothing is not a sensitivity\n",
-    "analysis."
+    "Bayes factors depend on the width of the prior even when the estimates do not. A marginal likelihood\n",
+    "averages the likelihood over the prior, so a wide prior on a coefficient the other model lacks spreads\n",
+    "that average over values the data rule out, and counts against the model that has it (the\n",
+    "Bartlett–Lindley paradox). `SLX` has one more coefficient than `OLS` here:"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "15-4050f0",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "from neighbayes.diagnostics import bayes_factor_compare_models\n",
+    "\n",
+    "\n",
+    "def log_bayes_factor(priors):\n",
+    "    models = {\n",
+    "        \"OLS\": OLS(y=y, X=X, priors=priors),\n",
+    "        \"SLX\": SLX(y=y, X=X, W=W, priors=priors),\n",
+    "    }\n",
+    "    table = bayes_factor_compare_models(models, method=\"quadrature\", log=True)\n",
+    "    return table.loc[\"SLX\", \"OLS\"]\n",
+    "\n",
+    "\n",
+    "pd.Series(\n",
+    "    {\n",
+    "        \"default\": log_bayes_factor(None),\n",
+    "        \"beta_sigma = 1e6\": log_bayes_factor({\"beta_sigma\": 1e6}),\n",
+    "    },\n",
+    "    name=\"log Bayes factor, SLX over OLS\",\n",
+    ").round(2)"
    ]
   },
   {
    "cell_type": "markdown",
-   "id": "23",
+   "id": "16-4f8d99",
    "metadata": {},
    "source": [
+    "A very wide prior is therefore not a neutral one. Compare models under the default prior and name it\n",
+    "where you report the result, or report the comparison over a range of widths.\n",
+    "\n",
     "## See also\n",
     "\n",
-    "- [How to choose and configure the Gibbs sampler](gibbs_sampler.ipynb) — the\n",
-    "  σ² prior is what keeps that block conjugate\n",
-    "- [How to run Bayesian LM specification tests](bayesian_lmtests.ipynb) — model\n",
-    "  choice without Bayes factors, and so without the prior-width sensitivity\n",
-    "- [Supported Models](../models.md) — the full catalogue and each family's\n",
-    "  parameters"
+    "- [Samplers](gibbs_sampler.ipynb)\n",
+    "- [Lagrange-multiplier tests](bayesian_lmtests.ipynb): a choice between models that does not depend on\n",
+    "  the prior's width\n",
+    "- [Models](../models/index.md): the parameters of each family"
    ]
   }
  ],
  "metadata": {
   "kernelspec": {
-   "display_name": "bayespreg",
+   "display_name": "Python 3",
    "language": "python",
    "name": "python3"
   },
   "language_info": {
-   "codemirror_mode": {
-    "name": "ipython",
-    "version": 3
-   },
-   "file_extension": ".py",
-   "mimetype": "text/x-python",
-   "name": "python",
-   "nbconvert_exporter": "python",
-   "pygments_lexer": "ipython3",
-   "version": "3.14.4"
+   "name": "python"
   }
  },
  "nbformat": 4,

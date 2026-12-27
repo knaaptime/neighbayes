@@ -5,19 +5,16 @@
    "id": "0",
    "metadata": {},
    "source": [
-    "# JGSY2024 Replication with neighbayes\n",
+    "# Elhorst et al. (2024)\n",
     "\n",
-    "This notebook replicates the core panel-SDM analysis in [Elhorst, J. P., Tziolas, I., Tan, C., & Milionis, P. (2024)](https://link.springer.com/article/10.1007/s10109-024-00440-5) using the replication files from [spatial-panels](https://spatial-panels.com/?page_id=2#1731681827580-52fa338b-6069), then compares the original outputs with `neighbayes` and provides a detailed side-by-side comparison to the published legacy outputs (Table 1, columns [1] and [2] from `JGSY2024_MainResults.m`).\n",
+    "[Elhorst, Tziolas, Tan and Milionis (2024)](https://link.springer.com/article/10.1007/s10109-024-00440-5)\n",
+    "estimate a SDM of regional growth on a panel of 266 European regions over 17 years, with region and\n",
+    "year fixed effects. This page refits columns 1 and 2 of their Table 1 from the\n",
+    "[replication files](https://spatial-panels.com/?page_id=2#1731681827580-52fa338b-6069) and compares the\n",
+    "posterior means with the published estimates. The two columns differ in the weights: the 6 nearest\n",
+    "neighbors, and exponential decay with distance, $\\exp(-d/100)$, both row-standardized.\n",
     "\n",
-    "Replication targets in this notebook:\n",
-    "- **Spec A**: 6-nearest-neighbor row-normalized weights\n",
-    "- **Spec B**: exponential-distance row-normalized weights with fixed decay `exp(-distance/100)`\n",
-    "\n",
-    "Important scope notes:\n",
-    "- JGSY2024 original estimation uses legacy routines (`sar_panelE_FE`) with classical asymptotics.\n",
-    "- This notebook uses **Bayesian** estimation (`neighbayes.models.SDM` with unit and time fixed effects) with posterior means for comparison.\n",
-    "- We mirror two-way FE behavior via `unit_effects=\"fixed\", time_effects=True` (unit and time demeaning), which is equivalent to including unit FE and time dummies in balanced panels.\n",
-    "- Parameterized-weight robustness specifications from `parameterized_W` are not estimated here because those routines are not currently part of `neighbayes`."
+    "The robustness checks with parameterized weights are left out, because neighbayes takes $W$ as given."
    ]
   },
   {
@@ -30,13 +27,12 @@
     "import arviz as az\n",
     "import numpy as np\n",
     "import pandas as pd\n",
-    "from IPython.display import display\n",
     "from libpysal.graph import Graph\n",
     "\n",
     "from neighbayes.models import SDM\n",
     "\n",
     "az.style.use(\"arviz-variat\")\n",
-    "pd.options.display.float_format = lambda x: f\"{x:,.6f}\""
+    "pd.options.display.float_format = \"{:,.4f}\".format"
    ]
   },
   {
@@ -46,14 +42,13 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "# Paths and constants from JGSY2024\n",
     "static_data_dir = \"../_static/jgsy2024\"\n",
     "\n",
     "N = 266\n",
     "T = 17\n",
     "NT = N * T\n",
     "\n",
-    "# Coerce mixed-type spreadsheets to numeric and drop label rows/cols.\n",
+    "# The sheets mix labels with numbers: keep the numbers.\n",
     "A_df = pd.read_excel(f\"{static_data_dir}/Data.xlsx\", header=None)\n",
     "A_num = (\n",
     "    A_df.apply(pd.to_numeric, errors=\"coerce\")\n",
@@ -70,8 +65,7 @@
     ")\n",
     "D = D_num.to_numpy(dtype=float)\n",
     "\n",
-    "print(f\"Loaded A shape: {A.shape}\")\n",
-    "print(f\"Loaded distance shape: {D.shape}\")"
+    "A.shape, D.shape"
    ]
   },
   {
@@ -81,8 +75,7 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "# Reproduce data construction from JGSY2024_MainResults.m\n",
-    "# legacy indices are 1-based; Python is 0-based.\n",
+    "# The data construction of JGSY2024_MainResults.m, with 0-based indices.\n",
     "A_work = A.copy()\n",
     "\n",
     "y = np.zeros(NT)\n",
@@ -109,8 +102,7 @@
     "\n",
     "X_core = pd.DataFrame(x_core, columns=[\"inv\", \"pop\", \"initial_gdp\", \"lagged_growth\"])\n",
     "\n",
-    "print(\"Correlation matrix of core regressors (matches script intent):\")\n",
-    "display(X_core.corr())"
+    "X_core.corr()"
    ]
   },
   {
@@ -152,10 +144,7 @@
     "\n",
     "\n",
     "W_knn6 = build_knn6_weights(D, m=6)\n",
-    "W_ed = build_ed_weights(D)\n",
-    "\n",
-    "print(\"W_knn6 row sums:\", np.min(W_knn6.sum(axis=1)), np.max(W_knn6.sum(axis=1)))\n",
-    "print(\"W_ed row sums:\", np.min(W_ed.sum(axis=1)), np.max(W_ed.sum(axis=1)))"
+    "W_ed = build_ed_weights(D)"
    ]
   },
   {
@@ -165,7 +154,7 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "def fit_sdm_fe(y_vec, X_df, W_np, draws=600, tune=600, chains=1, seed=42):\n",
+    "def fit_sdm_fe(y_vec, X_df, W_np, draws=1000, tune=1000, chains=4, seed=42):\n",
     "    model = SDM(\n",
     "        unit_effects=\"fixed\",\n",
     "        time_effects=True,\n",
@@ -183,15 +172,12 @@
     "        chains=chains,\n",
     "        random_seed=seed,\n",
     "        progressbar=False,\n",
-    "        idata_kwargs={\"log_likelihood\": True},\n",
     "    )\n",
     "    return model, idata\n",
     "\n",
     "\n",
     "model_knn6, idata_knn6 = fit_sdm_fe(y, X_core, W_knn6)\n",
-    "model_ed, idata_ed = fit_sdm_fe(y, X_core, W_ed)\n",
-    "\n",
-    "print(\"Fit complete for both specifications.\")"
+    "model_ed, idata_ed = fit_sdm_fe(y, X_core, W_ed)"
    ]
   },
   {
@@ -201,7 +187,7 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "# Original JGSY2024 Table 1 values (from readme / script output)\n",
+    "# Table 1 of the paper, from the output of its replication script\n",
     "orig_coef = {\n",
     "    \"knn6\": {\n",
     "        \"inv\": 0.002422,\n",
@@ -303,15 +289,25 @@
     "eff_cmp_knn6 = compare_effects(\"knn6\", model_knn6)\n",
     "eff_cmp_ed = compare_effects(\"ed\", model_ed)\n",
     "\n",
-    "print(\"Coefficient comparison: 6NN\")\n",
-    "display(coef_cmp_knn6)\n",
-    "print(\"Coefficient comparison: ED\")\n",
-    "display(coef_cmp_ed)\n",
-    "\n",
-    "print(\"Effects comparison: 6NN\")\n",
-    "display(eff_cmp_knn6)\n",
-    "print(\"Effects comparison: ED\")\n",
-    "display(eff_cmp_ed)"
+    "pd.concat({\"6 nearest neighbors\": coef_cmp_knn6, \"exponential distance\": coef_cmp_ed})"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "n6-0",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "pd.concat({\"6 nearest neighbors\": eff_cmp_knn6, \"exponential distance\": eff_cmp_ed})"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "n7-0",
+   "metadata": {},
+   "source": [
+    "The mean absolute difference between the two sets of estimates:"
    ]
   },
   {
@@ -324,32 +320,21 @@
     "def summarize_comparison(coef_cmp, eff_cmp, label):\n",
     "    return pd.Series(\n",
     "        {\n",
-    "            \"spec\": label,\n",
-    "            \"coef_MAE\": coef_cmp[\"abs_diff\"].mean(),\n",
-    "            \"coef_median_abs_pct_diff\": np.nanmedian(\n",
-    "                coef_cmp[\"pct_diff_abs\"].to_numpy()\n",
-    "            ),\n",
-    "            \"direct_effect_MAE\": eff_cmp[\"direct_abs_diff\"].mean(),\n",
-    "            \"indirect_effect_MAE\": eff_cmp[\"indirect_abs_diff\"].mean(),\n",
-    "            \"total_effect_MAE\": eff_cmp[\"total_abs_diff\"].mean(),\n",
+    "            \"weights\": label,\n",
+    "            \"coefficients\": coef_cmp[\"abs_diff\"].mean(),\n",
+    "            \"direct impacts\": eff_cmp[\"direct_abs_diff\"].mean(),\n",
+    "            \"indirect impacts\": eff_cmp[\"indirect_abs_diff\"].mean(),\n",
+    "            \"total impacts\": eff_cmp[\"total_abs_diff\"].mean(),\n",
     "        }\n",
     "    )\n",
     "\n",
     "\n",
-    "summary_table = pd.DataFrame(\n",
+    "pd.DataFrame(\n",
     "    [\n",
-    "        summarize_comparison(coef_cmp_knn6, eff_cmp_knn6, \"Table 1 col[1] 6NN\"),\n",
-    "        summarize_comparison(coef_cmp_ed, eff_cmp_ed, \"Table 1 col[2] ED\"),\n",
+    "        summarize_comparison(coef_cmp_knn6, eff_cmp_knn6, \"6 nearest neighbors\"),\n",
+    "        summarize_comparison(coef_cmp_ed, eff_cmp_ed, \"exponential distance\"),\n",
     "    ]\n",
-    ")\n",
-    "\n",
-    "display(summary_table)\n",
-    "\n",
-    "print(\"Top absolute coefficient gaps (6NN):\")\n",
-    "display(coef_cmp_knn6.sort_values(\"abs_diff\", ascending=False).head(5))\n",
-    "\n",
-    "print(\"Top absolute coefficient gaps (ED):\")\n",
-    "display(coef_cmp_ed.sort_values(\"abs_diff\", ascending=False).head(5))"
+    ").set_index(\"weights\")"
    ]
   },
   {
@@ -357,44 +342,16 @@
    "id": "8",
    "metadata": {},
    "source": [
-    "## Detailed Comparison Notes\n",
-    "\n",
-    "How to interpret discrepancies between `neighbayes` and JGSY2024 legacy output:\n",
-    "\n",
-    "1. **Estimation paradigm**\n",
-    "   - JGSY2024 reports classical point estimates and asymptotic t-statistics.\n",
-    "   - This notebook reports posterior means from Bayesian MCMC.\n",
-    "\n",
-    "2. **Uncertainty computation**\n",
-    "   - JGSY2024 uses delta-method and bootstrap variants for effects in some columns.\n",
-    "   - Here effects come from `neighbayes`'s posterior-mean impact formulas.\n",
-    "\n",
-    "3. **Weight matrix treatment**\n",
-    "   - The 6NN and ED matrix constructions are matched to the script logic.\n",
-    "   - Minor numeric differences can still arise from floating-point and log-determinant evaluation methods.\n",
-    "\n",
-    "4. **Fixed-effects implementation**\n",
-    "   - JGSY2024 uses explicit time dummies plus FE controls.\n",
-    "   - We use two-way demeaning (`model=3`) which is equivalent in balanced panels but may not be numerically identical in finite precision.\n",
-    "\n",
-    "5. **Practical next steps for tighter matching**\n",
-    "   - Increase `draws`, `tune`, and `chains`.\n",
-    "   - Tighten priors around diffuse ML-like settings only when justified.\n",
-    "   - Compare posterior medians and HDIs against classical confidence intervals.\n",
-    "\n",
-    "This notebook provides a reproducible bridge from the original legacy replication package to a `neighbayes` workflow while preserving the key specification choices in Table 1 columns [1]-[2]."
+    "The mean absolute difference is a few thousandths or less in every column. The remaining gaps come from\n",
+    "comparing a posterior mean with a maximum likelihood estimate. $\\rho$ and the coefficient on the lag of\n",
+    "past growth differ the most, and they offset each other: where the posterior mean of $\\rho$ is higher,\n",
+    "the coefficient on `W*lagged_growth` is lower, and the impacts change little."
    ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "e8850d5f",
-   "metadata": {},
-   "source": []
   }
  ],
  "metadata": {
   "kernelspec": {
-   "display_name": "bayespreg",
+   "display_name": "Python 3",
    "language": "python",
    "name": "python3"
   },

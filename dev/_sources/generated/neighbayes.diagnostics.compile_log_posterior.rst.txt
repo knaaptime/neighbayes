@@ -1,0 +1,6 @@
+﻿neighbayes.diagnostics.compile\_log\_posterior
+==============================================
+
+.. currentmodule:: neighbayes.diagnostics
+
+.. autofunction:: compile_log_posterior

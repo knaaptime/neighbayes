@@ -1,0 +1,35 @@
+﻿neighbayes.models.priors.PanelBinaryPriors
+==========================================
+
+.. currentmodule:: neighbayes.models.priors
+
+.. autoclass:: PanelBinaryPriors
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~PanelBinaryPriors.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~PanelBinaryPriors.beta_mu
+      ~PanelBinaryPriors.beta_sigma
+      ~PanelBinaryPriors.rho_lower
+      ~PanelBinaryPriors.rho_upper
+      ~PanelBinaryPriors.time_effect_mu
+      ~PanelBinaryPriors.time_effect_sigma
+      ~PanelBinaryPriors.unit_effect_mu
+      ~PanelBinaryPriors.unit_effect_sd_scale
+   
+   

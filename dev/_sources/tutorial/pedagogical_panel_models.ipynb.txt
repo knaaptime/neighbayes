@@ -23,9 +23,10 @@
    "source": [
     "A panel stacks the same units across periods, which adds two things the\n",
     "cross-sectional models did not have: unit effects $a_i$ and time effects\n",
-    "$\\tau_t$. The `effects` argument controls which are included.\n",
+    "$\\tau_t$. `unit_effects` is `\"fixed\"`, `\"random\"` or `None`, and\n",
+    "`time_effects=True` adds the period effects.\n",
     "\n",
-    "The equations for each class are in [Supported Models](../models.md)."
+    "The equations for each class are in [Gaussian models](../models/gaussian.md)."
    ]
   },
   {
@@ -54,7 +55,7 @@
    "source": [
     "## Build the panel\n",
     "\n",
-    "For pedagogy, we generate synthetic panel data from the `neighbayes.dgp` module on a regular polygon grid and then assemble a formula-ready DataFrame.\n"
+    "We simulate a panel from a SAR with fixed unit effects on a 20 × 20 grid and put it in a DataFrame with one row per unit and period.\n"
    ]
   },
   {
@@ -64,7 +65,6 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "# Generate base geometry via cross-sectional DGP, then simulate panel data via panel DGP.\n",
     "rng = np.random.default_rng(2026)\n",
     "xcols = [\"poverty\", \"rev_rating\", \"num_spots\", \"crowded\"]\n",
     "ycol = \"price_pp\"\n",
@@ -136,7 +136,7 @@
     "        tune=tune,\n",
     "        chains=chains,\n",
     "        random_seed=seed,\n",
-    "        progressbar=True,\n",
+    "        progressbar=False,\n",
     "    )\n",
     "    summary = m.summary(round_to=3)\n",
     "    effects_df = pd.DataFrame(m.impacts())\n",
@@ -319,7 +319,7 @@
    "source": [
     "## Swap fixed effects for random effects\n",
     "\n",
-    "The random-effects models replace deterministic unit fixed effects with latent unit intercepts $\\alpha_i \\sim N(0, \\sigma_\\alpha^2)$. That lets the notebook estimate the variance of unit heterogeneity directly and compare FE and RE behavior on the same synthetic balanced panel."
+    "A random-effects model draws the unit effects from a distribution, $a_i \\sim N(0, \\sigma_a^2)$, and estimates its standard deviation (`unit_effect_sd`). It is more precise than fixed effects when the effects are unrelated to the covariates, and biased when they are not. A random-effects panel takes no period effects."
    ]
   },
   {
@@ -446,13 +446,14 @@
     "}\n",
     "random = {\"OLS\": ols_panel_re, \"SAR\": sar_panel_re, \"SEM\": sem_panel_re}\n",
     "\n",
-    "for label, models in {\"Fixed effects\": fixed, \"Random effects\": random}.items():\n",
-    "    print(label)\n",
-    "    display(\n",
-    "        bayes_factor_compare_models(\n",
+    "pd.concat(\n",
+    "    {\n",
+    "        label: bayes_factor_compare_models(\n",
     "            models, method=\"bridge\", log=True, random_state=0\n",
     "        ).round(1)\n",
-    "    )"
+    "        for label, models in {\"fixed\": fixed, \"random\": random}.items()\n",
+    "    }\n",
+    ")"
    ]
   },
   {
@@ -493,11 +494,7 @@
     "contrast[\"gap in fixed-effects SDs\"] = (\n",
     "    contrast[\"random\"] - contrast[\"fixed\"]\n",
     ") / fe_estimates.loc[shared, \"sd\"]\n",
-    "display(contrast.round(3))\n",
-    "print(\n",
-    "    \"largest gap: \"\n",
-    "    f\"{contrast['gap in fixed-effects SDs'].abs().max():.2f} fixed-effects SDs\"\n",
-    ")"
+    "contrast.round(3)"
    ]
   },
   {
@@ -523,33 +520,13 @@
     "transformed likelihood the demeaned data give (Lee & Yu 2010); under random\n",
     "effects the unit effects enter as coefficients carrying their prior.\n",
     "`spatial_diagnostics()` runs the tests that apply to a fitted model, and\n",
-    "`spatial_diagnostics_decision()` reads them by the rule of the cross-sectional\n",
+    "`spatial_diagnostics_decision()` applies the rule of the cross-sectional\n",
     "walkthrough: a lone plain rejection adds its term, and the robust pair only\n",
     "settles a double rejection. Fit the recommended model and ask again until the\n",
     "tests stop rejecting.\n",
     "\n",
-    "The panel was simulated from a SAR with no $WX$ term, so the walk should end at\n",
+    "The panel was simulated from a SAR with no $WX$ term, so the search should end at\n",
     "the SAR."
-   ]
-  },
-  {
-   "cell_type": "code",
-   "execution_count": null,
-   "id": "32",
-   "metadata": {},
-   "outputs": [],
-   "source": [
-    "def read_tests(model, alpha=0.05):\n",
-    "    \"\"\"Show a fitted model's LM tests and say which reject.\"\"\"\n",
-    "    diag = model.spatial_diagnostics()\n",
-    "    rejecting = diag.index[diag[\"p_value\"] < alpha].tolist()\n",
-    "    name = type(model).__name__\n",
-    "    print(f\"{name}: tests rejecting at {alpha}: {', '.join(rejecting) or 'none'}\")\n",
-    "    print(\n",
-    "        f\"{name}: recommended model: \"\n",
-    "        f\"{model.spatial_diagnostics_decision(alpha=alpha, format='model')}\"\n",
-    "    )\n",
-    "    return diag[[\"statistic\", \"df\", \"p_value\", \"ci_lower\", \"ci_upper\"]].round(3)"
    ]
   },
   {
@@ -571,7 +548,7 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "read_tests(ols_panel)"
+    "ols_panel.spatial_diagnostics().round(3)"
    ]
   },
   {
@@ -592,10 +569,8 @@
     "### Refit, and ask again\n",
     "\n",
     "The OLS panel's tree names the model to fit next, and that model tests the terms\n",
-    "it still leaves out; at the SAR panel, the neighbors' covariates (toward the\n",
-    "SDM) and the error process (toward SARAR, which neighbayes does not fit). The\n",
-    "cell below follows the recommendations through the fixed-effects models fitted\n",
-    "above until a model's tests stop rejecting."
+    "it still leaves out: at the SAR panel, the neighbors' covariates (toward the\n",
+    "SDM) and the error process (toward SARAR, which neighbayes does not fit)."
    ]
   },
   {
@@ -605,29 +580,17 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "def walk(start, fitted, alpha=0.05, show=True):\n",
-    "    \"\"\"Follow the recommendations from ``start`` through the fitted models.\"\"\"\n",
-    "    model, path = start, [type(start).__name__]\n",
-    "    while True:\n",
-    "        nxt = model.spatial_diagnostics_decision(alpha=alpha, format=\"model\")\n",
-    "        if nxt == path[-1]:\n",
-    "            break\n",
-    "        if nxt not in fitted:\n",
-    "            path.append(f\"{nxt} (not fitted here)\")\n",
-    "            break\n",
-    "        model = fitted[nxt]\n",
-    "        path.append(nxt)\n",
-    "        if show:\n",
-    "            print(f\"--- at the {nxt} fit ---\")\n",
-    "            display(read_tests(model, alpha))\n",
-    "            display(model.spatial_diagnostics_decision(alpha=alpha))\n",
-    "    if show:\n",
-    "        print(\" → \".join(path))\n",
-    "    return path\n",
-    "\n",
-    "\n",
-    "fitted = {\"SAR\": sar_panel, \"SEM\": sem_panel, \"SDM\": sdm_panel, \"SDEM\": sdem_panel}\n",
-    "path = walk(ols_panel, fitted)"
+    "sar_panel.spatial_diagnostics().round(3)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "n37-0",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar_panel.spatial_diagnostics_decision(format=\"model\")"
    ]
   },
   {
@@ -635,7 +598,8 @@
    "id": "38",
    "metadata": {},
    "source": [
-    "A random-effects fit runs the same tests through the same tree."
+    "No test rejects, so the search ends at the SAR. A random-effects fit has the same\n",
+    "tests and the same tree."
    ]
   },
   {
@@ -645,7 +609,7 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "read_tests(sar_panel_re)"
+    "sar_panel_re.spatial_diagnostics().round(3)"
    ]
   },
   {
@@ -658,20 +622,17 @@
     "This lesson used small draw counts so it runs quickly. For real work raise\n",
     "`draws` and `tune`, and if you see divergences or tree-depth warnings raise\n",
     "`target_accept` to 0.95–0.99. It is also worth checking that your conclusions\n",
-    "survive a change of fixed-effects specification (`effects=0/1/2/3`) and of\n",
-    "priors.\n",
+    "survive a change of `unit_effects`, of `time_effects` and of the priors.\n",
     "\n",
-    "- [How to run Bayesian LM specification tests](../how-to/bayesian_lmtests.ipynb)\n",
-    "- [How to fit spatial tobit panel models](../how-to/tobit_panel_models.ipynb) —\n",
-    "  panels with censored outcomes\n",
-    "- [How to set priors](../how-to/priors.ipynb) — the `Panel*Priors` classes\n",
-    "- [Supported Models](../models.md) — every panel class and its equations"
+    "- [User guide](../how-to/index.md): panels of binary, count and censored outcomes, and of flows\n",
+    "- [Lagrange-multiplier tests](../how-to/bayesian_lmtests.ipynb)\n",
+    "- [Models](../models/index.md): every model, its equations and the effects it takes"
    ]
   }
  ],
  "metadata": {
   "kernelspec": {
-   "display_name": "bayespreg",
+   "display_name": "Python 3",
    "language": "python",
    "name": "python3"
   },

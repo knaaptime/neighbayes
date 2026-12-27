@@ -1,11 +1,5 @@
 # Architecture
 
-This page describes how `neighbayes` is put together and why. It is aimed at
-contributors, and at users who want to know what the library is doing on their behalf
-before they trust a posterior. For the models themselves see
-[Supported Models](models), and for measured numbers see
-[Performance](performance/index).
-
 ## Design goals
 
 The package is organized around four commitments.
@@ -16,9 +10,9 @@ every model that needs them. A new model should be a declaration of its structur
 new copy of the machinery.
 
 **Exact by default, approximate on request.** Where an exact computation is affordable,
-the defaults take it. Stochastic estimators are available, but a user has to ask for
-them — noise in the log-density is a property of the posterior you sample, not an
-implementation detail to be chosen silently on a user's behalf.
+the defaults take it. Noise in the log-density is a property of the posterior you
+sample, so a stochastic log-determinant is the default only where a factorization is
+unaffordable: above 60,000 units, or where it would fill in.
 
 **Automatic choices are overridable.** The library picks a log-determinant method, a
 sampler, a sparse backend, and a set of priors for you. Every one of them can be
@@ -75,7 +69,7 @@ class whether to build a log-determinant at all and which parameter to feed it �
 therefore skip the Jacobian entirely. `_has_wx_in_beta` drives design matrix assembly and
 coefficient labeling.
 
-The payoff is that the differences between the fifty-odd model classes are legible in a
+The payoff is that the differences between the model classes are legible in a
 few lines each, and a bug fixed in the shared path is fixed everywhere at once. The cost
 is that adding a genuinely novel structure means extending the shared machinery rather
 than writing a self-contained class, which is the right trade for a package whose models
@@ -192,7 +186,7 @@ arguments override the choice outright.
 
 Sampler selection is a module-level dict keyed by `(likelihood, structure)` in
 [`samplers/_registry.py`](https://github.com/knaaptime/neighbayes/blob/main/neighbayes/samplers/_registry.py)
-— no plugin system and no entry points, because three structures times seven likelihoods
+— no plugin system and no entry points, because a dozen pairs
 is well below the size at which anything fancier pays for itself. A model names its key
 as `_gibbs_key`; a model with no entry simply has no Gibbs sampler, and `fit()` routes
 it to NUTS.
@@ -203,7 +197,7 @@ to know before calling it:
 
 `backends`
 : Which of `{"jax", "numpy"}` the family supports; `"auto"` takes JAX when the family
-  supports it and the `backend` extra is installed. The JAX path solves with sparse
+  supports it and the `jax` extra is installed. The JAX path solves with sparse
   factorizations (sparsax), compiles once per model structure, and draws Pólya–Gamma
   variables exactly (augax), where the NumPy path's draws carry a known bias in the
   `polyagamma` package and warn. The Gaussian random-effects panels, the count panels
@@ -259,7 +253,7 @@ working default rather than an error:
 - **polyagamma** is optional too, in an extra of its own name. The aspatial count models draw
   Pólya–Gamma variables with it, as do three flow models on NumPy. Those fits check for it
   before they start their chains.
-- **JAX** is optional. `backend="auto"` uses it when the `backend` extra is installed and the
+- **JAX** is optional. `backend="auto"` uses it when the `jax` extra is installed and the
   family prefers it, NumPy otherwise. Requesting `"jax"` explicitly without JAX
   installed raises, because a silent downgrade of an explicit request would be
   misleading.

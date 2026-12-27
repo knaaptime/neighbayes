@@ -14,14 +14,14 @@
         <link rel="prev" href="negbin_estimation.html">
       
       
-        <link rel="next" href="poisson_flow.html">
+        <link rel="next" href="tobit_models.html">
       
       
       <link rel="icon" href="../_static/pysal_favicon.ico">
     
     
       
-        <title>How to fit zero-inflated SAR negative binomial models - neighbayes</title>
+        <title>Excess zeros - neighbayes</title>
       
     
     
@@ -90,7 +90,7 @@
 
   
 
-<header class="md-header md-header--shadow" data-md-component="header">
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../index.html" title="neighbayes" class="md-header__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -109,7 +109,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              How to fit zero-inflated SAR negative binomial models
+              Excess zeros
             
           </span>
         </div>
@@ -216,6 +216,104 @@
     
   </nav>
   
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Home</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Get started</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>User guide</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../reference/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Reference</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../background.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Background</span>
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
 </header>
     
     <div class="md-container" data-md-component="container">
@@ -223,8 +321,6 @@
       
       
       
-        
-          
         
       
       <main class="md-main" data-md-component="main">
@@ -238,8 +334,10 @@
                     
 
 
+  
 
-<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
     <a href="../index.html" title="neighbayes" class="md-nav__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -292,12 +390,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../installation.html" class="md-nav__link">
+      <a href="../tutorial/index.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Installation</span>
+    <span>Get started</span>
     
   </span>
   
@@ -311,127 +409,6 @@
       
   
   
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Tutorial</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Tutorial</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/quickstart.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Getting Started with neighbayes</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_spatial_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Bayesian spatial models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Spatial panel models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
     
   
   
@@ -440,6 +417,9 @@
     
       
         
+        
+      
+      
         
       
     
@@ -448,26 +428,33 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
         
           
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
-    <span>How-<wbr>to guides</span>
+    <span>User guide</span>
     
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_4">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
             <span class="md-nav__icon md-icon"></span>
-            <span>How-<wbr>to guides</span>
+            <span>User guide</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -475,49 +462,51 @@
                 
   
   
+    
   
   
   
-    <li class="md-nav__item">
-      <a href="priors.html" class="md-nav__link">
+    
+    
+      
+      
         
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html#models-by-outcome" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
-    <span>How to set priors</span>
+    <span>Models by outcome</span>
     
   </span>
   
 
-      </a>
-    </li>
-  
-
-              
+            </a>
             
               
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="gibbs_sampler.html" class="md-nav__link">
+              <label class="md-nav__link " for="__nav_3_1" id="__nav_3_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
         
-  
-  
-  <span class="md-ellipsis">
-    <span>How to choose and configure the Gibbs sampler</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_1_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Models by outcome</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -532,7 +521,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to fit a spatial logit model</span>
+    <span>Binary outcomes</span>
     
   </span>
   
@@ -556,7 +545,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to estimate spatial negative binomial models</span>
+    <span>Counts</span>
     
   </span>
   
@@ -587,7 +576,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to fit zero-<wbr>inflated SAR negative binomial models</span>
+    <span>Excess zeros</span>
     
   </span>
   
@@ -600,7 +589,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to fit zero-<wbr>inflated SAR negative binomial models</span>
+    <span>Excess zeros</span>
     
   </span>
   
@@ -632,70 +621,40 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fit-the-model" class="md-nav__link">
+  <a href="#fit-the-zero-inflated-model" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Fit the model</span>
+      <span>Fit the zero-<wbr>inflated model</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#read-the-two-equations-separately" class="md-nav__link">
+  <a href="#interpret-the-impacts" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Read the two equations separately</span>
+      <span>Interpret the impacts</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-to-check-before-trusting-the-output" class="md-nav__link">
+  <a href="#attribute-the-zeros" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>What to check before trusting the output</span>
+      <span>Attribute the zeros</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#split-the-zeros-between-the-two-processes" class="md-nav__link">
+  <a href="#fit-the-hurdle" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Split the zeros between the two processes</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#get-per-observation-activation-probabilities" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Get per-<wbr>observation activation probabilities</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#predict-expected-counts" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Predict expected counts</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#inspect-the-posteriors" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Inspect the posteriors</span>
+      <span>Fit the hurdle</span>
     </span>
   </a>
   
@@ -728,60 +687,12 @@
   
   
     <li class="md-nav__item">
-      <a href="poisson_flow.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate Poisson origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="tobit_models.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>How to fit spatial tobit models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="tobit_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit panel models</span>
+    <span>Censored outcomes</span>
     
   </span>
   
@@ -805,7 +716,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to estimate origin–destination flow models</span>
+    <span>Flows</span>
     
   </span>
   
@@ -824,12 +735,45 @@
   
   
     <li class="md-nav__item">
-      <a href="panel_flow_models.html" class="md-nav__link">
+      <a href="flow_counts.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>How to estimate panel flow models</span>
+    <span>Flow counts</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="index.html#choosing-a-specification" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Choosing a specification</span>
     
   </span>
   
@@ -848,60 +792,12 @@
   
   
     <li class="md-nav__item">
-      <a href="bayesian_lmtests.html" class="md-nav__link">
+      <a href="index.html#fitting-and-prediction" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>How to run Bayesian LM specification tests</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="spatial_cv_demo.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run spatial block cross-<wbr>validation</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="prediction.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to predict at new locations</span>
+    <span>Fitting and prediction</span>
     
   </span>
   
@@ -926,120 +822,10 @@
   
   
   
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Explanation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Explanation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
   
     <li class="md-nav__item">
-      <a href="../concept.html" class="md-nav__link">
+      <a href="../reference/index.html" class="md-nav__link">
         
-  
-  
-  <span class="md-ellipsis">
-    <span>Why neighbayes</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../architecture.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Architecture</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
-            
   
   
   <span class="md-ellipsis">
@@ -1048,336 +834,31 @@
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Reference</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
+      </a>
+    </li>
+  
+
+    
+      
+      
   
   
   
   
   
     <li class="md-nav__item">
-      <a href="../models.html" class="md-nav__link">
+      <a href="../background.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Supported Models</span>
+    <span>Background</span>
     
   </span>
   
 
       </a>
     </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>API reference</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../references.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>References</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
-        
-          
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Validation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Validation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../validation/index.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>External Validation &amp; Replication</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
-        
-          
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Performance</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../performance/index.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance &amp; Profiling</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
-        
-          
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>For contributors</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
-            <span class="md-nav__icon md-icon"></span>
-            <span>For contributors</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Git<wbr>Hub</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes/releases" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Changelog</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
   
 
     
@@ -1415,70 +896,40 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fit-the-model" class="md-nav__link">
+  <a href="#fit-the-zero-inflated-model" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Fit the model</span>
+      <span>Fit the zero-<wbr>inflated model</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#read-the-two-equations-separately" class="md-nav__link">
+  <a href="#interpret-the-impacts" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Read the two equations separately</span>
+      <span>Interpret the impacts</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-to-check-before-trusting-the-output" class="md-nav__link">
+  <a href="#attribute-the-zeros" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>What to check before trusting the output</span>
+      <span>Attribute the zeros</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#split-the-zeros-between-the-two-processes" class="md-nav__link">
+  <a href="#fit-the-hurdle" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Split the zeros between the two processes</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#get-per-observation-activation-probabilities" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Get per-<wbr>observation activation probabilities</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#predict-expected-counts" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Predict expected counts</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#inspect-the-posteriors" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Inspect the posteriors</span>
+      <span>Fit the hurdle</span>
     </span>
   </a>
   
@@ -1518,372 +969,593 @@
   
   
 
-<h1 id="how-to-fit-zero-inflated-sar-negative-binomial-models">How to fit zero-inflated SAR negative binomial models<a class="headerlink" href="#how-to-fit-zero-inflated-sar-negative-binomial-models" title="Link to this heading">¶</a></h1>
-<p>Count data with more zeros than a negative binomial can account for, where the
-excess zeros come from a <em>separate</em> process — units that are inactive
-altogether, not merely low-intensity. <code class="docutils literal notranslate"><span class="pre">SARZINB</span></code> fits the zero and count
-parts jointly, each with its own spatial structure and its own weights
-matrix, and decomposes the observed zeros between the two.</p>
-<p>Each part is a latent SAR that propagates its own disturbance: the zero part is
-<code class="docutils literal notranslate"><span class="pre">SARLogit</span></code>, the count part <code class="docutils literal notranslate"><span class="pre">SARNegBin</span></code>. The model is sampled by Gibbs only.
-Equations and constructor arguments are in <a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a>.</p>
+<h1 id="excess-zeros">Excess zeros<a class="headerlink" href="#excess-zeros" title="Link to this heading">¶</a></h1>
+<p>Two models give the zeros of a count outcome an equation of their own. They answer different
+questions.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">SARHurdleNegBin</span></code> asks whether any count occurs, and then how large it is when it does. Its zero
+part is fitted to the observed zeros, so it is identified however sparse the counts are.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">SARZINB</span></code> asks whether a unit is <em>active</em>, and then how large an active unit’s count is, which may
+be zero. It splits the observed zeros between inactive units (structural zeros) and active units
+that happened to have none (sampling zeros). Only the shape of the positive counts informs that
+split, so it needs counts well above one, or a panel.</p></li>
+</ul>
+<p>Each has two SAR equations, with their own covariates, weights and spatial parameter: a
+<a class="reference internal" href="spatial_logit.html"><span class="std std-doc">SAR logit</span></a> for the zeros and a <a class="reference internal" href="negbin_estimation.html"><span class="std std-doc">SAR negative binomial</span></a>
+for the counts. The zero part’s names carry the suffix <code class="docutils literal notranslate"><span class="pre">_zero</span></code>.</p>
 <div class="important tip admonition">
 <p class="admonition-title">Important</p>
-<p>Check that you need zero inflation
-Excess zeros are often ordinary count zeros from a small mean, not a separate
-process — Santos Silva &amp; Tenreyro (2011) argue exactly this for trade flows.
-Fit a plain <a class="reference internal" href="negbin_estimation.html"><span class="std std-doc">negative binomial</span></a> first and compare
-before reaching for this model.</p>
+<p>Many zeros do not by themselves call for either. A negative binomial with a small mean produces
+plenty; Santos Silva and Tenreyro (2011) make the point for trade flows. Fit
+<a class="reference internal" href="negbin_estimation.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">SARNegBin</span></code></span></a> first and compare.</p>
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">arviz</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">az</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.dgp</span><span class="w"> </span><span class="kn">import</span> <span class="n">simulate_sar_zinb</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SARZINB</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SARZINB</span><span class="p">,</span> <span class="n">SARHurdleNegBin</span>
 
-<span class="n">az</span><span class="o">.</span><span class="n">style</span><span class="o">.</span><span class="n">use</span><span class="p">(</span><span class="s2">"arviz-darkgrid"</span><span class="p">)</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">rcParams</span><span class="p">[</span><span class="s2">"figure.figsize"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
+<span class="n">RUN</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">123</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 </div>
 <h2 id="simulate-a-known-process">Simulate a known process<a class="headerlink" href="#simulate-a-known-process" title="Link to this heading">¶</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">simulate_sar_zinb</span></code> function generates data from a two-part spatial model:</p>
-<ul class="simple">
-<li><p><strong>Zero part</strong>: a SAR logit with parameter <code class="docutils literal notranslate"><span class="pre">rho_zero</span></code> and covariates <code class="docutils literal notranslate"><span class="pre">X_zero</span></code></p></li>
-<li><p><strong>Count part</strong>: a SAR NB with parameter <code class="docutils literal notranslate"><span class="pre">rho</span></code>, covariates <code class="docutils literal notranslate"><span class="pre">X</span></code>, and dispersion <code class="docutils literal notranslate"><span class="pre">alpha</span></code></p></li>
-</ul>
-<p>We use a 50×50 grid (2500 observations) for a demo.</p>
+<p>A 50 × 50 grid, in which about 70% of the units are active.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># The spatial parameters (rho, rho_zero) need about 900 units or more.</span>
-<span class="n">data</span> <span class="o">=</span> <span class="n">simulate_sar_zinb</span><span class="p">(</span>
-    <span class="n">n_side</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>  <span class="c1"># 50x50 grid → 2500 observations</span>
-    <span class="n">rho</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span>  <span class="c1"># Count SAR parameter</span>
-    <span class="n">rho_zero</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span>  <span class="c1"># Zero-part SAR parameter</span>
-    <span class="n">alpha</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span>  <span class="c1"># NB dispersion (larger = less overdispersion)</span>
-    <span class="n">beta</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.6</span><span class="p">]),</span>  <span class="c1"># Count coefficients [intercept, slope]</span>
-    <span class="n">beta_zero</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]),</span>  <span class="c1"># Zero-part coefficients [intercept, slope]</span>
-    <span class="n">target_pi</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span>  <span class="c1"># Target activation probability</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">data</span> <span class="o">=</span> <span class="n">simulate_sar_zinb</span><span class="p">(</span>
+    <span class="n">n_side</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>
+    <span class="n">rho</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span>
+    <span class="n">rho_zero</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span>
+    <span class="n">alpha</span><span class="o">=</span><span class="mf">5.0</span><span class="p">,</span>
+    <span class="n">beta</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.6</span><span class="p">]),</span>
+    <span class="n">beta_zero</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]),</span>
+    <span class="n">target_pi</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span>
     <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span>
 <span class="p">)</span>
-
 <span class="n">y</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"y"</span><span class="p">]</span>
-<span class="n">X</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"X"</span><span class="p">]</span>
-<span class="n">X_zero</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"X_zero"</span><span class="p">]</span>
-<span class="n">W_graph</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"W_graph"</span><span class="p">]</span>
-<span class="n">W_zero_graph</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"W_zero_graph"</span><span class="p">]</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Observations: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Zero fraction: </span><span class="si">{</span><span class="p">(</span><span class="n">y</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Mean (y&gt;0): </span><span class="si">{</span><span class="n">y</span><span class="p">[</span><span class="n">y</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Max: </span><span class="si">{</span><span class="n">y</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">True parameters:"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  ρ (count SAR):  </span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="s1">'params_true'</span><span class="p">][</span><span class="s1">'rho'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  ρ (zero SAR):   </span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="s1">'params_true'</span><span class="p">][</span><span class="s1">'rho_zero'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  α (dispersion): </span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="s1">'params_true'</span><span class="p">][</span><span class="s1">'alpha'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  β (count coef): </span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="s1">'params_true'</span><span class="p">][</span><span class="s1">'beta'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  β (zero coef):  </span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="s1">'params_true'</span><span class="p">][</span><span class="s1">'beta_zero'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Observations: 2500
-Zero fraction: 35.12%
-Mean (y&gt;0): 6.2
-Max: 72
-
-True parameters:
-  ρ (count SAR):  0.4
-  ρ (zero SAR):   0.3
-  α (dispersion): 5.0
-  β (count coef): [1.  0.6]
-  β (zero coef):  [0.73750936 1.        ]
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="fit-the-model">Fit the model<a class="headerlink" href="#fit-the-model" title="Link to this heading">¶</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">SARZINB</span></code> model class accepts:</p>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">y</span></code>: non-negative integer counts</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">X</span></code>: count covariate matrix</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">X_zero</span></code>: zero-part covariate matrix (defaults to <code class="docutils literal notranslate"><span class="pre">X</span></code> if not provided)</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">W</span></code>: spatial weights for the count part</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">W_zero</span></code>: spatial weights for the zero part (defaults to <code class="docutils literal notranslate"><span class="pre">W</span></code>)</p></li>
-</ul>
-<p>One Gibbs sweep is the logit’s sweep and then the negative binomial’s, coupled through
-the zeros: a zero leaves its unit’s activation unknown, so the sweep draws it given the
-count part, and the count part observes the active units only.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Create and fit the ZINB-SAR model</span>
-<span class="n">model</span> <span class="o">=</span> <span class="n">SARZINB</span><span class="p">(</span>
+<span class="n">parts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
     <span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span>
-    <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span>
-    <span class="n">X_zero</span><span class="o">=</span><span class="n">X_zero</span><span class="p">,</span>
-    <span class="n">W</span><span class="o">=</span><span class="n">W_graph</span><span class="p">,</span>
-    <span class="n">W_zero</span><span class="o">=</span><span class="n">W_zero_graph</span><span class="p">,</span>
+    <span class="n">X</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"X"</span><span class="p">],</span>
+    <span class="n">X_zero</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"X_zero"</span><span class="p">],</span>
+    <span class="n">W</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"W_graph"</span><span class="p">],</span>
+    <span class="n">W_zero</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"W_zero_graph"</span><span class="p">],</span>
 <span class="p">)</span>
 
-<span class="n">idata</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
-    <span class="n">draws</span><span class="o">=</span><span class="mi">2000</span><span class="p">,</span>
-    <span class="n">tune</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
-    <span class="n">chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
-    <span class="n">random_seed</span><span class="o">=</span><span class="mi">123</span><span class="p">,</span>
-    <span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span>
-    <span class="n">progressbar</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"units"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">),</span> <span class="s2">"zeros"</span><span class="p">:</span> <span class="p">(</span><span class="n">y</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span> <span class="s2">"mean of the rest"</span><span class="p">:</span> <span class="n">y</span><span class="p">[</span><span class="n">y</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()}</span>
+<span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Gibbs sampling <span style="font-weight: bold">(</span>zinb<span style="font-weight: bold">)</span>: <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> chains for <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">1</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> tune and <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">2</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draw iterations <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">4</span> x <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">3</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> = <span style="color: #008080; text-decoration-color: #008080; font-weight: bold">12</span>,<span style="color: #008080; text-decoration-color: #008080; font-weight: bold">000</span> draws total<span style="font-weight: bold">)</span>
-</pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">/home/runner/micromamba/envs/test/lib/python3.14/site-packages/rich/live.py:260: UserWarning: install "ipywidgets" 
-for Jupyter support
-  warnings.warn('install "ipywidgets" for Jupyter support')
-</pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"></pre>
-</div><div class="output text_html"><pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">Sampling took 54s <span style="font-weight: bold">(</span><span style="color: #008080; text-decoration-color: #008080; font-weight: bold">222</span> draws/s<span style="font-weight: bold">)</span>
-</pre>
-</div></div>
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>units               2500.00
+zeros                  0.35
+mean of the rest       6.17
+dtype: float64
+</code></pre></div>
 </div>
-<h2 id="read-the-two-equations-separately">Read the two equations separately<a class="headerlink" href="#read-the-two-equations-separately" title="Link to this heading">¶</a></h2>
-<p>Compare posterior means to the true parameter values used in the DGP.</p>
+</div>
+</div>
+<h2 id="fit-the-zero-inflated-model">Fit the zero-inflated model<a class="headerlink" href="#fit-the-zero-inflated-model" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">X_zero</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">X</span></code> and <code class="docutils literal notranslate"><span class="pre">W_zero</span></code> to <code class="docutils literal notranslate"><span class="pre">W</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Posterior summary</span>
-<span class="n">summary</span> <span class="o">=</span> <span class="n">az</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"rho_zero"</span><span class="p">,</span> <span class="s2">"alpha"</span><span class="p">,</span> <span class="s2">"beta"</span><span class="p">,</span> <span class="s2">"beta_zero"</span><span class="p">])</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">summary</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">zinb</span> <span class="o">=</span> <span class="n">SARZINB</span><span class="p">(</span><span class="o">**</span><span class="n">parts</span><span class="p">)</span>
+<span class="n">idata</span> <span class="o">=</span> <span class="n">zinb</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">RUN</span><span class="p">)</span>
 
-<span class="c1"># Compare with true values</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">--- Parameter Recovery ---"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span>
-    <span class="sa">f</span><span class="s2">"ρ (count SAR):  true=</span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="s1">'params_true'</span><span class="p">][</span><span class="s1">'rho'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">, "</span>
-    <span class="sa">f</span><span class="s2">"posterior mean=</span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s1">'rho'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
-    <span class="sa">f</span><span class="s2">"± </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s1">'rho'</span><span class="p">]</span><span class="o">.</span><span class="n">std</span><span class="p">())</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span>
-<span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span>
-    <span class="sa">f</span><span class="s2">"ρ (zero SAR):   true=</span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="s1">'params_true'</span><span class="p">][</span><span class="s1">'rho_zero'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">, "</span>
-    <span class="sa">f</span><span class="s2">"posterior mean=</span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s1">'rho_zero'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
-    <span class="sa">f</span><span class="s2">"± </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s1">'rho_zero'</span><span class="p">]</span><span class="o">.</span><span class="n">std</span><span class="p">())</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span>
-<span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span>
-    <span class="sa">f</span><span class="s2">"α (dispersion): true=</span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="s1">'params_true'</span><span class="p">][</span><span class="s1">'alpha'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">, "</span>
-    <span class="sa">f</span><span class="s2">"posterior mean=</span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s1">'alpha'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
-    <span class="sa">f</span><span class="s2">"± </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s1">'alpha'</span><span class="p">]</span><span class="o">.</span><span class="n">std</span><span class="p">())</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span>
-<span class="p">)</span>
+<span class="n">az</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"beta"</span><span class="p">,</span> <span class="s2">"alpha"</span><span class="p">,</span> <span class="s2">"rho_zero"</span><span class="p">,</span> <span class="s2">"beta_zero"</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>                mean      sd eti89_lb eti89_ub ess_bulk ess_tail r_hat mcse_mean  mcse_sd
-rho            0.418  0.0322     0.37     0.47     1347     2169  1.00   0.00088  0.00046
-rho_zero       0.372   0.046      0.3     0.44      826     1538  1.00    0.0016  0.00085
-alpha           4.98   0.387      4.4      5.6     1508     3093  1.00    0.0099    0.005
-beta[x0]       0.947   0.049     0.87        1     1390     2360  1.00    0.0013  0.00069
-beta[x1]       0.633  0.0191      0.6     0.66      753     1670  1.01   0.00069  0.00033
-beta_zero[z0]  0.672   0.061     0.58     0.77     1530     2847  1.00    0.0016  0.00079
-beta_zero[z1]  0.949   0.065     0.84      1.1     1113     2275  1.00     0.002  0.00091
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
 
---- Parameter Recovery ---
-ρ (count SAR):  true=0.40, posterior mean=0.418 ± 0.032
-ρ (zero SAR):   true=0.30, posterior mean=0.372 ± 0.046
-α (dispersion): true=5.00, posterior mean=4.982 ± 0.387
-</code></pre></div>
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>mean</th>
+      <th>sd</th>
+      <th>eti89_lb</th>
+      <th>eti89_ub</th>
+      <th>ess_bulk</th>
+      <th>ess_tail</th>
+      <th>r_hat</th>
+      <th>mcse_mean</th>
+      <th>mcse_sd</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>rho</th>
+      <td>0.417</td>
+      <td>0.033</td>
+      <td>0.366</td>
+      <td>0.469</td>
+      <td>734.939</td>
+      <td>1036.284</td>
+      <td>1.006</td>
+      <td>0.001</td>
+      <td>0.001</td>
+    </tr>
+    <tr>
+      <th>beta[x0]</th>
+      <td>0.949</td>
+      <td>0.050</td>
+      <td>0.869</td>
+      <td>1.029</td>
+      <td>722.951</td>
+      <td>1076.753</td>
+      <td>1.006</td>
+      <td>0.002</td>
+      <td>0.001</td>
+    </tr>
+    <tr>
+      <th>beta[x1]</th>
+      <td>0.633</td>
+      <td>0.019</td>
+      <td>0.603</td>
+      <td>0.663</td>
+      <td>431.236</td>
+      <td>929.365</td>
+      <td>1.010</td>
+      <td>0.001</td>
+      <td>0.000</td>
+    </tr>
+    <tr>
+      <th>alpha</th>
+      <td>4.973</td>
+      <td>0.389</td>
+      <td>4.390</td>
+      <td>5.622</td>
+      <td>787.782</td>
+      <td>1416.659</td>
+      <td>1.003</td>
+      <td>0.014</td>
+      <td>0.008</td>
+    </tr>
+    <tr>
+      <th>rho_zero</th>
+      <td>0.371</td>
+      <td>0.047</td>
+      <td>0.294</td>
+      <td>0.444</td>
+      <td>412.981</td>
+      <td>696.084</td>
+      <td>1.009</td>
+      <td>0.002</td>
+      <td>0.001</td>
+    </tr>
+    <tr>
+      <th>beta_zero[z0]</th>
+      <td>0.673</td>
+      <td>0.062</td>
+      <td>0.576</td>
+      <td>0.774</td>
+      <td>694.550</td>
+      <td>1350.480</td>
+      <td>1.003</td>
+      <td>0.002</td>
+      <td>0.001</td>
+    </tr>
+    <tr>
+      <th>beta_zero[z1]</th>
+      <td>0.952</td>
+      <td>0.065</td>
+      <td>0.850</td>
+      <td>1.058</td>
+      <td>558.875</td>
+      <td>1031.651</td>
+      <td>1.007</td>
+      <td>0.003</td>
+      <td>0.001</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
 </div>
-</div>
-</div>
-<h2 id="what-to-check-before-trusting-the-output">What to check before trusting the output<a class="headerlink" href="#what-to-check-before-trusting-the-output" title="Link to this heading">¶</a></h2>
-<p>Check R-hat and effective sample sizes to verify MCMC convergence.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Convergence diagnostics</span>
-<span class="n">az</span><span class="o">.</span><span class="n">plot_trace_dist</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"rho_zero"</span><span class="p">,</span> <span class="s2">"alpha"</span><span class="p">],</span> <span class="n">compact</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
-
-<span class="c1"># R-hat and ESS</span>
-<span class="n">diagnostics</span> <span class="o">=</span> <span class="n">az</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"rho_zero"</span><span class="p">,</span> <span class="s2">"alpha"</span><span class="p">])</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">diagnostics</span><span class="p">[[</span><span class="s2">"r_hat"</span><span class="p">,</span> <span class="s2">"ess_bulk"</span><span class="p">,</span> <span class="s2">"ess_tail"</span><span class="p">]])</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_7826/1222109080.py:3: UserWarning: The figure layout has changed to tight
-  plt.tight_layout()
-</code></pre></div>
-</div>
-<img alt="../_images/899752b7458d89bca2a7469164083c360e1e76dec8d7407dc7ac55d088c2b084.png" src="../_images/899752b7458d89bca2a7469164083c360e1e76dec8d7407dc7ac55d088c2b084.png" />
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>         r_hat ess_bulk ess_tail
-rho       1.00     1347     2169
-rho_zero  1.00      826     1538
-alpha     1.00     1508     3093
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="split-the-zeros-between-the-two-processes">Split the zeros between the two processes<a class="headerlink" href="#split-the-zeros-between-the-two-processes" title="Link to this heading">¶</a></h2>
-<p>The ZINB model decomposes observed zeros into two types:</p>
-<ul class="simple">
-<li><p><strong>Structural zeros</strong>: the observation is inactive (d=0)</p></li>
-<li><p><strong>Sampling zeros</strong>: the observation is active (d=1) but its count was zero</p></li>
-</ul>
-<p>The <code class="docutils literal notranslate"><span class="pre">zero_attribution()</span></code> method computes the posterior probability of each type for every zero observation.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Zero attribution</span>
-<span class="n">attribution</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">zero_attribution</span><span class="p">()</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Number of zero observations: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">attribution</span><span class="p">[</span><span class="s1">'zero_indices'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Mean P(structural | y=0): </span><span class="si">{</span><span class="n">attribution</span><span class="p">[</span><span class="s1">'structural_prob'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Mean P(sampling | y=0):   </span><span class="si">{</span><span class="n">attribution</span><span class="p">[</span><span class="s1">'sampling_prob'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-<span class="c1"># Histogram of structural zero probabilities</span>
-<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
-<span class="n">ax</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">attribution</span><span class="p">[</span><span class="s2">"structural_prob"</span><span class="p">],</span> <span class="n">bins</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s2">"white"</span><span class="p">)</span>
-<span class="n">ax</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"P(structural zero | y=0)"</span><span class="p">)</span>
-<span class="n">ax</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Count"</span><span class="p">)</span>
-<span class="n">ax</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Structural Zero Probabilities"</span><span class="p">)</span>
-
-<span class="n">ax</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">attribution</span><span class="p">[</span><span class="s2">"sampling_prob"</span><span class="p">],</span> <span class="n">bins</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s2">"white"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"C1"</span><span class="p">)</span>
-<span class="n">ax</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"P(sampling zero | y=0)"</span><span class="p">)</span>
-<span class="n">ax</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Count"</span><span class="p">)</span>
-<span class="n">ax</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Sampling Zero Probabilities"</span><span class="p">)</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Number of zero observations: 878
-
-Mean P(structural | y=0): 0.849
-Mean P(sampling | y=0):   0.151
-</code></pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_7826/1143200135.py:19: UserWarning: The figure layout has changed to tight
-  plt.tight_layout()
-</code></pre></div>
-</div>
-<img alt="../_images/1c75e0c74a63578aa2a41b190c822325c66ab2ca39f062dcc066b6cdf31faa39.png" src="../_images/1c75e0c74a63578aa2a41b190c822325c66ab2ca39f062dcc066b6cdf31faa39.png" />
-</div>
-</div>
-<h2 id="get-per-observation-activation-probabilities">Get per-observation activation probabilities<a class="headerlink" href="#get-per-observation-activation-probabilities" title="Link to this heading">¶</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">activation_probabilities()</span></code> method returns the posterior-mean probability that each observation is “active” (i.e., in the count regime rather than the always-zero regime).</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Activation probabilities</span>
-<span class="n">pi</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">activation_probabilities</span><span class="p">()</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Mean activation probability:</span><span class="si">{</span><span class="n">pi</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Min activation probability: </span><span class="si">{</span><span class="n">pi</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Max activation probability: </span><span class="si">{</span><span class="n">pi</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-<span class="c1"># Compare with true d</span>
-<span class="n">d_true</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"d"</span><span class="p">]</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">True activation rate: </span><span class="si">{</span><span class="n">d_true</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Estimated activation rate: </span><span class="si">{</span><span class="n">pi</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-<span class="c1"># Scatter: pi vs observed y</span>
-<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">pi</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"Estimated P(active)"</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Observed count y"</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Activation Probability vs Observed Count"</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">axhline</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"gray"</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s2">"--"</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">truth</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">data</span><span class="p">[</span><span class="s2">"params_true"</span><span class="p">][</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"rho_zero"</span><span class="p">,</span> <span class="s2">"alpha"</span><span class="p">)}</span>
+<span class="n">plot</span> <span class="o">=</span> <span class="n">az</span><span class="o">.</span><span class="n">plot_dist</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">truth</span><span class="p">),</span> <span class="n">figure_kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">"figsize"</span><span class="p">:</span> <span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">3</span><span class="p">)})</span>
+<span class="n">az</span><span class="o">.</span><span class="n">add_lines</span><span class="p">(</span><span class="n">plot</span><span class="p">,</span> <span class="n">truth</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Mean activation probability:0.702
-Min activation probability: 0.100
-Max activation probability: 0.987
-
-True activation rate: 0.698
-Estimated activation rate: 0.702
-</code></pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_7826/2986534681.py:20: UserWarning: The figure layout has changed to tight
-  plt.tight_layout()
-</code></pre></div>
-</div>
-<img alt="../_images/2c835d76cfca81f2167d33043e239ac5abd8515641e911b4bafdf9dd3bfdf946.png" src="../_images/2c835d76cfca81f2167d33043e239ac5abd8515641e911b4bafdf9dd3bfdf946.png" />
+<img alt="../_images/80fc855f77e89adde623658d323b4dcd897f109b4121738116b2eebba8950d13.png" src="../_images/80fc855f77e89adde623658d323b4dcd897f109b4121738116b2eebba8950d13.png" />
 </div>
 </div>
-<h2 id="predict-expected-counts">Predict expected counts<a class="headerlink" href="#predict-expected-counts" title="Link to this heading">¶</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">fitted_values()</span></code> method returns the posterior-mean expected count for each observation, zeros from inactive units included.</p>
+<p>The vertical lines are the values the data were simulated from.</p>
+<h2 id="interpret-the-impacts">Interpret the impacts<a class="headerlink" href="#interpret-the-impacts" title="Link to this heading">¶</a></h2>
+<p>Each equation has its own impacts. <code class="docutils literal notranslate"><span class="pre">scale=&quot;probability&quot;</span></code> gives those of the zero part on the
+probability that a unit is active, and <code class="docutils literal notranslate"><span class="pre">scale=&quot;count&quot;</span></code> those of the count part on an active unit’s
+expected count.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Fitted mean counts</span>
-<span class="n">fitted</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">fitted_values</span><span class="p">()</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">zinb</span><span class="o">.</span><span class="n">impacts</span><span class="p">(</span><span class="n">equation</span><span class="o">=</span><span class="s2">"zero"</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="s2">"probability"</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
 
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Mean fitted count: </span><span class="si">{</span><span class="n">fitted</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Mean observed count: </span><span class="si">{</span><span class="n">y</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
 
-<span class="c1"># Scatter: fitted vs observed</span>
-<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">fitted</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span>
-    <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">y</span><span class="o">.</span><span class="n">max</span><span class="p">(),</span> <span class="n">fitted</span><span class="o">.</span><span class="n">max</span><span class="p">())],</span>
-    <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">y</span><span class="o">.</span><span class="n">max</span><span class="p">(),</span> <span class="n">fitted</span><span class="o">.</span><span class="n">max</span><span class="p">())],</span>
-    <span class="s2">"r--"</span><span class="p">,</span>
-    <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
-    <span class="n">label</span><span class="o">=</span><span class="s2">"45° line"</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"Fitted E[y]"</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Observed y"</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Fitted vs Observed Counts"</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>direct</th>
+      <th>direct_ci_lower</th>
+      <th>direct_ci_upper</th>
+      <th>direct_pvalue</th>
+      <th>indirect</th>
+      <th>indirect_ci_lower</th>
+      <th>indirect_ci_upper</th>
+      <th>indirect_pvalue</th>
+      <th>total</th>
+      <th>total_ci_lower</th>
+      <th>total_ci_upper</th>
+      <th>total_pvalue</th>
+    </tr>
+    <tr>
+      <th>variable</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>z1</th>
+      <td>0.166</td>
+      <td>0.149</td>
+      <td>0.183</td>
+      <td>0.0</td>
+      <td>0.089</td>
+      <td>0.059</td>
+      <td>0.126</td>
+      <td>0.0</td>
+      <td>0.255</td>
+      <td>0.217</td>
+      <td>0.297</td>
+      <td>0.0</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">zinb</span><span class="o">.</span><span class="n">impacts</span><span class="p">(</span><span class="n">equation</span><span class="o">=</span><span class="s2">"count"</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="s2">"count"</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>direct</th>
+      <th>direct_ci_lower</th>
+      <th>direct_ci_upper</th>
+      <th>direct_pvalue</th>
+      <th>indirect</th>
+      <th>indirect_ci_lower</th>
+      <th>indirect_ci_upper</th>
+      <th>indirect_pvalue</th>
+      <th>total</th>
+      <th>total_ci_lower</th>
+      <th>total_ci_upper</th>
+      <th>total_pvalue</th>
+    </tr>
+    <tr>
+      <th>variable</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>x1</th>
+      <td>3.879</td>
+      <td>3.586</td>
+      <td>4.191</td>
+      <td>0.0</td>
+      <td>2.475</td>
+      <td>1.9</td>
+      <td>3.145</td>
+      <td>0.0</td>
+      <td>6.354</td>
+      <td>5.648</td>
+      <td>7.172</td>
+      <td>0.0</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<h2 id="attribute-the-zeros">Attribute the zeros<a class="headerlink" href="#attribute-the-zeros" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">zero_attribution()</span></code> gives, for each observed zero, the posterior probability that it is structural.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">attribution</span> <span class="o">=</span> <span class="n">zinb</span><span class="o">.</span><span class="n">zero_attribution</span><span class="p">()</span>
+
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">hist</span><span class="p">(</span><span class="n">attribution</span><span class="p">[</span><span class="s2">"structural_prob"</span><span class="p">],</span> <span class="n">bins</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">xlabel</span><span class="o">=</span><span class="s2">"P(structural | y = 0)"</span><span class="p">,</span> <span class="n">ylabel</span><span class="o">=</span><span class="s2">"zeros"</span><span class="p">)</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Mean fitted count: 4.07
-Mean observed count: 4.00
-</code></pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/tmp/ipykernel_7826/2483833273.py:21: UserWarning: The figure layout has changed to tight
-  plt.tight_layout()
-</code></pre></div>
-</div>
-<img alt="../_images/5f53b318e1dc0e8af3bb37cc38540297728160c9947b61ba35fa6badee038586.png" src="../_images/5f53b318e1dc0e8af3bb37cc38540297728160c9947b61ba35fa6badee038586.png" />
+<img alt="../_images/10f1013400dd55739930b6ba5dff2effe77b103d4f618802be9d45c502d32c4d.png" src="../_images/10f1013400dd55739930b6ba5dff2effe77b103d4f618802be9d45c502d32c4d.png" />
 </div>
 </div>
-<h2 id="inspect-the-posteriors">Inspect the posteriors<a class="headerlink" href="#inspect-the-posteriors" title="Link to this heading">¶</a></h2>
-<p>Visualize the posterior distributions of the spatial parameters <code class="docutils literal notranslate"><span class="pre">rho</span></code> and <code class="docutils literal notranslate"><span class="pre">rho_zero</span></code>, and the NB dispersion <code class="docutils literal notranslate"><span class="pre">alpha</span></code>, with true values marked.</p>
+<p><code class="docutils literal notranslate"><span class="pre">activation_probabilities()</span></code> gives the probability that each unit is active, and <code class="docutils literal notranslate"><span class="pre">fitted_values()</span></code> the
+expected count with inactive units included.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># Posterior distributions with true values</span>
-<span class="n">truth</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"params_true"</span><span class="p">]</span>
-<span class="n">pc</span> <span class="o">=</span> <span class="n">az</span><span class="o">.</span><span class="n">plot_dist</span><span class="p">(</span>
-    <span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"rho_zero"</span><span class="p">,</span> <span class="s2">"alpha"</span><span class="p">],</span> <span class="n">figure_kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">"figsize"</span><span class="p">:</span> <span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mi">4</span><span class="p">)}</span>
-<span class="p">)</span>
-<span class="n">az</span><span class="o">.</span><span class="n">add_lines</span><span class="p">(</span><span class="n">pc</span><span class="p">,</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">truth</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"rho_zero"</span><span class="p">,</span> <span class="s2">"alpha"</span><span class="p">)})</span>
-<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"P(active)"</span><span class="p">:</span> <span class="n">zinb</span><span class="o">.</span><span class="n">activation_probabilities</span><span class="p">(),</span>
+        <span class="s2">"expected count"</span><span class="p">:</span> <span class="n">zinb</span><span class="o">.</span><span class="n">fitted_values</span><span class="p">(),</span>
+        <span class="s2">"observed count"</span><span class="p">:</span> <span class="n">y</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span><span class="o">.</span><span class="n">loc</span><span class="p">[[</span><span class="s2">"mean"</span><span class="p">,</span> <span class="s2">"min"</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">]]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/d549b4681a430d665821fcb34e698c114d1912ce29d76436899dc9a7980d1a9d.png" src="../_images/d549b4681a430d665821fcb34e698c114d1912ce29d76436899dc9a7980d1a9d.png" />
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>P(active)</th>
+      <th>expected count</th>
+      <th>observed count</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>mean</th>
+      <td>0.70</td>
+      <td>4.08</td>
+      <td>4.0</td>
+    </tr>
+    <tr>
+      <th>min</th>
+      <td>0.10</td>
+      <td>0.14</td>
+      <td>0.0</td>
+    </tr>
+    <tr>
+      <th>max</th>
+      <td>0.99</td>
+      <td>35.13</td>
+      <td>72.0</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<h2 id="fit-the-hurdle">Fit the hurdle<a class="headerlink" href="#fit-the-hurdle" title="Link to this heading">¶</a></h2>
+<p>The hurdle takes the same arguments. Its zero part describes whether a count is positive.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">hurdle</span> <span class="o">=</span> <span class="n">SARHurdleNegBin</span><span class="p">(</span><span class="o">**</span><span class="n">parts</span><span class="p">)</span>
+<span class="n">idata_hurdle</span> <span class="o">=</span> <span class="n">hurdle</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">RUN</span><span class="p">)</span>
+
+<span class="n">az</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span>
+    <span class="n">idata_hurdle</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"beta"</span><span class="p">,</span> <span class="s2">"alpha"</span><span class="p">,</span> <span class="s2">"rho_zero"</span><span class="p">,</span> <span class="s2">"beta_zero"</span><span class="p">]</span>
+<span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</code></pre></div>
 </div>
 </div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>mean</th>
+      <th>sd</th>
+      <th>eti89_lb</th>
+      <th>eti89_ub</th>
+      <th>ess_bulk</th>
+      <th>ess_tail</th>
+      <th>r_hat</th>
+      <th>mcse_mean</th>
+      <th>mcse_sd</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>rho</th>
+      <td>0.407</td>
+      <td>0.034</td>
+      <td>0.352</td>
+      <td>0.462</td>
+      <td>691.366</td>
+      <td>1254.252</td>
+      <td>1.008</td>
+      <td>0.001</td>
+      <td>0.001</td>
+    </tr>
+    <tr>
+      <th>beta[x0]</th>
+      <td>0.973</td>
+      <td>0.053</td>
+      <td>0.889</td>
+      <td>1.059</td>
+      <td>699.065</td>
+      <td>1195.992</td>
+      <td>1.008</td>
+      <td>0.002</td>
+      <td>0.001</td>
+    </tr>
+    <tr>
+      <th>beta[x1]</th>
+      <td>0.629</td>
+      <td>0.019</td>
+      <td>0.597</td>
+      <td>0.660</td>
+      <td>413.052</td>
+      <td>932.385</td>
+      <td>1.012</td>
+      <td>0.001</td>
+      <td>0.000</td>
+    </tr>
+    <tr>
+      <th>alpha</th>
+      <td>4.992</td>
+      <td>0.382</td>
+      <td>4.409</td>
+      <td>5.636</td>
+      <td>1003.013</td>
+      <td>1501.386</td>
+      <td>1.003</td>
+      <td>0.012</td>
+      <td>0.007</td>
+    </tr>
+    <tr>
+      <th>rho_zero</th>
+      <td>0.321</td>
+      <td>0.040</td>
+      <td>0.257</td>
+      <td>0.385</td>
+      <td>720.998</td>
+      <td>1434.667</td>
+      <td>1.005</td>
+      <td>0.001</td>
+      <td>0.001</td>
+    </tr>
+    <tr>
+      <th>beta_zero[z0]</th>
+      <td>0.491</td>
+      <td>0.047</td>
+      <td>0.418</td>
+      <td>0.567</td>
+      <td>1283.918</td>
+      <td>2469.218</td>
+      <td>1.005</td>
+      <td>0.001</td>
+      <td>0.001</td>
+    </tr>
+    <tr>
+      <th>beta_zero[z1]</th>
+      <td>0.771</td>
+      <td>0.050</td>
+      <td>0.692</td>
+      <td>0.853</td>
+      <td>1084.059</td>
+      <td>1704.674</td>
+      <td>1.002</td>
+      <td>0.002</td>
+      <td>0.001</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<p>Its <code class="docutils literal notranslate"><span class="pre">rho_zero</span></code> and <code class="docutils literal notranslate"><span class="pre">beta_zero</span></code> differ from the zero-inflated model’s, because the probability of a
+positive count is not the probability of being active.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="negbin_estimation.html"><span class="std std-doc">How to estimate spatial negative binomial models</span></a> —
-fit this first and compare before assuming zero inflation</p></li>
-<li><p><a class="reference internal" href="poisson_flow.html"><span class="std std-doc">How to estimate Poisson origin–destination flow models</span></a> —
-the flow-data version of the same question</p></li>
-<li><p><a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a> — <code class="docutils literal notranslate"><span class="pre">SARZINB</span></code> equations and arguments</p></li>
-<li><p><a class="reference internal" href="priors.html"><span class="std std-doc">How to set priors</span></a></p></li>
+<li><p><a class="reference internal" href="negbin_estimation.html"><span class="std std-doc">Counts</span></a>: the model without an equation for the zeros</p></li>
+<li><p><a class="reference internal" href="../models/counts.html#zero-inflation-sarzinb"><span class="std std-ref">Counts</span></a> in the reference: equations, identification and
+panels</p></li>
+<li><p><a class="reference internal" href="flow_counts.html"><span class="std std-doc">Flow counts</span></a>: the same models for flows</p></li>
 </ul>
 
 
@@ -1948,7 +1620,7 @@ the flow-data version of the same question</p></li>
     </div>
     
     
-    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
+    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
     
       
         <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>

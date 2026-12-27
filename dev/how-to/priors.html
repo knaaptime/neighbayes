@@ -11,7 +11,7 @@
       
       
       
-        <link rel="prev" href="../tutorial/pedagogical_panel_models.html">
+        <link rel="prev" href="spatial_cv_demo.html">
       
       
         <link rel="next" href="gibbs_sampler.html">
@@ -21,7 +21,7 @@
     
     
       
-        <title>How to set priors - neighbayes</title>
+        <title>Priors - neighbayes</title>
       
     
     
@@ -72,7 +72,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#three-ways-to-pass-priors" class="md-skip">
+        <a href="#read-the-priors-of-a-model" class="md-skip">
           Skip to content
         </a>
       
@@ -90,7 +90,7 @@
 
   
 
-<header class="md-header md-header--shadow" data-md-component="header">
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../index.html" title="neighbayes" class="md-header__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -109,7 +109,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              How to set priors
+              Priors
             
           </span>
         </div>
@@ -216,6 +216,104 @@
     
   </nav>
   
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Home</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Get started</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>User guide</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../reference/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Reference</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../background.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Background</span>
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
 </header>
     
     <div class="md-container" data-md-component="container">
@@ -223,8 +321,6 @@
       
       
       
-        
-          
         
       
       <main class="md-main" data-md-component="main">
@@ -238,8 +334,10 @@
                     
 
 
+  
 
-<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
     <a href="../index.html" title="neighbayes" class="md-nav__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -292,12 +390,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../installation.html" class="md-nav__link">
+      <a href="../tutorial/index.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Installation</span>
+    <span>Get started</span>
     
   </span>
   
@@ -311,40 +409,52 @@
       
   
   
+    
   
   
+  
     
     
       
         
         
       
+      
+        
+      
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
         
           
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
-    <span>Tutorial</span>
+    <span>User guide</span>
     
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
           <label class="md-nav__title" for="__nav_3">
             <span class="md-nav__icon md-icon"></span>
-            <span>Tutorial</span>
+            <span>User guide</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -356,12 +466,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../tutorial/quickstart.html" class="md-nav__link">
+      <a href="index.html#models-by-outcome" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Getting Started with neighbayes</span>
+    <span>Models by outcome</span>
     
   </span>
   
@@ -380,12 +490,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_spatial_models.html" class="md-nav__link">
+      <a href="index.html#choosing-a-specification" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Bayesian spatial models:<wbr> a walkthrough</span>
+    <span>Choosing a specification</span>
     
   </span>
   
@@ -400,74 +510,49 @@
                 
   
   
+    
   
   
   
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_panel_models.html" class="md-nav__link">
+    
+    
+      
+      
         
-  
-  
-  <span class="md-ellipsis">
-    <span>Spatial panel models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
       
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-    
-  
-  
-  
     
     
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" checked>
         
           
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html#fitting-and-prediction" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
-    <span>How-<wbr>to guides</span>
+    <span>Fitting and prediction</span>
     
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_4">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3_3">
             <span class="md-nav__icon md-icon"></span>
-            <span>How-<wbr>to guides</span>
+            <span>Fitting and prediction</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -491,7 +576,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to set priors</span>
+    <span>Priors</span>
     
   </span>
   
@@ -504,7 +589,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to set priors</span>
+    <span>Priors</span>
     
   </span>
   
@@ -526,61 +611,61 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#three-ways-to-pass-priors" class="md-nav__link">
+  <a href="#read-the-priors-of-a-model" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Three ways to pass priors</span>
+      <span>Read the priors of a model</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#inspect-what-a-model-resolved" class="md-nav__link">
+  <a href="#change-them" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Inspect what a model resolved</span>
+      <span>Change them</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-the-defaults-actually-are" class="md-nav__link">
+  <a href="#bound-the-spatial-parameter" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>What the defaults actually are</span>
+      <span>Bound the spatial parameter</span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="What the defaults actually are">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-defaults" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="the-defaults (reference label)"><span>The defaults</span></span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The defaults">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#coefficients-a-data-scaled-weakly-informative-normal" class="md-nav__link">
+  <a href="#coefficients" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Coefficients:<wbr> a data-<wbr>scaled weakly-<wbr>informative normal</span>
+      <span>Coefficients</span>
     </span>
   </a>
   
 </li>
         
           <li class="md-nav__item">
-  <a href="#noise-variance-a-scale-aware-inverse-gamma" class="md-nav__link">
+  <a href="#error-variance" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Noise variance:<wbr> a scale-<wbr>aware inverse gamma</span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#spatial-parameter-bounded-uniform" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Spatial parameter:<wbr> bounded uniform</span>
+      <span>Error variance</span>
     </span>
   </a>
   
@@ -592,56 +677,20 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#overriding" class="md-nav__link">
+  <a href="#test-the-sensitivity" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Overriding</span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Overriding">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#bounding-the-spatial-parameter" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Bounding the spatial parameter</span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#mistakes-fail-loudly" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Mistakes fail loudly</span>
+      <span>Test the sensitivity</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-case-where-the-default-matters" class="md-nav__link">
+  <a href="#compare-models-under-the-default" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>The case where the default matters</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#sensitivity-as-routine-practice" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Sensitivity as routine practice</span>
+      <span>Compare models under the default</span>
     </span>
   </a>
   
@@ -679,247 +728,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to choose and configure the Gibbs sampler</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="spatial_logit.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit a spatial logit model</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="negbin_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate spatial negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="zinb_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit zero-<wbr>inflated SAR negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="poisson_flow.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate Poisson origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="tobit_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="tobit_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit panel models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="panel_flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate panel flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="bayesian_lmtests.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run Bayesian LM specification tests</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="spatial_cv_demo.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run spatial block cross-<wbr>validation</span>
+    <span>Samplers</span>
     
   </span>
   
@@ -943,13 +752,22 @@
   
   
   <span class="md-ellipsis">
-    <span>How to predict at new locations</span>
+    <span>Prediction</span>
     
   </span>
   
 
       </a>
     </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
   
 
               
@@ -968,120 +786,10 @@
   
   
   
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Explanation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Explanation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
   
     <li class="md-nav__item">
-      <a href="../concept.html" class="md-nav__link">
+      <a href="../reference/index.html" class="md-nav__link">
         
-  
-  
-  <span class="md-ellipsis">
-    <span>Why neighbayes</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../architecture.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Architecture</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
-            
   
   
   <span class="md-ellipsis">
@@ -1090,336 +798,31 @@
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Reference</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
+      </a>
+    </li>
+  
+
+    
+      
+      
   
   
   
   
   
     <li class="md-nav__item">
-      <a href="../models.html" class="md-nav__link">
+      <a href="../background.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Supported Models</span>
+    <span>Background</span>
     
   </span>
   
 
       </a>
     </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>API reference</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../references.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>References</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
-        
-          
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Validation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Validation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../validation/index.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>External Validation &amp; Replication</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
-        
-          
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Performance</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../performance/index.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance &amp; Profiling</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
-        
-          
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>For contributors</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
-            <span class="md-nav__icon md-icon"></span>
-            <span>For contributors</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Git<wbr>Hub</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes/releases" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Changelog</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
   
 
     
@@ -1447,61 +850,61 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#three-ways-to-pass-priors" class="md-nav__link">
+  <a href="#read-the-priors-of-a-model" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Three ways to pass priors</span>
+      <span>Read the priors of a model</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#inspect-what-a-model-resolved" class="md-nav__link">
+  <a href="#change-them" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Inspect what a model resolved</span>
+      <span>Change them</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#what-the-defaults-actually-are" class="md-nav__link">
+  <a href="#bound-the-spatial-parameter" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>What the defaults actually are</span>
+      <span>Bound the spatial parameter</span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="What the defaults actually are">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-defaults" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="the-defaults (reference label)"><span>The defaults</span></span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The defaults">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#coefficients-a-data-scaled-weakly-informative-normal" class="md-nav__link">
+  <a href="#coefficients" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Coefficients:<wbr> a data-<wbr>scaled weakly-<wbr>informative normal</span>
+      <span>Coefficients</span>
     </span>
   </a>
   
 </li>
         
           <li class="md-nav__item">
-  <a href="#noise-variance-a-scale-aware-inverse-gamma" class="md-nav__link">
+  <a href="#error-variance" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Noise variance:<wbr> a scale-<wbr>aware inverse gamma</span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#spatial-parameter-bounded-uniform" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Spatial parameter:<wbr> bounded uniform</span>
+      <span>Error variance</span>
     </span>
   </a>
   
@@ -1513,56 +916,20 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#overriding" class="md-nav__link">
+  <a href="#test-the-sensitivity" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Overriding</span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Overriding">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#bounding-the-spatial-parameter" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Bounding the spatial parameter</span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#mistakes-fail-loudly" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Mistakes fail loudly</span>
+      <span>Test the sensitivity</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-case-where-the-default-matters" class="md-nav__link">
+  <a href="#compare-models-under-the-default" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>The case where the default matters</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#sensitivity-as-routine-practice" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Sensitivity as routine practice</span>
+      <span>Compare models under the default</span>
     </span>
   </a>
   
@@ -1602,99 +969,113 @@
   
   
 
-<h1 id="how-to-set-priors">How to set priors<a class="headerlink" href="#how-to-set-priors" title="Link to this heading">¶</a></h1>
-<p>Every model in <code class="docutils literal notranslate"><span class="pre">neighbayes</span></code> takes a <code class="docutils literal notranslate"><span class="pre">priors=</span></code> argument. This guide covers what
-the defaults are, how to override them, how the package stops you from
-overriding them wrongly, and the one case where leaving them alone actually
-changes an answer you might report.</p>
-<p>The short version: <strong>the defaults are weakly informative and scaled to your
-data, and you should usually leave them there.</strong> Override when you have real
-prior information, when you need to bound the spatial parameter, or when a
-referee asks for a sensitivity analysis.</p>
+<h1 id="priors">Priors<a class="headerlink" href="#priors" title="Link to this heading">¶</a></h1>
+<p>Every model takes a <code class="docutils literal notranslate"><span class="pre">priors=</span></code> argument. The defaults are weakly informative and follow the scale of
+your data. Change them when you have information about a coefficient, when theory bounds the spatial
+parameter, or to see how much the results depend on them.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
-
-<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.dgp</span><span class="w"> </span><span class="kn">import</span> <span class="n">simulate_sar</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">OLS</span><span class="p">,</span> <span class="n">SAR</span><span class="p">,</span> <span class="n">SLX</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models.priors</span><span class="w"> </span><span class="kn">import</span> <span class="n">SARPriors</span><span class="p">,</span> <span class="n">SEMPriors</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models.priors</span><span class="w"> </span><span class="kn">import</span> <span class="n">SARPriors</span>
 
 <span class="n">data</span> <span class="o">=</span> <span class="n">simulate_sar</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 <span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">W</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="n">data</span><span class="p">[</span><span class="s2">"X"</span><span class="p">],</span> <span class="n">data</span><span class="p">[</span><span class="s2">"W_graph"</span><span class="p">]</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"n = </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">)</span><span class="si">}</span><span class="s2">, k = </span><span class="si">{</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>n = 400, k = 2
+<span class="n">RUN</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 </div>
-<h2 id="three-ways-to-pass-priors">Three ways to pass priors<a class="headerlink" href="#three-ways-to-pass-priors" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">priors=</span></code> accepts <code class="docutils literal notranslate"><span class="pre">None</span></code>, a plain <code class="docutils literal notranslate"><span class="pre">dict</span></code>, or a typed dataclass. All three end up
-in the same place — the dict and <code class="docutils literal notranslate"><span class="pre">None</span></code> forms are coerced to the dataclass at
-construction.</p>
+<h2 id="read-the-priors-of-a-model">Read the priors of a model<a class="headerlink" href="#read-the-priors-of-a-model" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">priors_obj</span></code> holds the prior in use. Its class names the fields the model accepts.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">m_default</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">)</span>  <span class="c1"># None: defaults</span>
-<span class="n">m_dict</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="p">{</span><span class="s2">"rho_lower"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">})</span>  <span class="c1"># dict of overrides</span>
-<span class="n">m_typed</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="n">SARPriors</span><span class="p">(</span><span class="n">rho_lower</span><span class="o">=</span><span class="mf">0.0</span><span class="p">))</span>  <span class="c1"># typed dataclass</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="n">m_dict</span><span class="o">.</span><span class="n">priors_obj</span><span class="o">.</span><span class="n">rho_lower</span><span class="p">,</span> <span class="n">m_typed</span><span class="o">.</span><span class="n">priors_obj</span><span class="o">.</span><span class="n">rho_lower</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">)</span><span class="o">.</span><span class="n">priors_obj</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>0.0 0.0
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>SARPriors(beta_mu=None, beta_sigma=None, sigma2_alpha=2.0, sigma2_beta=None, nu=4.0, rho_lower=-1.0, rho_upper=1.0)
 </code></pre></div>
 </div>
 </div>
 </div>
-<p>Prefer the <strong>typed</strong> form in code you intend to keep. It gives you
-autocomplete on the supported keys, and a type checker catches a bad field
-before you run anything. The dict form is convenient in a notebook.</p>
-<h2 id="inspect-what-a-model-resolved">Inspect what a model resolved<a class="headerlink" href="#inspect-what-a-model-resolved" title="Link to this heading">¶</a></h2>
-<p>Two public attributes. <code class="docutils literal notranslate"><span class="pre">priors_obj</span></code> is the dataclass; <code class="docutils literal notranslate"><span class="pre">priors</span></code> is a dict of the
-keys that carry a concrete value.</p>
+<p><code class="docutils literal notranslate"><span class="pre">beta_mu</span></code>, <code class="docutils literal notranslate"><span class="pre">beta_sigma</span></code> and <code class="docutils literal notranslate"><span class="pre">sigma2_beta</span></code> are <code class="docutils literal notranslate"><span class="pre">None</span></code> because the model sets them from the data, as
+described under <a class="reference internal" href="#the-defaults">the defaults</a>.</p>
+<h2 id="change-them">Change them<a class="headerlink" href="#change-them" title="Link to this heading">¶</a></h2>
+<p>Pass a dictionary of the fields to change, or the prior class itself, whose fields an editor can
+complete.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"class : </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">m_default</span><span class="o">.</span><span class="n">priors_obj</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"object: </span><span class="si">{</span><span class="n">m_default</span><span class="o">.</span><span class="n">priors_obj</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"dict  : </span><span class="si">{</span><span class="n">m_default</span><span class="o">.</span><span class="n">priors</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="n">SARPriors</span><span class="p">(</span><span class="n">rho_lower</span><span class="o">=</span><span class="mf">0.0</span><span class="p">))</span><span class="o">.</span><span class="n">priors_obj</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>class : SARPriors
-object: SARPriors(beta_mu=None, beta_sigma=None, sigma2_alpha=2.0, sigma2_beta=None, nu=4.0, rho_lower=-1.0, rho_upper=1.0)
-
-dict  : {'sigma2_alpha': 2.0, 'nu': 4.0, 'rho_lower': -1.0, 'rho_upper': 1.0}
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>SARPriors(beta_mu=None, beta_sigma=None, sigma2_alpha=2.0, sigma2_beta=None, nu=4.0, rho_lower=0.0, rho_upper=1.0)
 </code></pre></div>
 </div>
 </div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">type(model.priors_obj)</span></code> is also how you discover <strong>which</strong> dataclass a
-given model wants — there are 39 of them and the mapping follows the model
-hierarchy, so looking it up beats guessing.</p>
-<h2 id="what-the-defaults-actually-are">What the defaults actually are<a class="headerlink" href="#what-the-defaults-actually-are" title="Link to this heading">¶</a></h2>
-<p>Three fields come back as <code class="docutils literal notranslate"><span class="pre">None</span></code> above: <code class="docutils literal notranslate"><span class="pre">beta_mu</span></code>, <code class="docutils literal notranslate"><span class="pre">beta_sigma</span></code>, and
-<code class="docutils literal notranslate"><span class="pre">sigma2_beta</span></code>. <code class="docutils literal notranslate"><span class="pre">None</span></code> here does not mean “flat” — it means <strong>resolved from the
-data at construction</strong>.</p>
-<h3 id="coefficients-a-data-scaled-weakly-informative-normal">Coefficients: a data-scaled weakly-informative normal<a class="headerlink" href="#coefficients-a-data-scaled-weakly-informative-normal" title="Link to this heading">¶</a></h3>
-<p>The default is Gelman et al.’s (2008), with normal priors in place of their
-Cauchy ones. Every covariate is centered, so the intercept is the prediction at
-average covariates, and each coefficient’s scale follows the response and its own
-covariate. For the Gaussian models:</p>
+<p>A scalar applies to every coefficient, and a list to each in the order of the design’s columns.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="p">{</span><span class="s2">"beta_mu"</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span> <span class="s2">"beta_sigma"</span><span class="p">:</span> <span class="p">[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">]})</span><span class="o">.</span><span class="n">priors_obj</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>SARPriors(beta_mu=[0.0, 1.0], beta_sigma=[10.0, 0.5], sigma2_alpha=2.0, sigma2_beta=None, nu=4.0, rho_lower=-1.0, rho_upper=1.0)
+</code></pre></div>
+</div>
+</div>
+</div>
+<p>A field the model does not have raises an error that lists the ones it has.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="k">try</span><span class="p">:</span>
+    <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="p">{</span><span class="s2">"rho_low"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">})</span>
+<span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+    <span class="n">message</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+
+<span class="n">message</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>"Unknown prior key(s) for SARPriors: ['rho_low']. Allowed keys: ['beta_mu', 'beta_sigma', 'nu', 'rho_lower', 'rho_upper', 'sigma2_alpha', 'sigma2_beta']."
+</code></pre></div>
+</div>
+</div>
+</div>
+<h2 id="bound-the-spatial-parameter">Bound the spatial parameter<a class="headerlink" href="#bound-the-spatial-parameter" title="Link to this heading">¶</a></h2>
+<p>The prior on <span class="math notranslate nohighlight">\(\rho\)</span> is uniform on <span class="math notranslate nohighlight">\((-1, 1)\)</span>. If the process rules out negative dependence, as
+contagion does, set <code class="docutils literal notranslate"><span class="pre">rho_lower</span></code> to zero. In the error models the fields are <code class="docutils literal notranslate"><span class="pre">lam_lower</span></code> and
+<code class="docutils literal notranslate"><span class="pre">lam_upper</span></code>.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">bounded</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="p">{</span><span class="s2">"rho_lower"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">})</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">RUN</span><span class="p">)</span>
+
+<span class="nb">float</span><span class="p">(</span><span class="n">bounded</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">())</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>0.36509830594480175
+</code></pre></div>
+</div>
+</div>
+</div>
+<h2 id="the-defaults"><span id="id1"></span>The defaults<a class="headerlink" href="#the-defaults" title="Link to this heading">¶</a></h2>
+<h3 id="coefficients">Coefficients<a class="headerlink" href="#coefficients" title="Link to this heading">¶</a></h3>
+<p>Coefficients have normal priors on the scales of Gelman et al. (2008). For the Gaussian models:</p>
 <table class="docutils data align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Column</p></th>
-<th class="head"><p><span class="math notranslate nohighlight">\(\mu\)</span></p></th>
-<th class="head"><p><span class="math notranslate nohighlight">\(\sigma\)</span></p></th>
+<th class="head"><p>Mean</p></th>
+<th class="head"><p>Standard deviation</p></th>
 </tr>
 </thead>
 <tbody>
@@ -1712,224 +1093,43 @@ covariate. For the Gaussian models:</p>
 </tr>
 </tbody>
 </table>
-<p>Dividing by <span class="math notranslate nohighlight">\(\mathrm{sd}(x_j)\)</span> is what makes this behave sensibly regardless of
-the units your covariates happen to be in — a prior that is weak for income in
-dollars would be crushing for income in millions.</p>
-<p>The design you pass is not centered, and neither are the coefficients you get
-back: the prior is carried over to them exactly, as a multivariate normal in which
-the intercept is correlated with each slope. Setting <code class="docutils literal notranslate"><span class="pre">beta_sigma</span></code> replaces it with
-independent normals of the scales you give.</p>
-<p>The count, logit and probit models use the scale of their link in place of the
-response’s: with <span class="math notranslate nohighlight">\(u = 1\)</span> for the log and logit links and <span class="math notranslate nohighlight">\(1/1.6\)</span> for the probit,
-the intercept is <span class="math notranslate nohighlight">\(N(0, (10u)^2)\)</span> at average covariates, a numeric slope has scale
-<span class="math notranslate nohighlight">\(1.25u/\mathrm{sd}(x_j)\)</span>, and a binary one <span class="math notranslate nohighlight">\(2.5u/\lvert b - a \rvert\)</span>.</p>
-<h3 id="noise-variance-a-scale-aware-inverse-gamma">Noise variance: a scale-aware inverse gamma<a class="headerlink" href="#noise-variance-a-scale-aware-inverse-gamma" title="Link to this heading">¶</a></h3>
-<p><span class="math notranslate nohighlight">\(\sigma^2 \sim \mathrm{InverseGamma}(\alpha, \beta)\)</span> with <span class="math notranslate nohighlight">\(\alpha = 2\)</span> (finite
-mean, weakly informative) and <span class="math notranslate nohighlight">\(\beta\)</span> resolved to <span class="math notranslate nohighlight">\(\mathrm{Var}(y)\)</span>, so the
-prior mean sits at roughly the observed variance. Following LeSage (2009), the
-conjugate inverse gamma is what keeps the <span class="math notranslate nohighlight">\(\sigma^2\)</span> Gibbs block in closed form
-— the Gaussian models use it for <strong>both</strong> NUTS and Gibbs so that the two paths
-target exactly the same posterior.</p>
-<h3 id="spatial-parameter-bounded-uniform">Spatial parameter: bounded uniform<a class="headerlink" href="#spatial-parameter-bounded-uniform" title="Link to this heading">¶</a></h3>
-<p><span class="math notranslate nohighlight">\(\rho \sim \mathrm{Uniform}(\texttt{rho\_lower}, \texttt{rho\_upper})\)</span>, default
-<span class="math notranslate nohighlight">\((-1, 1)\)</span>; <code class="docutils literal notranslate"><span class="pre">SEMPriors</span></code> spells the same fields <code class="docutils literal notranslate"><span class="pre">lam_lower</span></code> / <code class="docutils literal notranslate"><span class="pre">lam_upper</span></code>.</p>
-<h2 id="overriding">Overriding<a class="headerlink" href="#overriding" title="Link to this heading">¶</a></h2>
-<p>Set a scalar and it broadcasts to every coefficient; set a vector of length <span class="math notranslate nohighlight">\(p\)</span>
-and it applies per coefficient, in design-matrix column order.</p>
+<p>Dividing by <span class="math notranslate nohighlight">\(\mathrm{sd}(x_j)\)</span> makes the prior the same whether income is in dollars or in thousands.</p>
+<p>The prior is stated for centered covariates and carried over exactly to the design you pass, where
+the intercept is correlated with each slope. Setting <code class="docutils literal notranslate"><span class="pre">beta_sigma</span></code> replaces it with independent normals.</p>
+<p>The count, logit and probit models use the scale of their link instead of the outcome’s. With <span class="math notranslate nohighlight">\(u = 1\)</span>
+for the log and the logit and <span class="math notranslate nohighlight">\(1/1.6\)</span> for the probit, the intercept is <span class="math notranslate nohighlight">\(N(0, (10u)^2)\)</span> at average
+covariates, a numeric slope has standard deviation <span class="math notranslate nohighlight">\(1.25u/\mathrm{sd}(x_j)\)</span>, and a binary one
+<span class="math notranslate nohighlight">\(2.5u/\lvert b - a \rvert\)</span>.</p>
+<h3 id="error-variance">Error variance<a class="headerlink" href="#error-variance" title="Link to this heading">¶</a></h3>
+<p><span class="math notranslate nohighlight">\(\sigma^2\)</span> has an inverse gamma prior with shape 2 and scale <span class="math notranslate nohighlight">\(\mathrm{Var}(y)\)</span>, so its prior mean is the
+variance of the outcome. Gibbs and NUTS use the same prior.</p>
+<h2 id="test-the-sensitivity">Test the sensitivity<a class="headerlink" href="#test-the-sensitivity" title="Link to this heading">¶</a></h2>
+<p>Refit over a range of prior widths and see whether the estimates move. Small samples are where they
+do. This one has 49 units.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">m_scalar</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="p">{</span><span class="s2">"beta_sigma"</span><span class="p">:</span> <span class="mf">5.0</span><span class="p">})</span>
-<span class="n">m_vector</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="p">{</span><span class="s2">"beta_mu"</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">],</span> <span class="s2">"beta_sigma"</span><span class="p">:</span> <span class="p">[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">]})</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="s2">"scalar :"</span><span class="p">,</span> <span class="n">m_scalar</span><span class="o">.</span><span class="n">priors_obj</span><span class="o">.</span><span class="n">beta_sigma</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"vector :"</span><span class="p">,</span> <span class="n">m_vector</span><span class="o">.</span><span class="n">priors_obj</span><span class="o">.</span><span class="n">beta_mu</span><span class="p">,</span> <span class="n">m_vector</span><span class="o">.</span><span class="n">priors_obj</span><span class="o">.</span><span class="n">beta_sigma</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>scalar : 5.0
-vector : [0.0, 1.0] [10.0, 0.5]
-</code></pre></div>
-</div>
-</div>
-</div>
-<h3 id="bounding-the-spatial-parameter">Bounding the spatial parameter<a class="headerlink" href="#bounding-the-spatial-parameter" title="Link to this heading">¶</a></h3>
-<p>The common substantive override. If theory rules out negative spatial
-dependence — diffusion processes, contagion — say so, rather than letting the
-sampler spend draws in a region you would not believe anyway.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">m_positive</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="p">{</span><span class="s2">"rho_lower"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">})</span>
-<span class="n">idata_positive</span> <span class="o">=</span> <span class="n">m_positive</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
-    <span class="n">draws</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span>
-<span class="p">)</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"rho posterior minimum: </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">idata_positive</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s1">'rho'</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">())</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"(the prior bound is a hard constraint, not a nudge)"</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>rho posterior minimum: 0.3651
-(the prior bound is a hard constraint, not a nudge)
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="mistakes-fail-loudly">Mistakes fail loudly<a class="headerlink" href="#mistakes-fail-loudly" title="Link to this heading">¶</a></h2>
-<p>A misspelled key is silently ignored in most libraries. Here it raises at
-construction, with the allowed keys in the message.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="k">try</span><span class="p">:</span>
-    <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="p">{</span><span class="s2">"rho_lo"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">})</span>
-<span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TypeError: </span><span class="si">{</span><span class="n">err</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>TypeError: Unknown prior key(s) for SARPriors: ['rho_lo']. Allowed keys: ['beta_mu', 'beta_sigma', 'nu', 'rho_lower', 'rho_upper', 'sigma2_alpha', 'sigma2_beta'].
-</code></pre></div>
-</div>
-</div>
-</div>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="k">try</span><span class="p">:</span>
-    <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="n">SEMPriors</span><span class="p">())</span>
-<span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TypeError: </span><span class="si">{</span><span class="n">err</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>TypeError: priors must be None, a dict, or a SARPriors instance; got SEMPriors.
-</code></pre></div>
-</div>
-</div>
-</div>
-<p>The second case is why the typed form is worth using: <code class="docutils literal notranslate"><span class="pre">SEMPriors</span></code> and
-<code class="docutils literal notranslate"><span class="pre">SARPriors</span></code> differ only in whether the spatial bounds are named <code class="docutils literal notranslate"><span class="pre">lam_*</span></code> or
-<code class="docutils literal notranslate"><span class="pre">rho_*</span></code>, which is exactly the kind of thing that is easy to get wrong and hard
-to notice.</p>
-<h2 id="the-case-where-the-default-matters">The case where the default matters<a class="headerlink" href="#the-case-where-the-default-matters" title="Link to this heading">¶</a></h2>
-<div class="warning admonition">
-<p class="admonition-title">Warning</p>
-<p>Wide priors are not “uninformative” for model comparison
-Setting <code class="docutils literal notranslate"><span class="pre">beta_sigma</span></code> to a large value to be “objective” reproduces the legacy
-near-improper prior, and it will change your Bayes factors by many nats. This
-is the Bartlett–Lindley paradox: the marginal likelihood integrates the
-likelihood against the prior, so spreading the prior over a wider region
-dilutes the evidence for the model carrying more coefficients — regardless of
-what the data say.</p>
-</div>
-<p>Compare a non-spatial <code class="docutils literal notranslate"><span class="pre">OLS</span></code> against <code class="docutils literal notranslate"><span class="pre">SLX</span></code>, which adds spatially lagged
-covariates, under the default prior and under a deliberately diffuse one:</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">FIT_KW</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">small</span> <span class="o">=</span> <span class="n">simulate_sar</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">log_bf_slx_vs_ols</span><span class="p">(</span><span class="n">priors</span><span class="p">):</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.diagnostics.bayesfactor</span><span class="w"> </span><span class="kn">import</span> <span class="n">bayes_factor_compare_models</span>
-
-    <span class="k">with</span> <span class="p">(</span>
-        <span class="n">contextlib</span><span class="o">.</span><span class="n">redirect_stdout</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">()),</span>
-        <span class="n">contextlib</span><span class="o">.</span><span class="n">redirect_stderr</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">()),</span>
-    <span class="p">):</span>
-        <span class="n">ols</span> <span class="o">=</span> <span class="n">OLS</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="n">priors</span><span class="p">)</span>
-        <span class="n">ols</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">FIT_KW</span><span class="p">)</span>
-        <span class="n">slx</span> <span class="o">=</span> <span class="n">SLX</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="n">priors</span><span class="p">)</span>
-        <span class="n">slx</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">FIT_KW</span><span class="p">)</span>
-        <span class="n">table</span> <span class="o">=</span> <span class="n">bayes_factor_compare_models</span><span class="p">(</span>
-            <span class="p">[</span><span class="n">ols</span><span class="p">,</span> <span class="n">slx</span><span class="p">],</span> <span class="n">model_labels</span><span class="o">=</span><span class="p">[</span><span class="s2">"OLS"</span><span class="p">,</span> <span class="s2">"SLX"</span><span class="p">],</span> <span class="n">log</span><span class="o">=</span><span class="kc">True</span>
-        <span class="p">)</span>
-    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">table</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="s2">"SLX"</span><span class="p">,</span> <span class="s2">"OLS"</span><span class="p">])</span>
-
-
-<span class="n">rows</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"default (data-scaled)"</span><span class="p">:</span> <span class="n">log_bf_slx_vs_ols</span><span class="p">(</span><span class="kc">None</span><span class="p">),</span>
-    <span class="s2">"beta_sigma = 1e6"</span><span class="p">:</span> <span class="n">log_bf_slx_vs_ols</span><span class="p">({</span><span class="s2">"beta_sigma"</span><span class="p">:</span> <span class="mf">1e6</span><span class="p">}),</span>
-<span class="p">}</span>
-<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"log BF (SLX vs OLS)"</span><span class="p">:</span> <span class="n">rows</span><span class="p">})</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output text_html"><div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>log BF (SLX vs OLS)</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>default (data-scaled)</th>
-      <td>29.207</td>
-    </tr>
-    <tr>
-      <th>beta_sigma = 1e6</th>
-      <td>17.804</td>
-    </tr>
-  </tbody>
-</table>
-</div></div></div>
-</div>
-<p>Same data, same models, same sampler. The only thing that changed is how
-much prior mass sits in regions the data rule out — and the evidence swings by
-more than ten log units.</p>
-<p>The direction is the tell. <code class="docutils literal notranslate"><span class="pre">SLX</span></code> carries the extra spatially-lagged covariates,
-so it is the model that pays when the prior is spread thin: widening
-<code class="docutils literal notranslate"><span class="pre">beta_sigma</span></code> dilutes the likelihood mass that its additional coefficients can
-claim, and its Bayes factor falls. Push the prior wide enough and the richer
-model loses on prior width alone, whatever the data say. That is the paradox,
-and it does not go away by making the prior wider still — it gets worse.</p>
-<p>Neither number is “wrong”; they answer different questions. But the diffuse one
-is not the neutral choice it looks like. If you compare models with Bayes
-factors, <strong>keep the default and say so</strong>, or report the comparison across a
-range of prior widths.</p>
-<h2 id="sensitivity-as-routine-practice">Sensitivity as routine practice<a class="headerlink" href="#sensitivity-as-routine-practice" title="Link to this heading">¶</a></h2>
-<p>Refitting across a grid of prior widths costs little and answers the question a
-reader will ask. Do it on the <strong>smallest</strong> dataset you plan to report, because
-that is where a prior can still move the answer — at <span class="math notranslate nohighlight">\(n = 400\)</span> above, nothing
-reasonable would.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">small</span> <span class="o">=</span> <span class="n">simulate_sar</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span> <span class="n">rho</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>  <span class="c1"># 7 x 7 grid = 49 observations</span>
-<span class="n">ys</span><span class="p">,</span> <span class="n">Xs</span><span class="p">,</span> <span class="n">Ws</span> <span class="o">=</span> <span class="n">small</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span> <span class="n">small</span><span class="p">[</span><span class="s2">"X"</span><span class="p">],</span> <span class="n">small</span><span class="p">[</span><span class="s2">"W_graph"</span><span class="p">]</span>
-
-<span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="k">for</span> <span class="n">width</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.25</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">):</span>
-    <span class="n">label</span> <span class="o">=</span> <span class="s2">"default"</span> <span class="k">if</span> <span class="n">width</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"beta_sigma=</span><span class="si">{</span><span class="n">width</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">"</span>
-    <span class="n">priors</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">width</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"beta_sigma"</span><span class="p">:</span> <span class="n">width</span><span class="p">}</span>
-    <span class="n">idata</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">ys</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">Xs</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">Ws</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="n">priors</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">FIT_KW</span><span class="p">)</span>
-    <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-        <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
-            <span class="p">{</span>
-                <span class="s2">"rho mean"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
-                <span class="s2">"beta[0] mean"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"beta"</span><span class="p">][</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
-                <span class="s2">"beta[1] mean"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"beta"</span><span class="p">][</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
-            <span class="p">},</span>
-            <span class="n">name</span><span class="o">=</span><span class="n">label</span><span class="p">,</span>
-        <span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">posterior_means</span><span class="p">(</span><span class="n">width</span><span class="p">):</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span>
+        <span class="n">y</span><span class="o">=</span><span class="n">small</span><span class="p">[</span><span class="s2">"y"</span><span class="p">],</span>
+        <span class="n">X</span><span class="o">=</span><span class="n">small</span><span class="p">[</span><span class="s2">"X"</span><span class="p">],</span>
+        <span class="n">W</span><span class="o">=</span><span class="n">small</span><span class="p">[</span><span class="s2">"W_graph"</span><span class="p">],</span>
+        <span class="n">priors</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">width</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"beta_sigma"</span><span class="p">:</span> <span class="n">width</span><span class="p">},</span>
     <span class="p">)</span>
-<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">RUN</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">model</span><span class="o">.</span><span class="n">summary</span><span class="p">()[</span><span class="s2">"mean"</span><span class="p">]</span>
+
+
+<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"beta_sigma = 0.25"</span><span class="p">:</span> <span class="n">posterior_means</span><span class="p">(</span><span class="mf">0.25</span><span class="p">),</span>
+        <span class="s2">"beta_sigma = 1"</span><span class="p">:</span> <span class="n">posterior_means</span><span class="p">(</span><span class="mf">1.0</span><span class="p">),</span>
+        <span class="s2">"beta_sigma = 5"</span><span class="p">:</span> <span class="n">posterior_means</span><span class="p">(</span><span class="mf">5.0</span><span class="p">),</span>
+        <span class="s2">"default"</span><span class="p">:</span> <span class="n">posterior_means</span><span class="p">(</span><span class="kc">None</span><span class="p">),</span>
+    <span class="p">}</span>
+<span class="p">)</span><span class="o">.</span><span class="n">T</span>
 </code></pre></div>
 </div>
 </div>
@@ -1952,60 +1152,97 @@ reasonable would.</p>
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>rho mean</th>
-      <th>beta[0] mean</th>
-      <th>beta[1] mean</th>
+      <th>rho</th>
+      <th>sigma</th>
+      <th>sigma2</th>
+      <th>x0</th>
+      <th>x1</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th>beta_sigma=0.25</th>
-      <td>0.346</td>
-      <td>1.341</td>
-      <td>1.300</td>
+      <th>beta_sigma = 0.25</th>
+      <td>0.345605</td>
+      <td>1.531016</td>
+      <td>2.389515</td>
+      <td>1.340810</td>
+      <td>1.300188</td>
     </tr>
     <tr>
-      <th>beta_sigma=1</th>
-      <td>0.442</td>
-      <td>0.964</td>
-      <td>2.060</td>
+      <th>beta_sigma = 1</th>
+      <td>0.442114</td>
+      <td>1.196739</td>
+      <td>1.447732</td>
+      <td>0.963869</td>
+      <td>2.059732</td>
     </tr>
     <tr>
-      <th>beta_sigma=5</th>
-      <td>0.449</td>
-      <td>0.933</td>
-      <td>2.107</td>
+      <th>beta_sigma = 5</th>
+      <td>0.449005</td>
+      <td>1.194735</td>
+      <td>1.442668</td>
+      <td>0.932901</td>
+      <td>2.107398</td>
     </tr>
     <tr>
       <th>default</th>
-      <td>0.448</td>
-      <td>0.933</td>
-      <td>2.108</td>
+      <td>0.448443</td>
+      <td>1.194799</td>
+      <td>1.442820</td>
+      <td>0.932957</td>
+      <td>2.108292</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
-<p>Two things to read off this table.</p>
-<p><strong>The coefficients shrink when the prior is tight and then stop.</strong> At
-<code class="docutils literal notranslate"><span class="pre">beta_sigma=0.25</span></code> the slope is pulled hard toward zero — the prior is narrow
-relative to the scale of the data. By <code class="docutils literal notranslate"><span class="pre">beta_sigma=5</span></code> the posterior has stopped
-caring, and the default sits on that plateau. Reaching the plateau is what tells
-you an estimate is data-driven rather than an artifact of the prior; it is the
-thing worth reporting, and it is cheap to check.</p>
-<p><strong><code class="docutils literal notranslate"><span class="pre">rho</span></code> does not move at all.</strong> <code class="docutils literal notranslate"><span class="pre">beta_sigma</span></code> is the prior on the coefficients;
-the spatial parameter has its own, and shrinking <span class="math notranslate nohighlight">\(\beta\)</span> does not touch it. If
-you want to probe sensitivity in <span class="math notranslate nohighlight">\(\rho\)</span>, vary <code class="docutils literal notranslate"><span class="pre">rho_lower</span></code> / <code class="docutils literal notranslate"><span class="pre">rho_upper</span></code> —
-varying the wrong hyperparameter and finding nothing is not a sensitivity
-analysis.</p>
+<p>The tightest prior pulls the slope <code class="docutils literal notranslate"><span class="pre">x1</span></code> toward zero, and the other parameters shift to make up for it.
+From a width of 5 the estimates stop moving, and the default agrees with them.</p>
+<h2 id="compare-models-under-the-default">Compare models under the default<a class="headerlink" href="#compare-models-under-the-default" title="Link to this heading">¶</a></h2>
+<p>Bayes factors depend on the width of the prior even when the estimates do not. A marginal likelihood
+averages the likelihood over the prior, so a wide prior on a coefficient the other model lacks spreads
+that average over values the data rule out, and counts against the model that has it (the
+Bartlett–Lindley paradox). <code class="docutils literal notranslate"><span class="pre">SLX</span></code> has one more coefficient than <code class="docutils literal notranslate"><span class="pre">OLS</span></code> here:</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">bayes_factor_compare_models</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">log_bayes_factor</span><span class="p">(</span><span class="n">priors</span><span class="p">):</span>
+    <span class="n">models</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"OLS"</span><span class="p">:</span> <span class="n">OLS</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="n">priors</span><span class="p">),</span>
+        <span class="s2">"SLX"</span><span class="p">:</span> <span class="n">SLX</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">priors</span><span class="o">=</span><span class="n">priors</span><span class="p">),</span>
+    <span class="p">}</span>
+    <span class="n">table</span> <span class="o">=</span> <span class="n">bayes_factor_compare_models</span><span class="p">(</span><span class="n">models</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"quadrature"</span><span class="p">,</span> <span class="n">log</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">table</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="s2">"SLX"</span><span class="p">,</span> <span class="s2">"OLS"</span><span class="p">]</span>
+
+
+<span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"default"</span><span class="p">:</span> <span class="n">log_bayes_factor</span><span class="p">(</span><span class="kc">None</span><span class="p">),</span>
+        <span class="s2">"beta_sigma = 1e6"</span><span class="p">:</span> <span class="n">log_bayes_factor</span><span class="p">({</span><span class="s2">"beta_sigma"</span><span class="p">:</span> <span class="mf">1e6</span><span class="p">}),</span>
+    <span class="p">},</span>
+    <span class="n">name</span><span class="o">=</span><span class="s2">"log Bayes factor, SLX over OLS"</span><span class="p">,</span>
+<span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>default             29.19
+beta_sigma = 1e6    17.82
+Name: log Bayes factor, SLX over OLS, dtype: float64
+</code></pre></div>
+</div>
+</div>
+</div>
+<p>A very wide prior is therefore not a neutral one. Compare models under the default prior and name it
+where you report the result, or report the comparison over a range of widths.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="gibbs_sampler.html"><span class="std std-doc">How to choose and configure the Gibbs sampler</span></a> — the
-σ² prior is what keeps that block conjugate</p></li>
-<li><p><a class="reference internal" href="bayesian_lmtests.html"><span class="std std-doc">How to run Bayesian LM specification tests</span></a> — model
-choice without Bayes factors, and so without the prior-width sensitivity</p></li>
-<li><p><a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a> — the full catalogue and each family’s
-parameters</p></li>
+<li><p><a class="reference internal" href="gibbs_sampler.html"><span class="std std-doc">Samplers</span></a></p></li>
+<li><p><a class="reference internal" href="bayesian_lmtests.html"><span class="std std-doc">Lagrange-multiplier tests</span></a>: a choice between models that does not depend on
+the prior’s width</p></li>
+<li><p><a class="reference internal" href="../models/index.html"><span class="std std-doc">Models</span></a>: the parameters of each family</p></li>
 </ul>
 
 
@@ -2070,7 +1307,7 @@ parameters</p></li>
     </div>
     
     
-    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
+    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
     
       
         <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>

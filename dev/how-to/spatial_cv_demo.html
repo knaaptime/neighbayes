@@ -14,14 +14,14 @@
         <link rel="prev" href="bayesian_lmtests.html">
       
       
-        <link rel="next" href="prediction.html">
+        <link rel="next" href="priors.html">
       
       
       <link rel="icon" href="../_static/pysal_favicon.ico">
     
     
       
-        <title>How to run spatial block cross-validation - neighbayes</title>
+        <title>Cross-validation - neighbayes</title>
       
     
     
@@ -72,7 +72,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#set-up-data-with-a-known-answer" class="md-skip">
+        <a href="#fit-the-candidates" class="md-skip">
           Skip to content
         </a>
       
@@ -90,7 +90,7 @@
 
   
 
-<header class="md-header md-header--shadow" data-md-component="header">
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../index.html" title="neighbayes" class="md-header__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -109,7 +109,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              How to run spatial block cross-validation
+              Cross-validation
             
           </span>
         </div>
@@ -216,6 +216,104 @@
     
   </nav>
   
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Home</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Get started</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>User guide</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../reference/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Reference</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../background.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Background</span>
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
 </header>
     
     <div class="md-container" data-md-component="container">
@@ -223,8 +321,6 @@
       
       
       
-        
-          
         
       
       <main class="md-main" data-md-component="main">
@@ -238,8 +334,10 @@
                     
 
 
+  
 
-<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
     <a href="../index.html" title="neighbayes" class="md-nav__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -292,12 +390,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../installation.html" class="md-nav__link">
+      <a href="../tutorial/index.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Installation</span>
+    <span>Get started</span>
     
   </span>
   
@@ -311,127 +409,6 @@
       
   
   
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Tutorial</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Tutorial</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/quickstart.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Getting Started with neighbayes</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_spatial_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Bayesian spatial models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Spatial panel models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
     
   
   
@@ -440,6 +417,9 @@
     
       
         
+        
+      
+      
         
       
     
@@ -448,26 +428,33 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
         
           
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
-    <span>How-<wbr>to guides</span>
+    <span>User guide</span>
     
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_4">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
             <span class="md-nav__icon md-icon"></span>
-            <span>How-<wbr>to guides</span>
+            <span>User guide</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -479,12 +466,12 @@
   
   
     <li class="md-nav__item">
-      <a href="priors.html" class="md-nav__link">
+      <a href="index.html#models-by-outcome" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>How to set priors</span>
+    <span>Models by outcome</span>
     
   </span>
   
@@ -499,217 +486,51 @@
                 
   
   
+    
   
   
   
-    <li class="md-nav__item">
-      <a href="gibbs_sampler.html" class="md-nav__link">
+    
+    
+      
+      
         
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html#choosing-a-specification" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
-    <span>How to choose and configure the Gibbs sampler</span>
+    <span>Choosing a specification</span>
     
   </span>
   
 
-      </a>
-    </li>
-  
-
-              
+            </a>
             
               
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="spatial_logit.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit a spatial logit model</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
+              <label class="md-nav__link " for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
             
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="negbin_estimation.html" class="md-nav__link">
+          </div>
         
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate spatial negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="zinb_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit zero-<wbr>inflated SAR negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="poisson_flow.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate Poisson origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="tobit_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="tobit_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit panel models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="panel_flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate panel flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Choosing a specification</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -724,7 +545,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to run Bayesian LM specification tests</span>
+    <span>Lagrange-<wbr>multiplier tests</span>
     
   </span>
   
@@ -755,7 +576,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to run spatial block cross-<wbr>validation</span>
+    <span>Cross-<wbr>validation</span>
     
   </span>
   
@@ -768,7 +589,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to run spatial block cross-<wbr>validation</span>
+    <span>Cross-<wbr>validation</span>
     
   </span>
   
@@ -790,40 +611,30 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#set-up-data-with-a-known-answer" class="md-nav__link">
+  <a href="#fit-the-candidates" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Set up data with a known answer</span>
+      <span>Fit the candidates</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#fit-the-models-you-want-to-compare" class="md-nav__link">
+  <a href="#score-them" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Fit the models you want to compare</span>
+      <span>Score them</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#score-them-out-of-sample" class="md-nav__link">
+  <a href="#choose-the-folds" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Score them out of sample</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#swap-in-a-different-fold-design" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Swap in a different fold design</span>
+      <span>Choose the folds</span>
     </span>
   </a>
   
@@ -848,6 +659,15 @@
 
               
             
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
               
                 
   
@@ -856,12 +676,12 @@
   
   
     <li class="md-nav__item">
-      <a href="prediction.html" class="md-nav__link">
+      <a href="index.html#fitting-and-prediction" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>How to predict at new locations</span>
+    <span>Fitting and prediction</span>
     
   </span>
   
@@ -886,120 +706,10 @@
   
   
   
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Explanation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Explanation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
   
     <li class="md-nav__item">
-      <a href="../concept.html" class="md-nav__link">
+      <a href="../reference/index.html" class="md-nav__link">
         
-  
-  
-  <span class="md-ellipsis">
-    <span>Why neighbayes</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../architecture.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Architecture</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
-            
   
   
   <span class="md-ellipsis">
@@ -1008,336 +718,31 @@
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Reference</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
+      </a>
+    </li>
+  
+
+    
+      
+      
   
   
   
   
   
     <li class="md-nav__item">
-      <a href="../models.html" class="md-nav__link">
+      <a href="../background.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Supported Models</span>
+    <span>Background</span>
     
   </span>
   
 
       </a>
     </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>API reference</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../references.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>References</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
-        
-          
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Validation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Validation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../validation/index.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>External Validation &amp; Replication</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
-        
-          
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Performance</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../performance/index.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance &amp; Profiling</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
-        
-          
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>For contributors</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
-            <span class="md-nav__icon md-icon"></span>
-            <span>For contributors</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Git<wbr>Hub</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes/releases" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Changelog</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
   
 
     
@@ -1365,40 +770,30 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#set-up-data-with-a-known-answer" class="md-nav__link">
+  <a href="#fit-the-candidates" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Set up data with a known answer</span>
+      <span>Fit the candidates</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#fit-the-models-you-want-to-compare" class="md-nav__link">
+  <a href="#score-them" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Fit the models you want to compare</span>
+      <span>Score them</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#score-them-out-of-sample" class="md-nav__link">
+  <a href="#choose-the-folds" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Score them out of sample</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#swap-in-a-different-fold-design" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Swap in a different fold design</span>
+      <span>Choose the folds</span>
     </span>
   </a>
   
@@ -1438,152 +833,76 @@
   
   
 
-<h1 id="how-to-run-spatial-block-cross-validation">How to run spatial block cross-validation<a class="headerlink" href="#how-to-run-spatial-block-cross-validation" title="Link to this heading">¶</a></h1>
-<p>You need an honest out-of-sample comparison between spatial models, and
-<code class="docutils literal notranslate"><span class="pre">az.loo</span></code> will not give you one — leave-one-out assumes observations are
-exchangeable given the parameters, which spatial dependence breaks.
-<code class="docutils literal notranslate"><span class="pre">spatial_kfold</span></code> holds out spatially contiguous <em>blocks</em> instead, refits on the
-remainder, and scores the held-out fold under the full-data joint implied by the
-model <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id49" title="David R. Roberts, Volker Bahn, Simone Ciuti, Mark S. Boyce, Jane Elith, Gurutzeta Guillera-Arroita, Severin Hauenstein, José J. Lahoz-Monfort, Boris Schröder, Wilfried Thuiller, David I. Warton, Brendan A. Wintle, Florian Hartig, and Carsten F. Dormann. Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure. Ecography, 40(8):913–929, August 2017. URL: https://nsojournals.onlinelibrary.wiley.com/doi/10.1111/ecog.02881 (visited on 2026-05-23), doi:10.1111/ecog.02881.">Roberts <em>et al.</em>, 2017</a>]</span>.</p>
-<p>The scoring rule and its derivation are in
-<a class="reference internal" href="../architecture.html"><span class="std std-doc">Architecture</span></a>.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="o">!</span>pip<span class="w"> </span>install<span class="w"> </span>git+https://github.com/ljwolf/geovalidate/<span class="w"> </span>--no-deps
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Collecting git+https://github.com/ljwolf/geovalidate/
-  Cloning https://github.com/ljwolf/geovalidate/ to /tmp/pip-req-build-18lpzqxd
-  Running command git clone --filter=blob:none --quiet https://github.com/ljwolf/geovalidate/ /tmp/pip-req-build-18lpzqxd
-  Resolved https://github.com/ljwolf/geovalidate/ to commit 6106134e10c1578fed6ee114153e720082c4e861
-  Installing build dependencies ... ?25l-
- \
- |
- /
- done
-?25h  Getting requirements to build wheel ... ?25ldone
-?25h  Preparing metadata (pyproject.toml) ... ?25ldone
-?25hBuilding wheels for collected packages: geovalidate
-  Building wheel for geovalidate (pyproject.toml) ... ?25ldone
-?25h  Created wheel for geovalidate: filename=geovalidate-0.1.0-py3-none-any.whl size=68551 sha256=00f9627ba65a0b5edd008b20e25794f370f1d0cc07e4173260f2abc8d2883cb4
-  Stored in directory: /tmp/pip-ephem-wheel-cache-optvhv96/wheels/07/e1/1c/505deea87953881f24f62e5ffe6dc847b905492d550844705a
-Successfully built geovalidate
-Installing collected packages: geovalidate
-Successfully installed geovalidate-0.1.0
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="set-up-data-with-a-known-answer">Set up data with a known answer<a class="headerlink" href="#set-up-data-with-a-known-answer" title="Link to this heading">¶</a></h2>
-<p>We simulate from a SAR data-generating process on a regular grid so the “correct” model is known in advance. A well-behaved CV criterion should prefer the SAR over the misspecified OLS, SLX, and SEM alternatives.</p>
+<h1 id="cross-validation">Cross-validation<a class="headerlink" href="#cross-validation" title="Link to this heading">¶</a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">az.loo</span></code> scores each unit’s outcome given all the others, its neighbors included. That measures how
+well a model fills an isolated gap. To compare models on places whose neighbors are unobserved too,
+hold out whole blocks <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id49" title="David R. Roberts, Volker Bahn, Simone Ciuti, Mark S. Boyce, Jane Elith, Gurutzeta Guillera-Arroita, Severin Hauenstein, José J. Lahoz-Monfort, Boris Schröder, Wilfried Thuiller, David I. Warton, Brendan A. Wintle, Florian Hartig, and Carsten F. Dormann. Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure. Ecography, 40(8):913–929, August 2017. URL: https://nsojournals.onlinelibrary.wiley.com/doi/10.1111/ecog.02881 (visited on 2026-05-23), doi:10.1111/ecog.02881.">Roberts <em>et al.</em>, 2017</a>]</span>. <code class="docutils literal notranslate"><span class="pre">spatial_kfold</span></code> refits the model
+without each fold and scores the fold’s outcomes under the model’s joint distribution.
+<a class="reference internal" href="../reference/cross_validation.html"><span class="std std-doc">Predictive evaluation</span></a> gives the scoring rule.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">libpysal.graph</span><span class="w"> </span><span class="kn">import</span> <span class="n">Graph</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">GroupKFold</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.dgp</span><span class="w"> </span><span class="kn">import</span> <span class="n">simulate_sar</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">spatial_kfold</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">OLS</span><span class="p">,</span> <span class="n">SAR</span><span class="p">,</span> <span class="n">SEM</span><span class="p">,</span> <span class="n">SLX</span>
 
-<span class="n">SEED</span> <span class="o">=</span> <span class="mi">0</span>
-<span class="n">GRID</span> <span class="o">=</span> <span class="mi">12</span>  <span class="c1"># 12 x 12 = 144 cells</span>
-<span class="n">RHO_TRUE</span> <span class="o">=</span> <span class="mf">0.6</span>
-<span class="n">BETA_TRUE</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.5</span><span class="p">])</span>
-
-<span class="n">gdf</span> <span class="o">=</span> <span class="n">simulate_sar</span><span class="p">(</span>
-    <span class="n">n_side</span><span class="o">=</span><span class="n">GRID</span><span class="p">,</span>
-    <span class="n">rho</span><span class="o">=</span><span class="n">RHO_TRUE</span><span class="p">,</span>
-    <span class="n">beta</span><span class="o">=</span><span class="n">BETA_TRUE</span><span class="p">,</span>
-    <span class="n">sigma</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
-    <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span>
+<span class="n">SIDE</span> <span class="o">=</span> <span class="mi">12</span>
+<span class="n">RUN</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+</div>
+<h2 id="fit-the-candidates">Fit the candidates<a class="headerlink" href="#fit-the-candidates" title="Link to this heading">¶</a></h2>
+<p>The data come from a SAR on a 12 × 12 grid.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">gdf</span> <span class="o">=</span> <span class="n">simulate_sar</span><span class="p">(</span>
+    <span class="n">n_side</span><span class="o">=</span><span class="n">SIDE</span><span class="p">,</span>
+    <span class="n">rho</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span>
+    <span class="n">beta</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.5</span><span class="p">]),</span>
+    <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
     <span class="n">create_gdf</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="n">geometry_type</span><span class="o">=</span><span class="s2">"polygon"</span><span class="p">,</span>
 <span class="p">)</span>
-
 <span class="n">W</span> <span class="o">=</span> <span class="n">Graph</span><span class="o">.</span><span class="n">build_contiguity</span><span class="p">(</span><span class="n">gdf</span><span class="p">,</span> <span class="n">rook</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">"r"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"n = </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">gdf</span><span class="p">)</span><span class="si">}</span><span class="s2">, true rho = </span><span class="si">{</span><span class="n">RHO_TRUE</span><span class="si">}</span><span class="s2">, columns = </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">gdf</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>n = 144, true rho = 0.6, columns = ['y', 'X_0', 'X_1', 'X_2', 'geometry']
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="fit-the-models-you-want-to-compare">Fit the models you want to compare<a class="headerlink" href="#fit-the-models-you-want-to-compare" title="Link to this heading">¶</a></h2>
-<p>We fit four candidates — only the SAR matches the DGP — using short MCMC runs sufficient for a pedagogical example.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">FIT_KW</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="n">FORMULA</span> <span class="o">=</span> <span class="s2">"y ~ X_1 + X_2"</span>
 
 <span class="n">models</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"OLS"</span><span class="p">:</span> <span class="n">OLS</span><span class="p">(</span><span class="n">formula</span><span class="o">=</span><span class="n">FORMULA</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">gdf</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">),</span>
-    <span class="s2">"SLX"</span><span class="p">:</span> <span class="n">SLX</span><span class="p">(</span><span class="n">formula</span><span class="o">=</span><span class="n">FORMULA</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">gdf</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">),</span>
-    <span class="s2">"SAR"</span><span class="p">:</span> <span class="n">SAR</span><span class="p">(</span><span class="n">formula</span><span class="o">=</span><span class="n">FORMULA</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">gdf</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">logdet_method</span><span class="o">=</span><span class="s2">"eigenvalue"</span><span class="p">),</span>
-    <span class="s2">"SEM"</span><span class="p">:</span> <span class="n">SEM</span><span class="p">(</span><span class="n">formula</span><span class="o">=</span><span class="n">FORMULA</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">gdf</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">logdet_method</span><span class="o">=</span><span class="s2">"eigenvalue"</span><span class="p">),</span>
+    <span class="n">model</span><span class="o">.</span><span class="vm">__name__</span><span class="p">:</span> <span class="n">model</span><span class="p">(</span><span class="n">formula</span><span class="o">=</span><span class="s2">"y ~ X_1 + X_2"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">gdf</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">model</span> <span class="ow">in</span> <span class="p">(</span><span class="n">OLS</span><span class="p">,</span> <span class="n">SLX</span><span class="p">,</span> <span class="n">SAR</span><span class="p">,</span> <span class="n">SEM</span><span class="p">)</span>
 <span class="p">}</span>
-<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">models</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="n">m</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">FIT_KW</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  fit </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">model</span> <span class="ow">in</span> <span class="n">models</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">RUN</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>  fit OLS
-  fit SLX
-  fit SAR
-  fit SEM
-</code></pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 400 tune and 400 draw iterations (800 + 800 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 400 tune and 400 draw iterations (800 + 800 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-</code></pre></div>
 </div>
 </div>
-</div>
-<h2 id="score-them-out-of-sample">Score them out of sample<a class="headerlink" href="#score-them-out-of-sample" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">spatial_kfold</span></code> takes the fold design as a <em>splitter</em>: any object whose
-<code class="docutils literal notranslate"><span class="pre">split</span></code> method yields <code class="docutils literal notranslate"><span class="pre">(train_idx,</span> <span class="pre">test_idx)</span></code> pairs, the scikit-learn
-convention. Here we cut the 12 × 12 grid into sixteen 3 × 3 blocks and let
-scikit-learn’s <code class="docutils literal notranslate"><span class="pre">GroupKFold</span></code> deal them into 5 folds, so each fold holds out whole
-blocks. <code class="docutils literal notranslate"><span class="pre">spatial_kfold</span></code> refits each model on each training fold and accumulates
-the held-out elpd. Higher elpd is better.</p>
+<h2 id="score-them">Score them<a class="headerlink" href="#score-them" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">spatial_kfold</span></code> takes any splitter that follows the scikit-learn convention. Here <code class="docutils literal notranslate"><span class="pre">GroupKFold</span></code> deals
+sixteen 3 × 3 blocks into five folds.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">GroupKFold</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">row</span><span class="p">,</span> <span class="n">col</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">divmod</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">gdf</span><span class="p">)),</span> <span class="n">SIDE</span><span class="p">)</span>
+<span class="n">blocks</span> <span class="o">=</span> <span class="p">(</span><span class="n">row</span> <span class="o">//</span> <span class="mi">3</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">SIDE</span> <span class="o">//</span> <span class="mi">3</span><span class="p">)</span> <span class="o">+</span> <span class="n">col</span> <span class="o">//</span> <span class="mi">3</span>
 
-<span class="n">CV_KW</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
-<span class="n">row</span><span class="p">,</span> <span class="n">col</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">divmod</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">gdf</span><span class="p">)),</span> <span class="n">GRID</span><span class="p">)</span>
-<span class="n">blocks</span> <span class="o">=</span> <span class="p">(</span><span class="n">row</span> <span class="o">//</span> <span class="mi">3</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">GRID</span> <span class="o">//</span> <span class="mi">3</span><span class="p">)</span> <span class="o">+</span> <span class="n">col</span> <span class="o">//</span> <span class="mi">3</span>  <span class="c1"># sixteen 3 x 3 blocks</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">scores</span><span class="p">(</span><span class="n">splitter</span><span class="p">,</span> <span class="o">**</span><span class="n">split</span><span class="p">):</span>
+    <span class="n">results</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">name</span><span class="p">:</span> <span class="n">spatial_kfold</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">splitter</span><span class="p">,</span> <span class="o">**</span><span class="n">split</span><span class="p">,</span> <span class="o">**</span><span class="n">RUN</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">model</span> <span class="ow">in</span> <span class="n">models</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">}</span>
+    <span class="n">table</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="n">name</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">elpd</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">se</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span><span class="o">.</span><span class="n">T</span>
+    <span class="n">table</span><span class="o">.</span><span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"elpd"</span><span class="p">,</span> <span class="s2">"se"</span><span class="p">]</span>
+    <span class="n">table</span><span class="p">[</span><span class="s2">"difference"</span><span class="p">]</span> <span class="o">=</span> <span class="n">table</span><span class="p">[</span><span class="s2">"elpd"</span><span class="p">]</span> <span class="o">-</span> <span class="n">table</span><span class="p">[</span><span class="s2">"elpd"</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">table</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">"elpd"</span><span class="p">,</span> <span class="n">ascending</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
 
-<span class="n">results</span> <span class="o">=</span> <span class="p">{}</span>
-<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">models</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="n">results</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">spatial_kfold</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">GroupKFold</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span><span class="p">),</span> <span class="n">groups</span><span class="o">=</span><span class="n">blocks</span><span class="p">,</span> <span class="o">**</span><span class="n">CV_KW</span><span class="p">)</span>
 
-<span class="n">summary</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-    <span class="p">{</span>
-        <span class="s2">"elpd"</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">elpd</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="o">.</span><span class="n">values</span><span class="p">()],</span>
-        <span class="s2">"se"</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">se</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="o">.</span><span class="n">values</span><span class="p">()],</span>
-        <span class="s2">"n_folds"</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">n_folds</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="o">.</span><span class="n">values</span><span class="p">()],</span>
-    <span class="p">},</span>
-    <span class="n">index</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">results</span><span class="o">.</span><span class="n">keys</span><span class="p">()),</span>
-<span class="p">)</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">"elpd"</span><span class="p">,</span> <span class="n">ascending</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="n">summary</span><span class="p">[</span><span class="s2">"delta_elpd"</span><span class="p">]</span> <span class="o">=</span> <span class="n">summary</span><span class="p">[</span><span class="s2">"elpd"</span><span class="p">]</span> <span class="o">-</span> <span class="n">summary</span><span class="p">[</span><span class="s2">"elpd"</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
-<span class="n">summary</span>
+<span class="n">scores</span><span class="p">(</span><span class="n">GroupKFold</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span><span class="p">),</span> <span class="n">groups</span><span class="o">=</span><span class="n">blocks</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -1608,88 +927,56 @@ the held-out elpd. Higher elpd is better.</p>
       <th></th>
       <th>elpd</th>
       <th>se</th>
-      <th>n_folds</th>
-      <th>delta_elpd</th>
+      <th>difference</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>SAR</th>
-      <td>-210.281730</td>
-      <td>0.673331</td>
-      <td>5</td>
-      <td>0.000000</td>
+      <td>-210.1</td>
+      <td>0.7</td>
+      <td>0.0</td>
     </tr>
     <tr>
       <th>SLX</th>
-      <td>-234.438399</td>
-      <td>1.057467</td>
-      <td>5</td>
-      <td>-24.156669</td>
+      <td>-234.2</td>
+      <td>1.1</td>
+      <td>-24.0</td>
     </tr>
     <tr>
       <th>SEM</th>
-      <td>-235.750299</td>
-      <td>0.581580</td>
-      <td>5</td>
-      <td>-25.468569</td>
+      <td>-235.4</td>
+      <td>0.6</td>
+      <td>-25.2</td>
     </tr>
     <tr>
       <th>OLS</th>
-      <td>-282.044696</td>
-      <td>1.262468</td>
-      <td>5</td>
-      <td>-71.762966</td>
+      <td>-282.6</td>
+      <td>1.3</td>
+      <td>-72.4</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
-<p>With data simulated from a SAR DGP, spatial block CV should rank <code class="docutils literal notranslate"><span class="pre">SAR</span></code> on top, with the misspecified alternatives trailing behind. The <code class="docutils literal notranslate"><span class="pre">delta_elpd</span></code> column shows the elpd difference relative to the best model — values close to zero indicate near-equivalent predictive performance, while large negative values indicate worse out-of-block prediction.</p>
-<h2 id="swap-in-a-different-fold-design">Swap in a different fold design<a class="headerlink" href="#swap-in-a-different-fold-design" title="Link to this heading">¶</a></h2>
-<p>Hand-built blocks are coarse. For a richer menu of spatial cross-validation
-designs — Hilbert space-filling curves, DGGS-cell stratification, clustered
-hold-outs, and exclusion-buffered leave-one-out — use the splitters in
-<a class="reference external" href="https://github.com/ljwolf/geovalidate/"><code class="docutils literal notranslate"><span class="pre">geovalidate</span></code></a>. They take the geometry
-as <code class="docutils literal notranslate"><span class="pre">split</span></code>’s first argument, so pass it as <code class="docutils literal notranslate"><span class="pre">geometry=</span></code>.</p>
-<p>Install with <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">geovalidate</span></code>.</p>
-<p>Below we re-run CV using <code class="docutils literal notranslate"><span class="pre">HilbertKFold</span></code>, which interleaves observations along a
-Hilbert curve so every fold covers the entire study area.</p>
-<p>Each refit uses the training units’ weights, row-standardized again after the
-held-out units are dropped. When a fold scatters its held-out units, many
-training units lose neighbors, and that refit is biased: on a 10 × 10 rook grid
-with 12% of units held out in a checkerboard, a SAR’s posterior mean of ρ fell
-from 0.57 to 0.42. Contiguous blocks cost far less (0.55 with a 4 × 4 block).
-Prefer designs that hold out compact regions when comparing lag models.</p>
+<p><code class="docutils literal notranslate"><span class="pre">elpd</span></code> is the expected log predictive density, and higher is better.</p>
+<h2 id="choose-the-folds">Choose the folds<a class="headerlink" href="#choose-the-folds" title="Link to this heading">¶</a></h2>
+<p>Each refit uses the training units’ weights, standardized again after the held-out units are dropped.
+When the held-out units are scattered, many training units lose neighbors and the refit is biased. On a 10 × 10 grid with 12% of the units held out in a checkerboard, the
+posterior mean of <span class="math notranslate nohighlight">\(\rho\)</span> fell from 0.57 to 0.42, but only to 0.55 with one 4 × 4 block. Hold out compact
+areas when comparing lag models.</p>
+<p><a class="reference external" href="https://github.com/ljwolf/geovalidate"><code class="docutils literal notranslate"><span class="pre">geovalidate</span></code></a> has splitters that build such folds from the
+geometry, among them <code class="docutils literal notranslate"><span class="pre">HilbertKFold</span></code>, <code class="docutils literal notranslate"><span class="pre">BallKFold</span></code> and <code class="docutils literal notranslate"><span class="pre">LeaveClusterOut</span></code>. Install it with
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--no-deps</span> <span class="pre">git+https://github.com/ljwolf/geovalidate</span></code>, and pass the geometry to <code class="docutils literal notranslate"><span class="pre">spatial_kfold</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">geovalidate</span><span class="w"> </span><span class="kn">import</span> <span class="n">HilbertKFold</span>
 
-<span class="n">splitter</span> <span class="o">=</span> <span class="n">HilbertKFold</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="n">SEED</span><span class="p">)</span>
-
-<span class="n">results_hilbert</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="n">name</span><span class="p">:</span> <span class="n">spatial_kfold</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">splitter</span><span class="p">,</span> <span class="n">geometry</span><span class="o">=</span><span class="n">gdf</span><span class="o">.</span><span class="n">geometry</span><span class="p">,</span> <span class="o">**</span><span class="n">CV_KW</span><span class="p">)</span>
-    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">models</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-<span class="p">}</span>
-
-<span class="n">summary_hilbert</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-    <span class="p">{</span>
-        <span class="s2">"elpd"</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">elpd</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results_hilbert</span><span class="o">.</span><span class="n">values</span><span class="p">()],</span>
-        <span class="s2">"se"</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">se</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results_hilbert</span><span class="o">.</span><span class="n">values</span><span class="p">()],</span>
-        <span class="s2">"method"</span><span class="p">:</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">method</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results_hilbert</span><span class="o">.</span><span class="n">values</span><span class="p">()],</span>
-    <span class="p">},</span>
-    <span class="n">index</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">results_hilbert</span><span class="o">.</span><span class="n">keys</span><span class="p">()),</span>
-<span class="p">)</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s2">"elpd"</span><span class="p">,</span> <span class="n">ascending</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-<span class="n">summary_hilbert</span><span class="p">[</span><span class="s2">"delta_elpd"</span><span class="p">]</span> <span class="o">=</span> <span class="n">summary_hilbert</span><span class="p">[</span><span class="s2">"elpd"</span><span class="p">]</span> <span class="o">-</span> <span class="n">summary_hilbert</span><span class="p">[</span><span class="s2">"elpd"</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
-<span class="n">summary_hilbert</span>
+<span class="n">scores</span><span class="p">(</span><span class="n">HilbertKFold</span><span class="p">(</span><span class="n">n_splits</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">geometry</span><span class="o">=</span><span class="n">gdf</span><span class="o">.</span><span class="n">geometry</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/home/runner/micromamba/envs/test/lib/python3.14/site-packages/tqdm/auto.py:21: TqdmWarning: IProgress not found. Please update jupyter and ipywidgets. See https://ipywidgets.readthedocs.io/en/stable/user_install.html
-  from .autonotebook import tqdm as notebook_tqdm
-</code></pre></div>
-</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -1710,50 +997,43 @@ Prefer designs that hold out compact regions when comparing lag models.</p>
       <th></th>
       <th>elpd</th>
       <th>se</th>
-      <th>method</th>
-      <th>delta_elpd</th>
+      <th>difference</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>SAR</th>
-      <td>-207.267980</td>
-      <td>0.921392</td>
-      <td>HilbertKFold</td>
-      <td>0.000000</td>
+      <td>-207.3</td>
+      <td>0.9</td>
+      <td>0.0</td>
     </tr>
     <tr>
       <th>SEM</th>
-      <td>-226.717810</td>
-      <td>1.625712</td>
-      <td>HilbertKFold</td>
-      <td>-19.449831</td>
+      <td>-226.7</td>
+      <td>1.6</td>
+      <td>-19.4</td>
     </tr>
     <tr>
       <th>SLX</th>
-      <td>-237.503503</td>
-      <td>1.060564</td>
-      <td>HilbertKFold</td>
-      <td>-30.235523</td>
+      <td>-236.9</td>
+      <td>1.0</td>
+      <td>-29.6</td>
     </tr>
     <tr>
       <th>OLS</th>
-      <td>-280.146617</td>
-      <td>1.437694</td>
-      <td>HilbertKFold</td>
-      <td>-72.878637</td>
+      <td>-280.3</td>
+      <td>1.5</td>
+      <td>-73.0</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
-<p>The <code class="docutils literal notranslate"><span class="pre">method</span></code> column records the splitter’s class name (<code class="docutils literal notranslate"><span class="pre">HilbertKFold</span></code>). Any other <code class="docutils literal notranslate"><span class="pre">geovalidate</span></code> splitter slots in the same way — for example <code class="docutils literal notranslate"><span class="pre">LeaveClusterOut</span></code> for leave-one-region-out CV, or <code class="docutils literal notranslate"><span class="pre">BallKFold</span></code> for spatially-exclusive folds with an explicit exclusion radius.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="bayesian_lmtests.html"><span class="std std-doc">How to run Bayesian LM specification tests</span></a> — the
-in-sample counterpart, cheaper and often enough</p></li>
-<li><p><a class="reference internal" href="../architecture.html"><span class="std std-doc">Architecture</span></a> — the held-out scoring rule</p></li>
-<li><p><a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a> — the candidate models compared here</p></li>
+<li><p><a class="reference internal" href="bayesian_lmtests.html"><span class="std std-doc">Lagrange-multiplier tests</span></a>: compare specifications from one fit</p></li>
+<li><p><a class="reference internal" href="prediction.html"><span class="std std-doc">Prediction</span></a>: predict the outcomes of units left out of the fit</p></li>
+<li><p><a class="reference internal" href="../reference/cross_validation.html"><span class="std std-doc">Predictive evaluation</span></a>: leave-one-out and block scores</p></li>
 </ul>
 
 
@@ -1818,12 +1098,14 @@ in-sample counterpart, cheaper and often enough</p></li>
     </div>
     
     
-    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
+    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
     
       
         <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>
         <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
         <script src="../_static/copybutton.js?v=f281be69"></script>
+        <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+        <script id="MathJax-script" src="../_static/mathjax/tex-mml-chtml.js"></script>
     
   </body>
 </html>

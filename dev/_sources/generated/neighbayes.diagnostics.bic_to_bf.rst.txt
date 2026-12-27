@@ -1,0 +1,6 @@
+﻿neighbayes.diagnostics.bic\_to\_bf
+==================================
+
+.. currentmodule:: neighbayes.diagnostics
+
+.. autofunction:: bic_to_bf

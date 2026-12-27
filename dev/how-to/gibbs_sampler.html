@@ -14,14 +14,14 @@
         <link rel="prev" href="priors.html">
       
       
-        <link rel="next" href="spatial_logit.html">
+        <link rel="next" href="prediction.html">
       
       
       <link rel="icon" href="../_static/pysal_favicon.ico">
     
     
       
-        <title>How to choose and configure the Gibbs sampler - neighbayes</title>
+        <title>Samplers - neighbayes</title>
       
     
     
@@ -72,7 +72,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#confirm-which-sampler-ran" class="md-skip">
+        <a href="#choose-the-sampler" class="md-skip">
           Skip to content
         </a>
       
@@ -90,7 +90,7 @@
 
   
 
-<header class="md-header md-header--shadow" data-md-component="header">
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../index.html" title="neighbayes" class="md-header__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -109,7 +109,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              How to choose and configure the Gibbs sampler
+              Samplers
             
           </span>
         </div>
@@ -216,6 +216,104 @@
     
   </nav>
   
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Home</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Get started</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>User guide</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../reference/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Reference</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../background.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Background</span>
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
 </header>
     
     <div class="md-container" data-md-component="container">
@@ -223,8 +321,6 @@
       
       
       
-        
-          
         
       
       <main class="md-main" data-md-component="main">
@@ -238,8 +334,10 @@
                     
 
 
+  
 
-<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
     <a href="../index.html" title="neighbayes" class="md-nav__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -292,12 +390,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../installation.html" class="md-nav__link">
+      <a href="../tutorial/index.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Installation</span>
+    <span>Get started</span>
     
   </span>
   
@@ -311,40 +409,52 @@
       
   
   
+    
   
   
+  
     
     
       
         
         
       
+      
+        
+      
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
         
           
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
-    <span>Tutorial</span>
+    <span>User guide</span>
     
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
           <label class="md-nav__title" for="__nav_3">
             <span class="md-nav__icon md-icon"></span>
-            <span>Tutorial</span>
+            <span>User guide</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -356,12 +466,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../tutorial/quickstart.html" class="md-nav__link">
+      <a href="index.html#models-by-outcome" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Getting Started with neighbayes</span>
+    <span>Models by outcome</span>
     
   </span>
   
@@ -380,12 +490,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_spatial_models.html" class="md-nav__link">
+      <a href="index.html#choosing-a-specification" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Bayesian spatial models:<wbr> a walkthrough</span>
+    <span>Choosing a specification</span>
     
   </span>
   
@@ -400,74 +510,49 @@
                 
   
   
+    
   
   
   
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_panel_models.html" class="md-nav__link">
+    
+    
+      
+      
         
-  
-  
-  <span class="md-ellipsis">
-    <span>Spatial panel models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
       
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-    
-  
-  
-  
     
     
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" checked>
         
           
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html#fitting-and-prediction" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
-    <span>How-<wbr>to guides</span>
+    <span>Fitting and prediction</span>
     
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_4">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3_3">
             <span class="md-nav__icon md-icon"></span>
-            <span>How-<wbr>to guides</span>
+            <span>Fitting and prediction</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -484,7 +569,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to set priors</span>
+    <span>Priors</span>
     
   </span>
   
@@ -515,7 +600,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to choose and configure the Gibbs sampler</span>
+    <span>Samplers</span>
     
   </span>
   
@@ -528,7 +613,7 @@
   
   
   <span class="md-ellipsis">
-    <span>How to choose and configure the Gibbs sampler</span>
+    <span>Samplers</span>
     
   </span>
   
@@ -550,70 +635,40 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#confirm-which-sampler-ran" class="md-nav__link">
+  <a href="#choose-the-sampler" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Confirm which sampler ran</span>
+      <span>Choose the sampler</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#check-the-gibbs-result-against-nuts" class="md-nav__link">
+  <a href="#choose-the-backend" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Check the Gibbs result against NUTS</span>
+      <span>Choose the backend</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#pin-a-backend" class="md-nav__link">
+  <a href="#check-convergence" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Pin a backend</span>
+      <span>Check convergence</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#loosen-the-update-when-it-mixes-poorly" class="md-nav__link">
+  <a href="#choose-the-log-determinant" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Loosen the ρ update when it mixes poorly</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#change-the-log-determinant-method" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Change the log-<wbr>determinant method</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#apply-it-to-sem-sdm-and-sdem" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Apply it to SEM, SDM and SDEM</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-to-check-before-trusting-the-output" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>What to check before trusting the output</span>
+      <span>Choose the log-<wbr>determinant</span>
     </span>
   </a>
   
@@ -646,258 +701,27 @@
   
   
     <li class="md-nav__item">
-      <a href="spatial_logit.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit a spatial logit model</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="negbin_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate spatial negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="zinb_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit zero-<wbr>inflated SAR negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="poisson_flow.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate Poisson origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="tobit_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="tobit_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit panel models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="panel_flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate panel flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="bayesian_lmtests.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run Bayesian LM specification tests</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="spatial_cv_demo.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run spatial block cross-<wbr>validation</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="prediction.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>How to predict at new locations</span>
+    <span>Prediction</span>
     
   </span>
   
 
       </a>
     </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
   
 
               
@@ -916,120 +740,10 @@
   
   
   
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Explanation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Explanation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
   
     <li class="md-nav__item">
-      <a href="../concept.html" class="md-nav__link">
+      <a href="../reference/index.html" class="md-nav__link">
         
-  
-  
-  <span class="md-ellipsis">
-    <span>Why neighbayes</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../architecture.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Architecture</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
-            
   
   
   <span class="md-ellipsis">
@@ -1038,336 +752,31 @@
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Reference</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
+      </a>
+    </li>
+  
+
+    
+      
+      
   
   
   
   
   
     <li class="md-nav__item">
-      <a href="../models.html" class="md-nav__link">
+      <a href="../background.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Supported Models</span>
+    <span>Background</span>
     
   </span>
   
 
       </a>
     </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>API reference</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../references.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>References</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
-        
-          
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Validation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Validation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../validation/index.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>External Validation &amp; Replication</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
-        
-          
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Performance</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../performance/index.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance &amp; Profiling</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
-        
-          
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>For contributors</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
-            <span class="md-nav__icon md-icon"></span>
-            <span>For contributors</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Git<wbr>Hub</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes/releases" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Changelog</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
   
 
     
@@ -1395,70 +804,40 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#confirm-which-sampler-ran" class="md-nav__link">
+  <a href="#choose-the-sampler" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Confirm which sampler ran</span>
+      <span>Choose the sampler</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#check-the-gibbs-result-against-nuts" class="md-nav__link">
+  <a href="#choose-the-backend" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Check the Gibbs result against NUTS</span>
+      <span>Choose the backend</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#pin-a-backend" class="md-nav__link">
+  <a href="#check-convergence" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Pin a backend</span>
+      <span>Check convergence</span>
     </span>
   </a>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#loosen-the-update-when-it-mixes-poorly" class="md-nav__link">
+  <a href="#choose-the-log-determinant" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Loosen the ρ update when it mixes poorly</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#change-the-log-determinant-method" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Change the log-<wbr>determinant method</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#apply-it-to-sem-sdm-and-sdem" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>Apply it to SEM, SDM and SDEM</span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#what-to-check-before-trusting-the-output" class="md-nav__link">
-    
-    <span class="md-ellipsis">
-      <span>What to check before trusting the output</span>
+      <span>Choose the log-<wbr>determinant</span>
     </span>
   </a>
   
@@ -1498,16 +877,10 @@
   
   
 
-<h1 id="how-to-choose-and-configure-the-gibbs-sampler">How to choose and configure the Gibbs sampler<a class="headerlink" href="#how-to-choose-and-configure-the-gibbs-sampler" title="Link to this heading">¶</a></h1>
-<p><code class="docutils literal notranslate"><span class="pre">fit()</span></code> already uses Gibbs for the Gaussian spatial models — SAR, SEM, SDM,
-SDEM and the Gaussian panel families — because they have a registered Gibbs
-sampler and <code class="docutils literal notranslate"><span class="pre">sampler=None</span></code> prefers it. This guide covers the decisions left to
-you: confirming what you got, checking it against NUTS, picking a backend,
-loosening the ρ update when it mixes badly, and changing how the
-log-determinant is computed.</p>
-<p>For the block structure and the full table of backends and log-determinant
-methods, see <a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a>; for why the conjugate blocks
-help at all, <a class="reference internal" href="../architecture.html"><span class="std std-doc">Architecture</span></a>.</p>
+<h1 id="samplers">Samplers<a class="headerlink" href="#samplers" title="Link to this heading">¶</a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">fit()</span></code> runs a Gibbs sampler when the model has one and NUTS when it does not, so most models need no
+choice from you. <a class="reference internal" href="../reference/samplers.html"><span class="std std-doc">Samplers and backends</span></a> lists what each class has. This
+guide shows how to choose for yourself, compare the two, and check that the chains have converged.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
@@ -1515,103 +888,51 @@ help at all, <a class="reference internal" href="../architecture.html"><span cla
 <span class="kn">import</span><span class="w"> </span><span class="nn">arviz</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">az</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">geopandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gpd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">libpysal</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SAR</span><span class="p">,</span> <span class="n">SDEM</span><span class="p">,</span> <span class="n">SDM</span><span class="p">,</span> <span class="n">SEM</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.diagnostics</span><span class="w"> </span><span class="kn">import</span> <span class="n">spatial_mcmc_diagnostic</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SAR</span>
 
-<span class="n">gdf</span> <span class="o">=</span> <span class="n">gpd</span><span class="o">.</span><span class="n">read_file</span><span class="p">(</span><span class="n">libpysal</span><span class="o">.</span><span class="n">examples</span><span class="o">.</span><span class="n">get_path</span><span class="p">(</span><span class="s2">"columbus.shp"</span><span class="p">))</span>
-<span class="n">y</span> <span class="o">=</span> <span class="n">gdf</span><span class="p">[</span><span class="s2">"CRIME"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
-<span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">(</span>
-    <span class="p">[</span>
-        <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">)),</span>
-        <span class="n">gdf</span><span class="p">[</span><span class="s2">"INC"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">),</span>
-        <span class="n">gdf</span><span class="p">[</span><span class="s2">"HOVAL"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">),</span>
-    <span class="p">]</span>
-<span class="p">)</span>
-<span class="n">W</span> <span class="o">=</span> <span class="n">libpysal</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">Graph</span><span class="o">.</span><span class="n">build_contiguity</span><span class="p">(</span><span class="n">gdf</span><span class="p">)</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">"r"</span><span class="p">)</span>
+<span class="n">columbus</span> <span class="o">=</span> <span class="n">gpd</span><span class="o">.</span><span class="n">read_file</span><span class="p">(</span><span class="n">libpysal</span><span class="o">.</span><span class="n">examples</span><span class="o">.</span><span class="n">get_path</span><span class="p">(</span><span class="s2">"columbus.shp"</span><span class="p">))</span>
+<span class="n">W</span> <span class="o">=</span> <span class="n">libpysal</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">Graph</span><span class="o">.</span><span class="n">build_contiguity</span><span class="p">(</span><span class="n">columbus</span><span class="p">)</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">"r"</span><span class="p">)</span>
 
-<span class="n">COMMON</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">2000</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+<span class="n">SPEC</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">formula</span><span class="o">=</span><span class="s2">"CRIME ~ INC + HOVAL"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">columbus</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">)</span>
+<span class="n">RUN</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">2000</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+</div>
+<h2 id="choose-the-sampler">Choose the sampler<a class="headerlink" href="#choose-the-sampler" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">sampler=&quot;gibbs&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">sampler=&quot;nuts&quot;</span></code> ask for one, and raise if the model does not have it.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">gibbs</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="o">**</span><span class="n">SPEC</span><span class="p">)</span>
+<span class="n">idata_gibbs</span> <span class="o">=</span> <span class="n">gibbs</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">RUN</span><span class="p">)</span>
 
-
-<span class="k">def</span><span class="w"> </span><span class="nf">fit_timed</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">):</span>
-    <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
-    <span class="n">idata</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">idata</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">efficiency</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">idata</span><span class="p">,</span> <span class="n">secs</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">(</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"sigma"</span><span class="p">)):</span>
-    <span class="n">ess</span> <span class="o">=</span> <span class="n">az</span><span class="o">.</span><span class="n">ess</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">params</span><span class="p">))</span>
-    <span class="n">rhat</span> <span class="o">=</span> <span class="n">az</span><span class="o">.</span><span class="n">rhat</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">params</span><span class="p">))</span>
-    <span class="n">row</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"seconds"</span><span class="p">:</span> <span class="n">secs</span><span class="p">}</span>
-    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">params</span><span class="p">:</span>
-        <span class="n">row</span><span class="p">[</span><span class="sa">f</span><span class="s2">"ess </span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ess</span><span class="p">[</span><span class="n">p</span><span class="p">])</span>
-        <span class="n">row</span><span class="p">[</span><span class="sa">f</span><span class="s2">"ess/sec </span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">ess</span><span class="p">[</span><span class="n">p</span><span class="p">])</span> <span class="o">/</span> <span class="n">secs</span>
-    <span class="n">row</span><span class="p">[</span><span class="s2">"max rhat"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">rhat</span><span class="p">[</span><span class="n">p</span><span class="p">])</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">params</span><span class="p">))</span>
-    <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">label</span><span class="p">)</span>
-
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"n = </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">)</span><span class="si">}</span><span class="s2">, k = </span><span class="si">{</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">nuts</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="o">**</span><span class="n">SPEC</span><span class="p">)</span>
+<span class="n">idata_nuts</span> <span class="o">=</span> <span class="n">nuts</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">sampler</span><span class="o">=</span><span class="s2">"nuts"</span><span class="p">,</span> <span class="n">target_accept</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="o">**</span><span class="n">RUN</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>n = 49, k = 3
-</code></pre></div>
 </div>
 </div>
-</div>
-<h2 id="confirm-which-sampler-ran">Confirm which sampler ran<a class="headerlink" href="#confirm-which-sampler-ran" title="Link to this heading">¶</a></h2>
-<p>Nothing in <code class="docutils literal notranslate"><span class="pre">fit()</span></code> announces its choice, but a NUTS run carries a
-<code class="docutils literal notranslate"><span class="pre">sample_stats</span></code> group, with its tree depths and divergences, and a Gaussian
-Gibbs run does not.</p>
+<p>Both sample the same posterior, so their estimates may differ only by Monte Carlo error.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">idata_default</span><span class="p">,</span> <span class="n">secs_default</span> <span class="o">=</span> <span class="n">fit_timed</span><span class="p">(</span><span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">),</span> <span class="o">**</span><span class="n">COMMON</span><span class="p">)</span>
-
-<span class="s2">"NUTS"</span> <span class="k">if</span> <span class="s2">"sample_stats"</span> <span class="ow">in</span> <span class="n">idata_default</span><span class="o">.</span><span class="n">children</span> <span class="k">else</span> <span class="s2">"Gibbs"</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>'Gibbs'
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="check-the-gibbs-result-against-nuts">Check the Gibbs result against NUTS<a class="headerlink" href="#check-the-gibbs-result-against-nuts" title="Link to this heading">¶</a></h2>
-<p>Worth doing once on any new dataset. The two samplers target the same
-posterior, so a disagreement beyond Monte Carlo error is a defect rather than a
-tuning difference — and this is the cheapest validation available.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">idata_nuts</span><span class="p">,</span> <span class="n">secs_nuts</span> <span class="o">=</span> <span class="n">fit_timed</span><span class="p">(</span>
-    <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">),</span> <span class="n">sampler</span><span class="o">=</span><span class="s2">"nuts"</span><span class="p">,</span> <span class="n">target_accept</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="o">**</span><span class="n">COMMON</span>
-<span class="p">)</span>
-
-<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span>
     <span class="p">{</span>
-        <span class="s2">"Gibbs"</span><span class="p">:</span> <span class="p">[</span>
-            <span class="nb">float</span><span class="p">(</span><span class="n">idata_default</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
-            <span class="nb">float</span><span class="p">(</span><span class="n">idata_default</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"sigma"</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
-        <span class="p">],</span>
-        <span class="s2">"NUTS"</span><span class="p">:</span> <span class="p">[</span>
-            <span class="nb">float</span><span class="p">(</span><span class="n">idata_nuts</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
-            <span class="nb">float</span><span class="p">(</span><span class="n">idata_nuts</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"sigma"</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
-        <span class="p">],</span>
+        <span class="n">name</span><span class="p">:</span> <span class="n">az</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"beta"</span><span class="p">,</span> <span class="s2">"sigma"</span><span class="p">])[</span>
+            <span class="p">[</span><span class="s2">"mean"</span><span class="p">,</span> <span class="s2">"sd"</span><span class="p">,</span> <span class="s2">"ess_bulk"</span><span class="p">,</span> <span class="s2">"r_hat"</span><span class="p">]</span>
+        <span class="p">]</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">idata</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"Gibbs"</span><span class="p">:</span> <span class="n">idata_gibbs</span><span class="p">,</span> <span class="s2">"NUTS"</span><span class="p">:</span> <span class="n">idata_nuts</span><span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
     <span class="p">},</span>
-    <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"sigma"</span><span class="p">],</span>
-<span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+    <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (4 chains in 2 jobs)
-NUTS: [rho, beta, sigma2]
-Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws total) took 8 seconds.
-</code></pre></div>
-</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -1622,41 +943,131 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
         vertical-align: top;
     }
 
-    .dataframe thead th {
-        text-align: right;
+    .dataframe thead tr th {
+        text-align: left;
     }
 </style>
 <table border="1" class="dataframe">
   <thead>
-    <tr style="text-align: right;">
+    <tr>
       <th></th>
-      <th>Gibbs</th>
-      <th>NUTS</th>
+      <th colspan="4" halign="left">Gibbs</th>
+      <th colspan="4" halign="left">NUTS</th>
+    </tr>
+    <tr>
+      <th></th>
+      <th>mean</th>
+      <th>sd</th>
+      <th>ess_bulk</th>
+      <th>r_hat</th>
+      <th>mean</th>
+      <th>sd</th>
+      <th>ess_bulk</th>
+      <th>r_hat</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>rho</th>
-      <td>0.4030</td>
-      <td>0.4052</td>
+      <td>0.403004</td>
+      <td>0.128120</td>
+      <td>7314.566390</td>
+      <td>1.000280</td>
+      <td>0.408440</td>
+      <td>0.130142</td>
+      <td>3672.906104</td>
+      <td>1.000317</td>
+    </tr>
+    <tr>
+      <th>beta[Intercept]</th>
+      <td>46.398428</td>
+      <td>8.336613</td>
+      <td>7480.568544</td>
+      <td>1.000205</td>
+      <td>46.030018</td>
+      <td>8.515625</td>
+      <td>3479.066987</td>
+      <td>1.000329</td>
+    </tr>
+    <tr>
+      <th>beta[INC]</th>
+      <td>-1.064164</td>
+      <td>0.352749</td>
+      <td>7714.513109</td>
+      <td>0.999877</td>
+      <td>-1.054763</td>
+      <td>0.351744</td>
+      <td>3666.697748</td>
+      <td>1.000454</td>
+    </tr>
+    <tr>
+      <th>beta[HOVAL]</th>
+      <td>-0.260366</td>
+      <td>0.094692</td>
+      <td>8123.945618</td>
+      <td>0.999952</td>
+      <td>-0.258936</td>
+      <td>0.096746</td>
+      <td>4408.977998</td>
+      <td>1.001202</td>
     </tr>
     <tr>
       <th>sigma</th>
-      <td>10.4994</td>
-      <td>10.4999</td>
+      <td>10.499365</td>
+      <td>1.101261</td>
+      <td>6239.034535</td>
+      <td>1.000383</td>
+      <td>10.471358</td>
+      <td>1.093120</td>
+      <td>4718.689615</td>
+      <td>1.000504</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
+<p>Some arguments belong to one sampler. <code class="docutils literal notranslate"><span class="pre">target_accept</span></code> is for NUTS, and Gibbs refuses it. <code class="docutils literal notranslate"><span class="pre">slice_width</span></code>
+and <code class="docutils literal notranslate"><span class="pre">thin</span></code> are for Gibbs. <code class="docutils literal notranslate"><span class="pre">idata_kwargs={&quot;log_likelihood&quot;:</span> <span class="pre">True}</span></code>, which stores what <code class="docutils literal notranslate"><span class="pre">az.loo</span></code> and
+<code class="docutils literal notranslate"><span class="pre">az.compare</span></code> need, works with either.</p>
+<h2 id="choose-the-backend">Choose the backend<a class="headerlink" href="#choose-the-backend" title="Link to this heading">¶</a></h2>
+<p>For Gibbs, <code class="docutils literal notranslate"><span class="pre">backend=&quot;auto&quot;</span></code> uses JAX when it is installed and the model has a JAX sampler, and NumPy
+otherwise. JAX compiles the sampler at the first fit of a model structure, here the one above, and
+reuses it for the rest of the session. NumPy runs the chains as separate processes, as many as
+<code class="docutils literal notranslate"><span class="pre">n_jobs</span></code> allows.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-    <span class="p">[</span>
-        <span class="n">efficiency</span><span class="p">(</span><span class="s2">"Gibbs"</span><span class="p">,</span> <span class="n">idata_default</span><span class="p">,</span> <span class="n">secs_default</span><span class="p">),</span>
-        <span class="n">efficiency</span><span class="p">(</span><span class="s2">"NUTS"</span><span class="p">,</span> <span class="n">idata_nuts</span><span class="p">,</span> <span class="n">secs_nuts</span><span class="p">),</span>
-    <span class="p">]</span>
-<span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">seconds</span><span class="p">(</span><span class="o">**</span><span class="n">arguments</span><span class="p">):</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+    <span class="n">SAR</span><span class="p">(</span><span class="o">**</span><span class="n">SPEC</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">RUN</span><span class="p">,</span> <span class="o">**</span><span class="n">arguments</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
+
+
+<span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"JAX"</span><span class="p">:</span> <span class="n">seconds</span><span class="p">(</span><span class="n">backend</span><span class="o">=</span><span class="s2">"jax"</span><span class="p">),</span>
+        <span class="s2">"NumPy"</span><span class="p">:</span> <span class="n">seconds</span><span class="p">(</span><span class="n">backend</span><span class="o">=</span><span class="s2">"numpy"</span><span class="p">),</span>
+    <span class="p">},</span>
+    <span class="n">name</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">,</span>
+<span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>JAX      0.10
+NumPy    1.34
+Name: seconds, dtype: float64
+</code></pre></div>
+</div>
+</div>
+</div>
+<p>For NUTS, <code class="docutils literal notranslate"><span class="pre">backend</span></code> names the implementation: <code class="docutils literal notranslate"><span class="pre">&quot;pymc&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;nutpie&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;numpyro&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;blackjax&quot;</span></code>. See
+<a class="reference internal" href="../performance/index.html"><span class="std std-doc">Performance</span></a> for timings of both samplers on larger data.</p>
+<h2 id="check-convergence">Check convergence<a class="headerlink" href="#check-convergence" title="Link to this heading">¶</a></h2>
+<p>The spatial parameter is the one to check first, because it is often the slowest to mix. An <span class="math notranslate nohighlight">\(\hat R\)</span> above 1.01,
+or an effective sample size below about 400, calls for more draws.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">spatial_mcmc_diagnostic</span><span class="p">(</span><span class="n">gibbs</span><span class="p">,</span> <span class="n">emit_warnings</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">to_frame</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -1679,379 +1090,55 @@ Sampling 4 chains for 1_000 tune and 2_000 draw iterations (4_000 + 8_000 draws 
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>seconds</th>
-      <th>ess rho</th>
-      <th>ess/sec rho</th>
-      <th>ess sigma</th>
-      <th>ess/sec sigma</th>
-      <th>max rhat</th>
+      <th>ess_bulk</th>
+      <th>ess_tail</th>
+      <th>r_hat</th>
+      <th>mcse_mean</th>
+      <th>yield_pct</th>
+      <th>hpdi_drift_pct</th>
+      <th>adequate</th>
+    </tr>
+    <tr>
+      <th>parameter</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th>Gibbs</th>
-      <td>1.762</td>
+      <th>rho</th>
       <td>7314.566</td>
-      <td>4152.207</td>
-      <td>6239.035</td>
-      <td>3541.667</td>
-      <td>1.000</td>
-    </tr>
-    <tr>
-      <th>NUTS</th>
-      <td>11.031</td>
-      <td>3932.734</td>
-      <td>356.514</td>
-      <td>4936.012</td>
-      <td>447.464</td>
-      <td>1.001</td>
-    </tr>
-  </tbody>
-</table>
-</div></div></div>
-</div>
-<p>Read the <strong>ESS-per-second</strong> column, not <code class="docutils literal notranslate"><span class="pre">seconds</span></code> — a sampler twice as
-fast and half as efficient has bought you nothing. Columbus has <span class="math notranslate nohighlight">\(n = 49\)</span>; for
-timings at realistic sizes see
-<a class="reference internal" href="../performance/index.html"><span class="std std-doc">Performance &amp; Profiling</span></a>.</p>
-<p>Two arguments do not cross the sampler boundary: <code class="docutils literal notranslate"><span class="pre">target_accept</span></code> raises
-<code class="docutils literal notranslate"><span class="pre">TypeError</span></code> under Gibbs, and a backend belongs to its sampler, so
-<code class="docutils literal notranslate"><span class="pre">backend=&quot;numpyro&quot;</span></code> raises under Gibbs as <code class="docutils literal notranslate"><span class="pre">backend=&quot;jax&quot;</span></code> does under NUTS.
-<code class="docutils literal notranslate"><span class="pre">idata_kwargs={&quot;log_likelihood&quot;:</span> <span class="pre">True}</span></code> works with either sampler.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="k">try</span><span class="p">:</span>
-    <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span> <span class="n">target_accept</span><span class="o">=</span><span class="mf">0.9</span><span class="p">,</span> <span class="n">draws</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
-<span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TypeError: </span><span class="si">{</span><span class="n">err</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>TypeError: target_accept is a NUTS-only argument and is not valid for the Gibbs sampler (sampler='gibbs'). Remove it, or use sampler='nuts'.
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="pin-a-backend">Pin a backend<a class="headerlink" href="#pin-a-backend" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">backend</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code>, which takes JAX when the <code class="docutils literal notranslate"><span class="pre">backend</span></code> extra is installed and
-falls back to NumPy. Pin it explicitly when you are benchmarking, or when you
-want the NumPy path’s process-level parallelism (<code class="docutils literal notranslate"><span class="pre">n_jobs</span></code>) instead of the JAX
-path’s threads.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-    <span class="p">[</span>
-        <span class="n">efficiency</span><span class="p">(</span>
-            <span class="n">backend</span><span class="p">,</span>
-            <span class="o">*</span><span class="n">fit_timed</span><span class="p">(</span><span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">),</span> <span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="n">backend</span><span class="p">,</span> <span class="o">**</span><span class="n">COMMON</span><span class="p">),</span>
-        <span class="p">)</span>
-        <span class="k">for</span> <span class="n">backend</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"numpy"</span><span class="p">,</span> <span class="s2">"jax"</span><span class="p">)</span>
-    <span class="p">]</span>
-<span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output text_html"><div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>seconds</th>
-      <th>ess rho</th>
-      <th>ess/sec rho</th>
-      <th>ess sigma</th>
-      <th>ess/sec sigma</th>
-      <th>max rhat</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>numpy</th>
-      <td>1.705</td>
-      <td>7412.433</td>
-      <td>4346.483</td>
-      <td>6685.959</td>
-      <td>3920.495</td>
+      <td>5818.633</td>
       <td>1.0</td>
-    </tr>
-    <tr>
-      <th>jax</th>
-      <td>0.127</td>
-      <td>7314.566</td>
-      <td>57635.928</td>
-      <td>6239.035</td>
-      <td>49161.157</td>
-      <td>1.0</td>
+      <td>0.002</td>
+      <td>91.432</td>
+      <td>1.632</td>
+      <td>True</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
-<p>JAX compiles the sweep on the first fit of a model structure, so a single
-small-<span class="math notranslate nohighlight">\(n\)</span> timing is the wrong basis for choosing — at <span class="math notranslate nohighlight">\(n = 49\)</span> compilation is a
-visible fraction of the total. It is paid once per structure: a refit, a longer
-run, or new data of the same dimensions on the same graph reuses the compiled
-program, and at the sizes where you would reach for JAX it is negligible.</p>
-<h2 id="loosen-the-update-when-it-mixes-poorly">Loosen the ρ update when it mixes poorly<a class="headerlink" href="#loosen-the-update-when-it-mixes-poorly" title="Link to this heading">¶</a></h2>
-<p>If <code class="docutils literal notranslate"><span class="pre">ess_bulk</span></code> on ρ or λ is low while β and σ² look fine, the slice sampler’s
-interval is the thing to change. <code class="docutils literal notranslate"><span class="pre">slice_width</span></code> sets its starting width; the
-sampler adapts from there during warmup.</p>
+<p>Intervals need more draws than means do: too few leave the tails unvisited and the interval too
+narrow <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id59" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>.</p>
+<h2 id="choose-the-log-determinant">Choose the log-determinant<a class="headerlink" href="#choose-the-log-determinant" title="Link to this heading">¶</a></h2>
+<p>The likelihood of a spatial model contains <span class="math notranslate nohighlight">\(\log|I - \rho W|\)</span>. The model picks a method for it from the
+number of units, the symmetry of <span class="math notranslate nohighlight">\(W\)</span> and the cost of factorizing it. <code class="docutils literal notranslate"><span class="pre">logdet_method</span></code> on the model, not
+on <code class="docutils literal notranslate"><span class="pre">fit()</span></code>, overrides the choice. <code class="docutils literal notranslate"><span class="pre">&quot;eigenvalue&quot;</span></code> is exact and affordable up to a few thousand units, so
+use it to check an approximation.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">idata_tuned</span><span class="p">,</span> <span class="n">secs_tuned</span> <span class="o">=</span> <span class="n">fit_timed</span><span class="p">(</span>
-    <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">),</span>
-    <span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span>
-    <span class="n">backend</span><span class="o">=</span><span class="s2">"numpy"</span><span class="p">,</span>
-    <span class="n">slice_width</span><span class="o">=</span><span class="mf">0.25</span><span class="p">,</span>
-    <span class="n">n_jobs</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span>
-    <span class="n">thin</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-    <span class="o">**</span><span class="n">COMMON</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"draws kept per chain with thin=2: </span><span class="si">{</span><span class="n">idata_tuned</span><span class="o">.</span><span class="n">posterior</span><span class="o">.</span><span class="n">sizes</span><span class="p">[</span><span class="s1">'draw'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="n">efficiency</span><span class="p">(</span><span class="s2">"slice_width=0.25, thin=2"</span><span class="p">,</span> <span class="n">idata_tuned</span><span class="p">,</span> <span class="n">secs_tuned</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>draws kept per chain with thin=2: 1000
-</code></pre></div>
-</div>
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>seconds             1.932
-ess rho          3918.201
-ess/sec rho      2028.560
-ess sigma        3752.431
-ess/sec sigma    1942.736
-max rhat            1.000
-Name: slice_width=0.25, thin=2, dtype: float64
-</code></pre></div>
-</div>
-</div>
-</div>
-<h2 id="change-the-log-determinant-method">Change the log-determinant method<a class="headerlink" href="#change-the-log-determinant-method" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">logdet_method</span></code> goes on the <strong>model</strong>, not on <code class="docutils literal notranslate"><span class="pre">fit()</span></code>. Left at <code class="docutils literal notranslate"><span class="pre">None</span></code> it is
-chosen for you by size, by whether <span class="math notranslate nohighlight">\(W\)</span> is symmetric, and by a fill-in estimate;
-override it when you know something the selector does not — that your graph
-factorizes cheaply, or that it does not.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># The constructor reports the valid names, so this cannot drift out of date.</span>
-<span class="k">try</span><span class="p">:</span>
-    <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">logdet_method</span><span class="o">=</span><span class="s2">"list-them-please"</span><span class="p">)</span>
-<span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">err</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">err</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>logdet_method must be one of ('eigenvalue', 'cheb', 'aaa', 'spline', 'stochastic') or None, got 'list-them-please'.
-</code></pre></div>
-</div>
-</div>
-</div>
-<p><strong>Verify any approximate method against an exact one before trusting it.</strong>
-On a small problem the exact answer is free, so there is no excuse not to.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-    <span class="p">[</span>
-        <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
-            <span class="p">{</span>
-                <span class="s2">"rho mean"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
-                <span class="s2">"rho sd"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">]</span><span class="o">.</span><span class="n">std</span><span class="p">()),</span>
-                <span class="s2">"seconds"</span><span class="p">:</span> <span class="n">secs</span><span class="p">,</span>
-                <span class="s2">"ess rho"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">az</span><span class="o">.</span><span class="n">ess</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">])[</span><span class="s2">"rho"</span><span class="p">]),</span>
-            <span class="p">},</span>
-            <span class="n">name</span><span class="o">=</span><span class="n">method</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="k">for</span> <span class="n">method</span><span class="p">,</span> <span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">secs</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span>
-            <span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">m</span><span class="si">}</span><span class="s2"> on </span><span class="si">{</span><span class="n">d</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">d</span> <span class="o">!=</span> <span class="s2">"auto"</span> <span class="k">else</span> <span class="n">m</span><span class="p">,</span>
-                <span class="n">fit_timed</span><span class="p">(</span>
-                    <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">,</span> <span class="n">logdet_method</span><span class="o">=</span><span class="n">m</span><span class="p">,</span> <span class="n">logdet_decomp</span><span class="o">=</span><span class="n">d</span><span class="p">),</span>
-                    <span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span>
-                    <span class="o">**</span><span class="n">COMMON</span><span class="p">,</span>
-                <span class="p">),</span>
-            <span class="p">)</span>
-            <span class="k">for</span> <span class="n">m</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="p">(</span>
-                <span class="p">(</span><span class="s2">"eigenvalue"</span><span class="p">,</span> <span class="s2">"auto"</span><span class="p">),</span>
-                <span class="p">(</span><span class="s2">"cheb"</span><span class="p">,</span> <span class="s2">"chol"</span><span class="p">),</span>
-                <span class="p">(</span><span class="s2">"stochastic"</span><span class="p">,</span> <span class="s2">"auto"</span><span class="p">),</span>
-            <span class="p">)</span>
-        <span class="p">)</span>
-    <span class="p">]</span>
-<span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output text_html"><div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">rho</span><span class="p">(</span><span class="n">method</span><span class="p">):</span>
+    <span class="n">idata</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="n">logdet_method</span><span class="o">=</span><span class="n">method</span><span class="p">,</span> <span class="o">**</span><span class="n">SPEC</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">RUN</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">az</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">])</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"mean"</span><span class="p">,</span> <span class="s2">"sd"</span><span class="p">]]</span>
 
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
 
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>rho mean</th>
-      <th>rho sd</th>
-      <th>seconds</th>
-      <th>ess rho</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>eigenvalue</th>
-      <td>0.4030</td>
-      <td>0.1281</td>
-      <td>0.1280</td>
-      <td>7314.5664</td>
-    </tr>
-    <tr>
-      <th>cheb on chol</th>
-      <td>0.3665</td>
-      <td>0.1248</td>
-      <td>1.1889</td>
-      <td>7055.9765</td>
-    </tr>
-    <tr>
-      <th>stochastic</th>
-      <td>0.4024</td>
-      <td>0.1281</td>
-      <td>1.3054</td>
-      <td>7357.0988</td>
-    </tr>
-  </tbody>
-</table>
-</div></div></div>
-</div>
-<p><code class="docutils literal notranslate"><span class="pre">eigenvalue</span></code> is exact, so it is the reference. A method whose
-ρ posterior drifts from it is trading accuracy for speed — sometimes the right
-trade at scale, never one to make unknowingly.</p>
-<h2 id="apply-it-to-sem-sdm-and-sdem">Apply it to SEM, SDM and SDEM<a class="headerlink" href="#apply-it-to-sem-sdm-and-sdem" title="Link to this heading">¶</a></h2>
-<p>The same call works for all four Gaussian models; only the name of the spatial
-parameter changes (<code class="docutils literal notranslate"><span class="pre">rho</span></code> for the lag models, <code class="docutils literal notranslate"><span class="pre">lam</span></code> for the error models).</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-    <span class="p">[</span>
-        <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
-            <span class="p">{</span>
-                <span class="s2">"spatial parameter"</span><span class="p">:</span> <span class="n">param</span><span class="p">,</span>
-                <span class="s2">"posterior mean"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="n">param</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
-                <span class="s2">"n coefficients"</span><span class="p">:</span> <span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="p">[</span><span class="s2">"beta"</span><span class="p">]</span><span class="o">.</span><span class="n">sizes</span><span class="p">[</span><span class="s2">"coefficient"</span><span class="p">],</span>
-                <span class="s2">"ess"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">az</span><span class="o">.</span><span class="n">ess</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="n">param</span><span class="p">])[</span><span class="n">param</span><span class="p">]),</span>
-                <span class="s2">"rhat"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">az</span><span class="o">.</span><span class="n">rhat</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="n">param</span><span class="p">])[</span><span class="n">param</span><span class="p">]),</span>
-            <span class="p">},</span>
-            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">param</span><span class="p">,</span> <span class="n">idata</span> <span class="ow">in</span> <span class="p">(</span>
-            <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">fit_timed</span><span class="p">(</span><span class="bp">cls</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">),</span> <span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span> <span class="o">**</span><span class="n">COMMON</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
-            <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="bp">cls</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span>
-                <span class="p">(</span><span class="s2">"SAR"</span><span class="p">,</span> <span class="n">SAR</span><span class="p">,</span> <span class="s2">"rho"</span><span class="p">),</span>
-                <span class="p">(</span><span class="s2">"SDM"</span><span class="p">,</span> <span class="n">SDM</span><span class="p">,</span> <span class="s2">"rho"</span><span class="p">),</span>
-                <span class="p">(</span><span class="s2">"SEM"</span><span class="p">,</span> <span class="n">SEM</span><span class="p">,</span> <span class="s2">"lam"</span><span class="p">),</span>
-                <span class="p">(</span><span class="s2">"SDEM"</span><span class="p">,</span> <span class="n">SDEM</span><span class="p">,</span> <span class="s2">"lam"</span><span class="p">),</span>
-            <span class="p">)</span>
-        <span class="p">)</span>
-    <span class="p">]</span>
-<span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output text_html"><div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>spatial parameter</th>
-      <th>posterior mean</th>
-      <th>n coefficients</th>
-      <th>ess</th>
-      <th>rhat</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>SAR</th>
-      <td>rho</td>
-      <td>0.4030</td>
-      <td>3</td>
-      <td>7314.5664</td>
-      <td>1.0003</td>
-    </tr>
-    <tr>
-      <th>SDM</th>
-      <td>rho</td>
-      <td>0.3932</td>
-      <td>5</td>
-      <td>7102.6990</td>
-      <td>1.0002</td>
-    </tr>
-    <tr>
-      <th>SEM</th>
-      <td>lam</td>
-      <td>0.5488</td>
-      <td>3</td>
-      <td>6749.1349</td>
-      <td>1.0003</td>
-    </tr>
-    <tr>
-      <th>SDEM</th>
-      <td>lam</td>
-      <td>0.4911</td>
-      <td>5</td>
-      <td>6916.5650</td>
-      <td>1.0006</td>
-    </tr>
-  </tbody>
-</table>
-</div></div></div>
-</div>
-<h2 id="what-to-check-before-trusting-the-output">What to check before trusting the output<a class="headerlink" href="#what-to-check-before-trusting-the-output" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">ess_bulk</span></code> and <code class="docutils literal notranslate"><span class="pre">r_hat</span></code> on the spatial parameter first — it is the only
-non-conjugate block, so it is where trouble shows up.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">az</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">idata_default</span><span class="p">,</span> <span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"sigma"</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="n">m</span><span class="p">:</span> <span class="n">rho</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"eigenvalue"</span><span class="p">,</span> <span class="s2">"cheb"</span><span class="p">,</span> <span class="s2">"aaa"</span><span class="p">,</span> <span class="s2">"stochastic"</span><span class="p">)})</span><span class="o">.</span><span class="n">T</span>
 </code></pre></div>
 </div>
 </div>
@@ -2076,77 +1163,40 @@ non-conjugate block, so it is where trouble shows up.</p>
       <th></th>
       <th>mean</th>
       <th>sd</th>
-      <th>eti89_lb</th>
-      <th>eti89_ub</th>
-      <th>ess_bulk</th>
-      <th>ess_tail</th>
-      <th>r_hat</th>
-      <th>mcse_mean</th>
-      <th>mcse_sd</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th>rho</th>
-      <td>0.4030</td>
-      <td>0.1281</td>
-      <td>0.1894</td>
-      <td>0.5995</td>
-      <td>7314.5664</td>
-      <td>5818.6333</td>
-      <td>1.0003</td>
-      <td>0.0015</td>
-      <td>0.0014</td>
+      <th>eigenvalue</th>
+      <td>0.403004</td>
+      <td>0.128120</td>
     </tr>
     <tr>
-      <th>sigma</th>
-      <td>10.4994</td>
-      <td>1.1013</td>
-      <td>8.9050</td>
-      <td>12.3911</td>
-      <td>6239.0345</td>
-      <td>7347.2800</td>
-      <td>1.0004</td>
-      <td>0.0140</td>
-      <td>0.0102</td>
+      <th>cheb</th>
+      <td>0.403554</td>
+      <td>0.129298</td>
+    </tr>
+    <tr>
+      <th>aaa</th>
+      <td>0.403998</td>
+      <td>0.126607</td>
+    </tr>
+    <tr>
+      <th>stochastic</th>
+      <td>0.402441</td>
+      <td>0.128085</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
-<div class="caution warning admonition">
-<p class="admonition-title">Caution</p>
-<p>Do not select a specification with LOO or WAIC
-Both run on this output and both mislead for spatial autoregressive models.
-Pointwise leave-one-out assumes observations are exchangeable given the
-parameters; under a spatial lag they are not, because dropping <span class="math notranslate nohighlight">\(y_i\)</span> changes
-the implied mean of its neighbors through <span class="math notranslate nohighlight">\((I - \rho W)^{-1}\)</span>.</p>
-<p>Use <a class="reference internal" href="bayesian_lmtests.html"><span class="std std-doc">Bayesian LM specification tests</span></a> or
-<a class="reference internal" href="spatial_cv_demo.html"><span class="std std-doc">spatial block cross-validation</span></a> instead.</p>
-</div>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">model_diag</span> <span class="o">=</span> <span class="n">SAR</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="o">=</span><span class="n">X</span><span class="p">,</span> <span class="n">W</span><span class="o">=</span><span class="n">W</span><span class="p">)</span>
-<span class="n">model_diag</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">sampler</span><span class="o">=</span><span class="s2">"gibbs"</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">COMMON</span><span class="p">)</span>
-<span class="n">model_diag</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">()</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<img alt="../_images/d6f2bc0f1246df06c2a83e47a5f43bf38a6af38f8fb0c3ebb410ca9fa88d38c9.svg" src="../_images/d6f2bc0f1246df06c2a83e47a5f43bf38a6af38f8fb0c3ebb410ca9fa88d38c9.svg" />
-</div>
-</div>
+<p><a class="reference internal" href="../reference/log_determinants.html"><span class="std std-doc">Log-determinants</span></a> describes each method and the rule that chooses
+between them.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="../models.html"><span class="std std-doc">Supported Models</span></a> — the block structure, every backend, and
-every log-determinant method</p></li>
-<li><p><a class="reference internal" href="../architecture.html"><span class="std std-doc">Architecture</span></a> — why conjugacy beats gradients here</p></li>
-<li><p><a class="reference internal" href="priors.html"><span class="std std-doc">How to set priors</span></a> — the σ² prior is what keeps that block
-conjugate</p></li>
-<li><p><a class="reference internal" href="bayesian_lmtests.html"><span class="std std-doc">How to run Bayesian LM specification tests</span></a> —
-choosing <em>which</em> model to fit, before tuning how you fit it</p></li>
-<li><p><a class="reference internal" href="../performance/index.html"><span class="std std-doc">Performance &amp; Profiling</span></a> — Gibbs-versus-NUTS and
-backend timings at realistic <span class="math notranslate nohighlight">\(n\)</span></p></li>
+<li><p><a class="reference internal" href="../reference/samplers.html"><span class="std std-doc">Samplers and backends</span></a>: the samplers of every class</p></li>
+<li><p><a class="reference internal" href="priors.html"><span class="std std-doc">Priors</span></a></p></li>
+<li><p><a class="reference internal" href="../performance/index.html"><span class="std std-doc">Performance</span></a>: timings by number of units</p></li>
 </ul>
 
 
@@ -2211,7 +1261,7 @@ backend timings at realistic <span class="math notranslate nohighlight">\(n\)</s
     </div>
     
     
-    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
+    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
     
       
         <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>
