@@ -1634,7 +1634,11 @@ class SharedSpatialMethods:
         return self._run_lm_diagnostics(self, suite.tests)
 
     def spatial_diagnostics_decision(
-        self, negligible: float, alpha: float = 0.05, format: str = "graphviz"
+        self,
+        alpha: float = 0.05,
+        format: str = "graphviz",
+        *,
+        negligible: float = 0.1,
     ) -> Any:
         """The model to fit next, from the size and significance of what is missing.
 
@@ -1686,12 +1690,6 @@ class SharedSpatialMethods:
 
         Parameters
         ----------
-        negligible : float
-            The largest :math:`\\rho` or :math:`\\lambda` that would not matter
-            for the question at hand.  A covariate's lag is measured on the same
-            scale, by the :math:`\\rho` that moves the mean as much:
-            :math:`\\theta_k\\,\\mathrm{sd}(WX_k)/\\mathrm{sd}(WX\\beta)`.  At 0 the
-            search goes by significance alone.
         alpha : float, default 0.05
             Significance level of the tests, and one minus the probability of the
             intervals.
@@ -1702,6 +1700,13 @@ class SharedSpatialMethods:
             taken and the terms still open, and ``"graphviz"`` the same as a
             :class:`graphviz.Digraph`, which renders in Jupyter; without the
             optional ``graphviz`` package it warns and returns the ASCII tree.
+        negligible : float, default 0.1
+            The largest :math:`\\rho` or :math:`\\lambda` that would not matter
+            for the question at hand.  Under a row-standardized ``W``, a lag of
+            0.1 adds 11% to a covariate's total impact.  A covariate's own lag is
+            measured on the same scale, by the :math:`\\rho` that moves the mean
+            as much: :math:`\\theta_k\\,\\mathrm{sd}(WX_k)/\\mathrm{sd}(WX\\beta)`.
+            At 0 the search goes by significance alone.
 
         Returns
         -------
@@ -1716,7 +1721,7 @@ class SharedSpatialMethods:
         return search(
             type(self).__name__,
             self.spatial_diagnostics().attrs["_raw_results"],
-            negligible,
-            alpha=alpha,
-            format=format,
+            alpha,
+            format,
+            negligible=negligible,
         )

@@ -1120,7 +1120,7 @@ class TestSpatialDiagnosticsMethod:
         y, X, W_dense, W_sparse = make_sar_sem_data(n=16)
         model = self._make_model_with_class(y, X, W_sparse, OLS)
 
-        decision = model.spatial_diagnostics_decision(0.1, format="model")
+        decision = model.spatial_diagnostics_decision(format="model")
         assert isinstance(decision, str)
         assert len(decision) > 0
 
@@ -1132,8 +1132,24 @@ class TestSpatialDiagnosticsMethod:
         model = self._make_model_with_class(y, X, W_sparse, OLS)
 
         # With very small n and random data, p-values are often > 0.05
-        decision = model.spatial_diagnostics_decision(0.1, alpha=0.001, format="model")
+        decision = model.spatial_diagnostics_decision(alpha=0.001, format="model")
         assert decision == "OLS"
+
+    def test_spatial_diagnostics_decision_takes_alpha_then_format(self):
+        """A call by position sets alpha, and negligible goes by name only."""
+        from neighbayes.models import OLS
+
+        y, X, W_dense, W_sparse = make_sar_sem_data(n=16)
+        model = self._make_model_with_class(y, X, W_sparse, OLS)
+        decide = model.spatial_diagnostics_decision
+
+        table = decide(0.5, "table")
+        pd.testing.assert_frame_equal(
+            table, decide(alpha=0.5, format="table", negligible=0.1)
+        )
+        assert (table["upper"] < decide(format="table")["upper"]).all()
+        with pytest.raises(TypeError, match="positional"):
+            decide(0.05, "model", 0.1)
 
     def test_spatial_diagnostics_requires_fit(self):
         """spatial_diagnostics() should raise if model not fit."""

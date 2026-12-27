@@ -23,10 +23,10 @@ gdf = simulate_sar(n_side=20, beta=[1, 0.4, 2.5], rho=0.6, create_gdf=True)
 G = libpysal.graph.Graph.build_contiguity(gdf).transform("r")
 form = "y ~ -1 + X_0 + X_1 + X_2"
 
-# start with a baseline OLS and ask what it leaves out, ignoring a rho or lambda under 0.1
+# start with a baseline OLS and test the residuals for spatial dependence
 ols = OLS(formula=form, W=G, data=gdf)
 ols.fit()
-print(ols.spatial_diagnostics_decision(negligible=0.1, format="ascii"))
+print(ols.spatial_diagnostics_decision(format="ascii"))
 
 # the diagnostics point to SAR here, so fit it and decompose the spillovers
 sar = SAR(formula=form, W=G, data=gdf)

@@ -53,7 +53,7 @@ __all__ = [
 # ---------------------------------------------------------------------------
 
 
-def _verdict(p: float, low, high, negligible: float, alpha: float) -> str:
+def _verdict(p: float, low, high, alpha: float, negligible: float) -> str:
     """The verdict on a term from its test and its coefficients' intervals."""
     if np.all(np.maximum(np.abs(low), np.abs(high)) < negligible):
         return "negligible"
@@ -61,7 +61,10 @@ def _verdict(p: float, low, high, negligible: float, alpha: float) -> str:
 
 
 def read_tests(
-    results: Mapping[str, BayesianLMTestResult], negligible: float, alpha: float = 0.05
+    results: Mapping[str, BayesianLMTestResult],
+    alpha: float = 0.05,
+    *,
+    negligible: float,
 ) -> pd.DataFrame:
     """The size of every tested coefficient and the verdict on its term.
 
@@ -78,7 +81,7 @@ def read_tests(
     for test, r in results.items():
         half = z * r.size_sd
         low, high = r.size - half, r.size + half
-        verdict = _verdict(r.bayes_pvalue, low, high, negligible, alpha)
+        verdict = _verdict(r.bayes_pvalue, low, high, alpha, negligible)
         for i, name in enumerate(r.coefs):
             rows[test, name] = (r.size[i], low[i], high[i], r.bayes_pvalue, verdict)
     index = pd.MultiIndex.from_tuples(rows, names=["test", "coefficient"])
@@ -525,9 +528,10 @@ def still_open(
 def search(
     model_type: str,
     results: Mapping[str, BayesianLMTestResult],
-    negligible: float,
     alpha: float = 0.05,
     format: str = "graphviz",
+    *,
+    negligible: float,
 ) -> Any:
     """Read a fit's tests and return the model to fit next, as ``format`` asks.
 
@@ -540,7 +544,7 @@ def search(
             f"unknown format {format!r}; expected 'graphviz', 'ascii', 'model' or "
             "'table'"
         )
-    terms = read_tests(results, negligible, alpha)
+    terms = read_tests(results, alpha, negligible=negligible)
     if format == "table":
         return terms
     prefix = "Panel-" if any(test.startswith("Panel-") for test in results) else ""

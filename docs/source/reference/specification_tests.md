@@ -134,11 +134,13 @@ each other are the plain ones; the OLS suite runs none of these duplicates.
 
 ### Specification search
 
-`spatial_diagnostics_decision(negligible)` names the model to fit next. It asks two
+`spatial_diagnostics_decision()` names the model to fit next. It asks two
 things of each term a fitted model leaves out: whether it is there, and whether it
 is large enough to matter. `negligible` is the largest $\rho$ or $\lambda$ you would
-ignore, and it has no default, because it depends on the question and not on the
-data. With its 95% posterior interval, a term is
+ignore. It is 0.1 by default, a convention like $\alpha = 0.05$: under a
+row-standardized $W$, a lag of that size adds 11% to a covariate's total impact. Set
+it when your question calls for another limit. With its 95% posterior interval, a term
+is
 
 | Verdict | Test | Interval |
 |---|---|---|

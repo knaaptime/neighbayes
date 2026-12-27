@@ -28,7 +28,7 @@ def _test(estimate, sd, scale=None, coefs=("rho",)):
 
 def _search(model, readings, fmt="model", negligible=0.1, prefix=""):
     results = {prefix + name: _test(*r) for name, r in readings.items()}
-    return dt.search(model, results, negligible, format=fmt)
+    return dt.search(model, results, format=fmt, negligible=negligible)
 
 
 # ---------------------------------------------------------------------------
@@ -204,8 +204,11 @@ def test_a_test_the_data_do_not_identify_finds_nothing():
         nan = _lm_result(np.zeros((3, 1)), np.zeros((1, 1)), ("rho",), test_type="x")
     results = {t: _test(*STRONG) for t in ("LM-Flow-Joint", "LM-Flow-Error")}
     results |= {"Robust-LM-Flow-Joint": nan, "Robust-LM-Flow-Error": nan}
-    assert dt.search("OLSFlow", results, 0.1, format="model") == "SARFlow or SEMFlow"
-    assert "p=nan" in dt.search("OLSFlow", results, 0.1, format="ascii")
+    assert (
+        dt.search("OLSFlow", results, format="model", negligible=0.1)
+        == "SARFlow or SEMFlow"
+    )
+    assert "p=nan" in dt.search("OLSFlow", results, format="ascii", negligible=0.1)
 
 
 def test_a_model_without_a_tree_keeps_its_name():
@@ -219,7 +222,7 @@ def test_a_model_without_a_tree_keeps_its_name():
 
 
 def _open(model, readings):
-    terms = dt.read_tests({k: _test(*r) for k, r in readings.items()}, 0.1)
+    terms = dt.read_tests({k: _test(*r) for k, r in readings.items()}, negligible=0.1)
     decision, path = dt.evaluate(dt.get_spec(model), terms)
     return decision, dt.still_open(model, decision, path, terms)
 
@@ -295,6 +298,6 @@ def test_unknown_format_raises():
 
 def test_unknown_node_kind_raises():
     tree = dt.TreeNode("bad", ("x",), "A", "B")
-    terms = dt.read_tests({"LM-Lag": _test(*STRONG)}, 0.1)
+    terms = dt.read_tests({"LM-Lag": _test(*STRONG)}, negligible=0.1)
     with pytest.raises(KeyError):
         dt.evaluate(tree, terms)
