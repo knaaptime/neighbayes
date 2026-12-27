@@ -636,17 +636,8 @@ def _make_panel_data(N=6, T=3, k_wx=0, seed=42):
 
     # WX columns (spatially lagged X, applied period-by-period)
     if k_wx > 0:
-        WX_list = []
-        for _ in range(k_wx):
-            wx_j = np.zeros(n)
-            for t in range(T):
-                start = t * N
-                end = (t + 1) * N
-                wx_j[start:end] = (
-                    W_dense @ X[start:end, 1]
-                )  # lag the non-constant column
-            WX_list.append(wx_j)
-        WX = np.column_stack(WX_list)
+        x = np.random.default_rng(seed + 1).normal(size=(T, N, k_wx))
+        WX = (W_dense @ x).reshape(n, k_wx)
     else:
         WX = np.empty((n, 0), dtype=float)
 

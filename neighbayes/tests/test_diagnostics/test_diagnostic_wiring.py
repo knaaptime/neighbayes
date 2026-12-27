@@ -70,9 +70,13 @@ EXPECTED_REGISTRIES = {
         "LM-Flow-Origin",
         "LM-Flow-OD",
         "LM-Flow-Joint",
+        "LM-Flow-Separable",
+        "LM-Flow-Error",
         "Robust-LM-Flow-Destination",
         "Robust-LM-Flow-Origin",
         "Robust-LM-Flow-OD",
+        "Robust-LM-Flow-Joint",
+        "Robust-LM-Flow-Error",
     ],
 }
 

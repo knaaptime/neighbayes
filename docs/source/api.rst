@@ -230,16 +230,24 @@ Flows
    bayesian_lm_flow_origin_test
    bayesian_lm_flow_od_test
    bayesian_lm_flow_joint_test
+   bayesian_lm_flow_separable_test
+   bayesian_lm_flow_error_test
    bayesian_robust_lm_flow_destination_test
    bayesian_robust_lm_flow_origin_test
    bayesian_robust_lm_flow_od_test
+   bayesian_robust_lm_flow_joint_test
+   bayesian_robust_lm_flow_error_test
    bayesian_panel_lm_flow_destination_test
    bayesian_panel_lm_flow_origin_test
    bayesian_panel_lm_flow_od_test
    bayesian_panel_lm_flow_joint_test
+   bayesian_panel_lm_flow_separable_test
+   bayesian_panel_lm_flow_error_test
    bayesian_panel_robust_lm_flow_destination_test
    bayesian_panel_robust_lm_flow_origin_test
    bayesian_panel_robust_lm_flow_od_test
+   bayesian_panel_robust_lm_flow_joint_test
+   bayesian_panel_robust_lm_flow_error_test
 
 
 Test suites

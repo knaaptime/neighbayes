@@ -17,7 +17,7 @@ from neighbayes.diagnostics.lmtests.core import (
     _finalize_lm,
 )
 
-from .flow import _flow_test
+from .flow import _ERRORS, _LAGS, _flow_test
 
 
 def _panel_test(
@@ -286,7 +286,7 @@ def bayesian_panel_lm_lag_sdem_test(model) -> BayesianLMTestResult:
 def _flow_panel_test(model, tested, robust=(), *, test_type: str):
     details = {"T": int(model._T)}
     if len(tested) == 1:
-        details["direction"] = tested[0]
+        details["direction"] = tested[0][-1]
     return _flow_test(model, tested, robust, test_type=test_type, details=details)
 
 
@@ -303,7 +303,7 @@ def bayesian_panel_lm_flow_destination_test(model) -> BayesianLMTestResult:
         Per-draw LM samples, summary statistics and ``df = 1``.
     """
     return _flow_panel_test(
-        model, ("d",), test_type="bayesian_panel_lm_flow_destination"
+        model, ("rho_d",), test_type="bayesian_panel_lm_flow_destination"
     )
 
 
@@ -312,7 +312,9 @@ def bayesian_panel_lm_flow_origin_test(model) -> BayesianLMTestResult:
 
     See :func:`bayesian_panel_lm_flow_destination_test`.
     """
-    return _flow_panel_test(model, ("o",), test_type="bayesian_panel_lm_flow_origin")
+    return _flow_panel_test(
+        model, ("rho_o",), test_type="bayesian_panel_lm_flow_origin"
+    )
 
 
 def bayesian_panel_lm_flow_od_test(model) -> BayesianLMTestResult:
@@ -320,7 +322,7 @@ def bayesian_panel_lm_flow_od_test(model) -> BayesianLMTestResult:
 
     See :func:`bayesian_panel_lm_flow_destination_test`.
     """
-    return _flow_panel_test(model, ("w",), test_type="bayesian_panel_lm_flow_od")
+    return _flow_panel_test(model, ("rho_w",), test_type="bayesian_panel_lm_flow_od")
 
 
 def bayesian_panel_lm_flow_joint_test(model) -> BayesianLMTestResult:
@@ -328,9 +330,25 @@ def bayesian_panel_lm_flow_joint_test(model) -> BayesianLMTestResult:
 
     See :func:`bayesian_panel_lm_flow_destination_test`.
     """
+    return _flow_panel_test(model, _LAGS, test_type="bayesian_panel_lm_flow_joint")
+
+
+def bayesian_panel_lm_flow_separable_test(model) -> BayesianLMTestResult:
+    r"""Panel LM test toward the separable lag flow (H₀: ρ_d = ρ_o = 0).
+
+    See :func:`~neighbayes.diagnostics.lmtests.bayesian_lm_flow_separable_test`.
+    """
     return _flow_panel_test(
-        model, ("d", "o", "w"), test_type="bayesian_panel_lm_flow_joint"
+        model, _LAGS[:2], test_type="bayesian_panel_lm_flow_separable"
     )
+
+
+def bayesian_panel_lm_flow_error_test(model) -> BayesianLMTestResult:
+    r"""Panel joint LM test for omitted error lags (H₀: λ_d = λ_o = λ_w = 0).
+
+    See :func:`~neighbayes.diagnostics.lmtests.bayesian_lm_flow_error_test`.
+    """
+    return _flow_panel_test(model, _ERRORS, test_type="bayesian_panel_lm_flow_error")
 
 
 def bayesian_panel_robust_lm_flow_destination_test(model) -> BayesianLMTestResult:
@@ -340,7 +358,7 @@ def bayesian_panel_robust_lm_flow_destination_test(model) -> BayesianLMTestResul
     :func:`~neighbayes.diagnostics.lmtests.bayesian_robust_lm_flow_destination_test`.
     """
     return _flow_panel_test(
-        model, ("d",), ("o", "w"),
+        model, ("rho_d",), ("rho_o", "rho_w"),
         test_type="bayesian_panel_robust_lm_flow_destination",
     )  # fmt: skip
 
@@ -351,7 +369,10 @@ def bayesian_panel_robust_lm_flow_origin_test(model) -> BayesianLMTestResult:
     See :func:`bayesian_panel_robust_lm_flow_destination_test`.
     """
     return _flow_panel_test(
-        model, ("o",), ("d", "w"), test_type="bayesian_panel_robust_lm_flow_origin"
+        model,
+        ("rho_o",),
+        ("rho_d", "rho_w"),
+        test_type="bayesian_panel_robust_lm_flow_origin",
     )
 
 
@@ -361,5 +382,28 @@ def bayesian_panel_robust_lm_flow_od_test(model) -> BayesianLMTestResult:
     See :func:`bayesian_panel_robust_lm_flow_destination_test`.
     """
     return _flow_panel_test(
-        model, ("w",), ("d", "o"), test_type="bayesian_panel_robust_lm_flow_od"
+        model,
+        ("rho_w",),
+        ("rho_d", "rho_o"),
+        test_type="bayesian_panel_robust_lm_flow_od",
+    )
+
+
+def bayesian_panel_robust_lm_flow_joint_test(model) -> BayesianLMTestResult:
+    r"""Panel joint LM test for the outcome's lags, robust to error lags.
+
+    See :func:`~neighbayes.diagnostics.lmtests.bayesian_robust_lm_flow_joint_test`.
+    """
+    return _flow_panel_test(
+        model, _LAGS, _ERRORS, test_type="bayesian_panel_robust_lm_flow_joint"
+    )
+
+
+def bayesian_panel_robust_lm_flow_error_test(model) -> BayesianLMTestResult:
+    r"""Panel joint LM test for error lags, robust to lags of the outcome.
+
+    See :func:`~neighbayes.diagnostics.lmtests.bayesian_robust_lm_flow_error_test`.
+    """
+    return _flow_panel_test(
+        model, _ERRORS, _LAGS, test_type="bayesian_panel_robust_lm_flow_error"
     )

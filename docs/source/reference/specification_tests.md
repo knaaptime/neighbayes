@@ -143,19 +143,36 @@ posterior-mean parameters as for the Gaussian tests.
 
 ## Origin–destination flows
 
-The flow tests are the score tests of the lag-flow model
-$y = \rho_d W_d y + \rho_o W_o y + \rho_w W_w y + X\beta + \varepsilon$ at a
-fitted `OLSFlow`, cross-section or panel (the panel on the Lee and Yu
-transformed likelihood), built as the Gaussian tests are. With
-$W_d = I_n \otimes W$, $W_o = W \otimes I_n$ and $W_w = W \otimes W$, every
-trace in the information factors into traces of $W$, so the $n^2$ pairs never
-form a Kronecker product.
+The flow tests are the score tests of the model
+$y = \sum_k \rho_k W_k y + X\beta + u$, $u = \sum_k \lambda_k W_k u + \varepsilon$
+at a fitted `OLSFlow`, cross-section or panel (the panel on the Lee and Yu
+transformed likelihood). The lags $k$ are the destination's,
+$W_d = I_n \otimes W$, the origin's, $W_o = W \otimes I_n$, and the network's,
+$W_w = W \otimes W$; the $n^2$ pairs never form a Kronecker product.
+
+A flow model often has a dummy per origin and per destination, and then the
+number of coefficients grows with $n$. The score at estimated coefficients has
+mean $\mathrm{tr}(MW_k) - \mathrm{tr}(W_k)$ under H₀, where $M$ projects off the
+columns of $X$, and its variance falls by a like amount. The tests take the mean
+and variance at the estimate (McCullagh & Tibshirani 1990); without them a 5%
+test of the destination lag rejects a correct `OLSFlow` with dummies in about
+24% of datasets.
 
 | Test | H₀ | df |
 |---|---|---|
 | LM-Flow-Destination, -Origin, -OD | one of $\rho_d$, $\rho_o$, $\rho_w$ is 0 | 1 |
 | LM-Flow-Joint | $\rho_d = \rho_o = \rho_w = 0$ | 3 |
+| LM-Flow-Separable | $\rho_d = \rho_o = 0$ in the separable model, $\rho_w = -\rho_d\rho_o$ | 2 |
+| LM-Flow-Error | $\lambda_d = \lambda_o = \lambda_w = 0$ | 3 |
 | Robust-LM-Flow-Destination, -Origin, -OD | one $\rho$ is 0, robust to the other two | 1 |
+| Robust-LM-Flow-Joint | $\rho_d = \rho_o = \rho_w = 0$, robust to $\lambda$ | up to 3 |
+| Robust-LM-Flow-Error | $\lambda_d = \lambda_o = \lambda_w = 0$, robust to $\rho$ | 3 |
+
+Only $W_kX\beta$ tells a lag of the outcome from a lag of the disturbance. The
+robust joint lag test therefore has as many degrees of freedom as there are
+directions in which $W_kX\beta$ leaves the columns of $X$. With a dummy per origin
+and per destination and no covariate that varies by pair, there are none, and the
+test returns NaN with a warning.
 
 The decision tree reads the joint test: `SARFlow` if it rejects, `OLSFlow`
 if not. A fitted `SARFlow` estimates the lags these tests test, so it has no
@@ -179,6 +196,9 @@ suite; neither, yet, do the count flows.
 - Baltagi, B.H., Song, S.H., Koh, W. (2003). "Testing panel data regression
   models with spatial error correlation." *Journal of Econometrics*, 117(1),
   123–150.
+- McCullagh, P., Tibshirani, R. (1990). "A simple method for the adjustment of
+  profile likelihoods." *Journal of the Royal Statistical Society B*, 52(2),
+  325–344.
 - LeSage, J.P., Pace, R.K. (2008). "Spatial Econometric Modeling of
   Origin–Destination Flows." *Journal of Regional Science*, 48(5), 941–967.
 - Lee, L.-F., Yu, J. (2010). "Estimation of spatial autoregressive panel data

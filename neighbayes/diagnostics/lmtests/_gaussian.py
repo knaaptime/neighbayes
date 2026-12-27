@@ -90,6 +90,7 @@ bias the score of :math:`\sigma^2` and the information.
 
 from __future__ import annotations
 
+import warnings
 import weakref
 from dataclasses import dataclass, replace
 
@@ -667,13 +668,15 @@ def efficient_lm(
     R: list[int],
     *,
     test_name: str,
-) -> tuple[np.ndarray, float]:
-    """Per-draw LM of the efficient (and robust) score, and the statistic.
+) -> tuple[np.ndarray, float, int]:
+    """Per-draw LM of the efficient (and robust) score, the statistic and its df.
 
     ``g`` holds one row per draw and a last row at the posterior-mean
     parameters, ``J`` the information there; ``free`` indexes the
     parameters the null estimates, ``T`` the tested ones and ``R`` those the
-    test is robust to.
+    test is robust to.  ``df`` is the rank of the score's variance: the data may
+    leave a tested direction inside those the test removes, and with every one
+    inside, the statistic is NaN.
     """
     F = np.asarray(free)
     J_FF_inv = _safe_inv(J[np.ix_(F, F)], f"J_FF ({test_name})")
@@ -691,9 +694,20 @@ def efficient_lm(
         coef = _safe_inv(J_RR, f"J_RR ({test_name})") @ J_TR.T
         g_T = g_T - g_R @ coef
         V = V - J_TR @ coef
-    V_inv = _safe_inv(V, f"V ({test_name})")
-    LM = np.einsum("di,ij,dj->d", g_T, V_inv, g_T)
-    return LM[:-1], float(LM[-1])
+    scale = 1.0 / np.sqrt(np.diag(J)[T])
+    size, axes = np.linalg.eigh(V * np.outer(scale, scale))
+    known = size > 1e-8
+    df = int(known.sum())
+    if df == 0:
+        warnings.warn(
+            f"{test_name}: the data cannot tell the tested direction from those "
+            "the null estimates and the test is robust to.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        return np.full(len(g) - 1, np.nan), np.nan, len(T)
+    LM = np.sum(((g_T * scale) @ axes[:, known]) ** 2 / size[known], axis=1)
+    return LM[:-1], float(LM[-1]), df
 
 
 def orthogonal_lm(
@@ -723,5 +737,4 @@ def orthogonal_lm(
     R = [i for name in robust for i in gs.index(name) if i not in free]
     # The posterior-mean score rides along as the last row.
     g = np.vstack([gs.scores, gs.score_bar])
-    LM, statistic = efficient_lm(g, gs.info, gs.free, T, R, test_name=test_name)
-    return LM, statistic, len(T)
+    return efficient_lm(g, gs.info, gs.free, T, R, test_name=test_name)
