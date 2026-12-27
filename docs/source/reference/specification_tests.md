@@ -74,7 +74,22 @@ $\mathrm{tr}(MW^\top MW + MWMW)$, and at the other nulls $M$ projects in the met
 the fitted error covariance. For $\lambda$ and the variances the result is the score of
 the restricted likelihood. The tests then reject a correct OLS, SAR or SEM with
 those dummies in 4 to 7% of datasets, test by test. With a few covariates they are
-close to `spreg`'s, and with many they are not.
+close to `spreg`'s LM tests, and with many they are not.
+
+For the error test the correction goes back to Moran's $I$. Cliff & Ord (1972) derived
+the mean and variance of $I = e^\top We/e^\top e$ on regression residuals (for a
+row-standardized $W$), Rahman & King (1997) derived score tests of the disturbances
+from the marginal likelihood, and Baltagi & Yang (2013) centered and rescaled LM-Error
+in a linear regression and in panels with random or fixed effects. At the OLS null, with
+$\sigma^2 = e^\top e/(n-k)$, the corrected LM-Error is
+
+$$\mathrm{LM}_\lambda = \frac{n-k}{n-k+2}\,z_I^2,$$
+
+where $z_I$ is Moran's $I$ less its mean, over its standard deviation. The tests here
+divide by the posterior mean of $\sigma^2$, which moves the statistic slightly. The
+Moran's $I$ that `spreg` reports for regression residuals therefore keeps its size with
+many dummies where its LM-Error does not: in one set of 2,000 datasets with 2,500 units
+and 100 blocks they reject a correct OLS in 4.6% and 67%.
 
 The correction does not reach the logit, probit and negative binomial tests below.
 
@@ -307,6 +322,14 @@ suite; neither, yet, do the count flows.
 - Baltagi, B.H., Song, S.H., Koh, W. (2003). "Testing panel data regression
   models with spatial error correlation." *Journal of Econometrics*, 117(1),
   123–150.
+- Cliff, A., Ord, K. (1972). "Testing for spatial autocorrelation among
+  regression residuals." *Geographical Analysis*, 4(3), 267–284.
+- Rahman, S., King, M.L. (1997). "Marginal-likelihood score-based tests of
+  regression disturbances in the presence of nuisance parameters." *Journal of
+  Econometrics*, 82(1), 81–106.
+- Baltagi, B.H., Yang, Z. (2013). "Standardized LM tests for spatial error
+  dependence in linear or panel regressions." *The Econometrics Journal*, 16(1),
+  103–134.
 - McCullagh, P., Tibshirani, R. (1990). "A simple method for the adjustment of
   profile likelihoods." *Journal of the Royal Statistical Society B*, 52(2),
   325–344.
