@@ -9,7 +9,7 @@ disturbance ``h``, ``tau = Var(h)``, ``kappa = Cov(e, h)``) are defined in
 
 At the GLM null (:class:`~neighbayes.models.Logit`,
 :class:`~neighbayes.models.Probit`, :class:`~neighbayes.models.NegBin`) the
-score of the latent SAR,
+score of the SAR,
 :math:`\eta = S(\rho)(X\beta + \varepsilon)` with :math:`\varepsilon` the
 family's own disturbance, splits into a spillover and an error term,
 
@@ -29,8 +29,8 @@ and the tests are
 ==================  ===========================================================  =====
 label               statistic                                                    df
 ==================  ===========================================================  =====
-LM-Lag              :math:`(s + q)^2/(I_s + V_q)`, the latent SAR's score test    1
-LM-Error            :math:`q^2/V_q`, the latent SEM's score test                  1
+LM-Lag              :math:`(s + q)^2/(I_s + V_q)`, the SAR's score test           1
+LM-Error            :math:`q^2/V_q`, the SEM's score test                         1
 Robust-LM-Lag       :math:`s^2/I_s`, the spillover alone                          1
 Robust-LM-Error     :math:`(I_s q - V_q s)^2 / ((I_s + V_q) I_s V_q)`             1
 LM-SARMA            :math:`s^2/I_s + q^2/V_q`                                     2
@@ -187,7 +187,7 @@ def _details(model, sc: _Scores, **extra) -> dict:
 
 
 def bayesian_glm_lm_lag_test(model) -> BayesianLMTestResult:
-    r"""LM test for the latent SAR at the GLM null.
+    r"""LM test for the SAR at the GLM null.
 
     :math:`(s + q)^2 / (I_s + V_q)`, the score test of
     :math:`\eta = S(\rho)(X\beta + \varepsilon)` against the logit or NB fit:
@@ -238,7 +238,7 @@ def bayesian_glm_robust_lm_lag_test(model) -> BayesianLMTestResult:
 
     :math:`s^2 / I_s` with :math:`s = e^\top WX\beta`: the score of
     :math:`\eta = S(\rho)X\beta`, whose multiplier propagates the covariates
-    only, and the Bera–Yoon robust lag test of the latent SAR, :math:`s` being
+    only, and the Bera–Yoon robust lag test of the SAR, :math:`s` being
     uncorrelated with the error score.
 
     Returns
@@ -262,7 +262,7 @@ def bayesian_glm_robust_lm_error_test(model) -> BayesianLMTestResult:
 
     :math:`(I_s q - V_q s)^2 / ((I_s + V_q) I_s V_q)`: the error score purged
     of the spillover that one :math:`\rho` would carry with it, so that it
-    detects error dependence the latent SAR does not explain.
+    detects error dependence the SAR does not explain.
 
     Returns
     -------
@@ -351,7 +351,7 @@ def bayesian_glm_moran_working_test(model) -> BayesianLMTestResult:
         V = \mathrm{tr}(W^2) + \sum_{i,j} \bar\omega_i/\bar\omega_j\, W_{ij}^2,
 
     the exact null variance of the statistic given the weights.  It pairs the
-    score residual with the working residual, where the latent SEM's score
+    score residual with the working residual, where the SEM's score
     pairs it with the predicted disturbance, so it is a residual diagnostic,
     not the score test of a fitted model (``LM-Error`` is that).
 

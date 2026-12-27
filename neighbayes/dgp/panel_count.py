@@ -1,4 +1,4 @@
-r"""The latent SAR count panels, with random unit effects and period effects.
+r"""The SAR count panels, with random unit effects and period effects.
 
 .. math::
 
@@ -120,7 +120,7 @@ def _simulate_sar_negbin_panel_re(
     contiguity: str = "queen",
     offset: np.ndarray | None = None,
 ) -> dict:
-    r"""Simulate the latent SAR NB panel that ``SARNegBin`` fits, stacked time-first.
+    r"""Simulate the SAR NB panel that ``SARNegBin`` fits, stacked time-first.
 
     Parameters
     ----------

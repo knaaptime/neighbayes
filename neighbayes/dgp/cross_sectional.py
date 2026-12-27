@@ -254,7 +254,7 @@ def simulate_sar_negbin(
     geometry_type: str = "polygon",
     offset: np.ndarray | None = None,
 ) -> dict:
-    r"""Simulate the latent SAR negative binomial that :class:`SARNegBin` fits.
+    r"""Simulate the SAR negative binomial that :class:`SARNegBin` fits.
 
     .. math::
 
@@ -319,7 +319,7 @@ def _simulate_spatial_negbin(
     process, n_side, W, gdf, par, beta, theta, alpha, err_hetero, rng, seed,
     contiguity, create_gdf, geometry_type, offset=None,
 ) -> dict:  # fmt: skip
-    """The latent SAR, SEM or SDEM negative binomial: one gamma disturbance each."""
+    """The SAR, SEM or SDEM negative binomial: one gamma disturbance each."""
     from ..samplers._utils._integrated_loglik import log_gamma_noise
 
     if alpha <= 0:
@@ -378,7 +378,7 @@ def simulate_sem_negbin(
     geometry_type: str = "polygon",
     offset: np.ndarray | None = None,
 ) -> dict:
-    r"""Simulate the latent SEM negative binomial that :class:`SEMNegBin` fits.
+    r"""Simulate the SEM negative binomial that :class:`SEMNegBin` fits.
 
     .. math::
 
@@ -412,7 +412,7 @@ def simulate_sdem_negbin(
     geometry_type: str = "polygon",
     offset: np.ndarray | None = None,
 ) -> dict:
-    r"""Simulate the latent SDEM negative binomial that :class:`SDEMNegBin` fits.
+    r"""Simulate the SDEM negative binomial that :class:`SDEMNegBin` fits.
 
     .. math::
 

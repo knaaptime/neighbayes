@@ -135,7 +135,7 @@ SDEM_SUITE = DiagnosticSuite(
     ),
 )
 
-# The logit, probit and NB at the GLM null: the latent SAR's and SEM's score
+# The logit, probit and NB at the GLM null: the SAR's and SEM's score
 # tests (``cross_sectional_glm``), the WX score, and the Moran diagnostic on
 # the working residuals.
 _GLM_NULL_TESTS = (

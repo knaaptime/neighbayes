@@ -1,6 +1,6 @@
-r"""SAR hurdle negative binomial: the latent model.
+r"""SAR hurdle negative binomial.
 
-Each part is a latent SAR propagating its own disturbance, a count positive when
+Each part is a SAR propagating its own disturbance, a count positive when
 its logistic utility is and then Poisson given the log-mean, truncated at zero
 (:mod:`._spatial_two_part`).  Given time it is a panel.
 
@@ -30,7 +30,7 @@ class SARHurdleNegBin(
     CountPanelFEMixin,
     SpatialModel,
 ):
-    """Bayesian SAR hurdle NB2, the latent model.
+    """Bayesian SAR hurdle NB2.
 
     Parameters
     ----------
@@ -95,7 +95,7 @@ class SARHurdleNegBin(
 
     Notes
     -----
-    Each part is a latent SAR propagating its own disturbance: a count is
+    Each part is a SAR propagating its own disturbance: a count is
     positive when its logistic utility is, and then Poisson given the log-mean,
     truncated at zero (:mod:`neighbayes.samplers.two_part`).  ``fit()``
     runs a Gibbs sampler; there is no NUTS path.

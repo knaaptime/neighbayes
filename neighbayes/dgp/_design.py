@@ -9,7 +9,7 @@ of drawn effects is ``unit_effect_sd`` (``pair_effect_sd`` for flows) and
 
 Fixed and random unit effects draw the same data, effects from
 :math:`N(0, \\sigma^2)`: the distinction is the model's, not the data's.
-Defaults match the class defaults: ``simulate_sar_logit()`` draws the latent SAR
+Defaults match the class defaults: ``simulate_sar_logit()`` draws the SAR
 that ``SARLogit()`` fits.
 """
 

@@ -4,12 +4,11 @@ Implements the refit-based spatial k-fold predictive evaluation of
 :cite:t:`roberts2017CrossvalidationStrategies` for the models in
 :mod:`neighbayes.models`.
 
-The estimator avoids the well-known failures of PSIS-LOO on spatially
-dependent data (importance ratios assume the per-observation likelihoods
-factorize across observations, which spatial models violate by
-construction).  Each fold refits the model on the training subset and
-evaluates ``log p(y_test | y_train, theta)`` under the *full-data*
-joint Gaussian induced by the model:
+Leave-one-out predicts a unit from its observed neighbors; holding out a
+whole block measures prediction where the neighbors are unobserved too.
+Each fold refits the model on the training subset and evaluates
+``log p(y_test | y_train, theta)`` under the *full-data* joint Gaussian
+induced by the model:
 
 .. math::
 

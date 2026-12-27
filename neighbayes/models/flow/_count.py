@@ -643,7 +643,7 @@ class NegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
 
 
 class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
-    r"""Reduced-form SAR negative binomial (NB2) origin-destination flow model.
+    r"""SAR negative binomial (NB2) origin-destination flow model.
 
     .. math::
 
@@ -683,7 +683,7 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
     ) -> xr.DataTree:
         """Sample the posterior of the unrestricted NB2 SAR flow.
 
-        ``sampler="gibbs"`` (default) runs the reduced-form Pólya–Gamma Gibbs
+        ``sampler="gibbs"`` (default) runs the Pólya–Gamma Gibbs
         sampler with per-period Kronecker solves — the recommended path for NB
         models.  ``sampler="nuts"`` uses the PyMC count path (exact likelihood,
         much slower).  The count likelihood carries no ``|A|`` change-of-variables
@@ -924,7 +924,7 @@ class SARNegBinFlow(FlowCountDesigns, _FlowCount, FlowModel):
 
 
 class SARPoissonFlow(FlowCountDesigns, _FlowCount, FlowModel):
-    """Reduced-form SAR Poisson origin-destination flow model (cross-section).
+    """SAR Poisson origin-destination flow model (cross-section).
 
     ``separable=True`` (``ρ_w = -ρ_d ρ_o``) is the recommended form.  Fitted by
     the auxiliary-mixture Gibbs sampler of Frühwirth-Schnatter & Wagner (2006),

@@ -1,4 +1,4 @@
-r"""Latent spatial Durbin error logit.
+r"""Spatial Durbin error logit.
 
 .. math::
 
@@ -6,7 +6,7 @@ r"""Latent spatial Durbin error logit.
     y^* = X\beta + WX\theta + (I - \lambda W)^{-1}\varepsilon, \qquad
     \varepsilon_i \sim \mathrm{Logistic}(0, 1)
 
-The latent SEM logit with the covariates' spillover as separate coefficients:
+The SEM logit with the covariates' spillover as separate coefficients:
 ``WX theta`` carries the spillover and :math:`\lambda` the clustering of the
 disturbance, the pattern the GLM tests show when the spillover and error terms
 are both significant out of the proportion one :math:`\rho` implies.
@@ -23,7 +23,7 @@ from ._spatial_binary import SpatialLogitMixin
 
 
 class SDEMLogit(BinaryDesigns, SpatialLogitMixin, SpatialModel):
-    r"""Bayesian latent SDEM logit, sampled by the latent logit's exact Gibbs sweep.
+    r"""Bayesian SDEM logit, sampled by the exact Gibbs sweep of :class:`SEMLogit`.
 
     .. math::
 

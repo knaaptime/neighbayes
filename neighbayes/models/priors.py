@@ -338,7 +338,7 @@ class SARLogitPriors:
 
 @dataclass(frozen=True)
 class SEMLogitPriors:
-    """Priors for :class:`neighbayes.models.SEMLogit`, the latent SEM logit.
+    """Priors for :class:`neighbayes.models.SEMLogit`.
 
     :class:`SARLogitPriors` with the bounds on the spatial error parameter
     ``lam`` in place of ``rho``'s.
@@ -370,7 +370,7 @@ ProbitPriors = SARProbitPriors
 
 @dataclass(frozen=True)
 class PanelBinaryPriors:
-    """Priors for the latent SAR probit and logit panels (:class:`neighbayes.models.SARProbit`, :class:`neighbayes.models.SARLogit`).
+    """Priors for the SAR probit and logit panels (:class:`neighbayes.models.SARProbit`, :class:`neighbayes.models.SARLogit`).
 
     The cross-section's ``rho`` bounds and ``beta`` prior, plus the effects':
 
@@ -402,7 +402,7 @@ class PanelBinaryPriors:
 
 @dataclass(frozen=True)
 class SEMProbitPriors:
-    """Priors for :class:`neighbayes.models.SEMProbit`, the latent SEM probit.
+    """Priors for :class:`neighbayes.models.SEMProbit`.
 
     :class:`SARProbitPriors` with the bounds on the spatial error parameter
     ``lam`` in place of ``rho``'s.

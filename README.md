@@ -35,11 +35,12 @@ sar.summary()
 sar.impacts()
 ```
 
-`neighbayes` provides roughly fifty model classes behind one formula interface, each
-with a matching simulator in `neighbayes.dgp`. Every fit comes with Bayesian LM
+`neighbayes` provides 34 model classes, most of which also fit panels, and each
+has a matching simulator in `neighbayes.dgp`. Every fit comes with Bayesian LM
 diagnostics, with a decision tree for specification search, and posterior decompositions
-of direct, indirect, and total effects. Every model (almost) has a custom Gibbs sampler
-for [better mixing](https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135) (with both numpy and jax implementations), but can fall back to PyMC if requested.
+of direct, indirect, and total effects. Most of the spatial models have a custom Gibbs sampler
+for [better mixing](https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135) (most with both numpy and jax
+implementations); the others, and many of the same ones on request, sample with PyMC.
 
 ## Installation
 

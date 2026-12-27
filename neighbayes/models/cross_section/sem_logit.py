@@ -1,4 +1,4 @@
-r"""Latent SEM logit.
+r"""SEM logit.
 
 .. math::
 
@@ -22,7 +22,7 @@ from ._spatial_binary import SpatialLogitMixin
 
 
 class SEMLogit(BinaryDesigns, SpatialLogitMixin, SpatialModel):
-    r"""Bayesian latent SEM logit, sampled by an exact Gibbs sweep.
+    r"""Bayesian SEM logit, sampled by an exact Gibbs sweep.
 
     .. math::
 
