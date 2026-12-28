@@ -89,7 +89,9 @@ class BasePriors:
         form.  Default ``alpha=2.0`` gives a finite-mean weakly
         informative prior; if ``sigma2_beta`` is ``None`` the model
         resolves it to ``Var(y)`` at construction so the prior mean is
-        scale-aware (~ Var(y)).
+        scale-aware (~ Var(y)).  Beside random unit effects it resolves to
+        the variance of ``y`` within units, which leaves the effects' own
+        variance out, as in :class:`MultilevelPriors`.
     nu
         Student-t degrees of freedom used when ``robust=True``.  Following
         LeSage (2009) this is a **fixed** hyperparameter rather than a
@@ -508,7 +510,8 @@ class PanelBasePriors:
     sigma2_alpha, sigma2_beta
         Inverse-gamma prior on the observation-noise variance
         :math:`\\sigma^2`.  Default ``alpha=2.0``; ``sigma2_beta`` defaults
-        to ``Var(y)`` when ``None``.
+        to ``Var(y)`` when ``None``, or beside random unit effects to the
+        variance of ``y`` within units.
     nu
         Student-t degrees of freedom used when ``robust=True``.  Fixed
         rather than sampled; see :class:`BasePriors`.
@@ -928,7 +931,7 @@ class REGibbsPriors(GibbsBasePriors):
     their NUTS build uses, so both target one posterior:
 
     * ``sigma2_alpha``, ``sigma2_beta``: σ² ~ Inv-Γ(sigma2_alpha,
-      sigma2_beta), the models' default ``Inv-Γ(2, Var(y))``.
+      sigma2_beta), by default 2 and the variance of ``y`` within units.
     * ``unit_effect_sd_nu``, ``unit_effect_sd_scale``: σ_α ~ half-t_ν(0, A),
       half-Cauchy by default (see :class:`PanelREMixinPriors`).
     """

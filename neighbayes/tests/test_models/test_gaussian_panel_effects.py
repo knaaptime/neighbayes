@@ -282,11 +282,22 @@ def test_draws_follow_the_exact_posterior(cls, effects, data, backend):
 @pytest.mark.parametrize("time_effects", [False, True])
 @pytest.mark.parametrize("cls", MODELS)
 def test_numpy_and_jax_give_the_same_posterior(cls, time_effects, data):
+    """Under a prior that bounds the intercept.
+
+    As ``unit_effect_lam`` nears 1 the effects' level is free and the intercept
+    trades off against it.  Under the default prior a few draws in a hundred then
+    set the intercept's sd, which doubles from one seed to the next.
+    """
+    model = _model(
+        cls,
+        data,
+        unit_effects="double",
+        time_effects=time_effects,
+        priors={"beta_mu": 0.0, "beta_sigma": 1.0},
+    )
     run = dict(draws=4000, tune=1000, chains=4, progressbar=False)
     a, b = (
-        _model(cls, data, unit_effects="double", time_effects=time_effects)
-        .fit(backend=backend, random_seed=seed, **run)
-        .posterior
+        model.fit(backend=backend, random_seed=seed, **run).posterior
         for seed, backend in enumerate(("numpy", "jax"))
     )
     assert_same_posterior(a, b, sorted(a.data_vars))

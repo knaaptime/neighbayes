@@ -80,7 +80,8 @@ class OLS(
           the centered intercept at ``10 * 2 sd(y)`` about ``mean(y)``.
         - ``sigma2_alpha`` (float, default 2.0): Shape of the
           InverseGamma prior on :math:`\\sigma^2`.
-        - ``sigma2_beta`` (float, default ``Var(y)``): Scale of the
+        - ``sigma2_beta`` (float, default ``Var(y)``, or the variance of
+          ``y`` within units beside random unit effects): Scale of the
           InverseGamma prior on :math:`\\sigma^2`.
         - ``nu`` (float, default 4.0): Fixed Student-t degrees of
           freedom (only used when ``robust=True``).

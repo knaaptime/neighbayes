@@ -38,6 +38,24 @@ def test_old_half_normal_key_is_rejected():
         )
 
 
+@pytest.mark.parametrize("effects", ["random", "spatial", "double"])
+def test_sigma2_scale_leaves_out_the_unit_effects(effects):
+    """The default scale is ``Multilevel``'s: the variance of ``y`` within units."""
+    W = make_line_W(PANEL_N)
+    y, X, _ = make_panel_sar_data(
+        np.random.default_rng(0), W, PANEL_N, PANEL_T, rho=0.3, sigma_alpha=3.0
+    )
+
+    def scale(**kw):
+        model = SAR(y=y, X=X, W=W_to_graph(W), N=PANEL_N, T=PANEL_T, **kw)
+        return model._random_block()[1].sigma2_beta
+
+    within = y.reshape(PANEL_T, PANEL_N).var(axis=0, ddof=1).mean()
+    assert scale(unit_effects=effects) == pytest.approx(within)
+    assert within < np.var(y)
+    assert scale(unit_effects=effects, priors={"sigma2_beta": 2.5}) == 2.5
+
+
 @pytest.mark.validation
 def test_nuts_and_gibbs_share_the_posterior():
     """Non-centered NUTS and conjugate Gibbs agree on the SAR-RE posterior."""

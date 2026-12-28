@@ -76,7 +76,8 @@ class SDM(
           2008): Normal prior on :math:`[\\beta, \\theta]`, scaled to ``sd(y)`` and each column's sd.
         - ``sigma2_alpha`` (float, default 2.0): Shape of the
           InverseGamma prior on :math:`\\sigma^2`.
-        - ``sigma2_beta`` (float, default ``Var(y)``): Scale of the
+        - ``sigma2_beta`` (float, default ``Var(y)``, or the variance of
+          ``y`` within units beside random unit effects): Scale of the
           InverseGamma prior on :math:`\\sigma^2`.
         - ``nu`` (float, default 4.0): Fixed Student-t degrees of
           freedom (only used when ``robust=True``).

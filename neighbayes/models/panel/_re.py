@@ -56,6 +56,7 @@ from .._base._shared import (
     _write_log_likelihood_to_idata,
     beta_prior_rv,
     carries_level,
+    within_group_variance,
 )
 from .._mixins._count_panel import effects_design, period_dummies
 from ..priors import REGibbsPriors
@@ -167,7 +168,9 @@ class RandomEffectsMixin:
             beta_sigma=np.sqrt(np.diag(cov)),
             beta_cov=cov,
             sigma2_alpha=float(p.get("sigma2_alpha", 2.0)),
-            sigma2_beta=float(p.get("sigma2_beta", np.var(self._y))),
+            sigma2_beta=float(
+                p.get("sigma2_beta", within_group_variance(self._y, self._unit_idx))
+            ),
             unit_effect_sd_nu=float(p.get("unit_effect_sd_nu", 1.0)),
             unit_effect_sd_scale=float(p.get("unit_effect_sd_scale", sd_y)),
             rho_lower=float(bounds.rho_min),

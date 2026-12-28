@@ -140,6 +140,24 @@ def gelman_default_beta_cov(
     return mu, T @ np.diag(s**2) @ T.T
 
 
+def within_group_variance(y: np.ndarray, groups: np.ndarray) -> float:
+    r"""Pooled variance of ``y`` within ``groups``: the default scale of the
+    observations' variance beside group effects.
+
+    :math:`\operatorname{Var}(y)`, the scale without group effects, counts the
+    effects' variance too, and an :math:`\text{Inv-}\Gamma(a, b)` prior shifts the
+    posterior mean of :math:`\sigma^2` by about :math:`2b/n`: where the effects
+    hold most of :math:`\operatorname{Var}(y)` that was 3 to 4 posterior standard
+    deviations.  Falls back to :math:`\operatorname{Var}(y)` when no group has
+    two members.
+    """
+    counts = np.bincount(groups)
+    means = np.bincount(groups, weights=y) / np.maximum(counts, 1)
+    resid = y - means[groups]
+    dof = y.size - np.count_nonzero(counts)
+    return float(resid @ resid / dof) if dof > 0 else float(np.var(y))
+
+
 def carries_level(M: np.ndarray) -> bool:
     """Whether a design spans the constant: an intercept, or dummies summing to one."""
     M = np.asarray(M, dtype=np.float64)

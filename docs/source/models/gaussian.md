@@ -63,10 +63,10 @@ ways:
 
 | `unit_effects` | Mean $\hat\rho$ | 95% intervals that cover $\rho$ | Mean $\hat\beta$ | 95% intervals that cover $\beta$ |
 |---|---|---|---|---|
-| `"random"` | 0.502 | 2% | 1.125 | 5% |
-| `"spatial"` | 0.405 | 95% | 1.129 | 2% |
-| `"double"` | 0.397 | 96% | 1.003 | 98% |
-| `"fixed"` | 0.398 | 97% | 1.003 | 96% |
+| `"random"` | 0.503 | 2% | 1.124 | 5% |
+| `"spatial"` | 0.405 | 96% | 1.128 | 2% |
+| `"double"` | 0.398 | 96% | 1.003 | 97% |
+| `"fixed"` | 0.398 | 97% | 1.003 | 97% |
 
 Fixed effects allow any correlation with the covariates, but drop the covariates that do not vary
 over time. `"double"` keeps those.
@@ -74,6 +74,9 @@ over time. `"double"` keeps those.
 `time_effects=True` adds one effect per period, a shift from the first period with a normal prior
 (`time_effect`). Inside a spatial lag with a row-standardized $W$ the likelihood carries the
 correction described for the [count panels](counts.md#panels).
+
+The prior on $\sigma^2$ is $\text{Inv-}\Gamma(2, s_w^2)$ with $s_w^2$ the variance of $y$ within units, as in
+[`Multilevel`](multilevel.md), and the prior on $\sigma_a$ is half-Cauchy with scale $\mathrm{sd}(y)$.
 
 The Gibbs sampler proposes the spatial parameters and the two standard deviations together, with the
 unit effects and $\beta$ integrated out, then updates each one given the effects. The second step alone
