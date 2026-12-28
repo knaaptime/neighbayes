@@ -61,6 +61,7 @@ class _SpatialTobitBase(SpatialModel):
 
     #: Whether the class has a panel (``SDMTobit`` does not).
     _has_panel = True
+    _no_lm_tests = "Those for a censored outcome are not derived."
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)

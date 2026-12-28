@@ -80,16 +80,6 @@ def test_a_robust_unrestricted_flow_samples_by_nuts(flows, cls, par):
     assert par in m.inference_data.posterior
 
 
-def test_a_panel_reads_the_panel_tree(flows):
-    from neighbayes.diagnostics import _decision_trees as dt
-
-    d, y, X = flows
-    xs = M.OLSFlow(d["y_vec"], d["X"], d["G"], col_names=d["col_names"])
-    panel = M.OLSFlow(y, X, d["G"], T=T, col_names=d["col_names"])
-    assert xs._flow_spec_fn is dt.get_flow_spec
-    assert panel._flow_spec_fn is dt.get_panel_flow_spec
-
-
 @pytest.mark.parametrize("cls", [M.SARFlow, M.SEMFlow])
 def test_one_class_per_family(flows, cls):
     """Every design of a Gaussian flow family is the family's own class."""

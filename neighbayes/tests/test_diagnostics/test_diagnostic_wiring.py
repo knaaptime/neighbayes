@@ -70,9 +70,13 @@ EXPECTED_REGISTRIES = {
         "LM-Flow-Origin",
         "LM-Flow-OD",
         "LM-Flow-Joint",
+        "LM-Flow-Separable",
+        "LM-Flow-Error",
         "Robust-LM-Flow-Destination",
         "Robust-LM-Flow-Origin",
         "Robust-LM-Flow-OD",
+        "Robust-LM-Flow-Joint",
+        "Robust-LM-Flow-Error",
     ],
 }
 
@@ -187,28 +191,21 @@ def _tree_tests(node):
     """Every test a decision tree can consult."""
     if isinstance(node, str):
         return set()
-    own = {node.name} if node.kind == "test" else set()
-    return own | _tree_tests(node.if_true) | _tree_tests(node.if_false)
+    return set(node.tests) | _tree_tests(node.if_true) | _tree_tests(node.if_false)
 
 
 def _cross_sections():
-    from neighbayes.models import SARTobit, SDMTobit, SEMTobit
     from neighbayes.tests.helpers import W_to_graph, make_line_W
 
     rng = np.random.default_rng(0)
     xs = dict(y=rng.standard_normal(6), X=rng.standard_normal((6, 2)))
     W = W_to_graph(make_line_W(6))
     yield from (cls(**xs, W=W) for cls in (OLS, SAR, SEM, SLX, SDM, SDEM))
-    yield from (cls(**xs, W=W, censoring=0.0) for cls in (SARTobit, SEMTobit, SDMTobit))
 
 
 def _panels():
-    from neighbayes.models import SARTobit, SEMTobit
-
     for cls, design, _ in EXPECTED_PANEL_REGISTRIES:
         yield _panel(cls, **design)
-    for cls in (SARTobit, SEMTobit):
-        yield _panel(cls, censoring=0.0)
 
 
 @pytest.mark.parametrize(
@@ -217,14 +214,34 @@ def _panels():
     ids=lambda m: f"{type(m).__name__}-{getattr(m, '_design', '')}",
 )
 def test_every_test_a_tree_reads_is_in_the_models_suite(model):
-    """A test the suite lacks reads as not significant, which silently prunes the tree."""
+    """A test the suite lacks reads as not present, which silently prunes the tree."""
     from neighbayes.diagnostics import _decision_trees as dt
     from neighbayes.diagnostics.lmtests.registry import get_diagnostic_suite
 
     name = type(model).__name__
-    spec = dt.get_panel_spec(name) if model._panel_diagnostics else dt.get_spec(name)
+    spec = dt.get_spec(name, "Panel-" if model._is_panel else "")
     labels = {label for _, label in get_diagnostic_suite(model).tests}
     assert _tree_tests(spec) <= labels, sorted(_tree_tests(spec) - labels)
+
+
+def test_fits_whose_tests_are_not_derived_say_so():
+    """A Tobit's data are the observed ones, and a Student-t score is not the normal's."""
+    import arviz as az
+
+    from neighbayes.models import SARTobit
+    from neighbayes.tests.helpers import W_to_graph, make_line_W
+
+    rng = np.random.default_rng(0)
+    data = dict(y=rng.standard_normal(6), X=rng.standard_normal((6, 2)))
+    data["W"] = W_to_graph(make_line_W(6))
+    for model, match in (
+        (SARTobit(**data, censoring=0.0), "censored outcome"),
+        (OLS(**data, robust=True), "robust=False"),
+        (_panel(SAR, robust=True), "robust=False"),
+    ):
+        model._idata = az.from_dict({"posterior": {"beta": np.zeros((1, 2, 2))}})
+        with pytest.raises(ValueError, match=match):
+            model.spatial_diagnostics()
 
 
 def test_count_suites_follow_the_design():
@@ -264,34 +281,3 @@ def test_slx_uses_slx_specific_lm_tests():
     labels = [label for _, label in suite.tests]
     # Must not be empty placeholders
     assert len(labels) >= 2
-
-
-def test_flow_models_expose_decision_api():
-    """FlowModel, cross-section and panel alike, exposes spatial_diagnostics_decision."""
-    from neighbayes.models.flow import FlowModel
-
-    assert callable(FlowModel.spatial_diagnostics_decision)
-
-
-def test_flow_decision_tree_dispatch():
-    """get_flow_spec and get_panel_flow_spec dispatch to correct tree roots."""
-
-    from neighbayes.diagnostics import _decision_trees as _dt
-
-    # OLSFlow: joint sig -> SARFlow
-    spec = _dt.get_flow_spec("OLSFlow")
-
-    def sig_all(name):
-        return name == "LM-Flow-Joint"
-
-    d, _ = _dt.evaluate(spec, sig_all)
-    assert d == "SARFlow"
-
-    # OLSFlow: no sig -> OLSFlow
-    d2, _ = _dt.evaluate(spec, lambda name: False)
-    assert d2 == "OLSFlow"
-
-    # Panel variants
-    spec_p = _dt.get_panel_flow_spec("OLSFlow")
-    dp, _ = _dt.evaluate(spec_p, lambda name: name == "Panel-LM-Flow-Joint")
-    assert dp == "SARFlow"

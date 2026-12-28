@@ -119,7 +119,7 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
         "random": {
             "_priors_cls": SEMProbitREPriors,
             "_gibbs_key": None,
-            "_lm_tests_underived": False,
+            "_no_lm_tests": None,
         },
     }
 

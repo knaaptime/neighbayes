@@ -127,7 +127,10 @@ class SpatialTwoPartMixin:
     :meth:`_coefficient_priors`.
     """
 
-    _lm_tests_underived = True
+    _no_lm_tests = (
+        "Those with its process as their null are not derived; run "
+        "spatial_diagnostics() on the aspatial model's fit."
+    )
     _two_part: str
 
     def _coefficient_priors(self):

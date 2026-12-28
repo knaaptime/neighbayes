@@ -163,9 +163,13 @@ FLOW_SUITE = DiagnosticSuite(
         ("bayesian_lm_flow_origin_test", "LM-Flow-Origin"),
         ("bayesian_lm_flow_od_test", "LM-Flow-OD"),
         ("bayesian_lm_flow_joint_test", "LM-Flow-Joint"),
+        ("bayesian_lm_flow_separable_test", "LM-Flow-Separable"),
+        ("bayesian_lm_flow_error_test", "LM-Flow-Error"),
         ("bayesian_robust_lm_flow_destination_test", "Robust-LM-Flow-Destination"),
         ("bayesian_robust_lm_flow_origin_test", "Robust-LM-Flow-Origin"),
         ("bayesian_robust_lm_flow_od_test", "Robust-LM-Flow-OD"),
+        ("bayesian_robust_lm_flow_joint_test", "Robust-LM-Flow-Joint"),
+        ("bayesian_robust_lm_flow_error_test", "Robust-LM-Flow-Error"),
     ),
 )
 
@@ -244,12 +248,16 @@ FLOW_PANEL_SUITE = DiagnosticSuite(
         ("bayesian_panel_lm_flow_origin_test", "Panel-LM-Flow-Origin"),
         ("bayesian_panel_lm_flow_od_test", "Panel-LM-Flow-OD"),
         ("bayesian_panel_lm_flow_joint_test", "Panel-LM-Flow-Joint"),
+        ("bayesian_panel_lm_flow_separable_test", "Panel-LM-Flow-Separable"),
+        ("bayesian_panel_lm_flow_error_test", "Panel-LM-Flow-Error"),
         (
             "bayesian_panel_robust_lm_flow_destination_test",
             "Panel-Robust-LM-Flow-Destination",
         ),
         ("bayesian_panel_robust_lm_flow_origin_test", "Panel-Robust-LM-Flow-Origin"),
         ("bayesian_panel_robust_lm_flow_od_test", "Panel-Robust-LM-Flow-OD"),
+        ("bayesian_panel_robust_lm_flow_joint_test", "Panel-Robust-LM-Flow-Joint"),
+        ("bayesian_panel_robust_lm_flow_error_test", "Panel-Robust-LM-Flow-Error"),
     ),
 )
 

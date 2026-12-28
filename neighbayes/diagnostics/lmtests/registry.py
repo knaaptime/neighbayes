@@ -97,13 +97,8 @@ _register("neighbayes.models.cross_section.slx.SLX", SLX_SUITE)
 _register("neighbayes.models.cross_section.sdm.SDM", SDM_SUITE)
 _register("neighbayes.models.cross_section.sdem.SDEM", SDEM_SUITE)
 
-# Tobit
-_register("neighbayes.models.cross_section.tobit.SARTobit", SAR_SUITE)
-_register("neighbayes.models.cross_section.tobit.SEMTobit", SEM_SUITE)
-_register("neighbayes.models.cross_section.tobit.SDMTobit", SDM_SUITE)
-
-# The SARs, SEMs and SDEMs have none: the tests at their nulls are not
-# derived.  The aspatial fits below test for them.
+# The Tobits and the latent SARs, SEMs and SDEMs have none: the tests at their
+# nulls are not derived.  The aspatial fits below test for the latter.
 
 # Aspatial GLMs; the count panels have no suite.
 _register("neighbayes.models.cross_section.logit.Logit", LOGIT_SUITE)
@@ -142,9 +137,5 @@ for _path, _suite in (
 ):
     _register(_path, _suite, variant="panel")
     _register(_path, _suite, variant="dynamic")
-
-# Pooled Tobit panels
-_register(f"{_CS}.tobit.SARTobit", SAR_PANEL_SUITE, variant="panel")
-_register(f"{_CS}.tobit.SEMTobit", SEM_PANEL_SUITE, variant="panel")
 
 _register("neighbayes.models.flow._gaussian.OLSFlow", FLOW_PANEL_SUITE, variant="panel")

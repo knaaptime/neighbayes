@@ -150,8 +150,8 @@ class SpatialModel(SharedSpatialMethods, ABC):
     _model_type: str = ""
     _likelihood: str = ""
     _gibbs_key: tuple[str, str] | None = None
-    #: Whether the LM tests with this model as their null are still to be derived.
-    _lm_tests_underived: bool = False
+    #: Why the class has no LM tests, and what to test instead.
+    _no_lm_tests: str | None = None
     _is_panel: bool = False
 
     # Emit a ResourceWarning before materializing very large dense panel
@@ -187,8 +187,6 @@ class SpatialModel(SharedSpatialMethods, ABC):
 
         panel = time_col is not None or T is not None
         self._is_panel = panel
-        # Panel decision trees use the "Panel-"-prefixed LM tests.
-        self._panel_diagnostics = panel
 
         # Resolve typed priors (dataclass) and dict view.
         # A design may set its own priors class on the instance.

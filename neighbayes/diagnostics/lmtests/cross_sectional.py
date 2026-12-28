@@ -20,20 +20,14 @@ All public test functions return :class:`BayesianLMTestResult`.
 """
 
 from neighbayes.diagnostics.lmtests._gaussian import orthogonal_lm
-from neighbayes.diagnostics.lmtests.core import (
-    BayesianLMTestResult,
-    _finalize_lm,
-)
+from neighbayes.diagnostics.lmtests.core import BayesianLMTestResult
 
 
 def _score_test(
     model, tested, robust=(), *, test_type: str, wx: bool = False
 ) -> BayesianLMTestResult:
-    LM, statistic, df = orthogonal_lm(model, tested, robust, test_name=test_type)
     details = {"k_wx": int(model._WX.shape[1])} if wx else None
-    return _finalize_lm(
-        LM, test_type=test_type, df=df, details=details, statistic=statistic
-    )
+    return orthogonal_lm(model, tested, robust, test_type=test_type, details=details)
 
 
 def bayesian_lm_lag_test(model) -> BayesianLMTestResult:
@@ -55,8 +49,7 @@ def bayesian_lm_lag_test(model) -> BayesianLMTestResult:
 def bayesian_lm_error_test(model) -> BayesianLMTestResult:
     r"""LM test for an omitted spatial error process (H₀: λ = 0).
 
-    The score test of :math:`\lambda` at an OLS, SLX, SAR or SDM fit (the
-    Tobit suites use it at their SAR and SDM nulls).  At a degenerate
+    The score test of :math:`\lambda` at an OLS, SLX, SAR or SDM fit.  At a degenerate
     posterior on the OLS estimate it is Anselin's LM-error,
     :math:`(e^\top W e)^2/(\sigma^4 T_{WW})`.
 

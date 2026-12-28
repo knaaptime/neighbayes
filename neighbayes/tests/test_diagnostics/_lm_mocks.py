@@ -40,5 +40,4 @@ def panel_mock(X, W_sparse, N: int, T: int) -> MagicMock:
     model._N, model._T = N, T
     model._jacobian_T, model._jacobian_shift = T, 0.0
     model._n_effective = N * T
-    model._unit_idx = np.arange(N * T) % N
     return model

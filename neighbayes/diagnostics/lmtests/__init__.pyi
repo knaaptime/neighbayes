@@ -2,22 +2,13 @@ from .core import (
     BayesianLMTestResult as BayesianLMTestResult,
 )
 from .core import (
-    _finalize_lm as _finalize_lm,
-)
-from .core import (
     _get_posterior_draws as _get_posterior_draws,
 )
 from .core import (
-    _lm_scalar as _lm_scalar,
-)
-from .core import (
-    _lm_vector as _lm_vector,
+    _lm_result as _lm_result,
 )
 from .core import (
     _resolve_X_for_beta as _resolve_X_for_beta,
-)
-from .core import (
-    _safe_inv as _safe_inv,
 )
 from .cross_sectional import (
     bayesian_lm_error_from_sar_test as bayesian_lm_error_from_sar_test,
@@ -95,6 +86,9 @@ from .flow import (
     bayesian_lm_flow_destination_test as bayesian_lm_flow_destination_test,
 )
 from .flow import (
+    bayesian_lm_flow_error_test as bayesian_lm_flow_error_test,
+)
+from .flow import (
     bayesian_lm_flow_joint_test as bayesian_lm_flow_joint_test,
 )
 from .flow import (
@@ -104,7 +98,16 @@ from .flow import (
     bayesian_lm_flow_origin_test as bayesian_lm_flow_origin_test,
 )
 from .flow import (
+    bayesian_lm_flow_separable_test as bayesian_lm_flow_separable_test,
+)
+from .flow import (
     bayesian_robust_lm_flow_destination_test as bayesian_robust_lm_flow_destination_test,
+)
+from .flow import (
+    bayesian_robust_lm_flow_error_test as bayesian_robust_lm_flow_error_test,
+)
+from .flow import (
+    bayesian_robust_lm_flow_joint_test as bayesian_robust_lm_flow_joint_test,
 )
 from .flow import (
     bayesian_robust_lm_flow_od_test as bayesian_robust_lm_flow_od_test,
@@ -122,6 +125,9 @@ from .panel import (
     bayesian_panel_lm_flow_destination_test as bayesian_panel_lm_flow_destination_test,
 )
 from .panel import (
+    bayesian_panel_lm_flow_error_test as bayesian_panel_lm_flow_error_test,
+)
+from .panel import (
     bayesian_panel_lm_flow_joint_test as bayesian_panel_lm_flow_joint_test,
 )
 from .panel import (
@@ -129,6 +135,9 @@ from .panel import (
 )
 from .panel import (
     bayesian_panel_lm_flow_origin_test as bayesian_panel_lm_flow_origin_test,
+)
+from .panel import (
+    bayesian_panel_lm_flow_separable_test as bayesian_panel_lm_flow_separable_test,
 )
 from .panel import (
     bayesian_panel_lm_lag_sdem_test as bayesian_panel_lm_lag_sdem_test,
@@ -159,6 +168,12 @@ from .panel import (
 )
 from .panel import (
     bayesian_panel_robust_lm_flow_destination_test as bayesian_panel_robust_lm_flow_destination_test,
+)
+from .panel import (
+    bayesian_panel_robust_lm_flow_error_test as bayesian_panel_robust_lm_flow_error_test,
+)
+from .panel import (
+    bayesian_panel_robust_lm_flow_joint_test as bayesian_panel_robust_lm_flow_joint_test,
 )
 from .panel import (
     bayesian_panel_robust_lm_flow_od_test as bayesian_panel_robust_lm_flow_od_test,

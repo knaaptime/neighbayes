@@ -288,9 +288,10 @@ whether a specification can identify the effect they care about at their sample 
 Every fitted model exposes `spatial_diagnostics()`, which runs the battery of Bayesian LM
 tests appropriate to its specification — lag, error, WX, joint, and the Neyman-orthogonal
 robust variants — defined separately for cross-sectional, GLM, panel, and flow models and
-resolved through a registry of test suites. `spatial_diagnostics_decision()` walks those
-results through a decision tree and reports both the favored model and the path it took
-to reach it, so the recommendation can be audited rather than taken on faith.
+resolved through a registry of test suites. Each test also estimates the term it tests.
+`spatial_diagnostics_decision()` reads the size and the significance of each term through
+a decision tree and reports the model to fit next, the path it took, and the terms it
+leaves open, so the recommendation can be audited rather than taken on faith.
 
 `impacts()` decomposes a change in $X$ through the spatial multiplier
 $(I - \rho W)^{-1}$ into direct, indirect, and total effects, computed from the posterior

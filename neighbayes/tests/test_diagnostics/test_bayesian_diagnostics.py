@@ -505,20 +505,20 @@ class TestEstimatedDirectionsAreOrthogonalizedAway:
 
         y, X, WX, W_dense, W_sparse = _make_data_with_wx(n=20, k_wx=2)
         model = _make_mock_sdm_model(y, X, WX, W_sparse, draws=200)
-        plain = orthogonal_lm(model, ("lam",), (), test_name="plain")
-        robust = orthogonal_lm(model, ("lam",), ("rho",), test_name="robust")
-        np.testing.assert_allclose(robust[0], plain[0])
-        assert robust[1] == plain[1]
+        plain = orthogonal_lm(model, ("lam",), (), test_type="plain")
+        robust = orthogonal_lm(model, ("lam",), ("rho",), test_type="robust")
+        np.testing.assert_allclose(robust.lm_samples, plain.lm_samples)
+        assert robust.statistic == plain.statistic
 
     def test_sdem_lag_test_robust_to_the_error_is_the_plain_one(self):
         from neighbayes.diagnostics.lmtests._gaussian import orthogonal_lm
 
         y, X, WX, W_dense, W_sparse = _make_data_with_wx(n=20, k_wx=2)
         model = _make_mock_sdem_model(y, X, WX, W_sparse, draws=200)
-        plain = orthogonal_lm(model, ("rho",), (), test_name="plain")
-        robust = orthogonal_lm(model, ("rho",), ("lam",), test_name="robust")
-        np.testing.assert_allclose(robust[0], plain[0])
-        assert robust[1] == plain[1]
+        plain = orthogonal_lm(model, ("rho",), (), test_type="plain")
+        robust = orthogonal_lm(model, ("rho",), ("lam",), test_type="robust")
+        np.testing.assert_allclose(robust.lm_samples, plain.lm_samples)
+        assert robust.statistic == plain.statistic
 
 
 class TestOLSNullIdentities:
@@ -538,7 +538,7 @@ class TestOLSNullIdentities:
         model = self._model()
 
         def stat(tested, robust=()):
-            return orthogonal_lm(model, tested, robust, test_name="t")[1]
+            return orthogonal_lm(model, tested, robust, test_type="t").statistic
 
         joint = stat(("rho", "theta"))
         assert joint == pytest.approx(stat(("lam", "theta")), rel=1e-10)
@@ -553,7 +553,7 @@ class TestOLSNullIdentities:
         model = self._model()
 
         def stat(tested, robust=()):
-            return orthogonal_lm(model, tested, robust, test_name="t")[1]
+            return orthogonal_lm(model, tested, robust, test_type="t").statistic
 
         assert stat(("rho",), ("theta",)) == pytest.approx(stat(("lam",)), rel=1e-10)
         assert stat(("lam",), ("theta",)) == pytest.approx(stat(("lam",)), rel=1e-10)
@@ -636,17 +636,8 @@ def _make_panel_data(N=6, T=3, k_wx=0, seed=42):
 
     # WX columns (spatially lagged X, applied period-by-period)
     if k_wx > 0:
-        WX_list = []
-        for _ in range(k_wx):
-            wx_j = np.zeros(n)
-            for t in range(T):
-                start = t * N
-                end = (t + 1) * N
-                wx_j[start:end] = (
-                    W_dense @ X[start:end, 1]
-                )  # lag the non-constant column
-            WX_list.append(wx_j)
-        WX = np.column_stack(WX_list)
+        x = np.random.default_rng(seed + 1).normal(size=(T, N, k_wx))
+        WX = (W_dense @ x).reshape(n, k_wx)
     else:
         WX = np.empty((n, 0), dtype=float)
 
@@ -1044,9 +1035,11 @@ class TestSpatialDiagnosticsMethod:
         assert "statistic" in df.columns
         assert "p_value" in df.columns
         assert "df" in df.columns
-        assert "median" in df.columns
-        assert "ci_lower" in df.columns
-        assert "ci_upper" in df.columns
+        assert {"lm_median", "lm_lower", "lm_upper"} <= set(df.columns)
+        one = df["df"] == 1
+        np.testing.assert_allclose(
+            df.statistic[one], (df.estimate[one] / df.estimate_sd[one]) ** 2
+        )
         # No 'significant' column
         assert "significant" not in df.columns
         assert df.attrs["model_type"] == "OLS"
@@ -1142,6 +1135,22 @@ class TestSpatialDiagnosticsMethod:
         decision = model.spatial_diagnostics_decision(alpha=0.001, format="model")
         assert decision == "OLS"
 
+    def test_spatial_diagnostics_decision_takes_alpha_then_format(self):
+        """A call by position sets alpha, and negligible goes by name only."""
+        from neighbayes.models import OLS
+
+        y, X, W_dense, W_sparse = make_sar_sem_data(n=16)
+        model = self._make_model_with_class(y, X, W_sparse, OLS)
+        decide = model.spatial_diagnostics_decision
+
+        table = decide(0.5, "table")
+        pd.testing.assert_frame_equal(
+            table, decide(alpha=0.5, format="table", negligible=0.1)
+        )
+        assert (table["upper"] < decide(format="table")["upper"]).all()
+        with pytest.raises(TypeError, match="positional"):
+            decide(0.05, "model", 0.1)
+
     def test_spatial_diagnostics_requires_fit(self):
         """spatial_diagnostics() should raise if model not fit."""
         from neighbayes.models import OLS
@@ -1179,79 +1188,6 @@ class TestSpatialDiagnosticsMethod:
         assert len(raw) == 8
         for result in raw.values():
             assert isinstance(result, BayesianLMTestResult)
-
-    # ------------------------------------------------------------------
-    # Decision-tree branch coverage (regression tests for the
-    # SDM/SDEM lookup fixes and the OLS robust-pair upgrade).
-    # ------------------------------------------------------------------
-
-    def test_sdm_decision_uses_lm_error_sdm(self, monkeypatch):
-        """SDM decision must consult LM-Error-SDM (not the old LM-Error)."""
-        from neighbayes.models import SDM
-
-        y, X, WX, W_dense, W_sparse = _make_data_with_wx(n=20, k_wx=2)
-        model = self._make_model_with_class(y, X, W_sparse, SDM, WX=WX)
-
-        df = pd.DataFrame({"p_value": [0.001]}, index=["LM-Error-SDM"])
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: df)
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "GNS"
-
-        df2 = pd.DataFrame({"p_value": [0.9]}, index=["LM-Error-SDM"])
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: df2)
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SDM"
-
-    def test_sdem_decision_uses_lm_lag_sdem(self, monkeypatch):
-        """SDEM decision must consult LM-Lag-SDEM (not the old LM-Lag)."""
-        from neighbayes.models import SDEM
-
-        y, X, WX, W_dense, W_sparse = _make_data_with_wx(n=20, k_wx=2)
-        model = self._make_model_with_class(y, X, W_sparse, SDEM, WX=WX)
-
-        df = pd.DataFrame({"p_value": [0.001]}, index=["LM-Lag-SDEM"])
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: df)
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "GNS"
-
-        df2 = pd.DataFrame({"p_value": [0.9]}, index=["LM-Lag-SDEM"])
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: df2)
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SDEM"
-
-    def test_ols_decision_uses_robust_pair_when_both_naive_significant(
-        self, monkeypatch
-    ):
-        """OLS branch should disambiguate via Robust-LM-Lag/Robust-LM-Error."""
-        from neighbayes.models import OLS
-
-        y, X, W_dense, W_sparse = make_sar_sem_data(n=16)
-        model = self._make_model_with_class(y, X, W_sparse, OLS)
-
-        def make_df(rlag_p, rerr_p):
-            return pd.DataFrame(
-                {"p_value": [0.001, 0.001, rlag_p, rerr_p]},
-                index=[
-                    "LM-Lag",
-                    "LM-Error",
-                    "Robust-LM-Lag",
-                    "Robust-LM-Error",
-                ],
-            )
-
-        # Robust-Lag fires only -> SAR
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: make_df(0.001, 0.9))
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SAR"
-
-        # Robust-Error fires only -> SEM
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: make_df(0.9, 0.001))
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SEM"
-
-        # Both robust fire -> route via robust p-value tie-break.  Equal
-        # robust p-values resolve in favor of SAR (lag <= error).  We
-        # never escalate directly to SARAR from OLS.
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: make_df(0.001, 0.001))
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SAR"
-
-        # Both robust fire, error robust strictly smaller -> SEM wins.
-        monkeypatch.setattr(model, "spatial_diagnostics", lambda: make_df(0.01, 0.0001))
-        assert model.spatial_diagnostics_decision(alpha=0.05, format="model") == "SEM"
 
 
 # ---------------------------------------------------------------------------

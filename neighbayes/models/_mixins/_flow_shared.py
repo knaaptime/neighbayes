@@ -2,20 +2,16 @@ r"""Shared methods of the flow models (:class:`~neighbayes.models.flow.FlowModel
 
 * ``fit`` — NUTS sampling dispatch
 * ``_posterior_var_names`` — filter free_RVs / deterministics
-* ``spatial_diagnostics_decision`` — decision tree
 * ``_attach_complete_log_likelihood`` — Jacobian-corrected log-likelihood
 * ``_A_solver`` / ``_solve_A`` — sparse flow filter solves
 * ``_compute_jacobian_log_det`` — default ``None`` (subclasses override)
 * ``_fitted_mean_from_posterior`` — default ``NotImplementedError``
-
-The decision tree differs between a cross-section (``get_flow_spec``) and a
-panel (``get_panel_flow_spec``); ``_flow_spec_fn`` returns the one that applies.
 """
 
 from __future__ import annotations
 
 from functools import cached_property
-from typing import Any, Optional
+from typing import Optional
 
 import numpy as np
 import scipy.sparse as sp
@@ -79,15 +75,6 @@ class FlowSharedMethods:
     @property
     def _Ww(self) -> sp.csr_matrix:
         return self._flow_kron_weights["od"]
-
-    @property
-    def _flow_spec_fn(self):
-        """Return the decision-tree spec lookup function for this model."""
-        from ...diagnostics import _decision_trees as _dt
-
-        if self._is_panel:
-            return _dt.get_panel_flow_spec
-        return _dt.get_flow_spec
 
     # ------------------------------------------------------------------
     # Public API
@@ -197,60 +184,6 @@ class FlowSharedMethods:
             self._attach_complete_log_likelihood(self._idata)
         self._idata = self._store_conditional_log_likelihood(self._idata)
         return self._idata
-
-    def spatial_diagnostics_decision(
-        self, alpha: float = 0.05, format: str = "graphviz"
-    ) -> Any:
-        """Return a model-selection decision from Bayesian LM test results.
-
-        Walks the flow decision tree using Bayesian p-values from
-        :meth:`spatial_diagnostics` and recommends either the OLS flow
-        baseline (no spatial dependence detected) or the SAR flow model
-        (at least one direction is significant).
-
-        Parameters
-        ----------
-        alpha : float, default 0.05
-            Significance level for the Bayesian p-values.
-        format : {"graphviz", "ascii", "model"}, default "graphviz"
-            Output format.  ``"model"`` returns the recommended model name
-            string.  ``"ascii"`` returns an indented box-drawing tree.
-            ``"graphviz"`` returns a :class:`graphviz.Digraph` (with ASCII
-            fallback if graphviz is not installed).
-
-        Returns
-        -------
-        str or graphviz.Digraph
-        """
-        from ...diagnostics import _decision_trees as _dt
-
-        diag = self.spatial_diagnostics()
-        model_type = self.__class__.__name__
-
-        def _sig(test_name: str) -> bool:
-            if test_name not in diag.index:
-                return False
-            pval = diag.loc[test_name, "p_value"]
-            return not np.isnan(pval) and pval < alpha
-
-        spec = self._flow_spec_fn(model_type)
-        decision, path = _dt.evaluate(spec, sig_lookup=_sig)
-
-        p_values: dict[str, float] = {}
-        for test_name in diag.index:
-            pv = diag.loc[test_name, "p_value"]
-            if not np.isnan(pv):
-                p_values[str(test_name)] = float(pv)
-
-        return _dt.render(
-            spec,
-            path,
-            decision,
-            p_values=p_values,
-            alpha=alpha,
-            fmt=format,
-            title=f"{model_type} decision tree (alpha={alpha})",
-        )
 
     # ------------------------------------------------------------------
     # Pointwise log-likelihood (with Jacobian correction for SAR variants)

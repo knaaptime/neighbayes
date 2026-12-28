@@ -4,27 +4,17 @@ This module contains the low-level building blocks shared across all
 LM test families (cross-sectional, panel, flow):
 
 - Posterior draw extraction
-- Scalar / vector LM finalization
+- The test and its estimate from the efficient scores
 """
 
 import warnings
-from dataclasses import dataclass
-from typing import Any, Dict, Optional, Tuple
+from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 from scipy import stats as sp_stats
 
 from ..._lazy_deps import xr
-
-# ---------------------------------------------------------------------------
-# Module constants
-# ---------------------------------------------------------------------------
-
-#: Ridge added to the diagonal before inversion in :func:`_safe_inv`.
-_INV_RIDGE = 1e-12
-
-#: Condition-number threshold above which the regularized inverse falls back to ``pinv``.
-_INV_COND_THRESHOLD = 1e12
 
 # ---------------------------------------------------------------------------
 # BayesianLMTestResult dataclass
@@ -33,70 +23,97 @@ _INV_COND_THRESHOLD = 1e12
 
 @dataclass
 class BayesianLMTestResult:
-    """Container for Bayesian LM test results.
+    r"""A Bayesian LM test, and the estimate of what it tests.
 
     Attributes
     ----------
+    statistic : float
+        The LM form :math:`g^\top V^{-1}g` of the score at the posterior-mean
+        parameters.
+    df : int
+        Degrees of freedom of the reference :math:`\chi^2` distribution.
+    bayes_pvalue : float
+        ``1 - chi2.cdf(statistic, df)``; :math:`\chi^2_{df}` under H₀
+        (:cite:p:`dogan2021BayesianRobust`, Proposition 2).
+        :cite:t:`knaap2026BayesianLagrangemultiplier` evaluates it at ``mean``.
+    coefs : tuple of str
+        The coefficients tested, ``"rho"``, ``"lam"`` or a covariate's lag.
+    estimate : np.ndarray
+        The test's estimate of them, :math:`\tilde\psi = V^{-1}g`: one step
+        from the fitted model toward the one that adds them.  The coefficients
+        the test is robust to are free, any other the fit leaves out is zero.
+        NaN where the data do not identify every coefficient tested.
+    estimate_cov : np.ndarray
+        Its covariance :math:`V^{-1}`.  The statistic is the estimate's squared
+        distance from zero in it, :math:`\tilde\psi^\top V\tilde\psi`.
+    size_scale : np.ndarray
+        What puts each estimate on the scale of :math:`\rho`: 1 for
+        :math:`\rho` and :math:`\lambda`, and
+        :math:`\mathrm{sd}(WX_k)/\mathrm{sd}(WX\beta)` for a covariate's lag,
+        whose ``size`` is then the :math:`\rho` that moves the mean as much.
     lm_samples : np.ndarray
         The LM form of the score at each posterior draw.  These summarize the
         posterior, not the test.
     mean : float
-        Mean of ``lm_samples``, the :math:`\\overline{\\mathrm{LM}}` of
-        :cite:t:`knaap2026BayesianLagrangemultiplier`.
+        Mean of ``lm_samples``, the :math:`\overline{\mathrm{LM}}` of
+        :cite:t:`knaap2026BayesianLagrangemultiplier`.  It exceeds ``statistic``
+        by the score's posterior variance in the metric of :math:`V`.
     median : float
         Median of ``lm_samples``.
-    credible_interval : Tuple[float, float]
+    credible_interval : tuple of float
         2.5th and 97.5th percentiles of ``lm_samples``.
-    bayes_pvalue : float
-        ``1 - chi2.cdf(statistic, df)``; :math:`\\chi^2_{df}` under H₀
-        (:cite:p:`dogan2021BayesianRobust`, Proposition 2).
-        :cite:t:`knaap2026BayesianLagrangemultiplier` evaluates it at ``mean``.
-    statistic : float
-        The test statistic: the LM form of the posterior-mean score.  The
-        posterior mean of the per-draw statistic exceeds it by the score's
-        posterior variance in the metric of the information, which is not
-        part of the test; ``mean`` keeps it, for the samples' summary.
     test_type : str
         Label identifying the test (e.g. ``"bayesian_lm_lag"``).
-    df : int
-        Degrees of freedom for the reference :math:`\\chi^2` distribution.
-        Default is 1 for single-parameter tests.
-    details : Dict[str, Any]
+    details : dict
         Additional metadata (e.g. number of posterior draws).
     """
 
-    lm_samples: np.ndarray
-    mean: float
-    median: float
-    credible_interval: Tuple[float, float]
+    statistic: float
+    df: int
     bayes_pvalue: float
+    coefs: tuple[str, ...]
+    estimate: np.ndarray
+    estimate_cov: np.ndarray
+    size_scale: np.ndarray
+    lm_samples: np.ndarray
     test_type: str
-    df: int = 1
-    details: Dict[str, Any] = None
-    statistic: float = None
+    details: dict[str, Any] = field(default_factory=dict)
 
-    def __post_init__(self):
-        if self.details is None:
-            self.details = {}
-        if self.statistic is None:
-            self.statistic = self.mean
+    @property
+    def estimate_sd(self) -> np.ndarray:
+        """Standard deviations of ``estimate``."""
+        return np.sqrt(np.diag(self.estimate_cov))
+
+    @property
+    def size(self) -> np.ndarray:
+        """``estimate`` on the scale of :math:`\\rho`."""
+        return self.estimate * self.size_scale
+
+    @property
+    def size_sd(self) -> np.ndarray:
+        """Standard deviations of ``size``."""
+        return self.estimate_sd * self.size_scale
+
+    @property
+    def mean(self) -> float:
+        return float(np.mean(self.lm_samples))
+
+    @property
+    def median(self) -> float:
+        return float(np.median(self.lm_samples))
+
+    @property
+    def credible_interval(self) -> tuple[float, float]:
+        low, high = np.percentile(self.lm_samples, [2.5, 97.5])
+        return float(low), float(high)
 
     def to_dict(self):
         """Convert the test result to a dictionary."""
-        d = {
-            "lm_samples": self.lm_samples,
-            "statistic": self.statistic,
-            "mean": self.mean,
-            "median": self.median,
-            "credible_interval": self.credible_interval,
-            "bayes_pvalue": self.bayes_pvalue,
-            "test_type": self.test_type,
-            "df": self.df,
-        }
-        if self.details:
-            for k in self.details:
-                d[k] = self.details[k]
-        return d
+        names = (
+            "statistic", "df", "bayes_pvalue", "coefs", "estimate", "estimate_sd",
+            "size", "size_sd", "lm_samples", "mean", "median", "credible_interval", "test_type",
+        )  # fmt: skip
+        return {name: getattr(self, name) for name in names} | self.details
 
     def to_series(self):
         """Convert the test result to a pandas Series."""
@@ -131,79 +148,73 @@ def _get_posterior_draws(idata: xr.DataTree, param: str) -> np.ndarray:
     return arr.reshape(-1, *arr.shape[2:])
 
 
-def _finalize_lm(
-    LM: np.ndarray,
+def _lm_result(
+    g: np.ndarray,
+    V: np.ndarray,
+    coefs: tuple[str, ...],
     *,
     test_type: str,
-    df: int,
-    details: Optional[Dict[str, Any]] = None,
-    statistic: Optional[float] = None,
+    total: np.ndarray | None = None,
+    size_scale: np.ndarray | None = None,
+    details: dict[str, Any] | None = None,
 ) -> BayesianLMTestResult:
-    """Build a :class:`BayesianLMTestResult` from per-draw LM samples.
+    """The test of the efficient scores ``g`` of ``coefs``, whose information is ``V``.
 
-    Centralizes the boilerplate (mean / median / 95% CI / Bayesian p-value
-    against ``chi2(df)``) shared by every Bayesian LM test in this module.
-    ``statistic`` is the LM form of the posterior-mean score, against which
-    the p-value is computed; without it, the mean of the samples is used.
-    The ``n_draws`` entry is added to ``details`` automatically.
+    ``g`` has a row per posterior draw and a last row at the posterior-mean
+    parameters, where the statistic and the estimate are.  ``total`` is each
+    coefficient's information before the scores were made orthogonal to anything,
+    of which the data may leave none: ``df`` is the rank of ``V`` against it, and
+    the test is NaN at rank zero.
     """
-    LM = np.asarray(LM)
-    mean = float(np.mean(LM))
-    median = float(np.median(LM))
-    ci = (float(np.percentile(LM, 2.5)), float(np.percentile(LM, 97.5)))
-    statistic = mean if statistic is None else float(statistic)
-    bayes_pvalue = float(1 - sp_stats.chi2.cdf(statistic, df))
-    merged: Dict[str, Any] = {"n_draws": int(LM.shape[0])}
-    if details:
-        merged.update(details)
-    return BayesianLMTestResult(
-        lm_samples=LM,
-        mean=mean,
-        median=median,
-        credible_interval=ci,
-        bayes_pvalue=bayes_pvalue,
-        test_type=test_type,
-        df=df,
-        details=merged,
-        statistic=statistic,
-    )
-
-
-def _safe_inv(M: np.ndarray, label: str = "information matrix") -> np.ndarray:
-    """Robust matrix inverse for LM-test information / cross-product matrices.
-
-    Adds a tiny ridge (``_INV_RIDGE * I``) to prevent exact singularity, checks
-    the condition number of the regularized matrix, and emits a
-    ``RuntimeWarning`` plus falls back to ``np.linalg.pinv`` when
-    ``cond > _INV_COND_THRESHOLD``.
-
-    Parameters
-    ----------
-    M : np.ndarray
-        Square matrix to invert (typically a Fisher information block or
-        :math:`X^\\top X`).
-    label : str
-        Human-readable label used in the warning message.
-
-    Returns
-    -------
-    np.ndarray
-        Either ``inv(M + ε I)`` (well-conditioned) or ``pinv(M)``
-        (ill-conditioned).
-    """
-    M = np.asarray(M, dtype=np.float64)
-    n = M.shape[0]
-    M_reg = M + _INV_RIDGE * np.eye(n)
-    cond = np.linalg.cond(M_reg)
-    if not np.isfinite(cond) or cond > _INV_COND_THRESHOLD:
+    q = len(coefs)
+    g = np.asarray(g, dtype=np.float64).reshape(-1, q)
+    V = np.asarray(V, dtype=np.float64).reshape(q, q)
+    root = _inverse_root(V, total, tol=1e-8)
+    df = root.shape[1]
+    if df == 0:
         warnings.warn(
-            f"{label} is ill-conditioned (cond={cond:.2e}); "
-            f"ridge {_INV_RIDGE:.0e} insufficient, falling back to pseudo-inverse.",
+            f"{test_type}: the data cannot tell the tested direction from those "
+            "the null estimates and the test is robust to.",
             RuntimeWarning,
             stacklevel=2,
         )
-        return np.linalg.pinv(M)
-    return np.linalg.inv(M_reg)
+    LM = np.sum((g @ root) ** 2, axis=1) if df else np.full(len(g), np.nan)
+    identified = df == q
+    return BayesianLMTestResult(
+        statistic=float(LM[-1]),
+        df=df or q,
+        bayes_pvalue=float(sp_stats.chi2.sf(LM[-1], df or q)),
+        coefs=tuple(coefs),
+        estimate=root @ (root.T @ g[-1]) if identified else np.full(q, np.nan),
+        estimate_cov=root @ root.T if identified else np.full((q, q), np.nan),
+        size_scale=np.ones(q) if size_scale is None else np.asarray(size_scale),
+        lm_samples=LM[:-1],
+        test_type=test_type,
+        details={"n_draws": len(g) - 1, **(details or {})},
+    )
+
+
+def _wx_names(model) -> list[str]:
+    """The names of the ``WX`` columns' coefficients."""
+    k = model._WX.shape[1]
+    names = getattr(model, "_wx_feature_names", ())
+    return [f"W*{x}" for x in (names if len(names) == k else range(k))]
+
+
+def _inverse_root(M: np.ndarray, total=None, tol: float = 1e-12) -> np.ndarray:
+    """``R`` with ``R @ R.T`` the inverse of the information ``M``.
+
+    A direction with less than ``tol`` of its own information left is dropped,
+    so ``R`` has as many columns as ``M`` has rank.  ``total`` is each
+    coefficient's information, the diagonal of ``M`` unless something has been
+    projected out of it; measuring against it frees the rank from units.
+    """
+    total = np.diag(M) if total is None else np.asarray(total, dtype=np.float64)
+    scale = np.zeros(len(total))
+    np.divide(1.0, np.sqrt(total), out=scale, where=total > 0)
+    size, axes = np.linalg.eigh(M * np.outer(scale, scale))
+    known = size > tol
+    return scale[:, None] * axes[:, known] / np.sqrt(size[known])
 
 
 def _resolve_X_for_beta(model, beta_draws: np.ndarray) -> np.ndarray:
@@ -247,60 +258,3 @@ def _resolve_X_for_beta(model, beta_draws: np.ndarray) -> np.ndarray:
         return np.hstack([model._X, model._WX])
 
     return model._X
-
-
-# ---------------------------------------------------------------------------
-# Phase-1 helpers — extracted from duplicated boilerplate across ~30 tests
-# ---------------------------------------------------------------------------
-
-
-def _lm_scalar(
-    score: np.ndarray,
-    variance: float,
-    *,
-    test_type: str,
-    df: int,
-    details: Optional[Dict[str, Any]] = None,
-    score_bar: Optional[float] = None,
-) -> BayesianLMTestResult:
-    """Finalize a scalar LM statistic: ``LM = score² / variance``.
-
-    Centralizes the ``1e-12`` epsilon guard and the call to
-    :func:`_finalize_lm`.  The statistic is the LM form of ``score_bar``, the
-    score at the posterior-mean parameters, or of the posterior-mean score.
-    """
-    LM = score**2 / (variance + 1e-12)
-    g = float(np.mean(score)) if score_bar is None else float(score_bar)
-    statistic = g**2 / (variance + 1e-12)
-    return _finalize_lm(
-        LM, test_type=test_type, df=df, details=details, statistic=statistic
-    )
-
-
-def _lm_vector(
-    score: np.ndarray,
-    V: np.ndarray,
-    *,
-    test_type: str,
-    df: int,
-    details: Optional[Dict[str, Any]] = None,
-    label: str = "information matrix",
-    score_bar: Optional[np.ndarray] = None,
-) -> BayesianLMTestResult:
-    """Finalize a vector LM statistic: ``LM = g' V⁻¹ g``.
-
-    Centralizes the ``_safe_inv`` call, the ``einsum`` pattern, and the
-    ``1e-12`` epsilon guard.  The statistic is the LM form of ``score_bar``
-    (see :func:`_lm_scalar`).
-    """
-    V_inv = _safe_inv(V, label)
-    LM = np.einsum("di,ij,dj->d", score, V_inv, score)
-    g = np.mean(score, axis=0) if score_bar is None else np.asarray(score_bar)
-    return _finalize_lm(
-        LM, test_type=test_type, df=df, details=details, statistic=float(g @ V_inv @ g)
-    )
-
-
-# ---------------------------------------------------------------------------
-# Shared utilities for information-matrix blocks and projections
-# ---------------------------------------------------------------------------
