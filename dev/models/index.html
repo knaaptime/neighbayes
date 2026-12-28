@@ -990,6 +990,9 @@ the model is constructed.</p>
 </tr>
 </tbody>
 </table>
+<p>A formula puts a constant in the design unless it says <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">+</span></code> or <code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">1</span></code>, and an array or DataFrame <code class="docutils literal notranslate"><span class="pre">X</span></code>
+without a constant gets one too. Every spatial model needs it: under a row-standardized <span class="math notranslate nohighlight">\(W\)</span> the
+constant is its own spatial lag, so without it <span class="math notranslate nohighlight">\(\rho\)</span> or <span class="math notranslate nohighlight">\(\lambda\)</span> takes up the outcome’s level.</p>
 <p>Panel arrays are stacked by period, then unit, in the order of the rows of <span class="math notranslate nohighlight">\(W\)</span> within each period.</p>
 
 

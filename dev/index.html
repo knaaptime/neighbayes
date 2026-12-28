@@ -597,13 +597,16 @@ of direct, indirect, and total effects. Most of the spatial models have a custom
 for <a class="reference external" href="https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135">better mixing</a> (most with both numpy and jax
 implementations); the others, and many of the same ones on request, sample with PyMC.</p>
 <h2 id="installation">Installation<a class="headerlink" href="#installation" title="Link to this heading">¶</a></h2>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"neighbayes[nuts,polyagamma]"</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code>conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>scikit-sparse
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"neighbayes[nuts,polyagamma]"</span>
 </code></pre></div>
 </div>
-<p>That fits every model. Both extras are optional: <code class="docutils literal notranslate"><span class="pre">nuts</span></code> installs PyMC, for the aspatial
-models, the dynamic panels, and a few others; <code class="docutils literal notranslate"><span class="pre">polyagamma</span></code> is for the Gibbs samplers of the
-aspatial count models. Without them, <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">neighbayes</span></code> fits most of the spatial
-models. A third, <code class="docutils literal notranslate"><span class="pre">jax</span></code>, runs the Gibbs samplers on JAX.</p>
+<p>PyPI has scikit-sparse only as source code; without conda, pip compiles it against
+SuiteSparse. These commands install what every model needs. Both extras are optional:
+<code class="docutils literal notranslate"><span class="pre">nuts</span></code> installs PyMC, for the aspatial models, the dynamic panels, and a few others;
+<code class="docutils literal notranslate"><span class="pre">polyagamma</span></code> is for the Gibbs samplers of the aspatial count models. Without them,
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">neighbayes</span></code> fits most of the spatial models. A third, <code class="docutils literal notranslate"><span class="pre">jax</span></code>, runs the Gibbs
+samplers on JAX.</p>
 <p>Requires Python 3.12+. The <a class="reference external" href="https://knaaptime.com/neighbayes/stable/installation.html">installation guide</a>
 covers the extras and development installs.</p>
 <h2 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Link to this heading">¶</a></h2>

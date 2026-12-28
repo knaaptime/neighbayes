@@ -757,12 +757,16 @@
 <h1 id="installation">Installation<a class="headerlink" href="#installation" title="Link to this heading">¶</a></h1>
 <p>Currently, neighbayes supports Python &gt;= <a class="reference external" href="https://docs.python.org/3.12/">3.12</a>. Please make sure that you are operating in a Python 3 environment.</p>
 <h2 id="installing-a-released-version">Installing a released version<a class="headerlink" href="#installing-a-released-version" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">neighbayes</span></code> is on PyPI:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>neighbayes
+<p><code class="docutils literal notranslate"><span class="pre">neighbayes</span></code> is on PyPI. It needs <a class="reference external" href="https://scikit-sparse.readthedocs.io/en/latest/">scikit-sparse</a>, which PyPI has only as source code, so
+install that from conda-forge first:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code>conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>scikit-sparse
+pip<span class="w"> </span>install<span class="w"> </span>neighbayes
 </code></pre></div>
 </div>
-<p>That fits most of the spatial models, by Gibbs sampling. Four extras add to it, and a fit
-that lacks one says which to install:</p>
+<p>Without conda, pip compiles scikit-sparse, which takes a C compiler and SuiteSparse 7.4 or
+later (<code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">suite-sparse</span></code> on macOS, <code class="docutils literal notranslate"><span class="pre">libsuitesparse-dev</span></code> on Debian and Ubuntu).</p>
+<p><code class="docutils literal notranslate"><span class="pre">neighbayes</span></code> alone fits most of the spatial models, by Gibbs sampling. Four extras add to
+it, and a fit that lacks one says which to install:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;neighbayes[nuts]&quot;</span></code> installs PyMC. <code class="docutils literal notranslate"><span class="pre">sampler=&quot;nuts&quot;</span></code> needs it, and so do the
 models without a Gibbs sampler: the cross-sectional aspatial models (<code class="docutils literal notranslate"><span class="pre">OLS</span></code>, <code class="docutils literal notranslate"><span class="pre">SLX</span></code>, <code class="docutils literal notranslate"><span class="pre">Logit</span></code>,
