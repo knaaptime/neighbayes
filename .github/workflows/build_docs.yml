@@ -93,16 +93,17 @@ jobs:
           destination_dir: stable
           keep_files: false
 
+      # A login shell does not stop at an error unless told to.
       - name: Update the versions switcher
-        if: ${{ github.ref_type == 'tag' }}
+        if: ${{ github.ref == 'refs/heads/main' || github.ref_type == 'tag' }}
         run: |
-          git checkout gh-pages
-          git fetch
-          git pull
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          python update_version_json.py --version "$GITHUB_REF_NAME"
-          git add versions.json
-          git commit -m "Update versions switcher"
-          git push
-          git checkout main
+          set -euo pipefail
+          git fetch origin gh-pages
+          git worktree add --detach "$RUNNER_TEMP/site" FETCH_HEAD
+          python docs/update_version_json.py "$RUNNER_TEMP/site"
+          cd "$RUNNER_TEMP/site"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html versions.json
+          git diff --cached --quiet || git commit -m "Update versions switcher"
+          git push origin HEAD:gh-pages

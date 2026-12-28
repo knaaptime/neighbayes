@@ -4,14 +4,19 @@ Currently, neighbayes supports Python >= [3.12]. Please make sure that you are o
 
 ## Installing a released version
 
-`neighbayes` is on PyPI:
+`neighbayes` is on PyPI. It needs [scikit-sparse], which PyPI has only as source code, so
+install that from conda-forge first:
 
 ```bash
+conda install -c conda-forge scikit-sparse
 pip install neighbayes
 ```
 
-That fits most of the spatial models, by Gibbs sampling. Four extras add to it, and a fit
-that lacks one says which to install:
+Without conda, pip compiles scikit-sparse, which takes a C compiler and SuiteSparse 7.4 or
+later (`brew install suite-sparse` on macOS, `libsuitesparse-dev` on Debian and Ubuntu).
+
+`neighbayes` alone fits most of the spatial models, by Gibbs sampling. Four extras add to
+it, and a fit that lacks one says which to install:
 
 - `pip install "neighbayes[nuts]"` installs PyMC. `sampler="nuts"` needs it, and so do the
   models without a Gibbs sampler: the cross-sectional aspatial models (`OLS`, `SLX`, `Logit`,
@@ -60,6 +65,7 @@ Every notebook under `docs/source/` is executed during the build
 Expect a full build to take tens of minutes.
 
 [3.12]: https://docs.python.org/3.12/
+[scikit-sparse]: https://scikit-sparse.readthedocs.io/en/latest/
 [miniforge]: https://github.com/conda-forge/miniforge
 [fork]: https://help.github.com/articles/fork-a-repo/
 [knaaptime/neighbayes]: https://github.com/knaaptime/neighbayes

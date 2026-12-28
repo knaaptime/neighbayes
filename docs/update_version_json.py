@@ -1,45 +1,46 @@
-"""
-Update versions.json. Adds a record based on the passed version. Derived from script
-used in Folium.
+"""List the published versions for the docs' version dropdown.
+
+The ``gh-pages`` branch has a folder for each release, ``dev`` and ``stable``. This
+writes ``versions.json``, which the dropdown reads, from the folders that are there,
+and an ``index.html`` that sends the root of the site to ``stable``.
 
 Usage:
 
-python update_version_json.py --version 'v0.1.0'
+python docs/update_version_json.py path/to/gh-pages
 """
 
-import argparse
 import json
+import sys
+from pathlib import Path
+
+from packaging.version import Version
+
+INDEX = """<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>neighbayes</title>
+    <meta http-equiv="refresh" content="0; url=stable/">
+    <link rel="canonical" href="stable/">
+  </head>
+  <body><a href="stable/">neighbayes documentation</a></body>
+</html>
+"""
 
 
-def main():
-    # Define CLI arguments
-    parser = argparse.ArgumentParser(description="Update version.json")
-    parser.add_argument(
-        "--version", "-v", required=True, type=str, help="The new version to add"
+def main(site):
+    releases = sorted(
+        (folder.name for folder in site.glob("v[0-9]*") if folder.is_dir()),
+        key=Version,
+        reverse=True,
     )
-    args = parser.parse_args()
-    version = args.version
-
-    # Open the JSON
-    with open("versions.json") as f:
-        version_file = json.load(f)
-
-    # Clean up the stable alias from previous release
-    for entry in version_file:
-        entry["aliases"] = []
-
-    version_entry = {
-        "version": version,
-        "title": version,
-        "aliases": ["stable"],
-    }
-    # add after dev
-    version_file.insert(1, version_entry)
-
-    # Write the updated file
-    with open("versions.json", "w") as f:
-        json.dump(version_file, f, indent=2)
+    versions = [{"version": "dev", "title": "dev", "aliases": []}]
+    versions += [{"version": r, "title": r, "aliases": []} for r in releases]
+    if releases:
+        versions[1]["aliases"] = ["stable"]
+    (site / "versions.json").write_text(json.dumps(versions, indent=2) + "\n")
+    (site / "index.html").write_text(INDEX)
 
 
 if __name__ == "__main__":
-    main()
+    main(Path(sys.argv[1]))
