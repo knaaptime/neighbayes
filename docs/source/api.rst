@@ -131,8 +131,10 @@ Priors for NUTS
    PanelSEMPriors
    PanelSDEMPriors
    PanelOLSREPriors
+   PanelSLXREPriors
    PanelSARREPriors
    PanelSEMREPriors
+   PanelSDMREPriors
    PanelSDEMREPriors
    PanelCountPriors
    PanelZINBPriors

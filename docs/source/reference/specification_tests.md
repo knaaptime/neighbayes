@@ -121,7 +121,9 @@ data give (traces counted $T - 1$ times under unit effects, the direction
 $\mathbf 1$ removed under time effects), random unit effects are integrated out
 of the likelihood (Baltagi, Song & Koh 2003), and a dynamic panel conditions on
 its first period with the lagged outcome as a regressor; the functions carry the
-`bayesian_panel_lm_*` prefix.
+`bayesian_panel_lm_*` prefix. The tests are not derived for spatial or doubly
+correlated unit effects, nor for random ones beside time effects, and raise an
+error on those fits.
 
 ### Relations among the tests
 

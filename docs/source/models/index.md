@@ -10,9 +10,9 @@ the model is constructed.
 
 | Outcome | Classes | As a panel |
 |---|---|---|
-| [Continuous](gaussian.md) | `OLS`, `SLX`, `SAR`, `SEM`, `SDM`, `SDEM` | all, with fixed unit effects, time effects or a lagged outcome; `OLS`, `SAR`, `SEM` and `SDEM` with random unit effects |
+| [Continuous](gaussian.md) | `OLS`, `SLX`, `SAR`, `SEM`, `SDM`, `SDEM` | all, with fixed, random, spatial or doubly correlated unit effects, time effects, or a lagged outcome |
 | [Continuous, in nested groups](multilevel.md) | `Multilevel` | no |
-| [Binary](binary.md) | `Logit`, `SARLogit`, `SEMLogit`, `SDEMLogit`, `Probit`, `SARProbit`, `SEMProbit`, `SDEMProbit` | `SARLogit` and `SARProbit`, with random or spatial unit effects and time effects |
+| [Binary](binary.md) | `Logit`, `SARLogit`, `SEMLogit`, `SDEMLogit`, `Probit`, `SARProbit`, `SEMProbit`, `SDEMProbit` | `SARLogit` and `SARProbit`, with random, spatial or doubly correlated unit effects and time effects |
 | [Censored](censored.md) | `SARTobit`, `SEMTobit`, `SDMTobit` | `SARTobit` and `SEMTobit`, without effects |
 | [Counts](counts.md) | `NegBin`, `SARNegBin`, `SEMNegBin`, `SDEMNegBin` | `NegBin` and `SARNegBin`, with random unit effects and time effects |
 | [Counts with excess zeros](counts.md) | `SARZINB`, `SARHurdleNegBin` | both, with random unit effects and time effects; `ZINB` and `HurdleNegBin` are panels only |
@@ -24,7 +24,8 @@ the model is constructed.
 | Argument | Effect |
 |---|---|
 | `time_col` (with a formula) or `N` and `T` (with arrays) | makes the model a panel; a flow takes `T` alone |
-| `unit_effects`, or `pair_effects` for a flow | `None`, `"fixed"` or `"random"`; the binary SAR panels also take `"spatial"` |
+| `unit_effects`, or `pair_effects` for a flow | `None`, `"fixed"` or `"random"`; the Gaussian and the binary SAR panels also take `"spatial"` and `"double"` |
+| `mundlak` | `True` adds the covariates' unit means beside random unit effects; `"durbin"` adds the means' spatial lags as well |
 | `time_effects=True` | adds one effect per period |
 | `dynamic=True` | adds the outcome's time lag; `"restricted"` gives the restricted dynamic SDM |
 | `separable=True` | pins $\rho_w = -\rho_d \rho_o$ in a flow model |
