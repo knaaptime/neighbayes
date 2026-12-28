@@ -37,11 +37,16 @@ def _panel(seed=1, **kw):
     return dgp.simulate_sar_hurdle_negbin(N=25, T=4, n_side=5, seed=seed, unit_effect_sd_zero=0.5, time_effect_sd_zero=0.3, **kw, unit_effects="random", unit_effect_sd=0.5, time_effects=True, time_effect_sd=0.3)  # fmt: skip
 
 
-def _agree(a, b, var, mean_tol=0.2, sd_tol=0.15):
+def _agree(a, b, var, mean_tol=0.2, width_tol=0.15):
+    """Means within ``mean_tol`` sds, and 90% intervals of the same width.
+
+    The spread is not compared by the sd, which a long tail makes too noisy.
+    """
     x = a[var].values.reshape(-1, *a[var].shape[2:])
     r = b[var].values.reshape(-1, *b[var].shape[2:])
     assert np.all(np.abs(x.mean(0) - r.mean(0)) < mean_tol * r.std(0)), var
-    np.testing.assert_allclose(x.std(0), r.std(0), rtol=sd_tol, err_msg=var)
+    width = [np.subtract(*np.quantile(v, [0.95, 0.05], axis=0)) for v in (x, r)]
+    np.testing.assert_allclose(*width, rtol=width_tol, err_msg=var)
 
 
 # ---------------------------------------------------------------------------
@@ -364,7 +369,7 @@ def test_hurdle_panel_gibbs_matches_nuts():
     )  # fmt: skip
     for var in ("beta", "beta_zero", "alpha", "time_effect", "time_effect_zero",
                 "unit_effect", "unit_effect_zero"):  # fmt: skip
-        _agree(g.posterior, n.posterior, var, mean_tol=0.25, sd_tol=0.2)
+        _agree(g.posterior, n.posterior, var, mean_tol=0.25, width_tol=0.2)
 
 
 # ---------------------------------------------------------------------------
