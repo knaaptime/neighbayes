@@ -42,6 +42,49 @@ def test_panel_unit_effects_scale():
     assert none["y"].shape == (48,)
 
 
+GAUSSIAN = [
+    d.simulate_ols,
+    d.simulate_slx,
+    d.simulate_sar,
+    d.simulate_sem,
+    d.simulate_sdm,
+    d.simulate_sdem,
+]
+
+
+@pytest.mark.parametrize("fn", GAUSSIAN)
+def test_spatial_and_double_effects_solve_their_equation(fn):
+    """The outcome, filtered and less the covariates' part, is the effects plus noise.
+
+    With no noise the unit effects are what is left, the same in every period.
+    """
+    lam, coef = 0.6, np.array([1.5, -0.7])
+    for effects in ("spatial", "double"):
+        kw = dict(n_side=6, T=3, seed=5, sigma=0.0, unit_effect_lam=lam)
+        if effects == "double":
+            kw["mean_beta"] = coef
+        out = fn(unit_effects=effects, unit_effect_sd=0.8, **kw)
+        # The same seed's independent effects are the innovations of these.
+        iid = d.simulate_ols(
+            n_side=6, T=3, seed=5, sigma=0.0, unit_effects="random", unit_effect_sd=0.8
+        )
+        W, true = out["W_sparse"].toarray(), out["params_true"]
+        X, eye = out["X"].reshape(3, 36, 2), np.eye(36)
+        beta = true.get("beta1", true.get("beta"))
+        y = out["y"].reshape(3, 36)
+        left = y @ (eye - true.get("rho", 0.0) * W).T - X @ beta
+        left = left - (X[:, :, 1] @ W.T) * (true["beta2"][0] if "beta2" in true else 0)
+        np.testing.assert_allclose(left, np.tile(left[0], (3, 1)), atol=1e-10)
+
+        mean = X[:, :, 1].mean(axis=0)
+        expected = coef[0] * mean + coef[1] * W @ mean if effects == "double" else 0.0
+        innovations = (iid["y"] - iid["X"] @ [1.0, 2.0])[:36]
+        np.testing.assert_allclose(
+            (eye - lam * W) @ (left[0] - expected), innovations, atol=1e-10
+        )
+        assert true["unit_effect_lam"] == lam
+
+
 def test_time_effects_change_the_draw_only_when_requested():
     base = d.simulate_sem(n_side=4, T=3, seed=1)
     again = d.simulate_sem(n_side=4, T=3, seed=1, time_effects=False)
@@ -101,6 +144,36 @@ REFUSALS = [
     (d.simulate_sar_negbin, {"sigma2": 0.5}, TypeError, "unit_effect_sd"),
     (d.simulate_sar, {"N": 16}, ValueError, "N and T are required"),
     (d.simulate_sar, {"unit_effects": "fixed"}, NotImplementedError, "only in a panel"),
+    (
+        d.simulate_sar,
+        {"unit_effects": "double"},
+        NotImplementedError,
+        "only in a panel",
+    ),
+    (
+        d.simulate_sar,
+        {"n_side": 4, "T": 3, "unit_effects": "random", "unit_effect_lam": 0.5},
+        ValueError,
+        "needs unit_effects='spatial'",
+    ),
+    (
+        d.simulate_sar,
+        {"n_side": 4, "T": 3, "unit_effects": "spatial", "mean_beta": [1.0, 1.0]},
+        ValueError,
+        "needs unit_effects='double'",
+    ),
+    (
+        d.simulate_sar,
+        {"n_side": 4, "T": 3, "unit_effects": "double", "mean_beta": [1.0]},
+        ValueError,
+        "one for each mean's spatial lag: 2 here",
+    ),
+    (
+        d.simulate_sar_negbin,
+        {"n_side": 4, "T": 3, "unit_effects": "spatial"},
+        NotImplementedError,
+        "Gaussian panels only",
+    ),
     (
         d.simulate_sar,
         {"n_side": 4, "unit_effect_sd": 0.3},
