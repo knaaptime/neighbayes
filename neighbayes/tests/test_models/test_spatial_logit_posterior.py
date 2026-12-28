@@ -10,6 +10,7 @@ form that generated the data.
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 import pytest
 import scipy.sparse as sp
 from scipy.special import expit
@@ -157,6 +158,8 @@ W3 = np.array([[0, 1, 1], [1, 0, 0], [2, 1, 0]], float)
 W3 /= W3.sum(1, keepdims=True)
 X3 = np.array([0.8, -1.1, 0.4])
 Y3 = np.array([1.0, 0.0, 1.0])
+# The exact posterior is of one slope and no constant, which an array X would get.
+ONE_SLOPE = {"formula": "y ~ 0 + x", "data": pd.DataFrame({"y": Y3, "x": X3})}
 BOUND = 0.9
 
 
@@ -212,12 +215,12 @@ def test_posterior_is_exact_at_n3(process, backend):
     if process == "sar":
         priors.update(rho_lower=-BOUND, rho_upper=BOUND)
         model, name = (
-            SARLogit(y=Y3, X=X3[:, None], W=W, priors=priors),
+            SARLogit(**ONE_SLOPE, W=W, priors=priors),
             "rho",
         )
     else:
         priors.update(lam_lower=-BOUND, lam_upper=BOUND)
-        model, name = SEMLogit(y=Y3, X=X3[:, None], W=W, priors=priors), "lam"
+        model, name = SEMLogit(**ONE_SLOPE, W=W, priors=priors), "lam"
     post = model.fit(
         draws=10_000,
         tune=1000,
