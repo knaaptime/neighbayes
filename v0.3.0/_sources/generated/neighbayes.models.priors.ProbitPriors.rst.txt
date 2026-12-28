@@ -1,0 +1,31 @@
+﻿neighbayes.models.priors.ProbitPriors
+=====================================
+
+.. currentmodule:: neighbayes.models.priors
+
+.. autoclass:: ProbitPriors
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~ProbitPriors.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~ProbitPriors.beta_mu
+      ~ProbitPriors.beta_sigma
+      ~ProbitPriors.rho_lower
+      ~ProbitPriors.rho_upper
+   
+   

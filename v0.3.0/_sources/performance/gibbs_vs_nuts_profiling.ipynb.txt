@@ -1,0 +1,153 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "00-89a4a3",
+   "metadata": {},
+   "source": [
+    "# Gibbs and NUTS\n",
+    "\n",
+    "The Gaussian spatial models can be sampled by Gibbs or by NUTS. A sampler's speed is the number of\n",
+    "effectively independent draws it gives per second, so the comparison here is by the effective sample\n",
+    "size (ESS) of the spatial parameter per second. The times include compilation."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "01-72ceb4",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import time\n",
+    "\n",
+    "import arviz as az\n",
+    "import matplotlib.pyplot as plt\n",
+    "import pandas as pd\n",
+    "\n",
+    "from neighbayes import dgp\n",
+    "from neighbayes.models import SAR, SDEM, SDM, SEM\n",
+    "\n",
+    "RUN = dict(draws=1000, tune=1000, chains=4, random_seed=0, progressbar=False)\n",
+    "SAMPLERS = {\n",
+    "    \"Gibbs, JAX\": dict(sampler=\"gibbs\", backend=\"jax\"),\n",
+    "    \"Gibbs, NumPy\": dict(sampler=\"gibbs\", backend=\"numpy\"),\n",
+    "    \"NUTS\": dict(sampler=\"nuts\"),\n",
+    "}\n",
+    "\n",
+    "\n",
+    "def profile(model_class, data, sampler):\n",
+    "    \"\"\"Fit one model by one sampler, and summarize its spatial parameter.\"\"\"\n",
+    "    model = model_class(y=data[\"y\"], X=data[\"X\"], W=data[\"W_graph\"])\n",
+    "    start = time.perf_counter()\n",
+    "    idata = model.fit(**SAMPLERS[sampler], **RUN)\n",
+    "    seconds = time.perf_counter() - start\n",
+    "\n",
+    "    name = \"rho\" if \"rho\" in idata.posterior else \"lam\"\n",
+    "    row = az.summary(idata, var_names=[name]).loc[name]\n",
+    "    return {\n",
+    "        \"units\": len(data[\"y\"]),\n",
+    "        \"seconds\": seconds,\n",
+    "        \"mean\": float(row[\"mean\"]),\n",
+    "        \"sd\": float(row[\"sd\"]),\n",
+    "        \"ESS\": float(row[\"ess_bulk\"]),\n",
+    "        \"ESS per second\": float(row[\"ess_bulk\"]) / seconds,\n",
+    "    }"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "02-4268dd",
+   "metadata": {},
+   "source": [
+    "## By model\n",
+    "\n",
+    "Each model is fitted to 400 units simulated from it."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "03-0ce323",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "simulated = {\n",
+    "    SAR: dgp.simulate_sar(n_side=20, rho=0.5, seed=1),\n",
+    "    SEM: dgp.simulate_sem(n_side=20, lam=0.5, seed=1),\n",
+    "    SDM: dgp.simulate_sdm(n_side=20, rho=0.5, seed=1),\n",
+    "    SDEM: dgp.simulate_sdem(n_side=20, lam=0.5, seed=1),\n",
+    "}\n",
+    "\n",
+    "pd.DataFrame(\n",
+    "    {\n",
+    "        (model.__name__, sampler): profile(model, data, sampler)\n",
+    "        for model, data in simulated.items()\n",
+    "        for sampler in SAMPLERS\n",
+    "    }\n",
+    ").T.drop(columns=\"units\").round(\n",
+    "    {\"seconds\": 2, \"mean\": 3, \"sd\": 3, \"ESS\": 0, \"ESS per second\": 0}\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "04-44cf17",
+   "metadata": {},
+   "source": [
+    "The samplers agree on the posterior mean and standard deviation, as they should: both sample the same\n",
+    "posterior. Gibbs gives more independent draws per second: its sweep is cheap, and it\n",
+    "updates $\\rho$ with the coefficients integrated out.\n",
+    "\n",
+    "## By number of units"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "05-142129",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "by_size = pd.DataFrame(\n",
+    "    [\n",
+    "        {\"sampler\": sampler, **profile(SAR, data, sampler)}\n",
+    "        for data in (\n",
+    "            dgp.simulate_sar(n_side=s, rho=0.5, seed=1) for s in (10, 20, 40, 70)\n",
+    "        )\n",
+    "        for sampler in SAMPLERS\n",
+    "    ]\n",
+    ")\n",
+    "\n",
+    "fig, ax = plt.subplots(figsize=(7, 4))\n",
+    "for sampler, rows in by_size.groupby(\"sampler\"):\n",
+    "    ax.loglog(rows[\"units\"], rows[\"ESS per second\"], marker=\"o\", label=sampler)\n",
+    "ax.set(xlabel=\"units\", ylabel=\"ESS of $\\\\rho$ per second\", title=\"SAR\")\n",
+    "ax.legend()\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "06-a3b45c",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "by_size.pivot(index=\"units\", columns=\"sampler\", values=\"seconds\").round(2)"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

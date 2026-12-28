@@ -1,0 +1,285 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "00-126b4d",
+   "metadata": {},
+   "source": [
+    "# Priors\n",
+    "\n",
+    "Every model takes a `priors=` argument. The defaults are weakly informative and follow the scale of\n",
+    "your data. Change them when you have information about a coefficient, when theory bounds the spatial\n",
+    "parameter, or to see how much the results depend on them."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "01-77c4ab",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import pandas as pd\n",
+    "\n",
+    "from neighbayes.dgp import simulate_sar\n",
+    "from neighbayes.models import OLS, SAR, SLX\n",
+    "from neighbayes.models.priors import SARPriors\n",
+    "\n",
+    "data = simulate_sar(n_side=20, rho=0.5, seed=3)\n",
+    "y, X, W = data[\"y\"], data[\"X\"], data[\"W_graph\"]\n",
+    "RUN = dict(draws=1000, tune=500, chains=4, random_seed=1, progressbar=False)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "02-7255bc",
+   "metadata": {},
+   "source": [
+    "## Read the priors of a model\n",
+    "\n",
+    "`priors_obj` holds the prior in use. Its class names the fields the model accepts."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "03-66cace",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "SAR(y=y, X=X, W=W).priors_obj"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "04-dad7e5",
+   "metadata": {},
+   "source": [
+    "`beta_mu`, `beta_sigma` and `sigma2_beta` are `None` because the model sets them from the data, as\n",
+    "described under [the defaults](#the-defaults).\n",
+    "\n",
+    "## Change them\n",
+    "\n",
+    "Pass a dictionary of the fields to change, or the prior class itself, whose fields an editor can\n",
+    "complete."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "05-5b3be5",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "SAR(y=y, X=X, W=W, priors=SARPriors(rho_lower=0.0)).priors_obj"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "06-58bb06",
+   "metadata": {},
+   "source": [
+    "A scalar applies to every coefficient, and a list to each in the order of the design's columns."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "07-fd3b47",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "SAR(y=y, X=X, W=W, priors={\"beta_mu\": [0.0, 1.0], \"beta_sigma\": [10.0, 0.5]}).priors_obj"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "08-717a6e",
+   "metadata": {},
+   "source": [
+    "A field the model does not have raises an error that lists the ones it has."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "09-911da2",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "try:\n",
+    "    SAR(y=y, X=X, W=W, priors={\"rho_low\": 0.0})\n",
+    "except TypeError as error:\n",
+    "    message = str(error)\n",
+    "\n",
+    "message"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "10-fdca04",
+   "metadata": {},
+   "source": [
+    "## Bound the spatial parameter\n",
+    "\n",
+    "The prior on $\\rho$ is uniform on $(-1, 1)$. If the process rules out negative dependence, as\n",
+    "contagion does, set `rho_lower` to zero. In the error models the fields are `lam_lower` and\n",
+    "`lam_upper`."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "11-62b999",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "bounded = SAR(y=y, X=X, W=W, priors={\"rho_lower\": 0.0}).fit(**RUN)\n",
+    "\n",
+    "float(bounded.posterior[\"rho\"].min())"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "12-1ea9ca",
+   "metadata": {},
+   "source": [
+    "(the-defaults)=\n",
+    "## The defaults\n",
+    "\n",
+    "### Coefficients\n",
+    "\n",
+    "Coefficients have normal priors on the scales of Gelman et al. (2008). For the Gaussian models:\n",
+    "\n",
+    "| Column | Mean | Standard deviation |\n",
+    "|---|---|---|\n",
+    "| intercept, at average covariates | $\\overline{y}$ | $20\\,\\mathrm{sd}(y)$ |\n",
+    "| slope on a numeric $x_j$ | $0$ | $2.5\\,\\mathrm{sd}(y) / \\mathrm{sd}(x_j)$ |\n",
+    "| slope on a binary $x_j$ (values $a$, $b$) | $0$ | $5\\,\\mathrm{sd}(y) / \\lvert b - a \\rvert$ |\n",
+    "\n",
+    "Dividing by $\\mathrm{sd}(x_j)$ makes the prior the same whether income is in dollars or in thousands.\n",
+    "\n",
+    "The prior is stated for centered covariates and carried over exactly to the design you pass, where\n",
+    "the intercept is correlated with each slope. Setting `beta_sigma` replaces it with independent normals.\n",
+    "\n",
+    "The count, logit and probit models use the scale of their link instead of the outcome's. With $u = 1$\n",
+    "for the log and the logit and $1/1.6$ for the probit, the intercept is $N(0, (10u)^2)$ at average\n",
+    "covariates, a numeric slope has standard deviation $1.25u/\\mathrm{sd}(x_j)$, and a binary one\n",
+    "$2.5u/\\lvert b - a \\rvert$.\n",
+    "\n",
+    "### Error variance\n",
+    "\n",
+    "$\\sigma^2$ has an inverse gamma prior with shape 2 and scale $\\mathrm{Var}(y)$, so its prior mean is the\n",
+    "variance of the outcome. Gibbs and NUTS use the same prior.\n",
+    "\n",
+    "## Test the sensitivity\n",
+    "\n",
+    "Refit over a range of prior widths and see whether the estimates move. Small samples are where they\n",
+    "do. This one has 49 units."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "13-08220e",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "small = simulate_sar(n_side=7, rho=0.5, seed=3)\n",
+    "\n",
+    "\n",
+    "def posterior_means(width):\n",
+    "    model = SAR(\n",
+    "        y=small[\"y\"],\n",
+    "        X=small[\"X\"],\n",
+    "        W=small[\"W_graph\"],\n",
+    "        priors=None if width is None else {\"beta_sigma\": width},\n",
+    "    )\n",
+    "    model.fit(**RUN)\n",
+    "    return model.summary()[\"mean\"]\n",
+    "\n",
+    "\n",
+    "pd.DataFrame(\n",
+    "    {\n",
+    "        \"beta_sigma = 0.25\": posterior_means(0.25),\n",
+    "        \"beta_sigma = 1\": posterior_means(1.0),\n",
+    "        \"beta_sigma = 5\": posterior_means(5.0),\n",
+    "        \"default\": posterior_means(None),\n",
+    "    }\n",
+    ").T"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "14-beca80",
+   "metadata": {},
+   "source": [
+    "The tightest prior pulls the slope `x1` toward zero, and the other parameters shift to make up for it.\n",
+    "From a width of 5 the estimates stop moving, and the default agrees with them.\n",
+    "\n",
+    "## Compare models under the default\n",
+    "\n",
+    "Bayes factors depend on the width of the prior even when the estimates do not. A marginal likelihood\n",
+    "averages the likelihood over the prior, so a wide prior on a coefficient the other model lacks spreads\n",
+    "that average over values the data rule out, and counts against the model that has it (the\n",
+    "Bartlett–Lindley paradox). `SLX` has one more coefficient than `OLS` here:"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "15-4050f0",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "from neighbayes.diagnostics import bayes_factor_compare_models\n",
+    "\n",
+    "\n",
+    "def log_bayes_factor(priors):\n",
+    "    models = {\n",
+    "        \"OLS\": OLS(y=y, X=X, priors=priors),\n",
+    "        \"SLX\": SLX(y=y, X=X, W=W, priors=priors),\n",
+    "    }\n",
+    "    table = bayes_factor_compare_models(models, method=\"quadrature\", log=True)\n",
+    "    return table.loc[\"SLX\", \"OLS\"]\n",
+    "\n",
+    "\n",
+    "pd.Series(\n",
+    "    {\n",
+    "        \"default\": log_bayes_factor(None),\n",
+    "        \"beta_sigma = 1e6\": log_bayes_factor({\"beta_sigma\": 1e6}),\n",
+    "    },\n",
+    "    name=\"log Bayes factor, SLX over OLS\",\n",
+    ").round(2)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "16-4f8d99",
+   "metadata": {},
+   "source": [
+    "A very wide prior is therefore not a neutral one. Compare models under the default prior and name it\n",
+    "where you report the result, or report the comparison over a range of widths.\n",
+    "\n",
+    "## See also\n",
+    "\n",
+    "- [Samplers](gibbs_sampler.ipynb)\n",
+    "- [Lagrange-multiplier tests](bayesian_lmtests.ipynb): a choice between models that does not depend on\n",
+    "  the prior's width\n",
+    "- [Models](../models/index.md): the parameters of each family"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

@@ -1,0 +1,1601 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+      
+        <link rel="prev" href="../models/flows.html">
+      
+      
+        <link rel="next" href="cross_validation.html">
+      
+      
+      <link rel="icon" href="../_static/pysal_favicon.ico">
+    
+    
+      
+        <title>Specification tests - neighbayes</title>
+      
+    
+    
+      
+        
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+        <link rel="stylesheet" type="text/css" href="../_static/sphinx_immaterial_theme.6efbe22605a23fcd6.min.css?v=b2ceb110" />
+        <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+        <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+        <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d127c87d" />
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#gaussian-models" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../index.html" title="neighbayes" class="md-header__button md-logo" aria-label="neighbayes" data-md-component="logo">
+      <img src="../_static/pysal_logo.svg" alt="logo">
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            neighbayes
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Specification tests
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="black" data-md-color-accent="red"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7M9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="red"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 1 7 7c0 2.38-1.19 4.47-3 5.74V17a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 0 1 7-7M9 21v-1h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1m3-17a5 5 0 0 0-5 5c0 2.05 1.23 3.81 3 4.58V16h4v-2.42c1.77-.77 3-2.53 3-4.58a5 5 0 0 0-5-5"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      <label class="md-header__button md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+      </label>
+      <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/knaaptime/neighbayes/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8M97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    knaaptime/neighbayes
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Home</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Get started</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../how-to/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>User guide</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Reference</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../background.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Background</span>
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../index.html" title="neighbayes" class="md-nav__button md-logo" aria-label="neighbayes" data-md-component="logo">
+      <img src="../_static/pysal_logo.svg" alt="logo">
+    </a>
+    neighbayes
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/knaaptime/neighbayes/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8M97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    knaaptime/neighbayes
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Home</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Get started</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../how-to/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>User guide</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Reference</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Reference</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="index.html#models" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Models</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="index.html#methods" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Methods</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4_2">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Methods</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    <span>Specification tests</span>
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="#" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Specification tests</span>
+    
+  </span>
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary">
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#gaussian-models" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Gaussian models</span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Gaussian models">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#many-covariates" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Many covariates</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-test-s-estimate" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>The test’s estimate</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#panels" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Panels</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#relations-among-the-tests" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Relations among the tests</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#specification-search" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Specification search</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-durbin-models" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>The Durbin models</span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#logit-probit-and-negative-binomial" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Logit, probit and negative binomial</span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#origindestination-flows" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Origin–destination flows</span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sources" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Sources</span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cross_validation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Predictive evaluation</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="samplers.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Samplers and backends</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="log_determinants.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Log-<wbr>determinants</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="index.html#api-and-sources" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>API and sources</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../background.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Background</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary">
+  
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#gaussian-models" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Gaussian models</span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Gaussian models">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#many-covariates" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Many covariates</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-test-s-estimate" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>The test’s estimate</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#panels" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Panels</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#relations-among-the-tests" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Relations among the tests</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#specification-search" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Specification search</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-durbin-models" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>The Durbin models</span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#logit-probit-and-negative-binomial" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Logit, probit and negative binomial</span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#origindestination-flows" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Origin–destination flows</span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sources" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Sources</span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset" role="main">
+                
+                
+                  
+
+
+  
+    <a href="https://github.com/knaaptime/neighbayes/blob/main/docs/reference/specification_tests.md" title="Edit this page" class="md-content__button md-icon">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 9h5.5L13 3.5zM6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4c0-1.11.89-2 2-2m.12 13.5 3.74 3.74 1.42-1.41-2.33-2.33 2.33-2.33-1.42-1.41zm11.16 0-3.74-3.74-1.42 1.41 2.33 2.33-2.33 2.33 1.42 1.41z"/></svg>
+    </a>
+  
+  
+
+<h1 id="specification-tests">Specification tests<a class="headerlink" href="#specification-tests" title="Link to this heading">¶</a></h1>
+<p>The Lagrange-multiplier tests choose a spatial specification. They are called directly
+from <code class="docutils literal notranslate"><span class="pre">neighbayes.diagnostics.lmtests</span></code> or through <code class="docutils literal notranslate"><span class="pre">spatial_diagnostics()</span></code> and
+<code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> on any fitted model.</p>
+<p>The tests and their nulls are those of Knaap (2026), whose OLS decision tree the
+specification search extends.
+The construction differs from the paper’s in three ways. The score at each draw is
+orthogonalized to the parameters the null estimates, where the paper uses the
+raw score. The reported statistic is the test at the posterior-mean
+parameters, where the paper reports the posterior mean of the per-draw
+statistic. And the score’s mean and variance allow for the estimated coefficients.</p>
+<h2 id="gaussian-models">Gaussian models<a class="headerlink" href="#gaussian-models" title="Link to this heading">¶</a></h2>
+<p>Each Gaussian test is the score test of the general nesting model,
+<span class="math notranslate nohighlight">\((I - \rho W)y = X\beta + WX\theta + u\)</span>, <span class="math notranslate nohighlight">\((I - \lambda W)u = \varepsilon\)</span>, at the
+fitted null. The score of the tested parameters is evaluated at every posterior
+draw, Neyman-orthogonal to everything the null estimates (Doğan, Taşpınar &amp;
+Bera 2021),</p>
+<div class="math notranslate nohighlight">
+\[g^*_T = g_T - J_{TF}J_{FF}^{-1}g_F,\]</div>
+<p>with the efficient information <span class="math notranslate nohighlight">\(J_{TT} - J_{TF}J_{FF}^{-1}J_{FT}\)</span> at the
+posterior mean. At a draw the scores <span class="math notranslate nohighlight">\(g_F\)</span> of the null’s own parameters are not
+zero, as they are at the restricted maximum, so a raw score correlated with them
+would carry their posterior spread: the lag score does, through the part of
+<span class="math notranslate nohighlight">\(WX\beta\)</span> in the span of <span class="math notranslate nohighlight">\(X\)</span> (for a row-standardized <span class="math notranslate nohighlight">\(W\)</span>, the intercept’s
+<span class="math notranslate nohighlight">\(\beta_0 W\mathbf 1 = \beta_0\mathbf 1\)</span>). The reported statistic and p-value are
+the test at the posterior-mean parameters, the counterpart of the score test at
+the estimate. The per-draw values, and the interval reported from them, show how
+far the score moves over the posterior and are not part of the test. A robust
+test also removes the directions its alternative leaves at zero (Bera &amp; Yoon
+1993), so a test robust only to parameters the null estimates is the plain test.</p>
+<table class="docutils data align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Test</p></th>
+<th class="head"><p><span class="math notranslate nohighlight">\(H_0\)</span></p></th>
+<th class="head"><p>Null</p></th>
+<th class="head"><p>Robust to</p></th>
+<th class="head"><p>df</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>LM-Lag</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho = 0\)</span></p></td>
+<td><p>OLS, SLX, SEM</p></td>
+<td><p></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>LM-Error</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda = 0\)</span></p></td>
+<td><p>OLS, SLX, SAR</p></td>
+<td><p></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-even"><td><p>LM-SDM (joint)</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho = \theta = 0\)</span></p></td>
+<td><p>OLS</p></td>
+<td><p></p></td>
+<td><p><span class="math notranslate nohighlight">\(1 + k_{wx}\)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p>LM-SLX-Error (joint)</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda = \theta = 0\)</span></p></td>
+<td><p>OLS</p></td>
+<td><p></p></td>
+<td><p><span class="math notranslate nohighlight">\(1 + k_{wx}\)</span></p></td>
+</tr>
+<tr class="row-even"><td><p>Robust LM-Lag</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho = 0\)</span></p></td>
+<td><p>OLS</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda\)</span></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>Robust LM-Error</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda = 0\)</span></p></td>
+<td><p>OLS</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho\)</span></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-even"><td><p>Robust LM-Lag-SDM</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho = 0\)</span></p></td>
+<td><p>SLX</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda\)</span></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>Robust LM-Error-SDEM</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda = 0\)</span></p></td>
+<td><p>SLX</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho\)</span></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-even"><td><p>LM-WX</p></td>
+<td><p><span class="math notranslate nohighlight">\(\theta = 0\)</span></p></td>
+<td><p>OLS, SAR, SEM</p></td>
+<td><p></p></td>
+<td><p><span class="math notranslate nohighlight">\(k_{wx}\)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p>Robust LM-WX</p></td>
+<td><p><span class="math notranslate nohighlight">\(\theta = 0\)</span></p></td>
+<td><p>OLS</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(k_{wx}\)</span></p></td>
+</tr>
+<tr class="row-even"><td><p>Robust LM-WX</p></td>
+<td><p><span class="math notranslate nohighlight">\(\theta = 0\)</span></p></td>
+<td><p>SAR</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(k_{wx}\)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p>Robust LM-Error</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda = 0\)</span></p></td>
+<td><p>SAR</p></td>
+<td><p><span class="math notranslate nohighlight">\(\theta\)</span></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-even"><td><p>Robust LM-Lag</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho = 0\)</span></p></td>
+<td><p>SEM</p></td>
+<td><p><span class="math notranslate nohighlight">\(\theta\)</span></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>Robust LM-WX</p></td>
+<td><p><span class="math notranslate nohighlight">\(\theta = 0\)</span></p></td>
+<td><p>SEM</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(k_{wx}\)</span></p></td>
+</tr>
+<tr class="row-even"><td><p>LM-Error-SDM</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda = 0\)</span></p></td>
+<td><p>SDM</p></td>
+<td><p></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>LM-Lag-SDEM</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho = 0\)</span></p></td>
+<td><p>SDEM</p></td>
+<td><p></p></td>
+<td><p>1</p></td>
+</tr>
+</tbody>
+</table>
+<p>At a degenerate posterior on the OLS estimate, and without the correction below, the
+tests are the classical ones: Anselin et al. (1996)’s LM-lag, LM-error and their
+robust pair, and the WX and joint tests of Koley &amp; Bera (2024).</p>
+<h3 id="many-covariates">Many covariates<a class="headerlink" href="#many-covariates" title="Link to this heading">¶</a></h3>
+<p>The classical lag and error tests take the coefficients as known. Estimating them
+projects the errors off the columns of <span class="math notranslate nohighlight">\(X\)</span>, and the score <span class="math notranslate nohighlight">\(e^\top We/\sigma^2\)</span> then has
+mean <span class="math notranslate nohighlight">\(\mathrm{tr}(MW)\)</span> and not <span class="math notranslate nohighlight">\(\mathrm{tr}\,W = 0\)</span>, with <span class="math notranslate nohighlight">\(M = I - X(X^\top X)^{-1}X^\top\)</span>.
+The difference is small for a few covariates and grows with their number. With a
+dummy for each block of 25 units, the classical 5% LM-Error rejects a correct OLS in 13%
+of datasets at 400 units and 63% at 2,500. A larger sample makes it worse, because it
+has more blocks.</p>
+<p>The Gaussian tests here take the score’s mean and variance at the estimated
+coefficients (McCullagh &amp; Tibshirani 1990). At the OLS null that replaces
+<span class="math notranslate nohighlight">\(\mathrm{tr}\,W\)</span> by <span class="math notranslate nohighlight">\(\mathrm{tr}(MW)\)</span> and <span class="math notranslate nohighlight">\(\mathrm{tr}(W^\top W + W^2)\)</span> by
+<span class="math notranslate nohighlight">\(\mathrm{tr}(MW^\top MW + MWMW)\)</span>, and at the other nulls <span class="math notranslate nohighlight">\(M\)</span> projects in the metric of
+the fitted error covariance. For <span class="math notranslate nohighlight">\(\lambda\)</span> and the variances the result is the score of
+the restricted likelihood. The tests then reject a correct OLS, SAR or SEM with
+those dummies in 4 to 7% of datasets, test by test. With a few covariates they are
+close to <code class="docutils literal notranslate"><span class="pre">spreg</span></code>’s LM tests, and with many they are not.</p>
+<p>For the error test the correction goes back to Moran’s <span class="math notranslate nohighlight">\(I\)</span>. Cliff &amp; Ord (1972) derived
+the mean and variance of <span class="math notranslate nohighlight">\(I = e^\top We/e^\top e\)</span> on regression residuals (for a
+row-standardized <span class="math notranslate nohighlight">\(W\)</span>), Rahman &amp; King (1997) derived score tests of the disturbances
+from the marginal likelihood, and Baltagi &amp; Yang (2013) centered and rescaled LM-Error
+in a linear regression and in panels with random or fixed effects. At the OLS null, with
+<span class="math notranslate nohighlight">\(\sigma^2 = e^\top e/(n-k)\)</span>, the corrected LM-Error is</p>
+<div class="math notranslate nohighlight">
+\[\mathrm{LM}_\lambda = \frac{n-k}{n-k+2}\,z_I^2,\]</div>
+<p>where <span class="math notranslate nohighlight">\(z_I\)</span> is Moran’s <span class="math notranslate nohighlight">\(I\)</span> less its mean, over its standard deviation. The tests here
+divide by the posterior mean of <span class="math notranslate nohighlight">\(\sigma^2\)</span>, which moves the statistic slightly. The
+Moran’s <span class="math notranslate nohighlight">\(I\)</span> that <code class="docutils literal notranslate"><span class="pre">spreg</span></code> reports for regression residuals therefore keeps its size with
+many dummies where its LM-Error does not: in one set of 2,000 datasets with 2,500 units
+and 100 blocks they reject a correct OLS in 4.6% and 67%.</p>
+<p>The correction does not reach the logit, probit and negative binomial tests below.</p>
+<h3 id="the-test-s-estimate"><span id="the-tests-estimate"></span>The test’s estimate<a class="headerlink" href="#the-test-s-estimate" title="Link to this heading">¶</a></h3>
+<p>Every test carries an estimate of the coefficients it tests (Knaap 2026b),</p>
+<div class="math notranslate nohighlight">
+\[\tilde\psi = V^{-1}g^*_T, \qquad V = J_{TT} - J_{TF}J_{FF}^{-1}J_{FT},\]</div>
+<p>with covariance <span class="math notranslate nohighlight">\(V^{-1}\)</span>. The statistic is the estimate’s squared distance from
+zero, <span class="math notranslate nohighlight">\(\tilde\psi^\top V\tilde\psi\)</span>, which for one coefficient is
+<span class="math notranslate nohighlight">\((\tilde\psi/\mathrm{sd})^2\)</span>. The table shows it as <code class="docutils literal notranslate"><span class="pre">estimate</span></code> and <code class="docutils literal notranslate"><span class="pre">estimate_sd</span></code>.
+A test of several coefficients has one estimate for each, in its
+<code class="docutils literal notranslate"><span class="pre">BayesianLMTestResult</span></code>.</p>
+<p>The estimate is one step from the fitted model toward the model that adds the
+coefficient. For <span class="math notranslate nohighlight">\(WX\)</span> the step reaches that model’s fit, and for a lag or an error
+it overshoots strong dependence: from the OLS fit a <span class="math notranslate nohighlight">\(\rho\)</span> of 0.6 comes out near
+0.7. A plain test’s estimate takes the other terms to be absent, and absorbs them
+when they are not. A robust test’s estimate leaves the terms it is robust to
+free, so the robust lag and error estimates are the two coordinates of one step
+toward a model with both.</p>
+<h3 id="panels">Panels<a class="headerlink" href="#panels" title="Link to this heading">¶</a></h3>
+<p>The same tests serve the panels: pooled panels stack their periods, fixed
+effects use the transformed likelihood of Lee &amp; Yu (2010) that the demeaned
+data give (traces counted <span class="math notranslate nohighlight">\(T - 1\)</span> times under unit effects, the direction
+<span class="math notranslate nohighlight">\(\mathbf 1\)</span> removed under time effects), random unit effects are integrated out
+of the likelihood (Baltagi, Song &amp; Koh 2003), and a dynamic panel conditions on
+its first period with the lagged outcome as a regressor; the functions carry the
+<code class="docutils literal notranslate"><span class="pre">bayesian_panel_lm_*</span></code> prefix.</p>
+<h3 id="relations-among-the-tests">Relations among the tests<a class="headerlink" href="#relations-among-the-tests" title="Link to this heading">¶</a></h3>
+<p>At the OLS null the lag score is the error score plus <span class="math notranslate nohighlight">\(\hat\beta^\top\)</span> times
+the WX score, and the error and WX scores are uncorrelated. So the two joint tests
+are one statistic, which splits two ways: LM-SDM-Joint = LM-Lag + Robust LM-WX
+(Koley &amp; Bera 2024) = LM-Error + LM-WX. The lag robust to WX, their Robust
+LM-Lag-SDM, is therefore LM-Error there, and the error and WX tests robust to
+each other are the plain ones; the OLS suite runs none of these duplicates.</p>
+<h3 id="specification-search">Specification search<a class="headerlink" href="#specification-search" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> names the model to fit next. It asks two
+things of each term a fitted model leaves out: whether it is there, and whether it
+is large enough to matter. <code class="docutils literal notranslate"><span class="pre">negligible</span></code> is the largest <span class="math notranslate nohighlight">\(\rho\)</span> or <span class="math notranslate nohighlight">\(\lambda\)</span> you would
+ignore. It is 0.1 by default, a convention like <span class="math notranslate nohighlight">\(\alpha = 0.05\)</span>: under a
+row-standardized <span class="math notranslate nohighlight">\(W\)</span>, a lag of that size adds 11% to a covariate’s total impact. Set
+it when your question calls for another limit. With its 95% posterior interval, a term
+is</p>
+<table class="docutils data align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Verdict</p></th>
+<th class="head"><p>Test</p></th>
+<th class="head"><p>Interval</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>present</p></td>
+<td><p>rejects</p></td>
+<td><p>not inside <span class="math notranslate nohighlight">\((-d, d)\)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p>negligible</p></td>
+<td><p>either</p></td>
+<td><p>inside <span class="math notranslate nohighlight">\((-d, d)\)</span></p></td>
+</tr>
+<tr class="row-even"><td><p>undetermined</p></td>
+<td><p>does not reject</p></td>
+<td><p>reaches beyond <span class="math notranslate nohighlight">\((-d, d)\)</span></p></td>
+</tr>
+</tbody>
+</table>
+<p>with <span class="math notranslate nohighlight">\(d\)</span> the value of <code class="docutils literal notranslate"><span class="pre">negligible</span></code>. Significance alone would add a negligible term in
+a large sample and drop an undetermined one in a small sample. <code class="docutils literal notranslate"><span class="pre">negligible=0</span></code> gives
+that search.</p>
+<p>The width of the interval comes from the sample. On a rook lattice the LM-Error
+interval is the estimate ± 0.13 at 400 units and ± 0.05 at 2,500, so with 400 units
+no error process can be shown to be smaller than 0.1.</p>
+<p>A covariate’s lag has the units of its covariate, so the search measures it by the
+<span class="math notranslate nohighlight">\(\rho\)</span> that would move the mean as much,
+<span class="math notranslate nohighlight">\(\theta_k\,\mathrm{sd}(WX_k)/\mathrm{sd}(WX\hat\beta)\)</span>. A test of several
+coefficients calls them negligible only when each one is.</p>
+<p>The verdicts are read by the rule of Anselin et al. (1996), the one <code class="docutils literal notranslate"><span class="pre">spreg</span></code>’s
+<code class="docutils literal notranslate"><span class="pre">stge_classic</span></code> implements, with “present” in place of “significant”. A plain test
+is valid when the other terms are absent and a robust one either way, at a cost in
+power, so the robust pair settles only two plain tests that both find their term:</p>
+<ol class="arabic simple">
+<li><p>No term is present: keep the model.</p></li>
+<li><p>One is: add it.</p></li>
+<li><p>Two are: add the one its robust test still finds. If a lag and an error both
+are, fit the SDM; otherwise the smaller robust p-value decides.</p></li>
+</ol>
+<table class="docutils data align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Fitted</p></th>
+<th class="head"><p>Term present</p></th>
+<th class="head"><p>Next</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>OLS</p></td>
+<td><p>lag; error; WX</p></td>
+<td><p>SAR; SEM; SLX</p></td>
+</tr>
+<tr class="row-odd"><td><p>OLS</p></td>
+<td><p>lag and error; error and WX</p></td>
+<td><p>SDM; SDEM</p></td>
+</tr>
+<tr class="row-even"><td><p>SAR</p></td>
+<td><p>WX or error</p></td>
+<td><p>SDM</p></td>
+</tr>
+<tr class="row-odd"><td><p>SEM</p></td>
+<td><p>lag; WX</p></td>
+<td><p>SDM; SDEM</p></td>
+</tr>
+<tr class="row-even"><td><p>SLX</p></td>
+<td><p>lag; error</p></td>
+<td><p>SDM; SDEM</p></td>
+</tr>
+<tr class="row-odd"><td><p>SDEM</p></td>
+<td><p>lag</p></td>
+<td><p>SDM</p></td>
+</tr>
+</tbody>
+</table>
+<p>At the OLS fit the lag and the error go to their robust pair whether or not WX is
+also present, and the SAR or SEM fit then tests WX. The lag and WX go to Koley &amp;
+Bera’s robust pair, whose lag test is LM-Error there. That test has not found its
+term, so WX goes ahead if Robust LM-WX finds it, and otherwise the smaller p-value
+of the two decides. Panel models follow the same trees.</p>
+<p>A robust test is exact only near its null, and a strong error process can pass for
+a lag beside it. In simulated data from an SEM with <span class="math notranslate nohighlight">\(\lambda = 0.8\)</span> the search ends at
+the SDM in about one dataset in six. The SDM nests the SEM and the SAR, so it is
+still a correct model there, with more coefficients than it needs.</p>
+<p><code class="docutils literal notranslate"><span class="pre">format=&quot;table&quot;</span></code> gives every size, interval and verdict, and the trees list the terms
+the recommended model leaves out that are not negligible.</p>
+<h3 id="the-durbin-models">The Durbin models<a class="headerlink" href="#the-durbin-models" title="Link to this heading">¶</a></h3>
+<p>No model in neighbayes has both a lag and an error process, so data that need both
+go to the SDM. It has the error’s <span class="math notranslate nohighlight">\(WX\)</span> terms, and its one <span class="math notranslate nohighlight">\(\rho\)</span> takes up some of
+<span class="math notranslate nohighlight">\(\lambda\)</span>, so it overstates the indirect impacts. In simulated data with
+<span class="math notranslate nohighlight">\(\rho = \lambda = 0.3\)</span> and 2,500 units, the SDM’s indirect impact is about 40% too large,
+the SAR’s twice the truth and the SDEM’s about 30% too small. The direct impacts are
+within 1% in both Durbin models. The SDM’s own LM-Error-SDM test reports what is
+left.</p>
+<p>The search does not choose between the SDM and the SDEM, since neither nests the
+other. Data from an SDEM with strong <span class="math notranslate nohighlight">\(WX\)</span> terms lead from OLS to the SDM, because at
+the OLS fit <span class="math notranslate nohighlight">\(WX\theta\)</span> looks like a lag. Fit both and compare them with
+<code class="docutils literal notranslate"><span class="pre">bayes_factor_compare_models</span></code>. At a few hundred units the data often cannot tell
+them apart, and then the two indirect impacts are the answer to report.</p>
+<p>The tests take normal errors and an uncensored outcome. A model fitted with
+<code class="docutils literal notranslate"><span class="pre">robust=True</span></code> refuses them: fit it with <code class="docutils literal notranslate"><span class="pre">robust=False</span></code>, whose tests keep their size
+when the errors are Student-t. The Tobit models have none.</p>
+<h2 id="logit-probit-and-negative-binomial">Logit, probit and negative binomial<a class="headerlink" href="#logit-probit-and-negative-binomial" title="Link to this heading">¶</a></h2>
+<p>At a fitted <code class="docutils literal notranslate"><span class="pre">Logit</span></code>, <code class="docutils literal notranslate"><span class="pre">Probit</span></code> or <code class="docutils literal notranslate"><span class="pre">NegBin</span></code> the tests are the score tests of
+the SAR, <span class="math notranslate nohighlight">\(\eta = S(\rho)(X\beta + \varepsilon)\)</span> with <span class="math notranslate nohighlight">\(\varepsilon\)</span> the family’s own
+disturbance. Its score at <span class="math notranslate nohighlight">\(\rho = 0\)</span> splits into a spillover term
+<span class="math notranslate nohighlight">\(s = \tilde e^\top W X\beta\)</span> and an error term <span class="math notranslate nohighlight">\(q = \tilde e^\top W h\)</span>, with
+<span class="math notranslate nohighlight">\(\tilde e\)</span> the score residual and <span class="math notranslate nohighlight">\(h = E[\varepsilon \mid y]\)</span> the predicted
+disturbance; the two are uncorrelated, and each is standardized by its own
+information, using the Fisher weights.</p>
+<table class="docutils data align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Test</p></th>
+<th class="head"><p>Statistic</p></th>
+<th class="head"><p>Score test of</p></th>
+<th class="head"><p>df</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>LM-Lag</p></td>
+<td><p><span class="math notranslate nohighlight">\((s + q)^2 / (I_s + V_q)\)</span></p></td>
+<td><p>SAR</p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>LM-Error</p></td>
+<td><p><span class="math notranslate nohighlight">\(q^2 / V_q\)</span></p></td>
+<td><p>SEM, <span class="math notranslate nohighlight">\(\eta = X\beta + S(\lambda)\varepsilon\)</span></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-even"><td><p>Robust LM-Lag</p></td>
+<td><p><span class="math notranslate nohighlight">\(s^2 / I_s\)</span></p></td>
+<td><p>spillover alone, <span class="math notranslate nohighlight">\(\eta = S(\rho)X\beta + \varepsilon\)</span></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>Robust LM-Error</p></td>
+<td><p><span class="math notranslate nohighlight">\((I_s q - V_q s)^2 / ((I_s + V_q) I_s V_q)\)</span></p></td>
+<td><p>error beyond one <span class="math notranslate nohighlight">\(\rho\)</span></p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-even"><td><p>LM-SARMA</p></td>
+<td><p><span class="math notranslate nohighlight">\(s^2/I_s + q^2/V_q\)</span></p></td>
+<td><p>both</p></td>
+<td><p>2</p></td>
+</tr>
+</tbody>
+</table>
+<p>The suites also carry LM-WX and Moran-Working, a Moran diagnostic on the
+working residuals that is not the score test of a fitted model. A fitted
+spatial model has no suite: the tests with a SAR or SEM as their null
+are not derived.</p>
+<p><code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> on a <code class="docutils literal notranslate"><span class="pre">Logit</span></code>, <code class="docutils literal notranslate"><span class="pre">Probit</span></code> or <code class="docutils literal notranslate"><span class="pre">NegBin</span></code> gives each test the
+same verdict and reads them as a pair (the table names the logit’s classes; the negative
+binomial’s are <code class="docutils literal notranslate"><span class="pre">SARNegBin</span></code>, <code class="docutils literal notranslate"><span class="pre">SEMNegBin</span></code> and <code class="docutils literal notranslate"><span class="pre">SDEMNegBin</span></code>). A SAR
+moves both terms, in the proportion its one <span class="math notranslate nohighlight">\(\rho\)</span> implies; Robust LM-Error
+measures the departure from that proportion.</p>
+<table class="docutils data align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Robust LM-Lag</p></th>
+<th class="head"><p>LM-Error</p></th>
+<th class="head"><p>Robust LM-Error</p></th>
+<th class="head"><p>Recommendation</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>present</p></td>
+<td><p>—</p></td>
+<td><p>not</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SARLogit</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>present</p></td>
+<td><p>—</p></td>
+<td><p>present</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SDEMLogit</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>not</p></td>
+<td><p>present</p></td>
+<td><p>present</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SEMLogit</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>not</p></td>
+<td><p>present</p></td>
+<td><p>not</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SEMLogit</span></code> or <code class="docutils literal notranslate"><span class="pre">SARLogit</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>not</p></td>
+<td><p>not</p></td>
+<td><p>—</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Logit</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<p>A spillover that moves without its share of the error term leads to the SDEM,
+which gives each its own parameter; its <span class="math notranslate nohighlight">\(\lambda\)</span> near zero then says the
+disturbance does not propagate. The next-to-last row is ambiguous by
+construction: without a spillover term to compare it against, an error term
+alone cannot say whether one <span class="math notranslate nohighlight">\(\rho\)</span> moved it.</p>
+<p>The GLM scores are orthogonalized and the statistic taken at the
+posterior-mean parameters as for the Gaussian tests.</p>
+<h2 id="origindestination-flows">Origin–destination flows<a class="headerlink" href="#origindestination-flows" title="Link to this heading">¶</a></h2>
+<p>The flow tests are the score tests of the model
+<span class="math notranslate nohighlight">\(y = \sum_k \rho_k W_k y + X\beta + u\)</span>, <span class="math notranslate nohighlight">\(u = \sum_k \lambda_k W_k u + \varepsilon\)</span>
+at a fitted <code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code>, cross-section or panel (the panel on the Lee and Yu
+transformed likelihood). The lags <span class="math notranslate nohighlight">\(k\)</span> are the destination’s,
+<span class="math notranslate nohighlight">\(W_d = I_n \otimes W\)</span>, the origin’s, <span class="math notranslate nohighlight">\(W_o = W \otimes I_n\)</span>, and the network’s,
+<span class="math notranslate nohighlight">\(W_w = W \otimes W\)</span>; the <span class="math notranslate nohighlight">\(n^2\)</span> pairs never form a Kronecker product.</p>
+<p>A flow model often has a dummy per origin and per destination, and then the
+number of coefficients grows with <span class="math notranslate nohighlight">\(n\)</span>. The score at estimated coefficients has
+mean <span class="math notranslate nohighlight">\(\mathrm{tr}(MW_k) - \mathrm{tr}(W_k)\)</span> under H₀, where <span class="math notranslate nohighlight">\(M\)</span> projects off the
+columns of <span class="math notranslate nohighlight">\(X\)</span>, and its variance falls by a like amount. The tests take the mean
+and variance at the estimate (McCullagh &amp; Tibshirani 1990); without them a 5%
+test of the destination lag rejects a correct <code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code> with dummies in about
+24% of datasets.</p>
+<table class="docutils data align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Test</p></th>
+<th class="head"><p>H₀</p></th>
+<th class="head"><p>df</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>LM-Flow-Destination, -Origin, -OD</p></td>
+<td><p>one of <span class="math notranslate nohighlight">\(\rho_d\)</span>, <span class="math notranslate nohighlight">\(\rho_o\)</span>, <span class="math notranslate nohighlight">\(\rho_w\)</span> is 0</p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>LM-Flow-Joint</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho_d = \rho_o = \rho_w = 0\)</span></p></td>
+<td><p>3</p></td>
+</tr>
+<tr class="row-even"><td><p>LM-Flow-Separable</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho_d = \rho_o = 0\)</span> in the separable model, <span class="math notranslate nohighlight">\(\rho_w = -\rho_d\rho_o\)</span></p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-odd"><td><p>LM-Flow-Error</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda_d = \lambda_o = \lambda_w = 0\)</span></p></td>
+<td><p>3</p></td>
+</tr>
+<tr class="row-even"><td><p>Robust-LM-Flow-Destination, -Origin, -OD</p></td>
+<td><p>one <span class="math notranslate nohighlight">\(\rho\)</span> is 0, robust to the other two</p></td>
+<td><p>1</p></td>
+</tr>
+<tr class="row-odd"><td><p>Robust-LM-Flow-Joint</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho_d = \rho_o = \rho_w = 0\)</span>, robust to <span class="math notranslate nohighlight">\(\lambda\)</span></p></td>
+<td><p>up to 3</p></td>
+</tr>
+<tr class="row-even"><td><p>Robust-LM-Flow-Error</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda_d = \lambda_o = \lambda_w = 0\)</span>, robust to <span class="math notranslate nohighlight">\(\rho\)</span></p></td>
+<td><p>3</p></td>
+</tr>
+</tbody>
+</table>
+<p>Only <span class="math notranslate nohighlight">\(W_kX\beta\)</span> tells a lag of the outcome from a lag of the disturbance. The
+robust joint lag test therefore has as many degrees of freedom as there are
+directions in which <span class="math notranslate nohighlight">\(W_kX\beta\)</span> leaves the columns of <span class="math notranslate nohighlight">\(X\)</span>. With a dummy per origin
+and per destination and no covariate that varies by pair, there are none, and the
+test returns NaN with a warning.</p>
+<p>The search sets the three lags jointly against the three error lags jointly, each
+coefficient judged on its own size: <code class="docutils literal notranslate"><span class="pre">SARFlow</span></code> if only the lags are present, <code class="docutils literal notranslate"><span class="pre">SEMFlow</span></code>
+if only the error lags are, <code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code> if neither is. With both it names the one whose
+robust test alone finds its term. Often both robust tests do, because each is exact
+only near its null, or neither does. The answer is then <code class="docutils literal notranslate"><span class="pre">SARFlow</span> <span class="pre">or</span> <span class="pre">SEMFlow</span></code>: fit the
+two and compare them. In simulated flows among 25 units with
+<span class="math notranslate nohighlight">\(\rho_d = 0.35\)</span>, <span class="math notranslate nohighlight">\(\rho_o = 0.25\)</span> and <span class="math notranslate nohighlight">\(\rho_w = 0.1\)</span>, both robust tests reject in 99% of
+datasets, and the likelihood of the fitted models favors the <code class="docutils literal notranslate"><span class="pre">SARFlow</span></code> in all of them.
+A fitted <code class="docutils literal notranslate"><span class="pre">SARFlow</span></code> estimates the lags these tests test, so it has no
+suite; neither, yet, do the count flows.</p>
+<h2 id="sources">Sources<a class="headerlink" href="#sources" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>Knaap, E. (2026). “A Bayesian Lagrange-multiplier framework for spatial
+cross-section, panel and flow models.” <em>Spatial Economic Analysis</em>, 1–22.
+<a class="reference external" href="https://doi.org/10.1080/17421772.2026.2747002">https://doi.org/10.1080/17421772.2026.2747002</a></p></li>
+<li><p>Knaap, E. (2026b). “Lagrange multipliers and indirect inference: A novel
+estimator for spatial autoregressive models.” Working paper.</p></li>
+<li><p>Doğan, O., Taşpınar, S., Bera, A.K. (2021). “A Bayesian robust chi-squared
+test for testing simple hypotheses.” <em>Journal of Econometrics</em>, 222(2),
+933–958.</p></li>
+<li><p>Koley, M., Bera, A.K. (2024). “To Use, or Not to Use the Spatial Durbin
+Model? – That Is the Question.” <em>Spatial Economic Analysis</em>, 19(1), 30–56.</p></li>
+<li><p>Bera, A.K., Yoon, M.J. (1993). “Specification testing with locally
+misspecified alternatives.” <em>Econometric Theory</em>, 9(4), 649–658.</p></li>
+<li><p>Anselin, L., Bera, A.K., Florax, R., Yoon, M.J. (1996). “Simple diagnostic
+tests for spatial dependence.” <em>Regional Science and Urban Economics</em>, 26(1),
+77–104.</p></li>
+<li><p>Baltagi, B.H., Song, S.H., Koh, W. (2003). “Testing panel data regression
+models with spatial error correlation.” <em>Journal of Econometrics</em>, 117(1),
+123–150.</p></li>
+<li><p>Cliff, A., Ord, K. (1972). “Testing for spatial autocorrelation among
+regression residuals.” <em>Geographical Analysis</em>, 4(3), 267–284.</p></li>
+<li><p>Rahman, S., King, M.L. (1997). “Marginal-likelihood score-based tests of
+regression disturbances in the presence of nuisance parameters.” <em>Journal of
+Econometrics</em>, 82(1), 81–106.</p></li>
+<li><p>Baltagi, B.H., Yang, Z. (2013). “Standardized LM tests for spatial error
+dependence in linear or panel regressions.” <em>The Econometrics Journal</em>, 16(1),
+103–134.</p></li>
+<li><p>McCullagh, P., Tibshirani, R. (1990). “A simple method for the adjustment of
+profile likelihoods.” <em>Journal of the Royal Statistical Society B</em>, 52(2),
+325–344.</p></li>
+<li><p>LeSage, J.P., Pace, R.K. (2008). “Spatial Econometric Modeling of
+Origin–Destination Flows.” <em>Journal of Regional Science</em>, 48(5), 941–967.</p></li>
+<li><p>Lee, L.-F., Yu, J. (2010). “Estimation of spatial autoregressive panel data
+models with fixed effects.” <em>Journal of Econometrics</em>, 154(2), 165–185.</p></li>
+</ul>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  
+  
+  <div class="md-footer-meta md-typeset">
+    
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-footer-copyright__highlight">
+        &#169; Copyright 2018-, pysal developers.
+        
+    </div>
+  
+    Created using
+    <a href="https://www.sphinx-doc.org/" target="_blank" rel="noopener">Sphinx</a>
+    9.2.0.
+     and
+    <a href="https://github.com/jbms/sphinx-immaterial/" target="_blank" rel="noopener">Sphinx-Immaterial</a>
+  
+</div>
+      
+    </div>
+    
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
+    
+      
+        <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>
+        <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+        <script src="../_static/copybutton.js?v=f281be69"></script>
+        <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+        <script id="MathJax-script" src="../_static/mathjax/tex-mml-chtml.js"></script>
+    
+  </body>
+</html>

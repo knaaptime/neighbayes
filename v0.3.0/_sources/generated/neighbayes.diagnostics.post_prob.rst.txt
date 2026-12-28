@@ -1,0 +1,6 @@
+﻿neighbayes.diagnostics.post\_prob
+=================================
+
+.. currentmodule:: neighbayes.diagnostics
+
+.. autofunction:: post_prob

@@ -1,0 +1,128 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "00-f32c16",
+   "metadata": {},
+   "source": [
+    "# NUTS backends\n",
+    "\n",
+    "`backend` selects the implementation of NUTS: PyMC's own, `nutpie`, `numpyro` or `blackjax`. This page\n",
+    "times them on a SAR and a SEM, with 256 units and with 1,600. The times include compilation."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "01-a22f21",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import time\n",
+    "\n",
+    "import arviz as az\n",
+    "import pandas as pd\n",
+    "\n",
+    "from neighbayes.dgp import simulate_sar, simulate_sem\n",
+    "from neighbayes.models import SAR, SEM\n",
+    "\n",
+    "RUN = dict(\n",
+    "    sampler=\"nuts\", draws=1000, tune=1000, chains=4, random_seed=0, progressbar=False\n",
+    ")\n",
+    "BACKENDS = (\"pymc\", \"nutpie\", \"numpyro\", \"blackjax\")\n",
+    "\n",
+    "\n",
+    "def profile(model_class, data, backend):\n",
+    "    \"\"\"Fit one model by one backend, and summarize its spatial parameter.\"\"\"\n",
+    "    model = model_class(y=data[\"y\"], X=data[\"X\"], W=data[\"W_graph\"])\n",
+    "    start = time.perf_counter()\n",
+    "    idata = model.fit(backend=backend, **RUN)\n",
+    "    seconds = time.perf_counter() - start\n",
+    "\n",
+    "    name = \"rho\" if \"rho\" in idata.posterior else \"lam\"\n",
+    "    row = az.summary(idata, var_names=[name]).loc[name]\n",
+    "    return {\n",
+    "        \"seconds\": seconds,\n",
+    "        \"mean\": float(row[\"mean\"]),\n",
+    "        \"sd\": float(row[\"sd\"]),\n",
+    "        \"ESS per second\": float(row[\"ess_bulk\"]) / seconds,\n",
+    "        \"divergences\": int(idata.sample_stats[\"diverging\"].sum()),\n",
+    "    }\n",
+    "\n",
+    "\n",
+    "def table(model_class, simulate, **parameter):\n",
+    "    \"\"\"Every backend, at two numbers of units.\"\"\"\n",
+    "    rows = {\n",
+    "        (side**2, backend): profile(\n",
+    "            model_class, simulate(n_side=side, seed=1, **parameter), backend\n",
+    "        )\n",
+    "        for side in (16, 40)\n",
+    "        for backend in BACKENDS\n",
+    "    }\n",
+    "    return (\n",
+    "        pd.DataFrame(rows)\n",
+    "        .T.rename_axis([\"units\", \"backend\"])\n",
+    "        .round({\"seconds\": 1, \"mean\": 3, \"sd\": 3, \"ESS per second\": 0})\n",
+    "    )"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "02-d09ca0",
+   "metadata": {},
+   "source": [
+    "## SAR"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "03-a8086f",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "table(SAR, simulate_sar, rho=0.4)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "04-369a38",
+   "metadata": {},
+   "source": [
+    "## SEM"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "05-4fc24b",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "table(SEM, simulate_sem, lam=0.4)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "06-331def",
+   "metadata": {},
+   "source": [
+    "The backends sample one posterior, so their means and standard deviations differ only by Monte Carlo\n",
+    "error. These models also have a Gibbs sampler, which is their default and is\n",
+    "[faster](gibbs_vs_nuts_profiling.ipynb)."
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

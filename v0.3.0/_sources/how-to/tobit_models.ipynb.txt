@@ -1,0 +1,223 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "00-f3aca9",
+   "metadata": {},
+   "source": [
+    "# Censored outcomes\n",
+    "\n",
+    "A Tobit model is for an outcome recorded only down to a threshold $c$: spending that cannot fall below\n",
+    "zero, a concentration below the detection limit. The spatial process is on the latent outcome $y^*$,\n",
+    "and $y = \\max(c, y^*)$ is observed.\n",
+    "\n",
+    "| Class | Latent outcome |\n",
+    "|---|---|\n",
+    "| `SARTobit` | $y^* = \\rho W y^* + X\\beta + \\varepsilon$ |\n",
+    "| `SEMTobit` | $y^* = X\\beta + u, \\quad u = \\lambda W u + \\varepsilon$ |\n",
+    "| `SDMTobit` | $y^* = \\rho W y^* + X\\beta + WX\\theta + \\varepsilon$ |\n",
+    "\n",
+    "They sample by NUTS. For a yes-or-no outcome use the [binary models](spatial_logit.ipynb)."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "01-be1e8c",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import arviz as az\n",
+    "import numpy as np\n",
+    "import pandas as pd\n",
+    "\n",
+    "from neighbayes.dgp import simulate_sar_tobit, simulate_sem_tobit\n",
+    "from neighbayes.models import SARTobit, SEMTobit\n",
+    "\n",
+    "RUN = dict(draws=1000, tune=1000, chains=4, random_seed=1, progressbar=False)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "02-2e3683",
+   "metadata": {},
+   "source": [
+    "## Simulate a known process\n",
+    "\n",
+    "About a fifth of these 324 outcomes are censored at zero."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "03-cd20d3",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "TRUTH = dict(beta=np.array([1.0, 1.5]), sigma=0.8, censoring=0.0)\n",
+    "\n",
+    "data = simulate_sar_tobit(n_side=18, rho=0.4, seed=1, **TRUTH)\n",
+    "y, X, W = data[\"y\"], data[\"X\"], data[\"W_graph\"]\n",
+    "\n",
+    "pd.Series({\"units\": len(y), \"share censored\": (y <= 0).mean()}).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "04-48332c",
+   "metadata": {},
+   "source": [
+    "## Fit the model\n",
+    "\n",
+    "`censoring` is the threshold, and the model does not infer it. A wrong threshold, or a Gaussian model\n",
+    "that ignores the censoring, biases the coefficients toward zero, because the outcomes piled up at the\n",
+    "limit are taken as measured."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "05-277361",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar = SARTobit(y=y, X=X, W=W, censoring=0.0)\n",
+    "idata = sar.fit(**RUN)\n",
+    "\n",
+    "az.summary(idata, var_names=[\"rho\", \"beta\", \"sigma\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "06-62d42c",
+   "metadata": {},
+   "source": [
+    "## Interpret the impacts\n",
+    "\n",
+    "`impacts()` gives the direct, indirect and total impacts on the latent outcome $y^*$, through the\n",
+    "spatial multiplier."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "07-084904",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar.impacts().round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "08-9853f9",
+   "metadata": {},
+   "source": [
+    "The effect on the observed outcome is smaller, because a change in $y^*$ below the threshold does not\n",
+    "show. How much smaller depends on how many units sit near the threshold.\n",
+    "\n",
+    "## Put the dependence in the errors\n",
+    "\n",
+    "When unobserved causes cluster but the covariates do not spill over, use `SEMTobit`. Its indirect\n",
+    "impacts are zero."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "09-017e4b",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "data_sem = simulate_sem_tobit(n_side=18, lam=0.4, seed=1, **TRUTH)\n",
+    "sem = SEMTobit(y=data_sem[\"y\"], X=data_sem[\"X\"], W=data_sem[\"W_graph\"], censoring=0.0)\n",
+    "\n",
+    "az.summary(sem.fit(**RUN), var_names=[\"lam\", \"beta\", \"sigma\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "10-03dcab",
+   "metadata": {},
+   "source": [
+    "`SDMTobit` adds the neighbors' covariates $WX$ to the lag, for covariates that matter to the neighbors\n",
+    "directly.\n",
+    "\n",
+    "## Fit a panel\n",
+    "\n",
+    "`SARTobit` and `SEMTobit` take several periods. The rows are stacked by period, then unit, and `N` and\n",
+    "`T` give the numbers of each. The panel takes no unit or time effects, because demeaning would mix\n",
+    "censored and uncensored values."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "11-b60f1d",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "panel = simulate_sar_tobit(\n",
+    "    N=100, T=5, n_side=10, contiguity=\"rook\", rho=0.35, seed=42, **TRUTH\n",
+    ")\n",
+    "panel_model = SARTobit(\n",
+    "    y=panel[\"y\"], X=panel[\"X\"], W=panel[\"W_graph\"], N=100, T=5, censoring=0.0\n",
+    ")\n",
+    "idata_panel = panel_model.fit(**RUN)\n",
+    "\n",
+    "az.summary(idata_panel, var_names=[\"rho\", \"beta\", \"sigma\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "12-8daa3e",
+   "metadata": {},
+   "source": [
+    "## Check the sampler\n",
+    "\n",
+    "NUTS reports divergences, which say that it could not follow the posterior somewhere. Look into any\n",
+    "before using the estimates."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "13-4d1c73",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "pd.Series(\n",
+    "    {\n",
+    "        \"cross-section\": int(idata.sample_stats[\"diverging\"].sum()),\n",
+    "        \"panel\": int(idata_panel.sample_stats[\"diverging\"].sum()),\n",
+    "    },\n",
+    "    name=\"divergences\",\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "14-7d9dee",
+   "metadata": {},
+   "source": [
+    "## See also\n",
+    "\n",
+    "- [Censored outcomes](../models/censored.md) in the reference\n",
+    "- [Lagrange-multiplier tests](bayesian_lmtests.ipynb): choose between lag, error and Durbin terms\n",
+    "- [Priors](priors.ipynb): `SARTobitPriors`, `SEMTobitPriors` and `SDMTobitPriors`"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

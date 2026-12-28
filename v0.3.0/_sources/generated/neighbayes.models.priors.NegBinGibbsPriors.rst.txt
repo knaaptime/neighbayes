@@ -1,0 +1,35 @@
+﻿neighbayes.models.priors.NegBinGibbsPriors
+==========================================
+
+.. currentmodule:: neighbayes.models.priors
+
+.. autoclass:: NegBinGibbsPriors
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~NegBinGibbsPriors.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~NegBinGibbsPriors.alpha_fixed
+      ~NegBinGibbsPriors.alpha_nu
+      ~NegBinGibbsPriors.alpha_sigma
+      ~NegBinGibbsPriors.beta_cov
+      ~NegBinGibbsPriors.beta_mu
+      ~NegBinGibbsPriors.beta_sigma
+      ~NegBinGibbsPriors.rho_lower
+      ~NegBinGibbsPriors.rho_upper
+   
+   

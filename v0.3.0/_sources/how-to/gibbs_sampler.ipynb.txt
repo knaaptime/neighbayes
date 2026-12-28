@@ -1,0 +1,211 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "00-7cd5a5",
+   "metadata": {},
+   "source": [
+    "# Samplers\n",
+    "\n",
+    "`fit()` runs a Gibbs sampler when the model has one and NUTS when it does not, so most models need no\n",
+    "choice from you. [Samplers and backends](../reference/samplers.md) lists what each class has. This\n",
+    "guide shows how to choose for yourself, compare the two, and check that the chains have converged."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "01-5c8598",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import time\n",
+    "\n",
+    "import arviz as az\n",
+    "import geopandas as gpd\n",
+    "import libpysal\n",
+    "import pandas as pd\n",
+    "\n",
+    "from neighbayes.diagnostics import spatial_mcmc_diagnostic\n",
+    "from neighbayes.models import SAR\n",
+    "\n",
+    "columbus = gpd.read_file(libpysal.examples.get_path(\"columbus.shp\"))\n",
+    "W = libpysal.graph.Graph.build_contiguity(columbus).transform(\"r\")\n",
+    "\n",
+    "SPEC = dict(formula=\"CRIME ~ INC + HOVAL\", data=columbus, W=W)\n",
+    "RUN = dict(draws=2000, tune=1000, chains=4, random_seed=42, progressbar=False)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "02-e48b93",
+   "metadata": {},
+   "source": [
+    "## Choose the sampler\n",
+    "\n",
+    "`sampler=\"gibbs\"` and `sampler=\"nuts\"` ask for one, and raise if the model does not have it."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "03-673ac1",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "gibbs = SAR(**SPEC)\n",
+    "idata_gibbs = gibbs.fit(**RUN)\n",
+    "\n",
+    "nuts = SAR(**SPEC)\n",
+    "idata_nuts = nuts.fit(sampler=\"nuts\", target_accept=0.9, **RUN)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "04-c66695",
+   "metadata": {},
+   "source": [
+    "Both sample the same posterior, so their estimates may differ only by Monte Carlo error."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "05-a4608f",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "pd.concat(\n",
+    "    {\n",
+    "        name: az.summary(idata, var_names=[\"rho\", \"beta\", \"sigma\"])[\n",
+    "            [\"mean\", \"sd\", \"ess_bulk\", \"r_hat\"]\n",
+    "        ]\n",
+    "        for name, idata in {\"Gibbs\": idata_gibbs, \"NUTS\": idata_nuts}.items()\n",
+    "    },\n",
+    "    axis=1,\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "06-445ae9",
+   "metadata": {},
+   "source": [
+    "Some arguments belong to one sampler. `target_accept` is for NUTS, and Gibbs refuses it. `slice_width`\n",
+    "and `thin` are for Gibbs. `idata_kwargs={\"log_likelihood\": True}`, which stores what `az.loo` and\n",
+    "`az.compare` need, works with either.\n",
+    "\n",
+    "## Choose the backend\n",
+    "\n",
+    "For Gibbs, `backend=\"auto\"` uses JAX when it is installed and the model has a JAX sampler, and NumPy\n",
+    "otherwise. JAX compiles the sampler at the first fit of a model structure, here the one above, and\n",
+    "reuses it for the rest of the session. NumPy runs the chains as separate processes, as many as\n",
+    "`n_jobs` allows."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "07-7e8a04",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "def seconds(**arguments):\n",
+    "    start = time.perf_counter()\n",
+    "    SAR(**SPEC).fit(**RUN, **arguments)\n",
+    "    return time.perf_counter() - start\n",
+    "\n",
+    "\n",
+    "pd.Series(\n",
+    "    {\n",
+    "        \"JAX\": seconds(backend=\"jax\"),\n",
+    "        \"NumPy\": seconds(backend=\"numpy\"),\n",
+    "    },\n",
+    "    name=\"seconds\",\n",
+    ").round(2)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "08-05795f",
+   "metadata": {},
+   "source": [
+    "For NUTS, `backend` names the implementation: `\"pymc\"`, `\"nutpie\"`, `\"numpyro\"` or `\"blackjax\"`. See\n",
+    "[Performance](../performance/index.md) for timings of both samplers on larger data.\n",
+    "\n",
+    "## Check convergence\n",
+    "\n",
+    "The spatial parameter is the one to check first, because it is often the slowest to mix. An $\\hat R$ above 1.01,\n",
+    "or an effective sample size below about 400, calls for more draws."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "09-65cf82",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "spatial_mcmc_diagnostic(gibbs, emit_warnings=False).to_frame().round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "10-377b3e",
+   "metadata": {},
+   "source": [
+    "Intervals need more draws than means do: too few leave the tails unvisited and the interval too\n",
+    "narrow {cite:p}`wolf2018StochasticEfficiency`.\n",
+    "\n",
+    "## Choose the log-determinant\n",
+    "\n",
+    "The likelihood of a spatial model contains $\\log|I - \\rho W|$. The model picks a method for it from the\n",
+    "number of units, the symmetry of $W$ and the cost of factorizing it. `logdet_method` on the model, not\n",
+    "on `fit()`, overrides the choice. `\"eigenvalue\"` is exact and affordable up to a few thousand units, so\n",
+    "use it to check an approximation."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "11-6c9f2a",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "def rho(method):\n",
+    "    idata = SAR(logdet_method=method, **SPEC).fit(**RUN)\n",
+    "    return az.summary(idata, var_names=[\"rho\"]).loc[\"rho\", [\"mean\", \"sd\"]]\n",
+    "\n",
+    "\n",
+    "pd.DataFrame({m: rho(m) for m in (\"eigenvalue\", \"cheb\", \"aaa\", \"stochastic\")}).T"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "12-d6662b",
+   "metadata": {},
+   "source": [
+    "[Log-determinants](../reference/log_determinants.md) describes each method and the rule that chooses\n",
+    "between them.\n",
+    "\n",
+    "## See also\n",
+    "\n",
+    "- [Samplers and backends](../reference/samplers.md): the samplers of every class\n",
+    "- [Priors](priors.ipynb)\n",
+    "- [Performance](../performance/index.md): timings by number of units"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

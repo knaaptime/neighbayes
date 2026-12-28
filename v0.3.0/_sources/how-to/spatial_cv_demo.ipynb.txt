@@ -1,0 +1,164 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "00-0fe519",
+   "metadata": {},
+   "source": [
+    "# Cross-validation\n",
+    "\n",
+    "`az.loo` scores each unit's outcome given all the others, its neighbors included. That measures how\n",
+    "well a model fills an isolated gap. To compare models on places whose neighbors are unobserved too,\n",
+    "hold out whole blocks {cite:p}`roberts2017CrossvalidationStrategies`. `spatial_kfold` refits the model\n",
+    "without each fold and scores the fold's outcomes under the model's joint distribution.\n",
+    "[Predictive evaluation](../reference/cross_validation.md) gives the scoring rule."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "01-1dcfaf",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import numpy as np\n",
+    "import pandas as pd\n",
+    "from libpysal.graph import Graph\n",
+    "from sklearn.model_selection import GroupKFold\n",
+    "\n",
+    "from neighbayes.dgp import simulate_sar\n",
+    "from neighbayes.diagnostics import spatial_kfold\n",
+    "from neighbayes.models import OLS, SAR, SEM, SLX\n",
+    "\n",
+    "SIDE = 12\n",
+    "RUN = dict(draws=400, tune=400, chains=2, random_seed=0, progressbar=False)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "02-c97376",
+   "metadata": {},
+   "source": [
+    "## Fit the candidates\n",
+    "\n",
+    "The data come from a SAR on a 12 × 12 grid."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "03-d278d2",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "gdf = simulate_sar(\n",
+    "    n_side=SIDE,\n",
+    "    rho=0.6,\n",
+    "    beta=np.array([1.0, 2.0, -1.5]),\n",
+    "    seed=0,\n",
+    "    create_gdf=True,\n",
+    "    geometry_type=\"polygon\",\n",
+    ")\n",
+    "W = Graph.build_contiguity(gdf, rook=True).transform(\"r\")\n",
+    "\n",
+    "models = {\n",
+    "    model.__name__: model(formula=\"y ~ X_1 + X_2\", data=gdf, W=W)\n",
+    "    for model in (OLS, SLX, SAR, SEM)\n",
+    "}\n",
+    "for model in models.values():\n",
+    "    model.fit(**RUN)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "04-581dbb",
+   "metadata": {},
+   "source": [
+    "## Score them\n",
+    "\n",
+    "`spatial_kfold` takes any splitter that follows the scikit-learn convention. Here `GroupKFold` deals\n",
+    "sixteen 3 × 3 blocks into five folds."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "05-dec6c4",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "row, col = np.divmod(np.arange(len(gdf)), SIDE)\n",
+    "blocks = (row // 3) * (SIDE // 3) + col // 3\n",
+    "\n",
+    "\n",
+    "def scores(splitter, **split):\n",
+    "    results = {\n",
+    "        name: spatial_kfold(model, splitter, **split, **RUN)\n",
+    "        for name, model in models.items()\n",
+    "    }\n",
+    "    table = pd.DataFrame({name: [r.elpd, r.se] for name, r in results.items()}).T\n",
+    "    table.columns = [\"elpd\", \"se\"]\n",
+    "    table[\"difference\"] = table[\"elpd\"] - table[\"elpd\"].max()\n",
+    "    return table.sort_values(\"elpd\", ascending=False).round(1)\n",
+    "\n",
+    "\n",
+    "scores(GroupKFold(n_splits=5), groups=blocks)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "06-86655c",
+   "metadata": {},
+   "source": [
+    "`elpd` is the expected log predictive density, and higher is better.\n",
+    "\n",
+    "## Choose the folds\n",
+    "\n",
+    "Each refit uses the training units' weights, standardized again after the held-out units are dropped.\n",
+    "When the held-out units are scattered, many training units lose neighbors and the refit is biased. On a 10 × 10 grid with 12% of the units held out in a checkerboard, the\n",
+    "posterior mean of $\\rho$ fell from 0.57 to 0.42, but only to 0.55 with one 4 × 4 block. Hold out compact\n",
+    "areas when comparing lag models.\n",
+    "\n",
+    "[`geovalidate`](https://github.com/ljwolf/geovalidate) has splitters that build such folds from the\n",
+    "geometry, among them `HilbertKFold`, `BallKFold` and `LeaveClusterOut`. Install it with\n",
+    "`pip install --no-deps git+https://github.com/ljwolf/geovalidate`, and pass the geometry to `spatial_kfold`."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "07-b482d4",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "from geovalidate import HilbertKFold\n",
+    "\n",
+    "scores(HilbertKFold(n_splits=5, random_state=0), geometry=gdf.geometry)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "08-7c5481",
+   "metadata": {},
+   "source": [
+    "## See also\n",
+    "\n",
+    "- [Lagrange-multiplier tests](bayesian_lmtests.ipynb): compare specifications from one fit\n",
+    "- [Prediction](prediction.ipynb): predict the outcomes of units left out of the fit\n",
+    "- [Predictive evaluation](../reference/cross_validation.md): leave-one-out and block scores"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

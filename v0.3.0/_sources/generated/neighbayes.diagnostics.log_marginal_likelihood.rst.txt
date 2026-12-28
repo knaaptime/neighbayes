@@ -1,0 +1,6 @@
+﻿neighbayes.diagnostics.log\_marginal\_likelihood
+================================================
+
+.. currentmodule:: neighbayes.diagnostics
+
+.. autofunction:: log_marginal_likelihood

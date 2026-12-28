@@ -1,0 +1,168 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "00-43947b",
+   "metadata": {},
+   "source": [
+    "# Specification tests against `spreg`\n",
+    "\n",
+    "`neighbayes` evaluates each Lagrange-multiplier statistic at the posterior mean of a fitted model, and\n",
+    "`spreg` at the least-squares estimates. `neighbayes` also takes the mean and variance of the lag and error\n",
+    "scores [at the estimated coefficients](../reference/specification_tests.md), which `spreg` takes as known.\n",
+    "That difference is large when $X$ has many columns and small for the two covariates here. This page compares the eight tests at an OLS fit, on 49\n",
+    "units and on 900."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "01-a34ffd",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import geopandas as gpd\n",
+    "import libpysal\n",
+    "import numpy as np\n",
+    "import pandas as pd\n",
+    "import spreg\n",
+    "\n",
+    "from neighbayes.dgp import simulate_sar\n",
+    "from neighbayes.models import OLS\n",
+    "\n",
+    "RUN = dict(draws=2000, tune=1000, chains=4, random_seed=1, progressbar=False)\n",
+    "SPREG = {\n",
+    "    \"LM-Lag\": \"lml\",\n",
+    "    \"LM-Error\": \"lme\",\n",
+    "    \"LM-WX\": \"lmwx\",\n",
+    "    \"LM-SDM-Joint\": \"lmspdurbin\",\n",
+    "    \"LM-SLX-Error-Joint\": \"lmslxerr\",\n",
+    "    \"Robust-LM-Lag\": \"rlml\",\n",
+    "    \"Robust-LM-Error\": \"rlme\",\n",
+    "    \"Robust-LM-WX\": \"rlmwx\",\n",
+    "}\n",
+    "\n",
+    "\n",
+    "def compare(W, seed):\n",
+    "    \"\"\"The tests of both packages on one simulated outcome, and the variance estimates.\"\"\"\n",
+    "    data = simulate_sar(W=W, rho=0.3, beta=np.array([1.0, 2.0, -1.5]), seed=seed)\n",
+    "    y, X = data[\"y\"], data[\"X\"]\n",
+    "\n",
+    "    ols = OLS(y=y, X=X, W=W)\n",
+    "    ols.fit(**RUN)\n",
+    "    ours = ols.spatial_diagnostics()\n",
+    "\n",
+    "    classical = spreg.OLS(y, X)\n",
+    "    tests = spreg.LMtests(classical, W.to_W())\n",
+    "    theirs = pd.DataFrame(\n",
+    "        {name: getattr(tests, attribute) for name, attribute in SPREG.items()},\n",
+    "        index=[\"statistic\", \"p_value\"],\n",
+    "    ).T\n",
+    "\n",
+    "    table = pd.DataFrame(\n",
+    "        {\n",
+    "            \"neighbayes\": ours[\"statistic\"],\n",
+    "            \"spreg\": theirs[\"statistic\"],\n",
+    "            \"ratio\": ours[\"statistic\"] / theirs[\"statistic\"],\n",
+    "            \"neighbayes p\": ours[\"p_value\"],\n",
+    "            \"spreg p\": theirs[\"p_value\"],\n",
+    "        }\n",
+    "    ).loc[list(SPREG)]\n",
+    "    sigma2 = float(ols.inference_data.posterior[\"sigma2\"].mean())\n",
+    "    return table.round(3), classical.sig2n / sigma2"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "02-9cd296",
+   "metadata": {},
+   "source": [
+    "## 49 units\n",
+    "\n",
+    "The weights are the contiguity graph of the Columbus neighborhoods."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "03-096cca",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "columbus = gpd.read_file(libpysal.examples.get_path(\"columbus.shp\"))\n",
+    "W_small = libpysal.graph.Graph.build_contiguity(columbus).transform(\"r\")\n",
+    "\n",
+    "small, variance_ratio = compare(W_small, seed=0)\n",
+    "small"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "04-de7704",
+   "metadata": {},
+   "source": [
+    "Most of the Bayesian statistics are smaller. The lag and $WX$ statistics divide by the error variance, and\n",
+    "the error statistic by its square. The posterior mean of $\\sigma^2$ allows for the estimated coefficients\n",
+    "and carries its prior, and `spreg` uses the residual sum of squares over $n$, which is smaller. In the\n",
+    "error statistic the correction for the estimated coefficients offsets that. The\n",
+    "robust error statistic is what remains of the error score after the lag is taken out, a small difference\n",
+    "that either estimate can move up or down. The ratio of the `spreg` variance to the posterior mean is"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "05-443439",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "round(float(variance_ratio), 3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "06-0ca706",
+   "metadata": {},
+   "source": [
+    "## 900 units\n",
+    "\n",
+    "As $n$ grows the two variances approach each other, the correction shrinks, and the tests agree."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "07-b8c9ab",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "W_large = simulate_sar(n_side=30, seed=0)[\"W_graph\"]\n",
+    "\n",
+    "large, variance_ratio = compare(W_large, seed=0)\n",
+    "large"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "08-443439",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "round(float(variance_ratio), 3)"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

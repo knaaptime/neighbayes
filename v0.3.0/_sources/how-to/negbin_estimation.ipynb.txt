@@ -1,0 +1,208 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "00-44c8d4",
+   "metadata": {},
+   "source": [
+    "# Counts\n",
+    "\n",
+    "The count models are negative binomial. The log-mean carries the log of a gamma disturbance,\n",
+    "$\\varepsilon_i = \\log\\gamma_i$, whose parameter $\\alpha$ sets the overdispersion, and the spatial\n",
+    "process is on the log-mean:\n",
+    "\n",
+    "| Class | Log-mean | What reaches the neighbors |\n",
+    "|---|---|---|\n",
+    "| `NegBin` | $\\eta = X\\beta + \\varepsilon$ | nothing |\n",
+    "| `SARNegBin` | $\\eta = (I - \\rho W)^{-1}(X\\beta + \\varepsilon)$ | covariates and disturbance |\n",
+    "| `SEMNegBin` | $\\eta = X\\beta + (I - \\lambda W)^{-1}\\varepsilon$ | disturbance only |\n",
+    "| `SDEMNegBin` | $\\eta = X\\beta + WX\\theta + (I - \\lambda W)^{-1}\\varepsilon$ | each, with its own coefficients |\n",
+    "\n",
+    "Each spatial model is `NegBin` when $\\rho$ or $\\lambda$ is zero.\n",
+    "[Counts](../models/counts.md) in the reference has their impacts, samplers and panels."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "01-3c161c",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import arviz as az\n",
+    "import numpy as np\n",
+    "import pandas as pd\n",
+    "\n",
+    "from neighbayes.dgp import simulate_sar_negbin\n",
+    "from neighbayes.models import SARNegBin"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "02-1a5224",
+   "metadata": {},
+   "source": [
+    "## Simulate a known process\n",
+    "\n",
+    "`n_side=25` gives a 25 × 25 grid, 625 units. Below a few hundred units the counts say little about\n",
+    "$\\rho$."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "03-e179f8",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "RHO, ALPHA = 0.4, 2.0\n",
+    "\n",
+    "data = simulate_sar_negbin(n_side=25, rho=RHO, alpha=ALPHA, seed=1)\n",
+    "y, X, W = data[\"y\"], data[\"X\"], data[\"W_graph\"]\n",
+    "\n",
+    "pd.Series({\"units\": len(y), \"mean\": y.mean(), \"variance\": y.var()}).round(2)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "04-3b7eee",
+   "metadata": {},
+   "source": [
+    "## Fit a SAR negative binomial"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "05-6182fc",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "RUN = dict(draws=1500, tune=800, chains=4, random_seed=1, progressbar=False)\n",
+    "\n",
+    "model = SARNegBin(y=y, X=X, W=W)\n",
+    "idata = model.fit(**RUN)\n",
+    "\n",
+    "az.summary(idata, var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "06-816bf8",
+   "metadata": {},
+   "source": [
+    "The data were simulated at $\\rho = 0.4$ and $\\alpha = 2$. With 625 counts the posterior standard\n",
+    "deviation of $\\rho$ is about 0.05.\n",
+    "\n",
+    "As $\\alpha$ grows the negative binomial becomes the Poisson. A posterior for `alpha` that is large\n",
+    "and wide says that the counts are not overdispersed given their mean; here it is well away from that\n",
+    "limit.\n",
+    "\n",
+    "## Interpret the impacts\n",
+    "\n",
+    "`impacts()` gives the direct, indirect and total impacts on the log-mean. `scale=\"count\"` gives them\n",
+    "on the expected count, which averages over the propagated disturbances."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "07-bd80c0",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "model.impacts(scale=\"count\").round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "08-a8b7ce",
+   "metadata": {},
+   "source": [
+    "## Account for exposure\n",
+    "\n",
+    "Counts from places of different sizes need an exposure: the population at risk, or the hours\n",
+    "observed. Pass its logarithm as `offset`, an array in the order of the rows or the name of a column\n",
+    "of `data`. It is added to the log-mean with no coefficient, outside the spatial filter, so the model\n",
+    "describes the rate and a neighbor's population does not spill over."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "09-2f8567",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "population = np.random.default_rng(0).lognormal(mean=8, sigma=1, size=len(y))\n",
+    "exposure = np.log(population / 1000)\n",
+    "rates = simulate_sar_negbin(n_side=25, rho=RHO, alpha=ALPHA, seed=1, offset=exposure)\n",
+    "\n",
+    "rate_model = SARNegBin(y=rates[\"y\"], X=rates[\"X\"], W=rates[\"W_graph\"], offset=exposure)\n",
+    "az.summary(rate_model.fit(**RUN), var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "10-f90013",
+   "metadata": {},
+   "source": [
+    "The coefficients are those of the log rate per 1,000 people. Another unit of population moves the\n",
+    "intercept and leaves the other coefficients alone.\n",
+    "\n",
+    "## Choose the backend\n",
+    "\n",
+    "`backend=\"auto\"`, the default, runs on JAX when it is installed and on NumPy otherwise. JAX draws the\n",
+    "log-means many at a time and NumPy one at a time. `slice_width` sets the initial width of $\\rho$'s\n",
+    "slice, which the warmup adapts."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "11-0559ae",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "idata_numpy = SARNegBin(y=y, X=X, W=W).fit(\n",
+    "    backend=\"numpy\",\n",
+    "    slice_width=0.3,\n",
+    "    draws=800,\n",
+    "    tune=500,\n",
+    "    chains=2,\n",
+    "    random_seed=7,\n",
+    "    progressbar=False,\n",
+    ")\n",
+    "\n",
+    "az.summary(idata_numpy, var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "12-f906fd",
+   "metadata": {},
+   "source": [
+    "## See also\n",
+    "\n",
+    "- [Excess zeros](zinb_estimation.ipynb): zero-inflated and hurdle models\n",
+    "- [Flow counts](flow_counts.ipynb): counts on pairs of units\n",
+    "- [Priors](priors.ipynb): `SARNegBinPriors`, whose `alpha_sigma` and `alpha_nu` set the prior on\n",
+    "  $\\alpha$\n",
+    "- [Lagrange-multiplier tests](bayesian_lmtests.ipynb): the tests on a fitted `NegBin` choose among\n",
+    "  these models"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

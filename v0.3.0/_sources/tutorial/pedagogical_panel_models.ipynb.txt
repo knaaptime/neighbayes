@@ -1,0 +1,654 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "0",
+   "metadata": {},
+   "source": [
+    "# Spatial panel models: a walkthrough\n",
+    "\n",
+    "By the end of this lesson you will have built a balanced panel, fitted the\n",
+    "fixed-effects and random-effects families to it, compared them, and used the\n",
+    "panel specification tests to choose the spatial terms the data support.\n",
+    "\n",
+    "It assumes you have been through\n",
+    "[the cross-sectional walkthrough](pedagogical_spatial_models.ipynb); the models\n",
+    "here are its panel counterparts. Work through the cells in order."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "1",
+   "metadata": {},
+   "source": [
+    "A panel stacks the same units across periods, which adds two things the\n",
+    "cross-sectional models did not have: unit effects $a_i$ and time effects\n",
+    "$\\tau_t$. `unit_effects` is `\"fixed\"`, `\"random\"` or `None`, and\n",
+    "`time_effects=True` adds the period effects.\n",
+    "\n",
+    "The equations for each class are in [Gaussian models](../models/gaussian.md)."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "2",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import arviz as az\n",
+    "import matplotlib.pyplot as plt\n",
+    "import numpy as np\n",
+    "import pandas as pd\n",
+    "from libpysal.graph import Graph\n",
+    "\n",
+    "from neighbayes import dgp\n",
+    "from neighbayes.models import OLS, SAR, SDEM, SDM, SEM\n",
+    "\n",
+    "az.style.use(\"arviz-variat\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "3",
+   "metadata": {},
+   "source": [
+    "## Build the panel\n",
+    "\n",
+    "We simulate a panel from a SAR with fixed unit effects on a 20 × 20 grid and put it in a DataFrame with one row per unit and period.\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "4",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "rng = np.random.default_rng(2026)\n",
+    "xcols = [\"poverty\", \"rev_rating\", \"num_spots\", \"crowded\"]\n",
+    "ycol = \"price_pp\"\n",
+    "\n",
+    "base_gdf = dgp.simulate_sar(\n",
+    "    n_side=20, seed=2026, create_gdf=True, geometry_type=\"polygon\"\n",
+    ")\n",
+    "W = Graph.build_contiguity(base_gdf, rook=False).transform(\"r\")\n",
+    "N = len(base_gdf)\n",
+    "T = 4\n",
+    "beta = np.array([1.5, -0.8, 0.6, 0.4, -0.5], dtype=float)\n",
+    "\n",
+    "panel_sim = dgp.simulate_sar(\n",
+    "    N=N,\n",
+    "    T=T,\n",
+    "    rho=0.35,\n",
+    "    beta=beta,\n",
+    "    sigma=1.0,\n",
+    "    rng=rng,\n",
+    "    W=W,\n",
+    "    unit_effects=\"fixed\",\n",
+    "    unit_effect_sd=0.5,\n",
+    ")\n",
+    "\n",
+    "panel = pd.DataFrame(\n",
+    "    {\n",
+    "        \"unit\": panel_sim[\"unit\"],\n",
+    "        \"time\": panel_sim[\"time\"],\n",
+    "        ycol: panel_sim[\"y\"],\n",
+    "    }\n",
+    ")\n",
+    "for j, name in enumerate(xcols, start=1):\n",
+    "    panel[name] = panel_sim[\"X\"][:, j]"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "5",
+   "metadata": {},
+   "source": [
+    "## A helper to keep the fits short"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "6",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "def fit_panel_model(\n",
+    "    model_cls, formula, data, W, draws=2000, tune=1000, chains=2, seed=42, **design\n",
+    "):\n",
+    "    \"\"\"Fit a panel model and return (model, summary, effects_df).\n",
+    "\n",
+    "    Uses minimal MCMC settings for pedagogical demonstration.\n",
+    "    Increase draws/tune for real analyses.\n",
+    "    \"\"\"\n",
+    "    m = model_cls(\n",
+    "        formula=formula,\n",
+    "        data=data,\n",
+    "        W=W,\n",
+    "        unit_col=\"unit\",\n",
+    "        time_col=\"time\",\n",
+    "        **design,\n",
+    "    )\n",
+    "    m.fit(\n",
+    "        draws=draws,\n",
+    "        tune=tune,\n",
+    "        chains=chains,\n",
+    "        random_seed=seed,\n",
+    "        progressbar=False,\n",
+    "    )\n",
+    "    summary = m.summary(round_to=3)\n",
+    "    effects_df = pd.DataFrame(m.impacts())\n",
+    "    return m, summary, effects_df\n",
+    "\n",
+    "\n",
+    "def diagnostics_table(idata, var_names):\n",
+    "    \"\"\"Show key MCMC diagnostics for the given parameters.\"\"\"\n",
+    "    cols = [\"mean\", \"sd\", \"ess_bulk\", \"ess_tail\", \"r_hat\"]\n",
+    "    return az.summary(idata, var_names=var_names, round_to=3)[cols]\n",
+    "\n",
+    "\n",
+    "def show_trace(idata, var_names, title):\n",
+    "    \"\"\"Plot trace plots for the given parameters.\"\"\"\n",
+    "    az.plot_trace_dist(idata, var_names=var_names)\n",
+    "    plt.suptitle(title, y=1.02)\n",
+    "    plt.tight_layout()\n",
+    "    plt.show()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "7",
+   "metadata": {},
+   "source": [
+    "## Start without any spatial term"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "8",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "formula = \"price_pp ~ poverty + rev_rating + num_spots + crowded\"\n",
+    "ols_panel, summary_ols, effects_ols = fit_panel_model(\n",
+    "    OLS, formula, panel, W, unit_effects=\"fixed\", time_effects=True\n",
+    ")\n",
+    "display(summary_ols)\n",
+    "display(effects_ols)\n",
+    "display(diagnostics_table(ols_panel.inference_data, [\"beta\", \"sigma\"]))\n",
+    "show_trace(ols_panel.inference_data, [\"sigma\"], \"OLS, two-way fixed effects: trace\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "9",
+   "metadata": {},
+   "source": [
+    "## Add a spatial lag on the outcome"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "10",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar_panel, summary_sar, effects_sar = fit_panel_model(\n",
+    "    SAR, formula, panel, W, unit_effects=\"fixed\", time_effects=True\n",
+    ")\n",
+    "display(summary_sar)\n",
+    "display(effects_sar)\n",
+    "display(diagnostics_table(sar_panel.inference_data, [\"rho\", \"beta\", \"sigma\"]))\n",
+    "show_trace(\n",
+    "    sar_panel.inference_data, [\"rho\", \"sigma\"], \"SAR, two-way fixed effects: trace\"\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "11",
+   "metadata": {},
+   "source": [
+    "## Try spatial structure in the errors instead"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "12",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sem_panel, summary_sem, effects_sem = fit_panel_model(\n",
+    "    SEM, formula, panel, W, unit_effects=\"fixed\", time_effects=True\n",
+    ")\n",
+    "display(summary_sem)\n",
+    "display(effects_sem)\n",
+    "display(diagnostics_table(sem_panel.inference_data, [\"lam\", \"beta\", \"sigma\"]))\n",
+    "show_trace(\n",
+    "    sem_panel.inference_data, [\"lam\", \"sigma\"], \"SEM, two-way fixed effects: trace\"\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "13",
+   "metadata": {},
+   "source": [
+    "## Combine both channels"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "14",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sdm_panel, summary_sdm, effects_sdm = fit_panel_model(\n",
+    "    SDM, formula, panel, W, unit_effects=\"fixed\", time_effects=True\n",
+    ")\n",
+    "display(summary_sdm)\n",
+    "display(effects_sdm)\n",
+    "display(diagnostics_table(sdm_panel.inference_data, [\"rho\", \"beta\", \"sigma\"]))\n",
+    "show_trace(\n",
+    "    sdm_panel.inference_data, [\"rho\", \"sigma\"], \"SDM, two-way fixed effects: trace\"\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "15",
+   "metadata": {},
+   "source": [
+    "## The error-side combination"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "16",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sdem_panel, summary_sdem, effects_sdem = fit_panel_model(\n",
+    "    SDEM, formula, panel, W, unit_effects=\"fixed\", time_effects=True\n",
+    ")\n",
+    "display(summary_sdem)\n",
+    "display(effects_sdem)\n",
+    "display(diagnostics_table(sdem_panel.inference_data, [\"lam\", \"beta\", \"sigma\"]))\n",
+    "show_trace(\n",
+    "    sdem_panel.inference_data, [\"lam\", \"sigma\"], \"SDEM, two-way fixed effects: trace\"\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "17",
+   "metadata": {},
+   "source": [
+    "### Check the chains before comparing anything\n",
+    "\n",
+    "Panel SAR/SDEM models inherit the slow-mixing behavior of $\\rho$\n",
+    "(or $\\lambda$) documented by Wolf, Anselin & Arribas-Bel (2018)\n",
+    "{cite:p}`wolf2018StochasticEfficiency`. The\n",
+    "`spatial_mcmc_diagnostic` helper checks ESS, sampler yield, $\\hat{R}$,\n",
+    "and HPDI stability for the spatial scalar.\n"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "18",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "from neighbayes.diagnostics import spatial_mcmc_diagnostic\n",
+    "\n",
+    "spatial_mcmc_diagnostic(sdm_panel, emit_warnings=False).to_frame()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "19",
+   "metadata": {},
+   "source": [
+    "## Swap fixed effects for random effects\n",
+    "\n",
+    "A random-effects model draws the unit effects from a distribution, $a_i \\sim N(0, \\sigma_a^2)$, and estimates its standard deviation (`unit_effect_sd`). It is more precise than fixed effects when the effects are unrelated to the covariates, and biased when they are not. A random-effects panel takes no period effects."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "20",
+   "metadata": {},
+   "source": [
+    "### The non-spatial random-effects baseline"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "21",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "ols_panel_re, summary_ols_re, effects_ols_re = fit_panel_model(\n",
+    "    OLS, formula, panel, W, unit_effects=\"random\"\n",
+    ")\n",
+    "display(summary_ols_re)\n",
+    "display(effects_ols_re)\n",
+    "display(\n",
+    "    diagnostics_table(ols_panel_re.inference_data, [\"beta\", \"sigma\", \"unit_effect_sd\"])\n",
+    ")\n",
+    "show_trace(\n",
+    "    ols_panel_re.inference_data,\n",
+    "    [\"sigma\", \"unit_effect_sd\"],\n",
+    "    \"OLS, random effects: trace\",\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "22",
+   "metadata": {},
+   "source": [
+    "### Random effects with a spatial lag"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "23",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar_panel_re, summary_sar_re, effects_sar_re = fit_panel_model(\n",
+    "    SAR, formula, panel, W, unit_effects=\"random\"\n",
+    ")\n",
+    "display(summary_sar_re)\n",
+    "display(effects_sar_re)\n",
+    "display(\n",
+    "    diagnostics_table(\n",
+    "        sar_panel_re.inference_data, [\"rho\", \"beta\", \"sigma\", \"unit_effect_sd\"]\n",
+    "    )\n",
+    ")\n",
+    "show_trace(\n",
+    "    sar_panel_re.inference_data,\n",
+    "    [\"rho\", \"sigma\", \"unit_effect_sd\"],\n",
+    "    \"SAR, random effects: trace\",\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "24",
+   "metadata": {},
+   "source": [
+    "### Random effects with spatial errors"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "25",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sem_panel_re, summary_sem_re, effects_sem_re = fit_panel_model(\n",
+    "    SEM, formula, panel, W, unit_effects=\"random\"\n",
+    ")\n",
+    "display(summary_sem_re)\n",
+    "display(effects_sem_re)\n",
+    "display(\n",
+    "    diagnostics_table(\n",
+    "        sem_panel_re.inference_data, [\"lam\", \"beta\", \"sigma\", \"unit_effect_sd\"]\n",
+    "    )\n",
+    ")\n",
+    "show_trace(\n",
+    "    sem_panel_re.inference_data,\n",
+    "    [\"lam\", \"sigma\", \"unit_effect_sd\"],\n",
+    "    \"SEM, random effects: trace\",\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "26",
+   "metadata": {},
+   "source": [
+    "## Compare what you have fitted\n",
+    "\n",
+    "Models with the same unit effects describe the same outcomes, so bridge sampling\n",
+    "can give each a marginal likelihood. Each entry below is the log Bayes factor for\n",
+    "the row's model over the column's, so positive values favor the row."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "27",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "from neighbayes.diagnostics import bayes_factor_compare_models\n",
+    "\n",
+    "fixed = {\n",
+    "    \"OLS\": ols_panel,\n",
+    "    \"SAR\": sar_panel,\n",
+    "    \"SEM\": sem_panel,\n",
+    "    \"SDM\": sdm_panel,\n",
+    "    \"SDEM\": sdem_panel,\n",
+    "}\n",
+    "random = {\"OLS\": ols_panel_re, \"SAR\": sar_panel_re, \"SEM\": sem_panel_re}\n",
+    "\n",
+    "pd.concat(\n",
+    "    {\n",
+    "        label: bayes_factor_compare_models(\n",
+    "            models, method=\"bridge\", log=True, random_state=0\n",
+    "        ).round(1)\n",
+    "        for label, models in {\"fixed\": fixed, \"random\": random}.items()\n",
+    "    }\n",
+    ")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "28",
+   "metadata": {},
+   "source": [
+    "Fixed and random effects cannot be compared this way. A fixed-effects likelihood\n",
+    "is the random-effects likelihood under a flat prior on the effects, which is\n",
+    "improper, so it has no marginal likelihood. `az.loo` can compare them, because\n",
+    "each model stores every observation's density given all the others, but it\n",
+    "measures prediction: random effects gain from pooling whether or not their\n",
+    "assumptions hold, so a better score does not show that their estimates are right.\n",
+    "\n",
+    "Compare the estimates instead, which is the logic of a Hausman test. Unit effects\n",
+    "related to the covariates move both $\\beta$ and $\\rho$ under random effects; a\n",
+    "spatial pattern in the effects that the covariates do not explain moves $\\rho$ and\n",
+    "leaves $\\beta$ alone."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "29",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "fe_estimates = sar_panel.summary()\n",
+    "re_estimates = sar_panel_re.summary(var_names=[\"~unit_effect\"])\n",
+    "shared = [\"rho\", *xcols]\n",
+    "\n",
+    "contrast = pd.DataFrame(\n",
+    "    {\n",
+    "        \"fixed\": fe_estimates.loc[shared, \"mean\"],\n",
+    "        \"random\": re_estimates.loc[shared, \"mean\"],\n",
+    "    }\n",
+    ")\n",
+    "contrast[\"gap in fixed-effects SDs\"] = (\n",
+    "    contrast[\"random\"] - contrast[\"fixed\"]\n",
+    ") / fe_estimates.loc[shared, \"sd\"]\n",
+    "contrast.round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "30",
+   "metadata": {},
+   "source": [
+    "Gaps under about one posterior standard deviation give no reason to doubt the\n",
+    "random effects. Larger ones, in $\\beta$ especially, point to unit effects that\n",
+    "move with the covariates, which only the fixed effects absorb."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "31",
+   "metadata": {},
+   "source": [
+    "## Let the tests pick the specification\n",
+    "\n",
+    "The panel models run the cross-section's Lagrange-multiplier tests, written for\n",
+    "the panel as in {cite:t}`knaap2026BayesianLagrangemultiplier` and named with a\n",
+    "`Panel-` prefix. Under fixed effects they score the\n",
+    "transformed likelihood the demeaned data give (Lee & Yu 2010); under random\n",
+    "effects the unit effects are integrated out of the likelihood.\n",
+    "`spatial_diagnostics()` runs the tests that apply to a fitted model, and\n",
+    "`spatial_diagnostics_decision()` applies the rule of the cross-sectional\n",
+    "walkthrough: a term that is present and not negligible is added, and the robust\n",
+    "pair settles two. Fit the recommended model and ask again until it recommends\n",
+    "the model you have.\n",
+    "\n",
+    "The panel was simulated from a SAR with no $WX$ term, so the search should end at\n",
+    "the SAR."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "33",
+   "metadata": {},
+   "source": [
+    "### Start from the fixed-effects OLS panel\n",
+    "\n",
+    "The OLS panel's tests ask whether the outcome, the errors or the neighbors'\n",
+    "covariates carry spatial dependence once the unit and period effects are\n",
+    "removed."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "34",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "ols_panel.spatial_diagnostics().round(3)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "35",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "ols_panel.spatial_diagnostics_decision()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "36",
+   "metadata": {},
+   "source": [
+    "### Refit, and ask again\n",
+    "\n",
+    "The OLS panel's tree names the model to fit next, and that model tests the terms\n",
+    "it still leaves out: at the SAR panel, the neighbors' covariates and the error\n",
+    "process. The SDM has the first and takes up part of the second, so both lead to it."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "37",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar_panel.spatial_diagnostics().round(3)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "n37-0",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar_panel.spatial_diagnostics_decision(format=\"model\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "38",
+   "metadata": {},
+   "source": [
+    "Neither term is present, so the search ends at the SAR. A random-effects fit has the same\n",
+    "tests and the same tree."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "39",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar_panel_re.spatial_diagnostics().round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "40",
+   "metadata": {},
+   "source": [
+    "## Where to go next\n",
+    "\n",
+    "This lesson used small draw counts so it runs quickly. For real work raise\n",
+    "`draws` and `tune`, and if you see divergences or tree-depth warnings raise\n",
+    "`target_accept` to 0.95–0.99. It is also worth checking that your conclusions\n",
+    "survive a change of `unit_effects`, of `time_effects` and of the priors.\n",
+    "\n",
+    "- [User guide](../how-to/index.md): panels of binary, count and censored outcomes, and of flows\n",
+    "- [Lagrange-multiplier tests](../how-to/bayesian_lmtests.ipynb)\n",
+    "- [Models](../models/index.md): every model, its equations and the effects it takes"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.14.4"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

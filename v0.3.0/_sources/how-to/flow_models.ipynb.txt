@@ -1,0 +1,349 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "00-06f424",
+   "metadata": {},
+   "source": [
+    "# Flows\n",
+    "\n",
+    "A flow is observed on an ordered pair of units, an origin and a destination: trade, migration,\n",
+    "commuting. $n$ units form $n^2$ pairs. A flow can depend on its neighbors in three ways:\n",
+    "\n",
+    "- through the destination, $\\rho_d$: on flows from the same origin to the destination's neighbors;\n",
+    "- through the origin, $\\rho_o$: on flows to the same destination from the origin's neighbors;\n",
+    "- through both, $\\rho_w$: on flows from the origin's neighbors to the destination's neighbors.\n",
+    "\n",
+    "`SARFlow` puts the three in the outcome (LeSage and Pace 2008),\n",
+    "\n",
+    "$$y = \\rho_d W_d y + \\rho_o W_o y + \\rho_w W_w y + X\\beta + \\varepsilon,$$\n",
+    "\n",
+    "`SEMFlow` puts them in the errors, and `OLSFlow` is the gravity model without them. These models are\n",
+    "for continuous flows, usually logged; [Flow counts](flow_counts.ipynb) covers counts.\n",
+    "[Flows](../models/flows.md) in the reference has the equations of every flow class."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "01-4ce1b7",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import arviz as az\n",
+    "import numpy as np\n",
+    "import pandas as pd\n",
+    "\n",
+    "from neighbayes.dgp import simulate_sar_flow\n",
+    "from neighbayes.graph import flow_design_matrix\n",
+    "from neighbayes.models import OLSFlow, SARFlow, SEMFlow\n",
+    "\n",
+    "RUN = dict(draws=1000, tune=1000, chains=4, random_seed=42, progressbar=False)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "02-aa0aeb",
+   "metadata": {},
+   "source": [
+    "## Simulate a known process\n",
+    "\n",
+    "`simulate_sar_flow` places 30 units at random, connects each to its four nearest neighbors, and draws\n",
+    "900 flows. The flows are lognormal, so the model is fitted to their logarithm."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "03-fc0c95",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "RHO = {\"rho_d\": 0.35, \"rho_o\": 0.25, \"rho_w\": 0.15}\n",
+    "\n",
+    "data = simulate_sar_flow(\n",
+    "    n=30, **RHO, beta_d=[1.0, -0.5], beta_o=[0.5, 0.3], sigma=1.0, seed=42\n",
+    ")\n",
+    "y, X, G = np.log(data[\"y_vec\"]), data[\"X\"], data[\"G\"]\n",
+    "names = data[\"col_names\"]\n",
+    "names"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "04-a6ff9d",
+   "metadata": {},
+   "source": [
+    "## Build the design matrix\n",
+    "\n",
+    "Each attribute of the units enters three times: as the destination's (`dest_`), as the origin's\n",
+    "(`orig_`), and once more for intraunit pairs (`intra_`), whose flows usually follow another rule.\n",
+    "`flow_design_matrix` builds these columns from a table with one row per unit. With `dist` and\n",
+    "`log_distance=True` it adds the log of distance."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "05-f590ab",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "units = np.random.default_rng(0).standard_normal((30, 2))\n",
+    "design = flow_design_matrix(units, col_names=[\"income\", \"population\"])\n",
+    "\n",
+    "pd.DataFrame(design.combined, columns=design.feature_names).head(4).round(2)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "06-621935",
+   "metadata": {},
+   "source": [
+    "A second table gives the origins attributes of their own."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "07-6ecc00",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "flow_design_matrix(units, units[:, :1]).feature_names"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "08-db4136",
+   "metadata": {},
+   "source": [
+    "## Test for spatial dependence\n",
+    "\n",
+    "The Lagrange-multiplier tests on a fitted `OLSFlow` ask whether the gravity model leaves dependence in\n",
+    "each direction. A robust test allows for dependence in the other two."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "09-d8f835",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "ols = OLSFlow(y, X, G, col_names=names)\n",
+    "ols.fit(**RUN)\n",
+    "\n",
+    "ols.spatial_diagnostics()[[\"statistic\", \"df\", \"p_value\"]].round(3)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "10-89a0f1",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "ols.spatial_diagnostics_decision(format=\"model\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "11-6f04e5",
+   "metadata": {},
+   "source": [
+    "The tests show dependence and do not settle its form. When it is strong, each robust test also picks\n",
+    "up the other's term, so fit both models and compare them.\n",
+    "\n",
+    "## Fit the models"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "12-22c8b7",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar = SARFlow(y, X, G, col_names=names)\n",
+    "idata = sar.fit(**RUN, idata_kwargs={\"log_likelihood\": True})\n",
+    "\n",
+    "az.summary(idata, var_names=[\"rho_d\", \"rho_o\", \"rho_w\", \"beta\", \"sigma\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "compare-forms",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sem = SEMFlow(y, X, G, col_names=names)\n",
+    "idata_sem = sem.fit(**RUN, idata_kwargs={\"log_likelihood\": True})\n",
+    "\n",
+    "az.compare({\"SARFlow\": idata, \"SEMFlow\": idata_sem})"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "13-10977f",
+   "metadata": {},
+   "source": [
+    "The lags belong to the outcome, as in the simulation.\n",
+    "\n",
+    "The default prior holds the three parameters at or above zero. Where flows may compete, so that a\n",
+    "large flow to one destination draws from its neighbors, pass `nonnegative_dependence=False`.\n",
+    "\n",
+    "## Interpret the impacts\n",
+    "\n",
+    "A change in one unit's covariate moves the flows that leave the unit (origin), those that enter it\n",
+    "(destination), its intraunit flow, and every other flow (network), and the total is their sum\n",
+    "(Thomas-Agnan and LeSage 2014). `mode=\"combined\"` adds the impact of the covariate at the destination\n",
+    "to its impact at the origin, and `mode=\"separate\"` reports the two."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "14-f360cb",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar.impacts(mode=\"combined\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "15-37d3ce",
+   "metadata": {},
+   "source": [
+    "In `OLSFlow` the network impact is zero: a unit's covariates move only its own flows.\n",
+    "\n",
+    "## Restrict the dependence\n",
+    "\n",
+    "`separable=True` pins $\\rho_w = -\\rho_d\\rho_o$, which makes the filter the product of one for origins\n",
+    "and one for destinations."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "16-9312af",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "separable = SARFlow(y, X, G, separable=True, col_names=names)\n",
+    "idata_separable = separable.fit(**RUN, idata_kwargs={\"log_likelihood\": True})\n",
+    "\n",
+    "az.summary(idata_separable, var_names=[\"rho_d\", \"rho_o\", \"rho_w\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "17-00aae6",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "az.compare({\"unrestricted\": idata, \"separable\": idata_separable})"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "18-51eea6",
+   "metadata": {},
+   "source": [
+    "The restriction does not hold in these data, where $\\rho_w = 0.15$, and the separable fit moves\n",
+    "$\\rho_d$ away from 0.35 to make up for it. With $\\rho_d$ and $\\rho_o$ positive it makes $\\rho_w$\n",
+    "negative, so it is a claim about the process and not a simplification to take by default. Its use is\n",
+    "computational: every operation reduces to $n \\times n$ matrices, which matters when $n$ is large, and\n",
+    "for counts it is the form whose sampler mixes well.\n",
+    "\n",
+    "## Fit a panel\n",
+    "\n",
+    "Flows observed over several periods are stacked by period and `T` gives their number.\n",
+    "`pair_effects=\"fixed\"` adds one level per pair, which absorbs whatever does not change over time,\n",
+    "distance included. `time_effects=True` adds one per period."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "19-4b7c47",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "panel = simulate_sar_flow(\n",
+    "    n=25,\n",
+    "    T=4,\n",
+    "    rho_d=0.35,\n",
+    "    rho_o=0.25,\n",
+    "    rho_w=0.15,\n",
+    "    beta_d=[1.0],\n",
+    "    beta_o=[0.4],\n",
+    "    sigma=0.5,\n",
+    "    pair_effects=\"fixed\",\n",
+    "    seed=0,\n",
+    ")\n",
+    "panel_model = SARFlow(\n",
+    "    np.log(panel[\"y\"]),\n",
+    "    panel[\"X\"],\n",
+    "    panel[\"G\"],\n",
+    "    T=4,\n",
+    "    pair_effects=\"fixed\",\n",
+    "    col_names=panel[\"col_names\"],\n",
+    ")\n",
+    "idata_panel = panel_model.fit(**RUN)\n",
+    "\n",
+    "az.summary(idata_panel, var_names=[\"rho_d\", \"rho_o\", \"rho_w\", \"beta\", \"sigma\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "20-96d67a",
+   "metadata": {},
+   "source": [
+    "## Check the sampler\n",
+    "\n",
+    "The three spatial parameters mix the slowest. `spatial_mcmc_diagnostic` reports their effective sample\n",
+    "size, their $\\hat R$ and the stability of their intervals."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "21-fdea61",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "from neighbayes.diagnostics import spatial_mcmc_diagnostic\n",
+    "\n",
+    "spatial_mcmc_diagnostic(sar, emit_warnings=False).to_frame()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "22-a17296",
+   "metadata": {},
+   "source": [
+    "## See also\n",
+    "\n",
+    "- [Flow counts](flow_counts.ipynb): negative binomial and Poisson flows\n",
+    "- [Specification tests](../reference/specification_tests.md): how the flow tests are built\n",
+    "- [Priors](priors.ipynb): the bounds on the spatial parameters"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

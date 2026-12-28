@@ -1,0 +1,39 @@
+﻿neighbayes.logdet.SplineLogdet
+==============================
+
+.. currentmodule:: neighbayes.logdet
+
+.. autoclass:: SplineLogdet
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~SplineLogdet.__init__
+      ~SplineLogdet.gradient
+      ~SplineLogdet.jax_params
+      ~SplineLogdet.jax_value
+      ~SplineLogdet.repeated
+      ~SplineLogdet.symbolic
+      ~SplineLogdet.value
+      ~SplineLogdet.values
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~SplineLogdet.T
+      ~SplineLogdet.kind
+      ~SplineLogdet.rho_max
+      ~SplineLogdet.rho_min
+      ~SplineLogdet.spline
+   
+   

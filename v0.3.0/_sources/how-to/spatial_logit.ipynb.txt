@@ -1,0 +1,283 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "00-20f839",
+   "metadata": {},
+   "source": [
+    "# Binary outcomes\n",
+    "\n",
+    "A binary outcome is the sign of a latent utility, $y_i = \\mathbf 1\\{y^*_i > 0\\}$, and the spatial\n",
+    "process is on $y^*$:\n",
+    "\n",
+    "| Class | Utility | What reaches the neighbors |\n",
+    "|---|---|---|\n",
+    "| `SARLogit` | $y^* = (I - \\rho W)^{-1}(X\\beta + \\varepsilon)$ | covariates and disturbance |\n",
+    "| `SEMLogit` | $y^* = X\\beta + (I - \\lambda W)^{-1}\\varepsilon$ | disturbance only |\n",
+    "| `SDEMLogit` | $y^* = X\\beta + WX\\theta + (I - \\lambda W)^{-1}\\varepsilon$ | each, with its own coefficients |\n",
+    "\n",
+    "With a standard logistic $\\varepsilon$ each is the logit when $\\rho$ or $\\lambda$ is zero.\n",
+    "`SARProbit`, `SEMProbit` and `SDEMProbit` are the same models with a standard normal $\\varepsilon$.\n",
+    "[Binary outcomes](../models/binary.md) in the reference has their impacts, samplers and panels."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "01-aa58ba",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import arviz as az\n",
+    "import numpy as np\n",
+    "import pandas as pd\n",
+    "\n",
+    "from neighbayes.dgp import (\n",
+    "    simulate_sar_logit,\n",
+    "    simulate_sdem_logit,\n",
+    "    simulate_sem_logit,\n",
+    ")\n",
+    "from neighbayes.models import Logit, SARLogit, SDEMLogit, SEMLogit"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "02-e4f8b1",
+   "metadata": {},
+   "source": [
+    "## Simulate a known process\n",
+    "\n",
+    "`n_side=35` gives a 35 × 35 grid, 1,225 units. A binary outcome carries much less information than a\n",
+    "continuous one, and below roughly a thousand units it says little about $\\rho$."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "03-dee7eb",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "RHO, BETA = 0.5, np.array([-0.3, 0.5])\n",
+    "\n",
+    "data_sar = simulate_sar_logit(n_side=35, rho=RHO, beta=BETA, seed=42)\n",
+    "y, X, W = data_sar[\"y\"], data_sar[\"X\"], data_sar[\"W_graph\"]\n",
+    "\n",
+    "pd.Series({\"units\": len(y), \"ones\": int(y.sum()), \"zeros\": int(len(y) - y.sum())})"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "04-0236f6",
+   "metadata": {},
+   "source": [
+    "## Fit a SAR logit\n",
+    "\n",
+    "The Gibbs sampler draws the utilities, then $\\rho$ with $\\beta$ integrated out, then $\\beta$. These\n",
+    "models have no NUTS path."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "05-dde5ac",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar = SARLogit(y=y, X=X, W=W)\n",
+    "idata_sar = sar.fit(draws=1500, tune=800, chains=4, random_seed=42, progressbar=False)\n",
+    "\n",
+    "az.summary(idata_sar, var_names=[\"rho\", \"beta\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "06-a5a8a4",
+   "metadata": {},
+   "source": [
+    "An `r_hat` near 1 and an `ess_bulk` in the hundreds or more say that the chains mixed; the width of\n",
+    "the interval is then what the data support. The data were simulated at $\\rho = 0.5$ and\n",
+    "$\\beta = (-0.3, 0.5)$.\n",
+    "\n",
+    "## Interpret the impacts\n",
+    "\n",
+    "A change in $x_i$ moves $P(y_j = 1)$ through the multiplier $(I - \\rho W)^{-1}$ and through the\n",
+    "density of $j$'s disturbance at its threshold, which differs across units. `impacts()` gives the\n",
+    "direct, indirect and total impacts on the utility; `scale=\"probability\"` gives them on\n",
+    "$P(y_i = 1)$, averaged over the units."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "07-92e12c",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar.impacts(scale=\"probability\").round(4)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "08-6e686d",
+   "metadata": {},
+   "source": [
+    "To say how much $x$ changes the outcome, report these. The indirect impact is what a unit receives\n",
+    "from a change in the others' $x$.\n",
+    "\n",
+    "## Compute fitted probabilities\n",
+    "\n",
+    "`fitted_probabilities()` returns $P(y_i = 1)$ averaged over the posterior. It simulates the\n",
+    "utilities, because the multiplier mixes the disturbances and their marginals are no longer logistic."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "09-e7b5f1",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "pd.Series(sar.fitted_probabilities()).describe()[[\"mean\", \"min\", \"max\"]].round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "10-364e16",
+   "metadata": {},
+   "source": [
+    "## Fit an SEM logit\n",
+    "\n",
+    "When unobserved causes cluster but the covariates do not spill over, use `SEMLogit`. Its impacts\n",
+    "have no indirect part."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "11-093477",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "data_sem = simulate_sem_logit(n_side=30, lam=0.4, beta=BETA, seed=4)\n",
+    "sem = SEMLogit(y=data_sem[\"y\"], X=data_sem[\"X\"], W=data_sem[\"W_graph\"])\n",
+    "idata_sem = sem.fit(draws=1000, tune=500, chains=2, random_seed=4, progressbar=False)\n",
+    "\n",
+    "az.summary(idata_sem, var_names=[\"lam\", \"beta\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "12-bbbd81",
+   "metadata": {},
+   "source": [
+    "## Choose among them\n",
+    "\n",
+    "The LM tests on a fitted `Logit` are the score tests of these models: LM-Lag of the SAR logit and\n",
+    "LM-Error of the SEM logit. A SAR moves the spillover and the error terms together, in the proportion\n",
+    "its one $\\rho$ implies. When they leave that proportion `Robust-LM-Error` rejects, and the\n",
+    "decision tree names `SDEMLogit`, which gives each a parameter of its own. The tree sets aside a term\n",
+    "whose interval lies inside ±`negligible`, however small its p-value.\n",
+    "\n",
+    "Here the covariate's spillover opposes its direct effect, which no single $\\rho$ can produce."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "13-7730cd",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "data_sdem = simulate_sdem_logit(\n",
+    "    n_side=30, lam=0.6, beta=BETA, theta=np.array([-1.0]), seed=0\n",
+    ")\n",
+    "logit = Logit(y=data_sdem[\"y\"], X=data_sdem[\"X\"], W=data_sdem[\"W_graph\"])\n",
+    "logit.fit(draws=1000, tune=500, chains=2, random_seed=0, progressbar=False)\n",
+    "\n",
+    "logit.spatial_diagnostics().loc[\n",
+    "    [\"Robust-LM-Lag\", \"LM-Error\", \"Robust-LM-Error\"], [\"statistic\", \"p_value\"]\n",
+    "].round(3)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "14-6c9b78",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "logit.spatial_diagnostics_decision(format=\"model\")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "15-5c6f64",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sdem = SDEMLogit(y=data_sdem[\"y\"], X=data_sdem[\"X\"], W=data_sdem[\"W_graph\"])\n",
+    "idata_sdem = sdem.fit(draws=1000, tune=500, chains=2, random_seed=0, progressbar=False)\n",
+    "\n",
+    "az.summary(idata_sdem, var_names=[\"lam\", \"beta\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "16-de0bb8",
+   "metadata": {},
+   "source": [
+    "## Choose the backend\n",
+    "\n",
+    "`backend=\"auto\"`, the default, runs on JAX when it is installed and on NumPy otherwise. JAX draws the\n",
+    "utilities many at a time and NumPy one at a time, so on large data JAX is the faster. `slice_width`\n",
+    "sets the initial width of $\\rho$'s slice, which the warmup adapts."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "17-dd71bf",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "idata_numpy = SARLogit(y=y, X=X, W=W).fit(\n",
+    "    draws=800,\n",
+    "    tune=500,\n",
+    "    chains=2,\n",
+    "    random_seed=7,\n",
+    "    progressbar=False,\n",
+    "    backend=\"numpy\",\n",
+    "    slice_width=0.3,\n",
+    ")\n",
+    "\n",
+    "az.summary(idata_numpy, var_names=[\"rho\", \"beta\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "18-b2479c",
+   "metadata": {},
+   "source": [
+    "## See also\n",
+    "\n",
+    "- [Lagrange-multiplier tests](bayesian_lmtests.ipynb): the tests for every family\n",
+    "- [Priors](priors.ipynb): `SARLogitPriors`\n",
+    "- [Counts](negbin_estimation.ipynb): the same processes for counts"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}
