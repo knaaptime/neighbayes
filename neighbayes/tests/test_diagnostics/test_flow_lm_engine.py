@@ -207,13 +207,13 @@ def test_suites_hold_their_size_at_their_null(dummies, periods):
     units = side**2
     G = Graph.from_W(lat2W(side, side)).transform("r")
     rng = np.random.default_rng(6)
-    x = [rng.standard_normal((units**2 * periods, 1))]
+    x = [rng.standard_normal((units**2 * periods, 1)), np.ones((units**2 * periods, 1))]
     if dummies:
         one, eye = np.ones((units, 1)), np.eye(units)
         D = np.c_[np.kron(eye, one)[:, 1:], np.kron(one, eye)[:, 1:]]
         x.append(np.tile(D, (periods, 1)))
     else:
-        x += [np.ones((units**2 * periods, 1)), rng.standard_normal((len(x[0]), 2))]
+        x.append(rng.standard_normal((len(x[0]), 2)))
     X = np.hstack(x)
     beta = np.r_[1.0, rng.standard_normal(X.shape[1] - 1)]
     pinv = np.linalg.pinv(X)
