@@ -916,7 +916,7 @@
 <h1 id="lagrange-multiplier-tests">Lagrange-multiplier tests<a class="headerlink" href="#lagrange-multiplier-tests" title="Link to this heading">¶</a></h1>
 <p>A Lagrange-multiplier (LM) test asks whether a fitted model leaves out a spatial term: a lag of the
 outcome, a spatial error, or the neighbors’ covariates <span class="math notranslate nohighlight">\(WX\)</span>. It needs only the fit you have. The tests
-and the decision tree are those of <span class="bibtex-citation" id="id1">Knaap [<a class="reference internal" href="../references.html#id28" title="Elijah Knaap. A Bayesian Lagrange-multiplier framework for spatial cross-section, panel and flow models. Spatial Economic Analysis, pages 1–22, 2026. URL: https://doi.org/10.1080/17421772.2026.2747002, doi:10.1080/17421772.2026.2747002.">2026</a>]</span>.
+are those of <span class="bibtex-citation" id="id1">Knaap [<a class="reference internal" href="../references.html#id29" title="Elijah Knaap. A Bayesian Lagrange-multiplier framework for spatial cross-section, panel and flow models. Spatial Economic Analysis, pages 1–22, 2026. URL: https://doi.org/10.1080/17421772.2026.2747002, doi:10.1080/17421772.2026.2747002.">2026</a>]</span>.
 <a class="reference internal" href="../reference/specification_tests.html"><span class="std std-doc">Specification tests</span></a> lists every test with its null hypothesis
 and degrees of freedom.</p>
 <div class="cell docutils container">
@@ -974,14 +974,18 @@ and degrees of freedom.</p>
     <tr style="text-align: right;">
       <th></th>
       <th>statistic</th>
-      <th>median</th>
       <th>df</th>
       <th>p_value</th>
-      <th>ci_lower</th>
-      <th>ci_upper</th>
+      <th>estimate</th>
+      <th>estimate_sd</th>
+      <th>lm_median</th>
+      <th>lm_lower</th>
+      <th>lm_upper</th>
     </tr>
     <tr>
       <th>test</th>
+      <th></th>
+      <th></th>
       <th></th>
       <th></th>
       <th></th>
@@ -993,75 +997,91 @@ and degrees of freedom.</p>
   <tbody>
     <tr>
       <th>LM-Lag</th>
-      <td>30.967</td>
-      <td>31.302</td>
+      <td>32.235</td>
       <td>1</td>
       <td>0.000</td>
-      <td>20.920</td>
-      <td>45.377</td>
+      <td>0.417</td>
+      <td>0.074</td>
+      <td>32.606</td>
+      <td>21.802</td>
+      <td>47.261</td>
     </tr>
     <tr>
       <th>LM-Error</th>
-      <td>14.545</td>
-      <td>15.290</td>
+      <td>15.567</td>
       <td>1</td>
       <td>0.000</td>
-      <td>8.344</td>
-      <td>25.442</td>
+      <td>0.361</td>
+      <td>0.092</td>
+      <td>16.358</td>
+      <td>9.019</td>
+      <td>27.092</td>
     </tr>
     <tr>
       <th>LM-WX</th>
       <td>17.736</td>
-      <td>17.992</td>
       <td>1</td>
       <td>0.000</td>
+      <td>0.569</td>
+      <td>0.135</td>
+      <td>17.992</td>
       <td>12.164</td>
       <td>25.448</td>
     </tr>
     <tr>
       <th>LM-SDM-Joint</th>
-      <td>32.280</td>
-      <td>32.674</td>
+      <td>33.302</td>
       <td>2</td>
       <td>0.000</td>
-      <td>21.939</td>
-      <td>46.970</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>33.715</td>
+      <td>22.642</td>
+      <td>48.495</td>
     </tr>
     <tr>
       <th>LM-SLX-Error-Joint</th>
-      <td>32.280</td>
-      <td>33.283</td>
+      <td>33.302</td>
       <td>2</td>
       <td>0.000</td>
-      <td>21.784</td>
-      <td>49.789</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>34.346</td>
+      <td>22.455</td>
+      <td>51.435</td>
     </tr>
     <tr>
       <th>Robust-LM-Lag</th>
       <td>17.736</td>
-      <td>17.050</td>
       <td>1</td>
       <td>0.000</td>
+      <td>0.520</td>
+      <td>0.123</td>
+      <td>17.050</td>
       <td>9.695</td>
       <td>26.528</td>
     </tr>
     <tr>
       <th>Robust-LM-Error</th>
-      <td>1.313</td>
-      <td>1.029</td>
+      <td>1.067</td>
       <td>1</td>
-      <td>0.252</td>
-      <td>0.015</td>
-      <td>4.150</td>
+      <td>0.302</td>
+      <td>-0.159</td>
+      <td>0.154</td>
+      <td>0.805</td>
+      <td>0.005</td>
+      <td>3.741</td>
     </tr>
     <tr>
       <th>Robust-LM-WX</th>
-      <td>1.313</td>
-      <td>1.330</td>
+      <td>1.067</td>
       <td>1</td>
-      <td>0.252</td>
-      <td>0.732</td>
-      <td>2.146</td>
+      <td>0.302</td>
+      <td>0.174</td>
+      <td>0.168</td>
+      <td>1.078</td>
+      <td>0.566</td>
+      <td>1.794</td>
     </tr>
   </tbody>
 </table>
@@ -1072,11 +1092,20 @@ valid when another is present but small, and has less power when it is not <span
 Here every plain test rejects, because a lag also leaves traces in the errors and in <span class="math notranslate nohighlight">\(WX\)</span>, but of
 the robust tests only the lag’s does.</p>
 <h2 id="get-a-recommendation">Get a recommendation<a class="headerlink" href="#get-a-recommendation" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> applies the rule of Anselin et al. (1996):</p>
+<p>Each test also estimates the term it tests, so the search can ask whether a term is there and
+whether it is large enough to matter. <code class="docutils literal notranslate"><span class="pre">negligible</span></code> is the largest <span class="math notranslate nohighlight">\(\rho\)</span> or <span class="math notranslate nohighlight">\(\lambda\)</span> that would
+not change your conclusions, 0.1 unless you set it. With its 95% interval, a term is</p>
+<ul class="simple">
+<li><p><em>present</em> when its test rejects and the interval is not inside ±<code class="docutils literal notranslate"><span class="pre">negligible</span></code>;</p></li>
+<li><p><em>negligible</em> when the interval is inside;</p></li>
+<li><p><em>undetermined</em> when the test does not reject and the interval reaches beyond.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> then applies the rule of Anselin et al. (1996):</p>
 <ol class="arabic simple">
-<li><p>If no plain test rejects, keep the model.</p></li>
-<li><p>If one rejects, add its term.</p></li>
-<li><p>If several reject, add the term whose robust test rejects.</p></li>
+<li><p>If no term is present, keep the model.</p></li>
+<li><p>If one is, add it.</p></li>
+<li><p>If the lag and the error both are, add the one its robust test still finds, or fit the SDM if
+both do.</p></li>
 </ol>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
@@ -1085,10 +1114,12 @@ the robust tests only the lag’s does.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/0bfd66517186f06129bf80a535bdbc962dd220351d8b8c09849edd16cdf45372.svg" src="../_images/0bfd66517186f06129bf80a535bdbc962dd220351d8b8c09849edd16cdf45372.svg" />
+<img alt="../_images/0898b2cba6dd03dbf35f87acbabc972e070ac400d0fb28ab1aeffc13ce78ef42.svg" src="../_images/0898b2cba6dd03dbf35f87acbabc972e070ac400d0fb28ab1aeffc13ce78ef42.svg" />
 </div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">format=&quot;model&quot;</span></code> returns the name alone, and <code class="docutils literal notranslate"><span class="pre">format=&quot;ascii&quot;</span></code> a tree in plain text.</p>
+<p>The nodes on the path show each test’s estimate and interval, and the lines at the top name the terms
+that stay open. <code class="docutils literal notranslate"><span class="pre">format=&quot;table&quot;</span></code> gives every size, interval and verdict, <code class="docutils literal notranslate"><span class="pre">format=&quot;model&quot;</span></code> the name
+alone, and <code class="docutils literal notranslate"><span class="pre">format=&quot;ascii&quot;</span></code> the tree in plain text.</p>
 <h2 id="fit-it-and-ask-again">Fit it, and ask again<a class="headerlink" href="#fit-it-and-ask-again" title="Link to this heading">¶</a></h2>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
@@ -1119,14 +1150,18 @@ the robust tests only the lag’s does.</p>
     <tr style="text-align: right;">
       <th></th>
       <th>statistic</th>
-      <th>median</th>
       <th>df</th>
       <th>p_value</th>
-      <th>ci_lower</th>
-      <th>ci_upper</th>
+      <th>estimate</th>
+      <th>estimate_sd</th>
+      <th>lm_median</th>
+      <th>lm_lower</th>
+      <th>lm_upper</th>
     </tr>
     <tr>
       <th>test</th>
+      <th></th>
+      <th></th>
       <th></th>
       <th></th>
       <th></th>
@@ -1138,39 +1173,47 @@ the robust tests only the lag’s does.</p>
   <tbody>
     <tr>
       <th>LM-Error</th>
-      <td>1.313</td>
-      <td>0.968</td>
+      <td>1.286</td>
       <td>1</td>
-      <td>0.252</td>
-      <td>0.081</td>
-      <td>1.953</td>
+      <td>0.257</td>
+      <td>-0.166</td>
+      <td>0.146</td>
+      <td>0.946</td>
+      <td>0.074</td>
+      <td>1.903</td>
     </tr>
     <tr>
       <th>LM-WX</th>
-      <td>1.605</td>
-      <td>1.691</td>
+      <td>1.457</td>
       <td>1</td>
-      <td>0.205</td>
-      <td>1.191</td>
-      <td>2.573</td>
+      <td>0.227</td>
+      <td>0.182</td>
+      <td>0.151</td>
+      <td>1.549</td>
+      <td>1.051</td>
+      <td>2.353</td>
     </tr>
     <tr>
       <th>Robust-LM-WX</th>
-      <td>0.294</td>
-      <td>0.853</td>
+      <td>0.189</td>
       <td>1</td>
-      <td>0.588</td>
-      <td>0.061</td>
-      <td>5.791</td>
+      <td>0.664</td>
+      <td>0.143</td>
+      <td>0.328</td>
+      <td>0.684</td>
+      <td>0.020</td>
+      <td>5.325</td>
     </tr>
     <tr>
       <th>Robust-LM-Error</th>
-      <td>0.003</td>
-      <td>0.154</td>
+      <td>0.018</td>
       <td>1</td>
-      <td>0.959</td>
+      <td>0.893</td>
+      <td>-0.043</td>
+      <td>0.318</td>
+      <td>0.123</td>
       <td>0.000</td>
-      <td>3.958</td>
+      <td>3.683</td>
     </tr>
   </tbody>
 </table>
@@ -1178,23 +1221,96 @@ the robust tests only the lag’s does.</p>
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sar</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"model"</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sar</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"table"</span><span class="p">)</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>'SAR'
-</code></pre></div>
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th></th>
+      <th>size</th>
+      <th>lower</th>
+      <th>upper</th>
+      <th>p_value</th>
+      <th>verdict</th>
+    </tr>
+    <tr>
+      <th>test</th>
+      <th>coefficient</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>LM-Error</th>
+      <th>lam</th>
+      <td>-0.166</td>
+      <td>-0.452</td>
+      <td>0.121</td>
+      <td>0.257</td>
+      <td>undetermined</td>
+    </tr>
+    <tr>
+      <th>LM-WX</th>
+      <th>W*x1</th>
+      <td>0.169</td>
+      <td>-0.105</td>
+      <td>0.443</td>
+      <td>0.227</td>
+      <td>undetermined</td>
+    </tr>
+    <tr>
+      <th>Robust-LM-WX</th>
+      <th>W*x1</th>
+      <td>0.132</td>
+      <td>-0.465</td>
+      <td>0.730</td>
+      <td>0.664</td>
+      <td>undetermined</td>
+    </tr>
+    <tr>
+      <th>Robust-LM-Error</th>
+      <th>lam</th>
+      <td>-0.043</td>
+      <td>-0.666</td>
+      <td>0.581</td>
+      <td>0.893</td>
+      <td>undetermined</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
 </div>
-</div>
-</div>
-<p>No test rejects, so the search ends at the SAR. From OLS the tree reaches the SAR, the SEM and the
-SLX. The Durbin models (SDM, SDEM) are reached from one of those. The tests can also point to a model with
-both a lag and a spatial error (<code class="docutils literal notranslate"><span class="pre">SARAR</span></code>, <code class="docutils literal notranslate"><span class="pre">GNS</span></code>), which <code class="docutils literal notranslate"><span class="pre">neighbayes</span></code> does not fit; compare the SDM with
-the SDEM instead.</p>
+<p>No term is present, so the search ends at the SAR. An undetermined one is a term these data cannot
+rule out: its interval reaches beyond 0.1.</p>
+<p>No model here has both a lag and a spatial error, and data with both lead to the SDM. The tests do not
+choose between the SDM and the SDEM; fit both and compare them with <code class="docutils literal notranslate"><span class="pre">bayes_factor_compare_models</span></code>.
+<a class="reference internal" href="../reference/specification_tests.html"><span class="std std-doc">Specification tests</span></a> gives the trees and says how far off the SDM is
+when an error process is left over.</p>
 <h2 id="use-the-statistic-not-the-draws">Use the statistic, not the draws<a class="headerlink" href="#use-the-statistic-not-the-draws" title="Link to this heading">¶</a></h2>
 <p>The table’s <code class="docutils literal notranslate"><span class="pre">statistic</span></code> is the test: the score evaluated at the posterior mean and referred to its
-<span class="math notranslate nohighlight">\(\chi^2\)</span>. <code class="docutils literal notranslate"><span class="pre">median</span></code>, <code class="docutils literal notranslate"><span class="pre">ci_lower</span></code> and <code class="docutils literal notranslate"><span class="pre">ci_upper</span></code> describe the same quantity evaluated at every posterior
+<span class="math notranslate nohighlight">\(\chi^2\)</span>. <code class="docutils literal notranslate"><span class="pre">lm_median</span></code>, <code class="docutils literal notranslate"><span class="pre">lm_lower</span></code> and <code class="docutils literal notranslate"><span class="pre">lm_upper</span></code> describe the same quantity evaluated at every posterior
 draw. Those values vary with the parameters, and an interval that crosses the critical value says
 nothing about the test.</p>
 <p>Each test is also a function that returns both.</p>
@@ -1215,7 +1331,7 @@ nothing about the test.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/4d7b7e49ea78d8196c1a24975b07b7a3fcd2c104d495d4d463814037cfce152c.png" src="../_images/4d7b7e49ea78d8196c1a24975b07b7a3fcd2c104d495d4d463814037cfce152c.png" />
+<img alt="../_images/955fc1987280b4e4a0d1a291442317610c6b3adfd54993608af6f676f1b809ed.png" src="../_images/955fc1987280b4e4a0d1a291442317610c6b3adfd54993608af6f676f1b809ed.png" />
 </div>
 </div>
 <h2 id="test-a-panel">Test a panel<a class="headerlink" href="#test-a-panel" title="Link to this heading">¶</a></h2>
@@ -1266,14 +1382,18 @@ nothing about the test.</p>
     <tr style="text-align: right;">
       <th></th>
       <th>statistic</th>
-      <th>median</th>
       <th>df</th>
       <th>p_value</th>
-      <th>ci_lower</th>
-      <th>ci_upper</th>
+      <th>estimate</th>
+      <th>estimate_sd</th>
+      <th>lm_median</th>
+      <th>lm_lower</th>
+      <th>lm_upper</th>
     </tr>
     <tr>
       <th>test</th>
+      <th></th>
+      <th></th>
       <th></th>
       <th></th>
       <th></th>
@@ -1285,75 +1405,91 @@ nothing about the test.</p>
   <tbody>
     <tr>
       <th>Panel-LM-Lag</th>
-      <td>63.001</td>
-      <td>63.601</td>
+      <td>63.180</td>
       <td>1</td>
       <td>0.000</td>
-      <td>43.660</td>
-      <td>90.931</td>
+      <td>0.445</td>
+      <td>0.056</td>
+      <td>63.781</td>
+      <td>43.784</td>
+      <td>91.190</td>
     </tr>
     <tr>
       <th>Panel-LM-Error</th>
-      <td>16.407</td>
-      <td>16.587</td>
+      <td>16.513</td>
       <td>1</td>
       <td>0.000</td>
-      <td>7.710</td>
-      <td>30.003</td>
+      <td>0.344</td>
+      <td>0.085</td>
+      <td>16.694</td>
+      <td>7.760</td>
+      <td>30.198</td>
     </tr>
     <tr>
       <th>Panel-LM-WX</th>
       <td>49.156</td>
-      <td>49.608</td>
       <td>1</td>
       <td>0.000</td>
+      <td>1.096</td>
+      <td>0.156</td>
+      <td>49.608</td>
       <td>34.423</td>
       <td>69.708</td>
     </tr>
     <tr>
       <th>Panel-LM-SDM-Joint</th>
-      <td>65.563</td>
-      <td>66.191</td>
+      <td>65.669</td>
       <td>2</td>
       <td>0.000</td>
-      <td>45.633</td>
-      <td>94.045</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>66.290</td>
+      <td>45.709</td>
+      <td>94.202</td>
     </tr>
     <tr>
       <th>Panel-LM-SLX-Error-Joint</th>
-      <td>65.563</td>
-      <td>66.437</td>
+      <td>65.669</td>
       <td>2</td>
       <td>0.000</td>
-      <td>44.846</td>
-      <td>96.117</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>66.545</td>
+      <td>44.908</td>
+      <td>96.293</td>
     </tr>
     <tr>
       <th>Panel-Robust-LM-Lag</th>
       <td>49.156</td>
-      <td>49.771</td>
       <td>1</td>
       <td>0.000</td>
+      <td>0.522</td>
+      <td>0.074</td>
+      <td>49.771</td>
       <td>32.777</td>
       <td>71.683</td>
     </tr>
     <tr>
       <th>Panel-Robust-LM-Error</th>
-      <td>2.562</td>
-      <td>2.571</td>
+      <td>2.490</td>
       <td>1</td>
-      <td>0.109</td>
-      <td>0.214</td>
-      <td>7.817</td>
+      <td>0.115</td>
+      <td>-0.178</td>
+      <td>0.113</td>
+      <td>2.496</td>
+      <td>0.192</td>
+      <td>7.710</td>
     </tr>
     <tr>
       <th>Panel-Robust-LM-WX</th>
-      <td>2.562</td>
-      <td>2.597</td>
+      <td>2.490</td>
       <td>1</td>
-      <td>0.109</td>
-      <td>1.222</td>
-      <td>4.545</td>
+      <td>0.115</td>
+      <td>0.373</td>
+      <td>0.237</td>
+      <td>2.523</td>
+      <td>1.174</td>
+      <td>4.437</td>
     </tr>
   </tbody>
 </table>
@@ -1372,9 +1508,10 @@ nothing about the test.</p>
 </div>
 </div>
 <h2 id="test-flows">Test flows<a class="headerlink" href="#test-flows" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code> has a test for each direction of dependence, plain and robust to the other two, and one for
-all three. If the joint test rejects, the recommendation is <code class="docutils literal notranslate"><span class="pre">SARFlow</span></code>. The count flows have no such
-tests.</p>
+<p><code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code> has a test for each direction of dependence, plain and robust to the other two, one for all
+three, and one for all three in the errors. The search recommends <code class="docutils literal notranslate"><span class="pre">SARFlow</span></code> or <code class="docutils literal notranslate"><span class="pre">SEMFlow</span></code> when the tests
+tell them apart. Under strong dependence they often do not, and then it names both, to
+<a class="reference internal" href="flow_models.html"><span class="std std-doc">fit and compare</span></a>. The count flows have no such tests.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">flows</span> <span class="o">=</span> <span class="n">simulate_sar_flow</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span> <span class="n">rho_d</span><span class="o">=</span><span class="mf">0.35</span><span class="p">,</span> <span class="n">rho_o</span><span class="o">=</span><span class="mf">0.25</span><span class="p">,</span> <span class="n">rho_w</span><span class="o">=</span><span class="mf">0.10</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
@@ -1407,14 +1544,18 @@ tests.</p>
     <tr style="text-align: right;">
       <th></th>
       <th>statistic</th>
-      <th>median</th>
       <th>df</th>
       <th>p_value</th>
-      <th>ci_lower</th>
-      <th>ci_upper</th>
+      <th>estimate</th>
+      <th>estimate_sd</th>
+      <th>lm_median</th>
+      <th>lm_lower</th>
+      <th>lm_upper</th>
     </tr>
     <tr>
       <th>test</th>
+      <th></th>
+      <th></th>
       <th></th>
       <th></th>
       <th></th>
@@ -1426,66 +1567,124 @@ tests.</p>
   <tbody>
     <tr>
       <th>LM-Flow-Destination</th>
-      <td>40.511</td>
-      <td>41.215</td>
+      <td>46.158</td>
       <td>1</td>
       <td>0.000</td>
-      <td>24.305</td>
-      <td>68.530</td>
+      <td>0.628</td>
+      <td>0.092</td>
+      <td>47.119</td>
+      <td>28.003</td>
+      <td>78.458</td>
     </tr>
     <tr>
       <th>LM-Flow-Origin</th>
-      <td>49.316</td>
-      <td>50.241</td>
+      <td>57.917</td>
       <td>1</td>
       <td>0.000</td>
-      <td>30.668</td>
-      <td>81.251</td>
+      <td>0.943</td>
+      <td>0.124</td>
+      <td>59.183</td>
+      <td>36.361</td>
+      <td>96.000</td>
     </tr>
     <tr>
       <th>LM-Flow-OD</th>
-      <td>58.558</td>
-      <td>59.631</td>
+      <td>64.314</td>
       <td>1</td>
       <td>0.000</td>
-      <td>35.331</td>
-      <td>98.697</td>
+      <td>0.905</td>
+      <td>0.113</td>
+      <td>65.619</td>
+      <td>39.019</td>
+      <td>108.779</td>
     </tr>
     <tr>
       <th>LM-Flow-Joint</th>
-      <td>105.462</td>
-      <td>107.475</td>
+      <td>125.005</td>
       <td>3</td>
       <td>0.000</td>
-      <td>65.537</td>
-      <td>175.180</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>127.685</td>
+      <td>78.113</td>
+      <td>208.382</td>
+    </tr>
+    <tr>
+      <th>LM-Flow-Separable</th>
+      <td>108.254</td>
+      <td>2</td>
+      <td>0.000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>110.562</td>
+      <td>68.180</td>
+      <td>180.081</td>
+    </tr>
+    <tr>
+      <th>LM-Flow-Error</th>
+      <td>129.550</td>
+      <td>3</td>
+      <td>0.000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>147.644</td>
+      <td>74.239</td>
+      <td>301.360</td>
     </tr>
     <tr>
       <th>Robust-LM-Flow-Destination</th>
-      <td>7.186</td>
-      <td>7.309</td>
+      <td>9.691</td>
       <td>1</td>
-      <td>0.007</td>
-      <td>4.312</td>
-      <td>12.167</td>
+      <td>0.002</td>
+      <td>0.364</td>
+      <td>0.117</td>
+      <td>9.912</td>
+      <td>5.960</td>
+      <td>16.512</td>
     </tr>
     <tr>
       <th>Robust-LM-Flow-Origin</th>
-      <td>42.126</td>
-      <td>42.956</td>
+      <td>54.832</td>
       <td>1</td>
       <td>0.000</td>
-      <td>26.092</td>
-      <td>68.970</td>
+      <td>0.923</td>
+      <td>0.125</td>
+      <td>56.092</td>
+      <td>34.307</td>
+      <td>90.690</td>
     </tr>
     <tr>
       <th>Robust-LM-Flow-OD</th>
-      <td>15.455</td>
-      <td>15.751</td>
+      <td>16.751</td>
       <td>1</td>
       <td>0.000</td>
-      <td>9.145</td>
-      <td>26.313</td>
+      <td>0.585</td>
+      <td>0.143</td>
+      <td>17.081</td>
+      <td>9.969</td>
+      <td>28.469</td>
+    </tr>
+    <tr>
+      <th>Robust-LM-Flow-Joint</th>
+      <td>43.211</td>
+      <td>3</td>
+      <td>0.000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>58.751</td>
+      <td>30.640</td>
+      <td>193.117</td>
+    </tr>
+    <tr>
+      <th>Robust-LM-Flow-Error</th>
+      <td>47.756</td>
+      <td>3</td>
+      <td>0.000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>78.492</td>
+      <td>29.197</td>
+      <td>270.875</td>
     </tr>
   </tbody>
 </table>

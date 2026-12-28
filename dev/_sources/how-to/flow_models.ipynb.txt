@@ -36,7 +36,7 @@
     "\n",
     "from neighbayes.dgp import simulate_sar_flow\n",
     "from neighbayes.graph import flow_design_matrix\n",
-    "from neighbayes.models import OLSFlow, SARFlow\n",
+    "from neighbayes.models import OLSFlow, SARFlow, SEMFlow\n",
     "\n",
     "RUN = dict(draws=1000, tune=1000, chains=4, random_seed=42, progressbar=False)"
    ]
@@ -152,7 +152,10 @@
    "id": "11-6f04e5",
    "metadata": {},
    "source": [
-    "## Fit the model"
+    "The tests show dependence and do not settle its form. When it is strong, each robust test also picks\n",
+    "up the other's term, so fit both models and compare them.\n",
+    "\n",
+    "## Fit the models"
    ]
   },
   {
@@ -169,10 +172,25 @@
    ]
   },
   {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "compare-forms",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sem = SEMFlow(y, X, G, col_names=names)\n",
+    "idata_sem = sem.fit(**RUN, idata_kwargs={\"log_likelihood\": True})\n",
+    "\n",
+    "az.compare({\"SARFlow\": idata, \"SEMFlow\": idata_sem})"
+   ]
+  },
+  {
    "cell_type": "markdown",
    "id": "13-10977f",
    "metadata": {},
    "source": [
+    "The lags belong to the outcome, as in the simulation.\n",
+    "\n",
     "The default prior holds the three parameters at or above zero. Where flows may compete, so that a\n",
     "large flow to one destination draws from its neighbors, pass `nonnegative_dependence=False`.\n",
     "\n",

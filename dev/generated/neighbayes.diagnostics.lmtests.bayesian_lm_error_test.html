@@ -1718,10 +1718,9 @@
 <h1 id="neighbayes-diagnostics-lmtests-bayesian-lm-error-test">neighbayes.diagnostics.lmtests.bayesian_lm_error_test<a class="headerlink" href="#neighbayes-diagnostics-lmtests-bayesian-lm-error-test" title="Link to this heading">¶</a></h1>
 <dl class="py function objdesc">
 <dt class="sig sig-object highlight py" id="neighbayes.diagnostics.lmtests.bayesian_lm_error_test">
-<span class="sig-prename descclassname"><span class="pre">neighbayes.diagnostics.lmtests.</span></span><span class="sig-name descname"><span class="pre">bayesian_lm_error_test</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.diagnostics.lmtests.bayesian_lm_error_test" title="neighbayes.diagnostics.lmtests.bayesian_lm_error_test.model (Python parameter)"><span class="n"><span class="pre">model</span></span></a></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/diagnostics/lmtests/cross_sectional.py#L55-L68"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.diagnostics.lmtests.bayesian_lm_error_test" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">neighbayes.diagnostics.lmtests.</span></span><span class="sig-name descname"><span class="pre">bayesian_lm_error_test</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.diagnostics.lmtests.bayesian_lm_error_test" title="neighbayes.diagnostics.lmtests.bayesian_lm_error_test.model (Python parameter)"><span class="n"><span class="pre">model</span></span></a></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/diagnostics/lmtests/cross_sectional.py#L49-L61"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.diagnostics.lmtests.bayesian_lm_error_test" title="Link to this definition">¶</a></dt>
 <dd><p>LM test for an omitted spatial error process (H₀: λ = 0).</p>
-<p>The score test of <span class="math notranslate nohighlight">\(\lambda\)</span> at an OLS, SLX, SAR or SDM fit (the
-Tobit suites use it at their SAR and SDM nulls).  At a degenerate
+<p>The score test of <span class="math notranslate nohighlight">\(\lambda\)</span> at an OLS, SLX, SAR or SDM fit.  At a degenerate
 posterior on the OLS estimate it is Anselin’s LM-error,
 <span class="math notranslate nohighlight">\((e^\top W e)^2/(\sigma^4 T_{WW})\)</span>.</p>
 <dl class="field-list simple">
@@ -1729,7 +1728,7 @@ posterior on the OLS estimate it is Anselin’s LM-error,
 <dd class="field-odd"><p>Per-draw LM samples, summary statistics and <code class="docutils literal notranslate"><span class="pre">df</span> <span class="pre">=</span> <span class="pre">1</span></code>.</p>
 </dd>
 <dt class="field-even" id="neighbayes.diagnostics.lmtests.bayesian_lm_error_test-return-type">Return type<span class="colon">:</span><a class="headerlink" href="#neighbayes.diagnostics.lmtests.bayesian_lm_error_test-return-type" title="Permalink to this headline">¶</a></dt>
-<dd class="field-even"><p><a class="reference internal" href="neighbayes.diagnostics.lmtests.BayesianLMTestResult.html#neighbayes.diagnostics.lmtests.BayesianLMTestResult" title="neighbayes.diagnostics.lmtests.BayesianLMTestResult (Python class) — Container for Bayesian LM test results.">BayesianLMTestResult</a></p>
+<dd class="field-even"><p><a class="reference internal" href="neighbayes.diagnostics.lmtests.BayesianLMTestResult.html#neighbayes.diagnostics.lmtests.BayesianLMTestResult" title="neighbayes.diagnostics.lmtests.BayesianLMTestResult (Python class) — A Bayesian LM test, and the estimate of what it tests.">BayesianLMTestResult</a></p>
 </dd>
 </dl>
 </dd></dl>

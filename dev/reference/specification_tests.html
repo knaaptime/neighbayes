@@ -621,6 +621,26 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#many-covariates" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Many covariates</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-test-s-estimate" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>The test’s estimate</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#panels" class="md-nav__link">
     
     <span class="md-ellipsis">
@@ -641,10 +661,20 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#decision-rule" class="md-nav__link">
+  <a href="#specification-search" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Decision rule</span>
+      <span>Specification search</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-durbin-models" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>The Durbin models</span>
     </span>
   </a>
   
@@ -865,6 +895,26 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#many-covariates" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Many covariates</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-test-s-estimate" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>The test’s estimate</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#panels" class="md-nav__link">
     
     <span class="md-ellipsis">
@@ -885,10 +935,20 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#decision-rule" class="md-nav__link">
+  <a href="#specification-search" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Decision rule</span>
+      <span>Specification search</span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-durbin-models" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>The Durbin models</span>
     </span>
   </a>
   
@@ -957,12 +1017,13 @@
 <p>The Lagrange-multiplier tests choose a spatial specification. They are called directly
 from <code class="docutils literal notranslate"><span class="pre">neighbayes.diagnostics.lmtests</span></code> or through <code class="docutils literal notranslate"><span class="pre">spatial_diagnostics()</span></code> and
 <code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> on any fitted model.</p>
-<p>The tests, their nulls, and the OLS decision tree are those of Knaap (2026).
-The construction differs from the paper’s in two ways: the score at each draw is
+<p>The tests and their nulls are those of Knaap (2026), whose OLS decision tree the
+specification search extends.
+The construction differs from the paper’s in three ways. The score at each draw is
 orthogonalized to the parameters the null estimates, where the paper uses the
-raw score, and the reported statistic is the test at the posterior-mean
+raw score. The reported statistic is the test at the posterior-mean
 parameters, where the paper reports the posterior mean of the per-draw
-statistic.</p>
+statistic. And the score’s mean and variance allow for the estimated coefficients.</p>
 <h2 id="gaussian-models">Gaussian models<a class="headerlink" href="#gaussian-models" title="Link to this heading">¶</a></h2>
 <p>Each Gaussian test is the score test of the general nesting model,
 <span class="math notranslate nohighlight">\((I - \rho W)y = X\beta + WX\theta + u\)</span>, <span class="math notranslate nohighlight">\((I - \lambda W)u = \varepsilon\)</span>, at the
@@ -1090,16 +1151,62 @@ test also removes the directions its alternative leaves at zero (Bera &amp; Yoon
 </tr>
 </tbody>
 </table>
-<p>At a degenerate posterior on the OLS estimate the tests are the classical ones:
-Anselin et al. (1996)’s LM-lag, LM-error and their robust pair, and the WX and
-joint tests of Koley &amp; Bera (2024).</p>
+<p>At a degenerate posterior on the OLS estimate, and without the correction below, the
+tests are the classical ones: Anselin et al. (1996)’s LM-lag, LM-error and their
+robust pair, and the WX and joint tests of Koley &amp; Bera (2024).</p>
+<h3 id="many-covariates">Many covariates<a class="headerlink" href="#many-covariates" title="Link to this heading">¶</a></h3>
+<p>The classical lag and error tests take the coefficients as known. Estimating them
+projects the errors off the columns of <span class="math notranslate nohighlight">\(X\)</span>, and the score <span class="math notranslate nohighlight">\(e^\top We/\sigma^2\)</span> then has
+mean <span class="math notranslate nohighlight">\(\mathrm{tr}(MW)\)</span> and not <span class="math notranslate nohighlight">\(\mathrm{tr}\,W = 0\)</span>, with <span class="math notranslate nohighlight">\(M = I - X(X^\top X)^{-1}X^\top\)</span>.
+The difference is small for a few covariates and grows with their number. With a
+dummy for each block of 25 units, the classical 5% LM-Error rejects a correct OLS in 13%
+of datasets at 400 units and 63% at 2,500. A larger sample makes it worse, because it
+has more blocks.</p>
+<p>The Gaussian tests here take the score’s mean and variance at the estimated
+coefficients (McCullagh &amp; Tibshirani 1990). At the OLS null that replaces
+<span class="math notranslate nohighlight">\(\mathrm{tr}\,W\)</span> by <span class="math notranslate nohighlight">\(\mathrm{tr}(MW)\)</span> and <span class="math notranslate nohighlight">\(\mathrm{tr}(W^\top W + W^2)\)</span> by
+<span class="math notranslate nohighlight">\(\mathrm{tr}(MW^\top MW + MWMW)\)</span>, and at the other nulls <span class="math notranslate nohighlight">\(M\)</span> projects in the metric of
+the fitted error covariance. For <span class="math notranslate nohighlight">\(\lambda\)</span> and the variances the result is the score of
+the restricted likelihood. The tests then reject a correct OLS, SAR or SEM with
+those dummies in 4 to 7% of datasets, test by test. With a few covariates they are
+close to <code class="docutils literal notranslate"><span class="pre">spreg</span></code>’s LM tests, and with many they are not.</p>
+<p>For the error test the correction goes back to Moran’s <span class="math notranslate nohighlight">\(I\)</span>. Cliff &amp; Ord (1972) derived
+the mean and variance of <span class="math notranslate nohighlight">\(I = e^\top We/e^\top e\)</span> on regression residuals (for a
+row-standardized <span class="math notranslate nohighlight">\(W\)</span>), Rahman &amp; King (1997) derived score tests of the disturbances
+from the marginal likelihood, and Baltagi &amp; Yang (2013) centered and rescaled LM-Error
+in a linear regression and in panels with random or fixed effects. At the OLS null, with
+<span class="math notranslate nohighlight">\(\sigma^2 = e^\top e/(n-k)\)</span>, the corrected LM-Error is</p>
+<div class="math notranslate nohighlight">
+\[\mathrm{LM}_\lambda = \frac{n-k}{n-k+2}\,z_I^2,\]</div>
+<p>where <span class="math notranslate nohighlight">\(z_I\)</span> is Moran’s <span class="math notranslate nohighlight">\(I\)</span> less its mean, over its standard deviation. The tests here
+divide by the posterior mean of <span class="math notranslate nohighlight">\(\sigma^2\)</span>, which moves the statistic slightly. The
+Moran’s <span class="math notranslate nohighlight">\(I\)</span> that <code class="docutils literal notranslate"><span class="pre">spreg</span></code> reports for regression residuals therefore keeps its size with
+many dummies where its LM-Error does not: in one set of 2,000 datasets with 2,500 units
+and 100 blocks they reject a correct OLS in 4.6% and 67%.</p>
+<p>The correction does not reach the logit, probit and negative binomial tests below.</p>
+<h3 id="the-test-s-estimate"><span id="the-tests-estimate"></span>The test’s estimate<a class="headerlink" href="#the-test-s-estimate" title="Link to this heading">¶</a></h3>
+<p>Every test carries an estimate of the coefficients it tests (Knaap 2026b),</p>
+<div class="math notranslate nohighlight">
+\[\tilde\psi = V^{-1}g^*_T, \qquad V = J_{TT} - J_{TF}J_{FF}^{-1}J_{FT},\]</div>
+<p>with covariance <span class="math notranslate nohighlight">\(V^{-1}\)</span>. The statistic is the estimate’s squared distance from
+zero, <span class="math notranslate nohighlight">\(\tilde\psi^\top V\tilde\psi\)</span>, which for one coefficient is
+<span class="math notranslate nohighlight">\((\tilde\psi/\mathrm{sd})^2\)</span>. The table shows it as <code class="docutils literal notranslate"><span class="pre">estimate</span></code> and <code class="docutils literal notranslate"><span class="pre">estimate_sd</span></code>.
+A test of several coefficients has one estimate for each, in its
+<code class="docutils literal notranslate"><span class="pre">BayesianLMTestResult</span></code>.</p>
+<p>The estimate is one step from the fitted model toward the model that adds the
+coefficient. For <span class="math notranslate nohighlight">\(WX\)</span> the step reaches that model’s fit, and for a lag or an error
+it overshoots strong dependence: from the OLS fit a <span class="math notranslate nohighlight">\(\rho\)</span> of 0.6 comes out near
+0.7. A plain test’s estimate takes the other terms to be absent, and absorbs them
+when they are not. A robust test’s estimate leaves the terms it is robust to
+free, so the robust lag and error estimates are the two coordinates of one step
+toward a model with both.</p>
 <h3 id="panels">Panels<a class="headerlink" href="#panels" title="Link to this heading">¶</a></h3>
 <p>The same tests serve the panels: pooled panels stack their periods, fixed
 effects use the transformed likelihood of Lee &amp; Yu (2010) that the demeaned
 data give (traces counted <span class="math notranslate nohighlight">\(T - 1\)</span> times under unit effects, the direction
-<span class="math notranslate nohighlight">\(\mathbf 1\)</span> removed under time effects), random unit effects enter as
-coefficients carrying their prior, and a dynamic panel conditions on its first
-period with the lagged outcome as a regressor; the functions carry the
+<span class="math notranslate nohighlight">\(\mathbf 1\)</span> removed under time effects), random unit effects are integrated out
+of the likelihood (Baltagi, Song &amp; Koh 2003), and a dynamic panel conditions on
+its first period with the lagged outcome as a regressor; the functions carry the
 <code class="docutils literal notranslate"><span class="pre">bayesian_panel_lm_*</span></code> prefix.</p>
 <h3 id="relations-among-the-tests">Relations among the tests<a class="headerlink" href="#relations-among-the-tests" title="Link to this heading">¶</a></h3>
 <p>At the OLS null the lag score is the error score plus <span class="math notranslate nohighlight">\(\hat\beta^\top\)</span> times
@@ -1108,24 +1215,117 @@ are one statistic, which splits two ways: LM-SDM-Joint = LM-Lag + Robust LM-WX
 (Koley &amp; Bera 2024) = LM-Error + LM-WX. The lag robust to WX, their Robust
 LM-Lag-SDM, is therefore LM-Error there, and the error and WX tests robust to
 each other are the plain ones; the OLS suite runs none of these duplicates.</p>
-<h3 id="decision-rule">Decision rule<a class="headerlink" href="#decision-rule" title="Link to this heading">¶</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> reads a fitted model’s tests by the rule of
-Anselin et al. (1996), the one <code class="docutils literal notranslate"><span class="pre">spreg</span></code>’s <code class="docutils literal notranslate"><span class="pre">stge_classic</span></code> implements. A model that
-leaves two directions untested (OLS: lag and error; SAR: WX and error; SEM: lag
-and WX; SLX: lag and error) is kept when neither plain test rejects, and gains
-the direction whose plain test rejects when one does. When both do, it gains the
-direction whose robust test rejects, or, when both or neither do, the one with
-the smaller robust p-value. A plain test is valid when the other direction is
-absent and a robust one either way, at a cost in power, so the robust pair only
-settles a double rejection. The OLS fit also leaves WX untested, and a lone WX
-rejection there adds it (the SLX). The lag and the error together go to their
-robust pair whether or not WX also rejects, and the SAR or SEM fit then tests WX.
-The lag and WX go to Koley &amp; Bera’s robust pair, whose lag test is LM-Error
-there: it has not rejected, so WX goes ahead if Robust LM-WX rejects, and the
-smaller p-value of the two decides otherwise. The error and WX go to the smaller
-p-value. The SDM and SDEM read their one test. The trees name
-SARAR and GNS where the tests point, though neighbayes does not fit them; panel
-and Tobit models follow the same trees.</p>
+<h3 id="specification-search">Specification search<a class="headerlink" href="#specification-search" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> names the model to fit next. It asks two
+things of each term a fitted model leaves out: whether it is there, and whether it
+is large enough to matter. <code class="docutils literal notranslate"><span class="pre">negligible</span></code> is the largest <span class="math notranslate nohighlight">\(\rho\)</span> or <span class="math notranslate nohighlight">\(\lambda\)</span> you would
+ignore. It is 0.1 by default, a convention like <span class="math notranslate nohighlight">\(\alpha = 0.05\)</span>: under a
+row-standardized <span class="math notranslate nohighlight">\(W\)</span>, a lag of that size adds 11% to a covariate’s total impact. Set
+it when your question calls for another limit. With its 95% posterior interval, a term
+is</p>
+<table class="docutils data align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Verdict</p></th>
+<th class="head"><p>Test</p></th>
+<th class="head"><p>Interval</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>present</p></td>
+<td><p>rejects</p></td>
+<td><p>not inside <span class="math notranslate nohighlight">\((-d, d)\)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p>negligible</p></td>
+<td><p>either</p></td>
+<td><p>inside <span class="math notranslate nohighlight">\((-d, d)\)</span></p></td>
+</tr>
+<tr class="row-even"><td><p>undetermined</p></td>
+<td><p>does not reject</p></td>
+<td><p>reaches beyond <span class="math notranslate nohighlight">\((-d, d)\)</span></p></td>
+</tr>
+</tbody>
+</table>
+<p>with <span class="math notranslate nohighlight">\(d\)</span> the value of <code class="docutils literal notranslate"><span class="pre">negligible</span></code>. Significance alone would add a negligible term in
+a large sample and drop an undetermined one in a small sample. <code class="docutils literal notranslate"><span class="pre">negligible=0</span></code> gives
+that search.</p>
+<p>The width of the interval comes from the sample. On a rook lattice the LM-Error
+interval is the estimate ± 0.13 at 400 units and ± 0.05 at 2,500, so with 400 units
+no error process can be shown to be smaller than 0.1.</p>
+<p>A covariate’s lag has the units of its covariate, so the search measures it by the
+<span class="math notranslate nohighlight">\(\rho\)</span> that would move the mean as much,
+<span class="math notranslate nohighlight">\(\theta_k\,\mathrm{sd}(WX_k)/\mathrm{sd}(WX\hat\beta)\)</span>. A test of several
+coefficients calls them negligible only when each one is.</p>
+<p>The verdicts are read by the rule of Anselin et al. (1996), the one <code class="docutils literal notranslate"><span class="pre">spreg</span></code>’s
+<code class="docutils literal notranslate"><span class="pre">stge_classic</span></code> implements, with “present” in place of “significant”. A plain test
+is valid when the other terms are absent and a robust one either way, at a cost in
+power, so the robust pair settles only two plain tests that both find their term:</p>
+<ol class="arabic simple">
+<li><p>No term is present: keep the model.</p></li>
+<li><p>One is: add it.</p></li>
+<li><p>Two are: add the one its robust test still finds. If a lag and an error both
+are, fit the SDM; otherwise the smaller robust p-value decides.</p></li>
+</ol>
+<table class="docutils data align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Fitted</p></th>
+<th class="head"><p>Term present</p></th>
+<th class="head"><p>Next</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>OLS</p></td>
+<td><p>lag; error; WX</p></td>
+<td><p>SAR; SEM; SLX</p></td>
+</tr>
+<tr class="row-odd"><td><p>OLS</p></td>
+<td><p>lag and error; error and WX</p></td>
+<td><p>SDM; SDEM</p></td>
+</tr>
+<tr class="row-even"><td><p>SAR</p></td>
+<td><p>WX or error</p></td>
+<td><p>SDM</p></td>
+</tr>
+<tr class="row-odd"><td><p>SEM</p></td>
+<td><p>lag; WX</p></td>
+<td><p>SDM; SDEM</p></td>
+</tr>
+<tr class="row-even"><td><p>SLX</p></td>
+<td><p>lag; error</p></td>
+<td><p>SDM; SDEM</p></td>
+</tr>
+<tr class="row-odd"><td><p>SDEM</p></td>
+<td><p>lag</p></td>
+<td><p>SDM</p></td>
+</tr>
+</tbody>
+</table>
+<p>At the OLS fit the lag and the error go to their robust pair whether or not WX is
+also present, and the SAR or SEM fit then tests WX. The lag and WX go to Koley &amp;
+Bera’s robust pair, whose lag test is LM-Error there. That test has not found its
+term, so WX goes ahead if Robust LM-WX finds it, and otherwise the smaller p-value
+of the two decides. Panel models follow the same trees.</p>
+<p>A robust test is exact only near its null, and a strong error process can pass for
+a lag beside it. In simulated data from an SEM with <span class="math notranslate nohighlight">\(\lambda = 0.8\)</span> the search ends at
+the SDM in about one dataset in six. The SDM nests the SEM and the SAR, so it is
+still a correct model there, with more coefficients than it needs.</p>
+<p><code class="docutils literal notranslate"><span class="pre">format=&quot;table&quot;</span></code> gives every size, interval and verdict, and the trees list the terms
+the recommended model leaves out that are not negligible.</p>
+<h3 id="the-durbin-models">The Durbin models<a class="headerlink" href="#the-durbin-models" title="Link to this heading">¶</a></h3>
+<p>No model in neighbayes has both a lag and an error process, so data that need both
+go to the SDM. It has the error’s <span class="math notranslate nohighlight">\(WX\)</span> terms, and its one <span class="math notranslate nohighlight">\(\rho\)</span> takes up some of
+<span class="math notranslate nohighlight">\(\lambda\)</span>, so it overstates the indirect impacts. In simulated data with
+<span class="math notranslate nohighlight">\(\rho = \lambda = 0.3\)</span> and 2,500 units, the SDM’s indirect impact is about 40% too large,
+the SAR’s twice the truth and the SDEM’s about 30% too small. The direct impacts are
+within 1% in both Durbin models. The SDM’s own LM-Error-SDM test reports what is
+left.</p>
+<p>The search does not choose between the SDM and the SDEM, since neither nests the
+other. Data from an SDEM with strong <span class="math notranslate nohighlight">\(WX\)</span> terms lead from OLS to the SDM, because at
+the OLS fit <span class="math notranslate nohighlight">\(WX\theta\)</span> looks like a lag. Fit both and compare them with
+<code class="docutils literal notranslate"><span class="pre">bayes_factor_compare_models</span></code>. At a few hundred units the data often cannot tell
+them apart, and then the two indirect impacts are the answer to report.</p>
+<p>The tests take normal errors and an uncensored outcome. A model fitted with
+<code class="docutils literal notranslate"><span class="pre">robust=True</span></code> refuses them: fit it with <code class="docutils literal notranslate"><span class="pre">robust=False</span></code>, whose tests keep their size
+when the errors are Student-t. The Tobit models have none.</p>
 <h2 id="logit-probit-and-negative-binomial">Logit, probit and negative binomial<a class="headerlink" href="#logit-probit-and-negative-binomial" title="Link to this heading">¶</a></h2>
 <p>At a fitted <code class="docutils literal notranslate"><span class="pre">Logit</span></code>, <code class="docutils literal notranslate"><span class="pre">Probit</span></code> or <code class="docutils literal notranslate"><span class="pre">NegBin</span></code> the tests are the score tests of
 the SAR, <span class="math notranslate nohighlight">\(\eta = S(\rho)(X\beta + \varepsilon)\)</span> with <span class="math notranslate nohighlight">\(\varepsilon\)</span> the family’s own
@@ -1174,8 +1374,8 @@ information, using the Fisher weights.</p>
 working residuals that is not the score test of a fitted model. A fitted
 spatial model has no suite: the tests with a SAR or SEM as their null
 are not derived.</p>
-<p><code class="docutils literal notranslate"><span class="pre">Logit.spatial_diagnostics_decision()</span></code> and <code class="docutils literal notranslate"><span class="pre">NegBin.spatial_diagnostics_decision()</span></code>
-read the tests as a pair (the table names the logit’s classes; the negative
+<p><code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> on a <code class="docutils literal notranslate"><span class="pre">Logit</span></code>, <code class="docutils literal notranslate"><span class="pre">Probit</span></code> or <code class="docutils literal notranslate"><span class="pre">NegBin</span></code> gives each test the
+same verdict and reads them as a pair (the table names the logit’s classes; the negative
 binomial’s are <code class="docutils literal notranslate"><span class="pre">SARNegBin</span></code>, <code class="docutils literal notranslate"><span class="pre">SEMNegBin</span></code> and <code class="docutils literal notranslate"><span class="pre">SDEMNegBin</span></code>). A SAR
 moves both terms, in the proportion its one <span class="math notranslate nohighlight">\(\rho\)</span> implies; Robust LM-Error
 measures the departure from that proportion.</p>
@@ -1188,23 +1388,23 @@ measures the departure from that proportion.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>significant</p></td>
+<tr class="row-even"><td><p>present</p></td>
 <td><p>—</p></td>
 <td><p>not</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SARLogit</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>significant</p></td>
+<tr class="row-odd"><td><p>present</p></td>
 <td><p>—</p></td>
-<td><p>significant</p></td>
+<td><p>present</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SDEMLogit</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>not</p></td>
-<td><p>significant</p></td>
-<td><p>significant</p></td>
+<td><p>present</p></td>
+<td><p>present</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SEMLogit</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>not</p></td>
-<td><p>significant</p></td>
+<td><p>present</p></td>
 <td><p>not</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SEMLogit</span></code> or <code class="docutils literal notranslate"><span class="pre">SARLogit</span></code></p></td>
 </tr>
@@ -1223,13 +1423,19 @@ alone cannot say whether one <span class="math notranslate nohighlight">\(\rho\)
 <p>The GLM scores are orthogonalized and the statistic taken at the
 posterior-mean parameters as for the Gaussian tests.</p>
 <h2 id="origindestination-flows">Origin–destination flows<a class="headerlink" href="#origindestination-flows" title="Link to this heading">¶</a></h2>
-<p>The flow tests are the score tests of the lag-flow model
-<span class="math notranslate nohighlight">\(y = \rho_d W_d y + \rho_o W_o y + \rho_w W_w y + X\beta + \varepsilon\)</span> at a
-fitted <code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code>, cross-section or panel (the panel on the Lee and Yu
-transformed likelihood), built as the Gaussian tests are. With
-<span class="math notranslate nohighlight">\(W_d = I_n \otimes W\)</span>, <span class="math notranslate nohighlight">\(W_o = W \otimes I_n\)</span> and <span class="math notranslate nohighlight">\(W_w = W \otimes W\)</span>, every
-trace in the information factors into traces of <span class="math notranslate nohighlight">\(W\)</span>, so the <span class="math notranslate nohighlight">\(n^2\)</span> pairs never
-form a Kronecker product.</p>
+<p>The flow tests are the score tests of the model
+<span class="math notranslate nohighlight">\(y = \sum_k \rho_k W_k y + X\beta + u\)</span>, <span class="math notranslate nohighlight">\(u = \sum_k \lambda_k W_k u + \varepsilon\)</span>
+at a fitted <code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code>, cross-section or panel (the panel on the Lee and Yu
+transformed likelihood). The lags <span class="math notranslate nohighlight">\(k\)</span> are the destination’s,
+<span class="math notranslate nohighlight">\(W_d = I_n \otimes W\)</span>, the origin’s, <span class="math notranslate nohighlight">\(W_o = W \otimes I_n\)</span>, and the network’s,
+<span class="math notranslate nohighlight">\(W_w = W \otimes W\)</span>; the <span class="math notranslate nohighlight">\(n^2\)</span> pairs never form a Kronecker product.</p>
+<p>A flow model often has a dummy per origin and per destination, and then the
+number of coefficients grows with <span class="math notranslate nohighlight">\(n\)</span>. The score at estimated coefficients has
+mean <span class="math notranslate nohighlight">\(\mathrm{tr}(MW_k) - \mathrm{tr}(W_k)\)</span> under H₀, where <span class="math notranslate nohighlight">\(M\)</span> projects off the
+columns of <span class="math notranslate nohighlight">\(X\)</span>, and its variance falls by a like amount. The tests take the mean
+and variance at the estimate (McCullagh &amp; Tibshirani 1990); without them a 5%
+test of the destination lag rejects a correct <code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code> with dummies in about
+24% of datasets.</p>
 <table class="docutils data align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Test</p></th>
@@ -1246,20 +1452,50 @@ form a Kronecker product.</p>
 <td><p><span class="math notranslate nohighlight">\(\rho_d = \rho_o = \rho_w = 0\)</span></p></td>
 <td><p>3</p></td>
 </tr>
+<tr class="row-even"><td><p>LM-Flow-Separable</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho_d = \rho_o = 0\)</span> in the separable model, <span class="math notranslate nohighlight">\(\rho_w = -\rho_d\rho_o\)</span></p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-odd"><td><p>LM-Flow-Error</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda_d = \lambda_o = \lambda_w = 0\)</span></p></td>
+<td><p>3</p></td>
+</tr>
 <tr class="row-even"><td><p>Robust-LM-Flow-Destination, -Origin, -OD</p></td>
 <td><p>one <span class="math notranslate nohighlight">\(\rho\)</span> is 0, robust to the other two</p></td>
 <td><p>1</p></td>
 </tr>
+<tr class="row-odd"><td><p>Robust-LM-Flow-Joint</p></td>
+<td><p><span class="math notranslate nohighlight">\(\rho_d = \rho_o = \rho_w = 0\)</span>, robust to <span class="math notranslate nohighlight">\(\lambda\)</span></p></td>
+<td><p>up to 3</p></td>
+</tr>
+<tr class="row-even"><td><p>Robust-LM-Flow-Error</p></td>
+<td><p><span class="math notranslate nohighlight">\(\lambda_d = \lambda_o = \lambda_w = 0\)</span>, robust to <span class="math notranslate nohighlight">\(\rho\)</span></p></td>
+<td><p>3</p></td>
+</tr>
 </tbody>
 </table>
-<p>The decision tree reads the joint test: <code class="docutils literal notranslate"><span class="pre">SARFlow</span></code> if it rejects, <code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code>
-if not. A fitted <code class="docutils literal notranslate"><span class="pre">SARFlow</span></code> estimates the lags these tests test, so it has no
+<p>Only <span class="math notranslate nohighlight">\(W_kX\beta\)</span> tells a lag of the outcome from a lag of the disturbance. The
+robust joint lag test therefore has as many degrees of freedom as there are
+directions in which <span class="math notranslate nohighlight">\(W_kX\beta\)</span> leaves the columns of <span class="math notranslate nohighlight">\(X\)</span>. With a dummy per origin
+and per destination and no covariate that varies by pair, there are none, and the
+test returns NaN with a warning.</p>
+<p>The search sets the three lags jointly against the three error lags jointly, each
+coefficient judged on its own size: <code class="docutils literal notranslate"><span class="pre">SARFlow</span></code> if only the lags are present, <code class="docutils literal notranslate"><span class="pre">SEMFlow</span></code>
+if only the error lags are, <code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code> if neither is. With both it names the one whose
+robust test alone finds its term. Often both robust tests do, because each is exact
+only near its null, or neither does. The answer is then <code class="docutils literal notranslate"><span class="pre">SARFlow</span> <span class="pre">or</span> <span class="pre">SEMFlow</span></code>: fit the
+two and compare them. In simulated flows among 25 units with
+<span class="math notranslate nohighlight">\(\rho_d = 0.35\)</span>, <span class="math notranslate nohighlight">\(\rho_o = 0.25\)</span> and <span class="math notranslate nohighlight">\(\rho_w = 0.1\)</span>, both robust tests reject in 99% of
+datasets, and the likelihood of the fitted models favors the <code class="docutils literal notranslate"><span class="pre">SARFlow</span></code> in all of them.
+A fitted <code class="docutils literal notranslate"><span class="pre">SARFlow</span></code> estimates the lags these tests test, so it has no
 suite; neither, yet, do the count flows.</p>
 <h2 id="sources">Sources<a class="headerlink" href="#sources" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p>Knaap, E. (2026). “A Bayesian Lagrange-multiplier framework for spatial
 cross-section, panel and flow models.” <em>Spatial Economic Analysis</em>, 1–22.
 <a class="reference external" href="https://doi.org/10.1080/17421772.2026.2747002">https://doi.org/10.1080/17421772.2026.2747002</a></p></li>
+<li><p>Knaap, E. (2026b). “Lagrange multipliers and indirect inference: A novel
+estimator for spatial autoregressive models.” Working paper.</p></li>
 <li><p>Doğan, O., Taşpınar, S., Bera, A.K. (2021). “A Bayesian robust chi-squared
 test for testing simple hypotheses.” <em>Journal of Econometrics</em>, 222(2),
 933–958.</p></li>
@@ -1270,6 +1506,20 @@ misspecified alternatives.” <em>Econometric Theory</em>, 9(4), 649–658.</p><
 <li><p>Anselin, L., Bera, A.K., Florax, R., Yoon, M.J. (1996). “Simple diagnostic
 tests for spatial dependence.” <em>Regional Science and Urban Economics</em>, 26(1),
 77–104.</p></li>
+<li><p>Baltagi, B.H., Song, S.H., Koh, W. (2003). “Testing panel data regression
+models with spatial error correlation.” <em>Journal of Econometrics</em>, 117(1),
+123–150.</p></li>
+<li><p>Cliff, A., Ord, K. (1972). “Testing for spatial autocorrelation among
+regression residuals.” <em>Geographical Analysis</em>, 4(3), 267–284.</p></li>
+<li><p>Rahman, S., King, M.L. (1997). “Marginal-likelihood score-based tests of
+regression disturbances in the presence of nuisance parameters.” <em>Journal of
+Econometrics</em>, 82(1), 81–106.</p></li>
+<li><p>Baltagi, B.H., Yang, Z. (2013). “Standardized LM tests for spatial error
+dependence in linear or panel regressions.” <em>The Econometrics Journal</em>, 16(1),
+103–134.</p></li>
+<li><p>McCullagh, P., Tibshirani, R. (1990). “A simple method for the adjustment of
+profile likelihoods.” <em>Journal of the Royal Statistical Society B</em>, 52(2),
+325–344.</p></li>
 <li><p>LeSage, J.P., Pace, R.K. (2008). “Spatial Econometric Modeling of
 Origin–Destination Flows.” <em>Journal of Regional Science</em>, 48(5), 941–967.</p></li>
 <li><p>Lee, L.-F., Yu, J. (2010). “Estimation of spatial autoregressive panel data

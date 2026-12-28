@@ -1053,8 +1053,8 @@ reuses it for the rest of the session. NumPy runs the chains as separate process
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>JAX      0.10
-NumPy    1.34
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>JAX      0.13
+NumPy    1.91
 Name: seconds, dtype: float64
 </code></pre></div>
 </div>
@@ -1125,7 +1125,7 @@ or an effective sample size below about 400, calls for more draws.</p>
 </div></div></div>
 </div>
 <p>Intervals need more draws than means do: too few leave the tails unvisited and the interval too
-narrow <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id59" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>.</p>
+narrow <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id62" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>.</p>
 <h2 id="choose-the-log-determinant">Choose the log-determinant<a class="headerlink" href="#choose-the-log-determinant" title="Link to this heading">¶</a></h2>
 <p>The likelihood of a spatial model contains <span class="math notranslate nohighlight">\(\log|I - \rho W|\)</span>. The model picks a method for it from the
 number of units, the symmetry of <span class="math notranslate nohighlight">\(W\)</span> and the cost of factorizing it. <code class="docutils literal notranslate"><span class="pre">logdet_method</span></code> on the model, not

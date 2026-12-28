@@ -492,20 +492,27 @@
     "each. SAR leaves out the neighbors' covariates $WX\\theta$ and the error process\n",
     "$\\lambda Wu$; OLS leaves out both and the lag $\\rho Wy$ as well. A plain\n",
     "test is valid when the other term is absent. A robust test stays valid when the\n",
-    "other term is present but small, and pays for that in power. So the decision\n",
-    "takes them in order:\n",
+    "other term is present but small, and pays for that in power.\n",
     "\n",
-    "1. Neither plain test rejects: keep the model.\n",
-    "2. One rejects: add that term.\n",
-    "3. Both reject: add the term whose robust test rejects; if both or neither do,\n",
-    "   the one with the smaller robust p-value.\n",
+    "Each test also estimates the term it tests, so the search weighs its size as well\n",
+    "as its p-value. In a large sample a $\\rho$ of 0.02 rejects, and in a small one a\n",
+    "$\\rho$ of 0.2 may not. `negligible` is the largest $\\rho$ or $\\lambda$ that would\n",
+    "not matter, 0.1 unless you set it, and a term counts as present when its test rejects\n",
+    "and its 95% interval is not inside ±`negligible`. The decision then takes the terms in\n",
+    "order:\n",
+    "\n",
+    "1. Neither is present: keep the model.\n",
+    "2. One is: add it.\n",
+    "3. Both are: add the one its robust test still finds; if a lag and an error both\n",
+    "   are, fit the SDM, and otherwise the smaller robust p-value decides.\n",
     "\n",
     "This is the specific-to-general strategy of Anselin et al. (1996), the one\n",
-    "`spreg`'s `stge_classic` implements. You fit the recommended model and ask\n",
-    "again, until the tests stop rejecting. The p-values are Bayesian: each statistic\n",
-    "is evaluated at the posterior mean and referred to its $\\chi^2$. The interval\n",
-    "beside it covers the same form evaluated at every posterior draw. It shows how\n",
-    "far the score moves over the posterior and is no part of the test."
+    "`spreg`'s `stge_classic` implements, with \"present\" in place of \"significant\".\n",
+    "You fit the recommended model and ask again, until it recommends the model you\n",
+    "have. The p-values are Bayesian: each statistic is evaluated at the posterior mean\n",
+    "and referred to its $\\chi^2$. `lm_lower` and `lm_upper` cover the same form\n",
+    "evaluated at every posterior draw. They show how far the score moves over the\n",
+    "posterior and are no part of the test."
    ]
   },
   {
@@ -516,9 +523,9 @@
     "### Start from OLS\n",
     "\n",
     "The OLS tests ask whether the outcome, the errors or the neighbors' covariates\n",
-    "carry spatial dependence. A lone rejection points to the SAR, SEM or SLX. When\n",
-    "the lag and the error both reject, their robust pair decides, and the $WX$\n",
-    "question waits for the SAR or SEM fit. When the lag and $WX$ both reject,\n",
+    "carry spatial dependence. One term alone points to the SAR, SEM or SLX. When\n",
+    "the lag and the error are both present, their robust pair decides, and the $WX$\n",
+    "question waits for the SAR or SEM fit. When the lag and $WX$ are both present,\n",
     "Koley and Bera's robust pair decides: $WX$ robust to the lag (Robust-LM-WX), and\n",
     "the lag robust to $WX$, which at the OLS fit is the error test. The lag's score\n",
     "there is the error's score plus a fixed combination of the $WX$ scores, which is\n",
@@ -555,16 +562,16 @@
     "The OLS tree names the model to fit next, and that model tests the terms it\n",
     "still leaves out:\n",
     "\n",
-    "- the SAR, the neighbors' covariates (toward the SDM) and the error process\n",
-    "  (toward SARAR, a SAR with spatial errors, which neighbayes does not fit);\n",
+    "- the SAR, the neighbors' covariates and the error process (both toward the SDM);\n",
     "- the SLX, the lag (toward the SDM) and the error process (toward the SDEM);\n",
-    "- the SEM, the lag (toward SARAR) and the neighbors' covariates (toward the\n",
+    "- the SEM, the lag (toward the SDM) and the neighbors' covariates (toward the\n",
     "  SDEM);\n",
-    "- the SDM and SDEM, one term each, whose test decides whether to go on to the\n",
-    "  general nesting model (GNS).\n",
+    "- the SDEM, the lag (toward the SDM);\n",
+    "- the SDM, the error process, which no larger model here holds.\n",
     "\n",
-    "The search ends at the first model whose tests do not reject. Here the OLS tests\n",
-    "recommend the SLX, so ask it next."
+    "The search ends at the first model whose missing terms are not present. Here the OLS tests\n",
+    "find the lag and the error, and of their robust pair only the lag's rejects, so ask the\n",
+    "SAR next."
    ]
   },
   {
@@ -574,7 +581,7 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "slx.spatial_diagnostics().round(3)"
+    "sar.spatial_diagnostics().round(3)"
    ]
   },
   {
@@ -584,7 +591,7 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "slx.spatial_diagnostics_decision(format=\"model\")"
+    "sar.spatial_diagnostics_decision(format=\"model\")"
    ]
   },
   {
@@ -592,8 +599,26 @@
    "id": "n37-1",
    "metadata": {},
    "source": [
-    "No test rejects the SLX, so the search ends there: the neighbors' covariates\n",
-    "account for the dependence that OLS left behind."
+    "The neighbors' covariates are present at the SAR, which leads to the SDM. The SDM leaves out\n",
+    "only the error process:"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "n37-2",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sdm.spatial_diagnostics().round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "n37-3",
+   "metadata": {},
+   "source": [
+    "Its test does not reject, so the search ends at the SDM."
    ]
   },
   {
@@ -744,9 +769,9 @@
    "metadata": {},
    "source": [
     "The SAR and the SEM have the highest marginal likelihoods, but both leave out\n",
-    "$WX$, and the test for it rejects them. The three models that pass all contain\n",
-    "$WX$. The SLX and the SDEM are equally likely, and the SLX is the simpler, so the\n",
-    "two criteria together give the model the tests found."
+    "$WX$, and the test for it rejects them. Two models pass, the SDM and the SDEM. The\n",
+    "tests led to the SDM, and the marginal likelihood puts the SDEM ahead by a factor\n",
+    "of less than two, so these data do not choose between them. Report both."
    ]
   },
   {

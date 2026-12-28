@@ -963,7 +963,8 @@ from a known model, fits a starting model to it, and records the recommendation.
 <span class="w">    </span><span class="sd">"""The recommended model, and the tests that reject."""</span>
     <span class="n">diag</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">spatial_diagnostics</span><span class="p">()</span>
     <span class="n">rejecting</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">diag</span><span class="o">.</span><span class="n">index</span><span class="p">[</span><span class="n">diag</span><span class="p">[</span><span class="s2">"p_value"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">ALPHA</span><span class="p">])</span>
-    <span class="k">return</span> <span class="n">model</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="n">ALPHA</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"model"</span><span class="p">),</span> <span class="n">rejecting</span>
+    <span class="n">recommended</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="n">ALPHA</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"model"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">recommended</span><span class="p">,</span> <span class="n">rejecting</span>
 </code></pre></div>
 </div>
 </div>
@@ -1116,13 +1117,11 @@ from a known model, fits a starting model to it, and records the recommendation.
 </div></div></div>
 </div>
 <p>Each scenario is one simulated data set with a strong signal, so a miss would point
-to the tree and not to low power. From one fit the tree adds one term: the OLS tree ends at OLS, SAR, SEM or SLX, so a
-Durbin model is reached by fitting the model the tree points to and asking again.
-<code class="docutils literal notranslate"><span class="pre">SARAR</span></code> and <code class="docutils literal notranslate"><span class="pre">GNS</span></code> are where the tests point when both remaining terms register;
-neighbayes does not fit them, so fit the SDM and the SDEM and compare them with
-<code class="docutils literal notranslate"><span class="pre">bayes_factor_compare_models</span></code>.</p>
-<p>The tree applies one threshold, <code class="docutils literal notranslate"><span class="pre">alpha</span></code>, to every test. For borderline cases use the
-p-values in <code class="docutils literal notranslate"><span class="pre">spatial_diagnostics()</span></code>.</p>
+to the tree and not to low power. The search usually reaches a Durbin model in two steps, by fitting the model the tree points
+to and asking again. The tests do not choose between the SDM and the SDEM, so fit both
+and compare them with <code class="docutils literal notranslate"><span class="pre">bayes_factor_compare_models</span></code>.</p>
+<p>The tree applies one <code class="docutils literal notranslate"><span class="pre">alpha</span></code> and one <code class="docutils literal notranslate"><span class="pre">negligible</span></code> to every test. For borderline cases read the
+sizes and intervals of <code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision(format=&quot;table&quot;)</span></code>.</p>
 <h2 id="panel-recovery">Panel recovery<a class="headerlink" href="#panel-recovery" title="Link to this heading">¶</a></h2>
 <p>The same comparison for panels with fixed effects, 100 units over 5 periods.</p>
 <div class="cell docutils container">

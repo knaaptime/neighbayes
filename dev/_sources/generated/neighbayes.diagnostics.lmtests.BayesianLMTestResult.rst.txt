@@ -25,14 +25,21 @@
 
    .. autosummary::
    
-      ~BayesianLMTestResult.details
-      ~BayesianLMTestResult.df
-      ~BayesianLMTestResult.statistic
-      ~BayesianLMTestResult.lm_samples
+      ~BayesianLMTestResult.credible_interval
+      ~BayesianLMTestResult.estimate_sd
       ~BayesianLMTestResult.mean
       ~BayesianLMTestResult.median
-      ~BayesianLMTestResult.credible_interval
+      ~BayesianLMTestResult.size
+      ~BayesianLMTestResult.size_sd
+      ~BayesianLMTestResult.statistic
+      ~BayesianLMTestResult.df
       ~BayesianLMTestResult.bayes_pvalue
+      ~BayesianLMTestResult.coefs
+      ~BayesianLMTestResult.estimate
+      ~BayesianLMTestResult.estimate_cov
+      ~BayesianLMTestResult.size_scale
+      ~BayesianLMTestResult.lm_samples
       ~BayesianLMTestResult.test_type
+      ~BayesianLMTestResult.details
    
    

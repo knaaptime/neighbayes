@@ -1226,9 +1226,10 @@ whether a specification can identify the effect they care about at their sample 
 <p>Every fitted model exposes <code class="docutils literal notranslate"><span class="pre">spatial_diagnostics()</span></code>, which runs the battery of Bayesian LM
 tests appropriate to its specification — lag, error, WX, joint, and the Neyman-orthogonal
 robust variants — defined separately for cross-sectional, GLM, panel, and flow models and
-resolved through a registry of test suites. <code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> walks those
-results through a decision tree and reports both the favored model and the path it took
-to reach it, so the recommendation can be audited rather than taken on faith.</p>
+resolved through a registry of test suites. Each test also estimates the term it tests.
+<code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> reads the size and the significance of each term through
+a decision tree and reports the model to fit next, the path it took, and the terms it
+leaves open, so the recommendation can be audited rather than taken on faith.</p>
 <p><code class="docutils literal notranslate"><span class="pre">impacts()</span></code> decomposes a change in <span class="math notranslate nohighlight">\(X\)</span> through the spatial multiplier
 <span class="math notranslate nohighlight">\((I - \rho W)^{-1}\)</span> into direct, indirect, and total effects, computed from the posterior
 draws. These are distributions, not delta-method approximations — which is much of the

@@ -1348,8 +1348,9 @@ have no indirect part.</p>
 <h2 id="choose-among-them">Choose among them<a class="headerlink" href="#choose-among-them" title="Link to this heading">¶</a></h2>
 <p>The LM tests on a fitted <code class="docutils literal notranslate"><span class="pre">Logit</span></code> are the score tests of these models: LM-Lag of the SAR logit and
 LM-Error of the SEM logit. A SAR moves the spillover and the error terms together, in the proportion
-its one <span class="math notranslate nohighlight">\(\rho\)</span> implies. When they leave that proportion <code class="docutils literal notranslate"><span class="pre">Robust-LM-Error</span></code> is significant, and the
-decision tree names <code class="docutils literal notranslate"><span class="pre">SDEMLogit</span></code>, which gives each a parameter of its own.</p>
+its one <span class="math notranslate nohighlight">\(\rho\)</span> implies. When they leave that proportion <code class="docutils literal notranslate"><span class="pre">Robust-LM-Error</span></code> rejects, and the
+decision tree names <code class="docutils literal notranslate"><span class="pre">SDEMLogit</span></code>, which gives each a parameter of its own. The tree sets aside a term
+whose interval lies inside ±<code class="docutils literal notranslate"><span class="pre">negligible</span></code>, however small its p-value.</p>
 <p>Here the covariate’s spillover opposes its direct effect, which no single <span class="math notranslate nohighlight">\(\rho\)</span> can produce.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">

@@ -8,8 +8,9 @@
     "# Specification tests against `spreg`\n",
     "\n",
     "`neighbayes` evaluates each Lagrange-multiplier statistic at the posterior mean of a fitted model, and\n",
-    "`spreg` at the least-squares estimates. The score and its variance are otherwise the same, so the two\n",
-    "should differ only as far as the estimates do. This page compares the eight tests at an OLS fit, on 49\n",
+    "`spreg` at the least-squares estimates. `neighbayes` also takes the mean and variance of the lag and error\n",
+    "scores [at the estimated coefficients](../reference/specification_tests.md), which `spreg` takes as known.\n",
+    "That difference is large when $X$ has many columns and small for the two covariates here. This page compares the eight tests at an OLS fit, on 49\n",
     "units and on 900."
    ]
   },
@@ -100,9 +101,10 @@
    "id": "04-de7704",
    "metadata": {},
    "source": [
-    "The Bayesian statistics are smaller. The lag and $WX$ statistics divide by the error variance, and the\n",
-    "error statistic by its square. The posterior mean of $\\sigma^2$ allows for the estimated coefficients\n",
-    "and carries its prior, and `spreg` uses the residual sum of squares over $n$, which is smaller. The\n",
+    "Most of the Bayesian statistics are smaller. The lag and $WX$ statistics divide by the error variance, and\n",
+    "the error statistic by its square. The posterior mean of $\\sigma^2$ allows for the estimated coefficients\n",
+    "and carries its prior, and `spreg` uses the residual sum of squares over $n$, which is smaller. In the\n",
+    "error statistic the correction for the estimated coefficients offsets that. The\n",
     "robust error statistic is what remains of the error score after the lag is taken out, a small difference\n",
     "that either estimate can move up or down. The ratio of the `spreg` variance to the posterior mean is"
    ]
@@ -124,7 +126,7 @@
    "source": [
     "## 900 units\n",
     "\n",
-    "The two variances approach each other as $n$ grows, and so do the tests."
+    "As $n$ grows the two variances approach each other, the correction shrinks, and the tests agree."
    ]
   },
   {

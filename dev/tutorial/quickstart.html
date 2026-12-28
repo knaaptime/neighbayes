@@ -1020,10 +1020,10 @@
 </div>
 </div>
 <h2 id="create-a-spatial-weights-matrix"><span id="1-create-a-spatial-weights-matrix"></span>1. Create a Spatial Weights Matrix<a class="headerlink" href="#create-a-spatial-weights-matrix" title="Link to this heading">¶</a></h2>
-<p>Spatial econometric models require a spatial weights matrix <span class="math notranslate nohighlight">\(W\)</span> that encodes the spatial relationships between observations. Here we use Queen contiguity (units that share an edge or a vertex are neighbors).</p>
+<p>Spatial econometric models require a spatial weights matrix <span class="math notranslate nohighlight">\(W\)</span> that encodes the spatial relationships between observations. Here we use rook contiguity (units that share an edge are neighbors), the weights the data were simulated with.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">G</span> <span class="o">=</span> <span class="n">libpysal</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">Graph</span><span class="o">.</span><span class="n">build_contiguity</span><span class="p">(</span><span class="n">gdf</span><span class="p">,</span> <span class="n">rook</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">"r"</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">G</span> <span class="o">=</span> <span class="n">libpysal</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">Graph</span><span class="o">.</span><span class="n">build_contiguity</span><span class="p">(</span><span class="n">gdf</span><span class="p">,</span> <span class="n">rook</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">"r"</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -1157,7 +1157,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>&lt;arviz_plots.plot_collection.PlotCollection at 0x7fbaffa927b0&gt;
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>&lt;arviz_plots.plot_collection.PlotCollection at 0x7f4047902f90&gt;
 </code></pre></div>
 </div>
 <img alt="../_images/4dcb87bb6955dc976e8b861622bcd5e661174d72b5eaf225690f4b45d4cacc25.png" src="../_images/4dcb87bb6955dc976e8b861622bcd5e661174d72b5eaf225690f4b45d4cacc25.png" />
@@ -1170,7 +1170,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>&lt;arviz_plots.plot_collection.PlotCollection at 0x7fbaff71d810&gt;
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>&lt;arviz_plots.plot_collection.PlotCollection at 0x7f4047829e50&gt;
 </code></pre></div>
 </div>
 <img alt="../_images/b22f5d2789e986936199da320aec0d8ca4e10427a43fcc74586253f775396974.png" src="../_images/b22f5d2789e986936199da320aec0d8ca4e10427a43fcc74586253f775396974.png" />
@@ -1218,14 +1218,18 @@ statistic</p></li>
     <tr style="text-align: right;">
       <th></th>
       <th>statistic</th>
-      <th>median</th>
       <th>df</th>
       <th>p_value</th>
-      <th>ci_lower</th>
-      <th>ci_upper</th>
+      <th>estimate</th>
+      <th>estimate_sd</th>
+      <th>lm_median</th>
+      <th>lm_lower</th>
+      <th>lm_upper</th>
     </tr>
     <tr>
       <th>test</th>
+      <th></th>
+      <th></th>
       <th></th>
       <th></th>
       <th></th>
@@ -1237,85 +1241,101 @@ statistic</p></li>
   <tbody>
     <tr>
       <th>LM-Lag</th>
-      <td>334.821568</td>
-      <td>336.771813</td>
+      <td>269.965577</td>
       <td>1</td>
-      <td>0.000000</td>
-      <td>247.875674</td>
-      <td>447.054055</td>
+      <td>1.154547e-60</td>
+      <td>0.689836</td>
+      <td>0.041985</td>
+      <td>271.592004</td>
+      <td>199.537046</td>
+      <td>362.411359</td>
     </tr>
     <tr>
       <th>LM-Error</th>
-      <td>170.053867</td>
-      <td>174.179159</td>
+      <td>82.976087</td>
       <td>1</td>
-      <td>0.000000</td>
-      <td>111.235981</td>
-      <td>257.107005</td>
+      <td>8.305205e-20</td>
+      <td>0.630061</td>
+      <td>0.069168</td>
+      <td>85.054778</td>
+      <td>46.633517</td>
+      <td>136.806187</td>
     </tr>
     <tr>
       <th>LM-WX</th>
-      <td>172.224060</td>
-      <td>173.090004</td>
+      <td>188.343478</td>
       <td>2</td>
-      <td>0.000000</td>
-      <td>128.795874</td>
-      <td>227.488899</td>
+      <td>1.263960e-41</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>189.290470</td>
+      <td>140.850603</td>
+      <td>248.780863</td>
     </tr>
     <tr>
       <th>LM-SDM-Joint</th>
-      <td>342.277928</td>
-      <td>344.382811</td>
+      <td>271.319564</td>
       <td>3</td>
-      <td>0.000000</td>
-      <td>253.103919</td>
-      <td>458.953354</td>
+      <td>1.599476e-58</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>273.108166</td>
+      <td>200.923235</td>
+      <td>363.631987</td>
     </tr>
     <tr>
       <th>LM-SLX-Error-Joint</th>
-      <td>342.277928</td>
-      <td>347.099330</td>
+      <td>271.319564</td>
       <td>3</td>
-      <td>0.000000</td>
-      <td>249.520745</td>
-      <td>474.864324</td>
+      <td>1.599476e-58</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>274.885332</td>
+      <td>199.255007</td>
+      <td>374.918351</td>
     </tr>
     <tr>
       <th>Robust-LM-Lag</th>
-      <td>171.467920</td>
-      <td>170.352488</td>
+      <td>188.172058</td>
       <td>1</td>
-      <td>0.000000</td>
-      <td>124.145560</td>
-      <td>228.743809</td>
+      <td>7.967850e-43</td>
+      <td>0.724709</td>
+      <td>0.052831</td>
+      <td>187.549664</td>
+      <td>136.626381</td>
+      <td>251.793713</td>
     </tr>
     <tr>
       <th>Robust-LM-Error</th>
-      <td>6.700220</td>
-      <td>7.417252</td>
+      <td>1.182568</td>
       <td>1</td>
-      <td>0.009640</td>
-      <td>0.464709</td>
-      <td>23.624599</td>
+      <td>2.768339e-01</td>
+      <td>-0.094648</td>
+      <td>0.087036</td>
+      <td>1.197403</td>
+      <td>0.001684</td>
+      <td>9.890376</td>
     </tr>
     <tr>
       <th>Robust-LM-WX</th>
-      <td>7.456360</td>
-      <td>7.546761</td>
+      <td>1.353987</td>
       <td>2</td>
-      <td>0.024037</td>
-      <td>3.794827</td>
-      <td>12.798912</td>
+      <td>5.081424e-01</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>1.367459</td>
+      <td>0.259869</td>
+      <td>3.844239</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
 <h2 id="model-selection-decision-tree"><span id="4-model-selection-decision-tree"></span>4. Model Selection Decision Tree<a class="headerlink" href="#model-selection-decision-tree" title="Link to this heading">¶</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> method applies the rule of Anselin et al. (1996) to the tests above and recommends the next model to fit. No plain rejection keeps OLS, and a lone plain rejection adds its term. When the lag and the error both reject, their robust pair picks between them, and <span class="math notranslate nohighlight">\(WX\)</span> waits for the next fit. When <span class="math notranslate nohighlight">\(WX\)</span> rejects beside the lag alone, Robust-LM-WX decides between them; beside the error alone, the smaller p-value decides.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> method recommends the next model to fit from the size and the significance of each missing term. A term is present when its test rejects and its 95% interval is not inside ±0.1, so a <span class="math notranslate nohighlight">\(\rho\)</span> or <span class="math notranslate nohighlight">\(\lambda\)</span> too small to matter is not added. Set <code class="docutils literal notranslate"><span class="pre">negligible</span></code> to change that limit. If no term is present, the search keeps OLS, and if one is, it adds it. When the lag and the error both are, their robust pair picks between them, and <span class="math notranslate nohighlight">\(WX\)</span> waits for the next fit.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">ols</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"model"</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">ols</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"model"</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -1327,12 +1347,12 @@ statistic</p></li>
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">ols</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">ols</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">()</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/2d2a920091e6a66e59c6592f54bb716c5948e9848c691fd41feb1ddf6d5aa23b.svg" src="../_images/2d2a920091e6a66e59c6592f54bb716c5948e9848c691fd41feb1ddf6d5aa23b.svg" />
+<img alt="../_images/b8cbe2378f4e0685ac9b330d436b242898364dd94af3f5c8e011afceafae785c.svg" src="../_images/b8cbe2378f4e0685ac9b330d436b242898364dd94af3f5c8e011afceafae785c.svg" />
 </div>
 </div>
 <h2 id="fit-the-recommended-sar-model"><span id="5-fit-the-recommended-sar-model"></span>5. Fit the Recommended SAR Model<a class="headerlink" href="#fit-the-recommended-sar-model" title="Link to this heading">¶</a></h2>
@@ -1383,75 +1403,75 @@ statistic</p></li>
   <tbody>
     <tr>
       <th>rho</th>
-      <td>0.600033</td>
-      <td>0.028939</td>
-      <td>0.554221</td>
-      <td>0.646025</td>
-      <td>7809.114341</td>
-      <td>5853.843516</td>
-      <td>1.000024</td>
-      <td>0.000327</td>
-      <td>0.000328</td>
+      <td>0.574878</td>
+      <td>0.023723</td>
+      <td>0.536577</td>
+      <td>0.612065</td>
+      <td>7828.016271</td>
+      <td>5810.473980</td>
+      <td>1.000185</td>
+      <td>0.000268</td>
+      <td>0.000265</td>
     </tr>
     <tr>
       <th>sigma</th>
-      <td>1.151437</td>
-      <td>0.041046</td>
-      <td>1.088152</td>
-      <td>1.218743</td>
-      <td>7471.466050</td>
-      <td>7762.271385</td>
-      <td>1.000129</td>
-      <td>0.000476</td>
-      <td>0.000334</td>
+      <td>1.043376</td>
+      <td>0.037327</td>
+      <td>0.985257</td>
+      <td>1.104992</td>
+      <td>7275.422456</td>
+      <td>7762.342730</td>
+      <td>1.000142</td>
+      <td>0.000439</td>
+      <td>0.000306</td>
     </tr>
     <tr>
       <th>sigma2</th>
-      <td>1.327491</td>
-      <td>0.094839</td>
-      <td>1.184074</td>
-      <td>1.485335</td>
-      <td>7471.466050</td>
-      <td>7762.271385</td>
-      <td>1.000129</td>
-      <td>0.001104</td>
-      <td>0.000788</td>
+      <td>1.090026</td>
+      <td>0.078165</td>
+      <td>0.970731</td>
+      <td>1.221008</td>
+      <td>7275.422456</td>
+      <td>7762.342730</td>
+      <td>1.000142</td>
+      <td>0.000921</td>
+      <td>0.000654</td>
     </tr>
     <tr>
       <th>X_0</th>
-      <td>0.969168</td>
-      <td>0.087083</td>
-      <td>0.829314</td>
-      <td>1.108147</td>
-      <td>8153.510514</td>
-      <td>7154.940606</td>
-      <td>1.000285</td>
-      <td>0.000964</td>
-      <td>0.000786</td>
+      <td>1.026839</td>
+      <td>0.075050</td>
+      <td>0.907317</td>
+      <td>1.145823</td>
+      <td>7619.494466</td>
+      <td>7099.075201</td>
+      <td>1.000034</td>
+      <td>0.000860</td>
+      <td>0.000700</td>
     </tr>
     <tr>
       <th>X_1</th>
-      <td>0.334506</td>
-      <td>0.059424</td>
-      <td>0.240018</td>
-      <td>0.429139</td>
-      <td>7808.921736</td>
-      <td>7760.014639</td>
-      <td>0.999957</td>
-      <td>0.000672</td>
-      <td>0.000470</td>
+      <td>0.314319</td>
+      <td>0.053899</td>
+      <td>0.228850</td>
+      <td>0.400624</td>
+      <td>7799.379960</td>
+      <td>7832.933588</td>
+      <td>0.999967</td>
+      <td>0.000610</td>
+      <td>0.000427</td>
     </tr>
     <tr>
       <th>X_2</th>
-      <td>2.524051</td>
-      <td>0.059584</td>
-      <td>2.429124</td>
-      <td>2.619496</td>
-      <td>8138.691740</td>
-      <td>8108.771228</td>
-      <td>0.999964</td>
-      <td>0.000660</td>
-      <td>0.000473</td>
+      <td>2.489950</td>
+      <td>0.053955</td>
+      <td>2.404112</td>
+      <td>2.576207</td>
+      <td>8017.226546</td>
+      <td>8172.329413</td>
+      <td>0.999863</td>
+      <td>0.000603</td>
+      <td>0.000431</td>
     </tr>
   </tbody>
 </table>
@@ -1464,10 +1484,10 @@ statistic</p></li>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>&lt;arviz_plots.plot_collection.PlotCollection at 0x7fbae412a350&gt;
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>&lt;arviz_plots.plot_collection.PlotCollection at 0x7f40342e2e90&gt;
 </code></pre></div>
 </div>
-<img alt="../_images/184f749ff81f8765500b865c64dab2b27d6d70d65874651b42e128ff1a8b78e8.png" src="../_images/184f749ff81f8765500b865c64dab2b27d6d70d65874651b42e128ff1a8b78e8.png" />
+<img alt="../_images/21cce77586539983e7a5b17c3e72507d01a89e010937bbde31de9ea92dc78f20.png" src="../_images/21cce77586539983e7a5b17c3e72507d01a89e010937bbde31de9ea92dc78f20.png" />
 </div>
 </div>
 <h2 id="compute-the-impacts"><span id="6-compute-the-impacts"></span>6. Compute the Impacts<a class="headerlink" href="#compute-the-impacts" title="Link to this heading">¶</a></h2>
@@ -1534,32 +1554,32 @@ statistic</p></li>
   <tbody>
     <tr>
       <th>X_1</th>
-      <td>0.360069</td>
-      <td>0.236613</td>
-      <td>0.486996</td>
+      <td>0.349114</td>
+      <td>0.233759</td>
+      <td>0.466973</td>
       <td>0.0</td>
-      <td>0.480042</td>
-      <td>0.295171</td>
-      <td>0.695384</td>
+      <td>0.392031</td>
+      <td>0.252810</td>
+      <td>0.546643</td>
       <td>0.0</td>
-      <td>0.840111</td>
-      <td>0.535800</td>
-      <td>1.168246</td>
+      <td>0.741145</td>
+      <td>0.488387</td>
+      <td>0.999720</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>X_2</th>
-      <td>2.717060</td>
-      <td>2.595928</td>
-      <td>2.839948</td>
+      <td>2.765803</td>
+      <td>2.651319</td>
+      <td>2.882298</td>
       <td>0.0</td>
-      <td>3.624312</td>
-      <td>2.865785</td>
-      <td>4.540821</td>
+      <td>3.107829</td>
+      <td>2.579836</td>
+      <td>3.708497</td>
       <td>0.0</td>
-      <td>6.341372</td>
-      <td>5.541663</td>
-      <td>7.306832</td>
+      <td>5.873632</td>
+      <td>5.286804</td>
+      <td>6.536491</td>
       <td>0.0</td>
     </tr>
   </tbody>

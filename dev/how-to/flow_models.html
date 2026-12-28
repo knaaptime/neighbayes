@@ -689,10 +689,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fit-the-model" class="md-nav__link">
+  <a href="#fit-the-models" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Fit the model</span>
+      <span>Fit the models</span>
     </span>
   </a>
   
@@ -946,10 +946,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fit-the-model" class="md-nav__link">
+  <a href="#fit-the-models" class="md-nav__link">
     
     <span class="md-ellipsis">
-      <span>Fit the model</span>
+      <span>Fit the models</span>
     </span>
   </a>
   
@@ -1051,7 +1051,7 @@ for continuous flows, usually logged; <a class="reference internal" href="flow_c
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.dgp</span><span class="w"> </span><span class="kn">import</span> <span class="n">simulate_sar_flow</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.graph</span><span class="w"> </span><span class="kn">import</span> <span class="n">flow_design_matrix</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">OLSFlow</span><span class="p">,</span> <span class="n">SARFlow</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">OLSFlow</span><span class="p">,</span> <span class="n">SARFlow</span><span class="p">,</span> <span class="n">SEMFlow</span>
 
 <span class="n">RUN</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">draws</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">tune</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">chains</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">random_seed</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span> <span class="n">progressbar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
@@ -1244,44 +1244,68 @@ each direction. A robust test allows for dependence in the other two.</p>
   <tbody>
     <tr>
       <th>LM-Flow-Destination</th>
-      <td>370.016</td>
+      <td>382.286</td>
       <td>1</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>LM-Flow-Origin</th>
-      <td>258.234</td>
+      <td>270.523</td>
       <td>1</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>LM-Flow-OD</th>
-      <td>382.440</td>
+      <td>393.140</td>
       <td>1</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>LM-Flow-Joint</th>
-      <td>703.120</td>
+      <td>734.443</td>
+      <td>3</td>
+      <td>0.0</td>
+    </tr>
+    <tr>
+      <th>LM-Flow-Separable</th>
+      <td>647.213</td>
+      <td>2</td>
+      <td>0.0</td>
+    </tr>
+    <tr>
+      <th>LM-Flow-Error</th>
+      <td>611.999</td>
       <td>3</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>Robust-LM-Flow-Destination</th>
-      <td>142.309</td>
+      <td>149.853</td>
       <td>1</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>Robust-LM-Flow-Origin</th>
-      <td>198.932</td>
+      <td>214.461</td>
       <td>1</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>Robust-LM-Flow-OD</th>
-      <td>84.541</td>
+      <td>87.230</td>
       <td>1</td>
+      <td>0.0</td>
+    </tr>
+    <tr>
+      <th>Robust-LM-Flow-Joint</th>
+      <td>237.951</td>
+      <td>3</td>
+      <td>0.0</td>
+    </tr>
+    <tr>
+      <th>Robust-LM-Flow-Error</th>
+      <td>115.508</td>
+      <td>3</td>
       <td>0.0</td>
     </tr>
   </tbody>
@@ -1295,12 +1319,14 @@ each direction. A robust test allows for dependence in the other two.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>'SARFlow'
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>'SARFlow or SEMFlow'
 </code></pre></div>
 </div>
 </div>
 </div>
-<h2 id="fit-the-model">Fit the model<a class="headerlink" href="#fit-the-model" title="Link to this heading">¶</a></h2>
+<p>The tests show dependence and do not settle its form. When it is strong, each robust test also picks
+up the other’s term, so fit both models and compare them.</p>
+<h2 id="fit-the-models">Fit the models<a class="headerlink" href="#fit-the-models" title="Link to this heading">¶</a></h2>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sar</span> <span class="o">=</span> <span class="n">SARFlow</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">G</span><span class="p">,</span> <span class="n">col_names</span><span class="o">=</span><span class="n">names</span><span class="p">)</span>
@@ -1501,6 +1527,78 @@ each direction. A robust test allows for dependence in the other two.</p>
 </table>
 </div></div></div>
 </div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sem</span> <span class="o">=</span> <span class="n">SEMFlow</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">G</span><span class="p">,</span> <span class="n">col_names</span><span class="o">=</span><span class="n">names</span><span class="p">)</span>
+<span class="n">idata_sem</span> <span class="o">=</span> <span class="n">sem</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">RUN</span><span class="p">,</span> <span class="n">idata_kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">"log_likelihood"</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span>
+
+<span class="n">az</span><span class="o">.</span><span class="n">compare</span><span class="p">({</span><span class="s2">"SARFlow"</span><span class="p">:</span> <span class="n">idata</span><span class="p">,</span> <span class="s2">"SEMFlow"</span><span class="p">:</span> <span class="n">idata_sem</span><span class="p">})</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>rank</th>
+      <th>elpd_diff</th>
+      <th>dse</th>
+      <th>p_worse</th>
+      <th>diag_diff</th>
+      <th>diag_elpd</th>
+      <th>p</th>
+      <th>elpd</th>
+      <th>se</th>
+      <th>weight</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>SARFlow</th>
+      <td>0</td>
+      <td>0.0</td>
+      <td>0.0</td>
+      <td>NaN</td>
+      <td></td>
+      <td></td>
+      <td>11.2</td>
+      <td>-1270.0</td>
+      <td>21.0</td>
+      <td>1.0</td>
+    </tr>
+    <tr>
+      <th>SEMFlow</th>
+      <td>1</td>
+      <td>-10.0</td>
+      <td>5.1</td>
+      <td>1.0</td>
+      <td></td>
+      <td></td>
+      <td>12.2</td>
+      <td>-1280.0</td>
+      <td>20.0</td>
+      <td>0.0</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<p>The lags belong to the outcome, as in the simulation.</p>
 <p>The default prior holds the three parameters at or above zero. Where flows may compete, so that a
 large flow to one destination draws from its neighbors, pass <code class="docutils literal notranslate"><span class="pre">nonnegative_dependence=False</span></code>.</p>
 <h2 id="interpret-the-impacts">Interpret the impacts<a class="headerlink" href="#interpret-the-impacts" title="Link to this heading">¶</a></h2>

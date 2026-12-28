@@ -101,7 +101,8 @@
     "    \"\"\"The recommended model, and the tests that reject.\"\"\"\n",
     "    diag = model.spatial_diagnostics()\n",
     "    rejecting = \", \".join(diag.index[diag[\"p_value\"] < ALPHA])\n",
-    "    return model.spatial_diagnostics_decision(alpha=ALPHA, format=\"model\"), rejecting"
+    "    recommended = model.spatial_diagnostics_decision(ALPHA, format=\"model\")\n",
+    "    return recommended, rejecting"
    ]
   },
   {
@@ -148,14 +149,12 @@
    "metadata": {},
    "source": [
     "Each scenario is one simulated data set with a strong signal, so a miss would point\n",
-    "to the tree and not to low power. From one fit the tree adds one term: the OLS tree ends at OLS, SAR, SEM or SLX, so a\n",
-    "Durbin model is reached by fitting the model the tree points to and asking again.\n",
-    "`SARAR` and `GNS` are where the tests point when both remaining terms register;\n",
-    "neighbayes does not fit them, so fit the SDM and the SDEM and compare them with\n",
-    "`bayes_factor_compare_models`.\n",
+    "to the tree and not to low power. The search usually reaches a Durbin model in two steps, by fitting the model the tree points\n",
+    "to and asking again. The tests do not choose between the SDM and the SDEM, so fit both\n",
+    "and compare them with `bayes_factor_compare_models`.\n",
     "\n",
-    "The tree applies one threshold, `alpha`, to every test. For borderline cases use the\n",
-    "p-values in `spatial_diagnostics()`."
+    "The tree applies one `alpha` and one `negligible` to every test. For borderline cases read the\n",
+    "sizes and intervals of `spatial_diagnostics_decision(format=\"table\")`."
    ]
   },
   {

@@ -3333,7 +3333,7 @@ pitfall: the spatial dependence parameter <span class="math notranslate nohighli
 mixes slowly, so a chain that <em>looks</em> converged in its point estimate
 can still produce posterior credible intervals that are 10–12 % too
 narrow because the sampler has not visited the tails enough times
-<span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id59" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>. The
+<span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id62" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>. The
 <code class="docutils literal notranslate"><span class="pre">spatial_mcmc_diagnostic</span></code> helper checks effective sample size, sampler
 yield, <span class="math notranslate nohighlight">\(\hat{R}\)</span>, and HPDI stability for the spatial parameter and
 warns when any threshold is violated.</p>
@@ -3409,25 +3409,31 @@ Lagrange-multiplier (score) tests, which need only the fit you already have:
 each. SAR leaves out the neighbors’ covariates <span class="math notranslate nohighlight">\(WX\theta\)</span> and the error process
 <span class="math notranslate nohighlight">\(\lambda Wu\)</span>; OLS leaves out both and the lag <span class="math notranslate nohighlight">\(\rho Wy\)</span> as well. A plain
 test is valid when the other term is absent. A robust test stays valid when the
-other term is present but small, and pays for that in power. So the decision
-takes them in order:</p>
+other term is present but small, and pays for that in power.</p>
+<p>Each test also estimates the term it tests, so the search weighs its size as well
+as its p-value. In a large sample a <span class="math notranslate nohighlight">\(\rho\)</span> of 0.02 rejects, and in a small one a
+<span class="math notranslate nohighlight">\(\rho\)</span> of 0.2 may not. <code class="docutils literal notranslate"><span class="pre">negligible</span></code> is the largest <span class="math notranslate nohighlight">\(\rho\)</span> or <span class="math notranslate nohighlight">\(\lambda\)</span> that would
+not matter, 0.1 unless you set it, and a term counts as present when its test rejects
+and its 95% interval is not inside ±<code class="docutils literal notranslate"><span class="pre">negligible</span></code>. The decision then takes the terms in
+order:</p>
 <ol class="arabic simple">
-<li><p>Neither plain test rejects: keep the model.</p></li>
-<li><p>One rejects: add that term.</p></li>
-<li><p>Both reject: add the term whose robust test rejects; if both or neither do,
-the one with the smaller robust p-value.</p></li>
+<li><p>Neither is present: keep the model.</p></li>
+<li><p>One is: add it.</p></li>
+<li><p>Both are: add the one its robust test still finds; if a lag and an error both
+are, fit the SDM, and otherwise the smaller robust p-value decides.</p></li>
 </ol>
 <p>This is the specific-to-general strategy of Anselin et al. (1996), the one
-<code class="docutils literal notranslate"><span class="pre">spreg</span></code>’s <code class="docutils literal notranslate"><span class="pre">stge_classic</span></code> implements. You fit the recommended model and ask
-again, until the tests stop rejecting. The p-values are Bayesian: each statistic
-is evaluated at the posterior mean and referred to its <span class="math notranslate nohighlight">\(\chi^2\)</span>. The interval
-beside it covers the same form evaluated at every posterior draw. It shows how
-far the score moves over the posterior and is no part of the test.</p>
+<code class="docutils literal notranslate"><span class="pre">spreg</span></code>’s <code class="docutils literal notranslate"><span class="pre">stge_classic</span></code> implements, with “present” in place of “significant”.
+You fit the recommended model and ask again, until it recommends the model you
+have. The p-values are Bayesian: each statistic is evaluated at the posterior mean
+and referred to its <span class="math notranslate nohighlight">\(\chi^2\)</span>. <code class="docutils literal notranslate"><span class="pre">lm_lower</span></code> and <code class="docutils literal notranslate"><span class="pre">lm_upper</span></code> cover the same form
+evaluated at every posterior draw. They show how far the score moves over the
+posterior and are no part of the test.</p>
 <h3 id="start-from-ols">Start from OLS<a class="headerlink" href="#start-from-ols" title="Link to this heading">¶</a></h3>
 <p>The OLS tests ask whether the outcome, the errors or the neighbors’ covariates
-carry spatial dependence. A lone rejection points to the SAR, SEM or SLX. When
-the lag and the error both reject, their robust pair decides, and the <span class="math notranslate nohighlight">\(WX\)</span>
-question waits for the SAR or SEM fit. When the lag and <span class="math notranslate nohighlight">\(WX\)</span> both reject,
+carry spatial dependence. One term alone points to the SAR, SEM or SLX. When
+the lag and the error are both present, their robust pair decides, and the <span class="math notranslate nohighlight">\(WX\)</span>
+question waits for the SAR or SEM fit. When the lag and <span class="math notranslate nohighlight">\(WX\)</span> are both present,
 Koley and Bera’s robust pair decides: <span class="math notranslate nohighlight">\(WX\)</span> robust to the lag (Robust-LM-WX), and
 the lag robust to <span class="math notranslate nohighlight">\(WX\)</span>, which at the OLS fit is the error test. The lag’s score
 there is the error’s score plus a fixed combination of the <span class="math notranslate nohighlight">\(WX\)</span> scores, which is
@@ -3458,14 +3464,18 @@ also why the two joint tests reported beside the tree are one statistic.</p>
     <tr style="text-align: right;">
       <th></th>
       <th>statistic</th>
-      <th>median</th>
       <th>df</th>
       <th>p_value</th>
-      <th>ci_lower</th>
-      <th>ci_upper</th>
+      <th>estimate</th>
+      <th>estimate_sd</th>
+      <th>lm_median</th>
+      <th>lm_lower</th>
+      <th>lm_upper</th>
     </tr>
     <tr>
       <th>test</th>
+      <th></th>
+      <th></th>
       <th></th>
       <th></th>
       <th></th>
@@ -3477,75 +3487,91 @@ also why the two joint tests reported beside the tree are one statistic.</p>
   <tbody>
     <tr>
       <th>LM-Lag</th>
-      <td>6.553</td>
-      <td>6.864</td>
+      <td>10.846</td>
       <td>1</td>
-      <td>0.010</td>
-      <td>2.865</td>
-      <td>13.737</td>
+      <td>0.001</td>
+      <td>0.587</td>
+      <td>0.178</td>
+      <td>11.670</td>
+      <td>5.161</td>
+      <td>23.413</td>
     </tr>
     <tr>
       <th>LM-Error</th>
-      <td>1.766</td>
-      <td>2.914</td>
+      <td>4.083</td>
       <td>1</td>
-      <td>0.184</td>
-      <td>0.507</td>
-      <td>12.110</td>
+      <td>0.043</td>
+      <td>0.410</td>
+      <td>0.203</td>
+      <td>6.386</td>
+      <td>1.743</td>
+      <td>21.718</td>
     </tr>
     <tr>
       <th>LM-WX</th>
       <td>15.823</td>
-      <td>16.637</td>
       <td>4</td>
       <td>0.003</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>16.637</td>
       <td>7.899</td>
       <td>30.326</td>
     </tr>
     <tr>
       <th>LM-SDM-Joint</th>
-      <td>17.589</td>
-      <td>18.525</td>
+      <td>19.906</td>
       <td>5</td>
-      <td>0.004</td>
-      <td>8.577</td>
-      <td>33.793</td>
+      <td>0.001</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>21.182</td>
+      <td>9.826</td>
+      <td>39.254</td>
     </tr>
     <tr>
       <th>LM-SLX-Error-Joint</th>
-      <td>17.589</td>
-      <td>20.118</td>
+      <td>19.906</td>
       <td>5</td>
-      <td>0.004</td>
-      <td>9.375</td>
-      <td>38.369</td>
+      <td>0.001</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>23.722</td>
+      <td>10.838</td>
+      <td>46.944</td>
     </tr>
     <tr>
       <th>Robust-LM-Lag</th>
       <td>10.014</td>
-      <td>5.815</td>
       <td>1</td>
       <td>0.002</td>
+      <td>1.172</td>
+      <td>0.370</td>
+      <td>5.815</td>
       <td>0.084</td>
       <td>17.648</td>
     </tr>
     <tr>
       <th>Robust-LM-Error</th>
-      <td>5.226</td>
-      <td>2.321</td>
+      <td>3.251</td>
       <td>1</td>
-      <td>0.022</td>
-      <td>0.010</td>
-      <td>10.760</td>
+      <td>0.071</td>
+      <td>-0.762</td>
+      <td>0.422</td>
+      <td>1.360</td>
+      <td>0.004</td>
+      <td>8.355</td>
     </tr>
     <tr>
       <th>Robust-LM-WX</th>
-      <td>11.036</td>
-      <td>11.501</td>
+      <td>9.060</td>
       <td>4</td>
-      <td>0.026</td>
-      <td>5.394</td>
-      <td>21.295</td>
+      <td>0.060</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>9.379</td>
+      <td>4.290</td>
+      <td>17.302</td>
     </tr>
   </tbody>
 </table>
@@ -3558,26 +3584,26 @@ also why the two joint tests reported beside the tree are one statistic.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/17d4c282e70519c1c454c447db9cf9ab90f0545e929dbaff3e1e14d57cf2fcda.svg" src="../_images/17d4c282e70519c1c454c447db9cf9ab90f0545e929dbaff3e1e14d57cf2fcda.svg" />
+<img alt="../_images/1864652adfd6c509e37d698c174cc89d65121b93843e5333d37353c55503d6c9.svg" src="../_images/1864652adfd6c509e37d698c174cc89d65121b93843e5333d37353c55503d6c9.svg" />
 </div>
 </div>
 <h3 id="refit-and-ask-again">Refit, and ask again<a class="headerlink" href="#refit-and-ask-again" title="Link to this heading">¶</a></h3>
 <p>The OLS tree names the model to fit next, and that model tests the terms it
 still leaves out:</p>
 <ul class="simple">
-<li><p>the SAR, the neighbors’ covariates (toward the SDM) and the error process
-(toward SARAR, a SAR with spatial errors, which neighbayes does not fit);</p></li>
+<li><p>the SAR, the neighbors’ covariates and the error process (both toward the SDM);</p></li>
 <li><p>the SLX, the lag (toward the SDM) and the error process (toward the SDEM);</p></li>
-<li><p>the SEM, the lag (toward SARAR) and the neighbors’ covariates (toward the
+<li><p>the SEM, the lag (toward the SDM) and the neighbors’ covariates (toward the
 SDEM);</p></li>
-<li><p>the SDM and SDEM, one term each, whose test decides whether to go on to the
-general nesting model (GNS).</p></li>
+<li><p>the SDEM, the lag (toward the SDM);</p></li>
+<li><p>the SDM, the error process, which no larger model here holds.</p></li>
 </ul>
-<p>The search ends at the first model whose tests do not reject. Here the OLS tests
-recommend the SLX, so ask it next.</p>
+<p>The search ends at the first model whose missing terms are not present. Here the OLS tests
+find the lag and the error, and of their robust pair only the lag’s rejects, so ask the
+SAR next.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">slx</span><span class="o">.</span><span class="n">spatial_diagnostics</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sar</span><span class="o">.</span><span class="n">spatial_diagnostics</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -3601,14 +3627,18 @@ recommend the SLX, so ask it next.</p>
     <tr style="text-align: right;">
       <th></th>
       <th>statistic</th>
-      <th>median</th>
       <th>df</th>
       <th>p_value</th>
-      <th>ci_lower</th>
-      <th>ci_upper</th>
+      <th>estimate</th>
+      <th>estimate_sd</th>
+      <th>lm_median</th>
+      <th>lm_lower</th>
+      <th>lm_upper</th>
     </tr>
     <tr>
       <th>test</th>
+      <th></th>
+      <th></th>
       <th></th>
       <th></th>
       <th></th>
@@ -3619,40 +3649,48 @@ recommend the SLX, so ask it next.</p>
   </thead>
   <tbody>
     <tr>
-      <th>LM-Lag</th>
-      <td>1.508</td>
-      <td>1.584</td>
-      <td>1</td>
-      <td>0.219</td>
-      <td>0.541</td>
-      <td>3.515</td>
-    </tr>
-    <tr>
       <th>LM-Error</th>
-      <td>0.784</td>
-      <td>1.743</td>
+      <td>1.573</td>
       <td>1</td>
-      <td>0.376</td>
-      <td>0.139</td>
-      <td>7.100</td>
-    </tr>
-    <tr>
-      <th>Robust-LM-Lag-SDM</th>
-      <td>2.174</td>
-      <td>1.180</td>
-      <td>1</td>
-      <td>0.140</td>
-      <td>0.003</td>
-      <td>22.466</td>
-    </tr>
-    <tr>
-      <th>Robust-LM-Error-SDEM</th>
-      <td>1.449</td>
-      <td>1.217</td>
-      <td>1</td>
-      <td>0.229</td>
+      <td>0.210</td>
+      <td>-0.519</td>
+      <td>0.414</td>
+      <td>0.695</td>
       <td>0.002</td>
-      <td>26.677</td>
+      <td>9.599</td>
+    </tr>
+    <tr>
+      <th>LM-WX</th>
+      <td>9.679</td>
+      <td>4</td>
+      <td>0.046</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>10.378</td>
+      <td>5.166</td>
+      <td>20.596</td>
+    </tr>
+    <tr>
+      <th>Robust-LM-WX</th>
+      <td>8.141</td>
+      <td>4</td>
+      <td>0.087</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>19.672</td>
+      <td>5.857</td>
+      <td>97.525</td>
+    </tr>
+    <tr>
+      <th>Robust-LM-Error</th>
+      <td>0.034</td>
+      <td>1</td>
+      <td>0.853</td>
+      <td>0.160</td>
+      <td>0.862</td>
+      <td>8.639</td>
+      <td>0.019</td>
+      <td>95.444</td>
     </tr>
   </tbody>
 </table>
@@ -3660,18 +3698,81 @@ recommend the SLX, so ask it next.</p>
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">slx</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"model"</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sar</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"model"</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>'SLX'
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>'SDM'
 </code></pre></div>
 </div>
 </div>
 </div>
-<p>No test rejects the SLX, so the search ends there: the neighbors’ covariates
-account for the dependence that OLS left behind.</p>
+<p>The neighbors’ covariates are present at the SAR, which leads to the SDM. The SDM leaves out
+only the error process:</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sdm</span><span class="o">.</span><span class="n">spatial_diagnostics</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>statistic</th>
+      <th>df</th>
+      <th>p_value</th>
+      <th>estimate</th>
+      <th>estimate_sd</th>
+      <th>lm_median</th>
+      <th>lm_lower</th>
+      <th>lm_upper</th>
+    </tr>
+    <tr>
+      <th>test</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>LM-Error-SDM</th>
+      <td>0.196</td>
+      <td>1</td>
+      <td>0.658</td>
+      <td>-0.309</td>
+      <td>0.698</td>
+      <td>3.123</td>
+      <td>0.01</td>
+      <td>51.641</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<p>Its test does not reject, so the search ends at the SDM.</p>
 <h2 id="compare-what-you-have-fitted">Compare what you have fitted<a class="headerlink" href="#compare-what-you-have-fitted" title="Link to this heading">¶</a></h2>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
@@ -3783,35 +3884,35 @@ of 10 against.</p>
     <tr>
       <th>SEM</th>
       <td>-0.825</td>
-      <td>-0.816</td>
+      <td>-0.820</td>
       <td>-2.545</td>
       <td>0.281</td>
     </tr>
     <tr>
       <th>OLS</th>
       <td>-2.311</td>
-      <td>-2.318</td>
+      <td>-2.337</td>
       <td>-2.238</td>
       <td>0.064</td>
     </tr>
     <tr>
       <th>SDEM</th>
       <td>-4.767</td>
-      <td>-4.766</td>
+      <td>-4.764</td>
       <td>-2.311</td>
       <td>0.005</td>
     </tr>
     <tr>
       <th>SLX</th>
       <td>-4.778</td>
-      <td>-4.823</td>
+      <td>-4.838</td>
       <td>-1.144</td>
       <td>0.005</td>
     </tr>
     <tr>
       <th>SDM</th>
       <td>-5.374</td>
-      <td>-5.365</td>
+      <td>-5.390</td>
       <td>-2.085</td>
       <td>0.003</td>
     </tr>
@@ -3976,7 +4077,7 @@ marginal likelihood.</p>
     </tr>
     <tr>
       <th>OLS</th>
-      <td>LM-Lag, LM-WX, LM-SDM-Joint, LM-SLX-Error-Join...</td>
+      <td>LM-Lag, LM-Error, LM-WX, LM-SDM-Joint, LM-SLX-...</td>
       <td>-2.311</td>
     </tr>
     <tr>
@@ -3986,7 +4087,7 @@ marginal likelihood.</p>
     </tr>
     <tr>
       <th>SLX</th>
-      <td>none</td>
+      <td>LM-Lag</td>
       <td>-4.778</td>
     </tr>
     <tr>
@@ -3999,9 +4100,9 @@ marginal likelihood.</p>
 </div></div></div>
 </div>
 <p>The SAR and the SEM have the highest marginal likelihoods, but both leave out
-<span class="math notranslate nohighlight">\(WX\)</span>, and the test for it rejects them. The three models that pass all contain
-<span class="math notranslate nohighlight">\(WX\)</span>. The SLX and the SDEM are equally likely, and the SLX is the simpler, so the
-two criteria together give the model the tests found.</p>
+<span class="math notranslate nohighlight">\(WX\)</span>, and the test for it rejects them. Two models pass, the SDM and the SDEM. The
+tests led to the SDM, and the marginal likelihood puts the SDEM ahead by a factor
+of less than two, so these data do not choose between them. Report both.</p>
 <h2 id="see-how-the-spatial-parameter-moves-across-models">See how the spatial parameter moves across models<a class="headerlink" href="#see-how-the-spatial-parameter-moves-across-models" title="Link to this heading">¶</a></h2>
 <p>This cell compares posterior means/intervals for the spatial scalar where present:</p>
 <ul class="simple">

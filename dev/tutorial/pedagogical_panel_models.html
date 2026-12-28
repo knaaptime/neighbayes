@@ -2933,7 +2933,7 @@ cross-sectional models did not have: unit effects <span class="math notranslate 
 <h3 id="check-the-chains-before-comparing-anything">Check the chains before comparing anything<a class="headerlink" href="#check-the-chains-before-comparing-anything" title="Link to this heading">¶</a></h3>
 <p>Panel SAR/SDEM models inherit the slow-mixing behavior of <span class="math notranslate nohighlight">\(\rho\)</span>
 (or <span class="math notranslate nohighlight">\(\lambda\)</span>) documented by Wolf, Anselin &amp; Arribas-Bel (2018)
-<span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id59" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>. The
+<span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id62" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>. The
 <code class="docutils literal notranslate"><span class="pre">spatial_mcmc_diagnostic</span></code> helper checks ESS, sampler yield, <span class="math notranslate nohighlight">\(\hat{R}\)</span>,
 and HPDI stability for the spatial scalar.</p>
 <div class="cell docutils container">
@@ -4384,15 +4384,15 @@ random effects. Larger ones, in <span class="math notranslate nohighlight">\(\be
 move with the covariates, which only the fixed effects absorb.</p>
 <h2 id="let-the-tests-pick-the-specification">Let the tests pick the specification<a class="headerlink" href="#let-the-tests-pick-the-specification" title="Link to this heading">¶</a></h2>
 <p>The panel models run the cross-section’s Lagrange-multiplier tests, written for
-the panel as in <span class="bibtex-citation" id="id2">Knaap [<a class="reference internal" href="../references.html#id28" title="Elijah Knaap. A Bayesian Lagrange-multiplier framework for spatial cross-section, panel and flow models. Spatial Economic Analysis, pages 1–22, 2026. URL: https://doi.org/10.1080/17421772.2026.2747002, doi:10.1080/17421772.2026.2747002.">2026</a>]</span> and named with a
+the panel as in <span class="bibtex-citation" id="id2">Knaap [<a class="reference internal" href="../references.html#id29" title="Elijah Knaap. A Bayesian Lagrange-multiplier framework for spatial cross-section, panel and flow models. Spatial Economic Analysis, pages 1–22, 2026. URL: https://doi.org/10.1080/17421772.2026.2747002, doi:10.1080/17421772.2026.2747002.">2026</a>]</span> and named with a
 <code class="docutils literal notranslate"><span class="pre">Panel-</span></code> prefix. Under fixed effects they score the
 transformed likelihood the demeaned data give (Lee &amp; Yu 2010); under random
-effects the unit effects enter as coefficients carrying their prior.
+effects the unit effects are integrated out of the likelihood.
 <code class="docutils literal notranslate"><span class="pre">spatial_diagnostics()</span></code> runs the tests that apply to a fitted model, and
 <code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision()</span></code> applies the rule of the cross-sectional
-walkthrough: a lone plain rejection adds its term, and the robust pair only
-settles a double rejection. Fit the recommended model and ask again until the
-tests stop rejecting.</p>
+walkthrough: a term that is present and not negligible is added, and the robust
+pair settles two. Fit the recommended model and ask again until it recommends
+the model you have.</p>
 <p>The panel was simulated from a SAR with no <span class="math notranslate nohighlight">\(WX\)</span> term, so the search should end at
 the SAR.</p>
 <h3 id="start-from-the-fixed-effects-ols-panel">Start from the fixed-effects OLS panel<a class="headerlink" href="#start-from-the-fixed-effects-ols-panel" title="Link to this heading">¶</a></h3>
@@ -4425,14 +4425,18 @@ removed.</p>
     <tr style="text-align: right;">
       <th></th>
       <th>statistic</th>
-      <th>median</th>
       <th>df</th>
       <th>p_value</th>
-      <th>ci_lower</th>
-      <th>ci_upper</th>
+      <th>estimate</th>
+      <th>estimate_sd</th>
+      <th>lm_median</th>
+      <th>lm_lower</th>
+      <th>lm_upper</th>
     </tr>
     <tr>
       <th>test</th>
+      <th></th>
+      <th></th>
       <th></th>
       <th></th>
       <th></th>
@@ -4444,75 +4448,91 @@ removed.</p>
   <tbody>
     <tr>
       <th>Panel-LM-Lag</th>
-      <td>72.916</td>
-      <td>73.047</td>
+      <td>73.184</td>
       <td>1</td>
       <td>0.000</td>
-      <td>61.790</td>
-      <td>85.980</td>
+      <td>0.361</td>
+      <td>0.042</td>
+      <td>73.316</td>
+      <td>62.017</td>
+      <td>86.296</td>
     </tr>
     <tr>
       <th>Panel-LM-Error</th>
-      <td>56.481</td>
-      <td>56.530</td>
+      <td>56.836</td>
       <td>1</td>
       <td>0.000</td>
-      <td>46.815</td>
-      <td>68.072</td>
+      <td>0.415</td>
+      <td>0.055</td>
+      <td>56.886</td>
+      <td>47.110</td>
+      <td>68.500</td>
     </tr>
     <tr>
       <th>Panel-LM-WX</th>
       <td>20.576</td>
-      <td>20.634</td>
       <td>4</td>
       <td>0.000</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>20.634</td>
       <td>17.504</td>
       <td>24.222</td>
     </tr>
     <tr>
       <th>Panel-LM-SDM-Joint</th>
-      <td>77.057</td>
-      <td>77.208</td>
+      <td>77.412</td>
       <td>5</td>
       <td>0.000</td>
-      <td>65.224</td>
-      <td>90.947</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>77.566</td>
+      <td>65.524</td>
+      <td>91.368</td>
     </tr>
     <tr>
       <th>Panel-LM-SLX-Error-Joint</th>
-      <td>77.057</td>
-      <td>77.208</td>
+      <td>77.412</td>
       <td>5</td>
       <td>0.000</td>
-      <td>64.567</td>
-      <td>92.117</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>77.565</td>
+      <td>64.859</td>
+      <td>92.545</td>
     </tr>
     <tr>
       <th>Panel-Robust-LM-Lag</th>
       <td>18.663</td>
-      <td>18.719</td>
       <td>1</td>
       <td>0.000</td>
+      <td>0.284</td>
+      <td>0.066</td>
+      <td>18.719</td>
       <td>15.284</td>
       <td>22.522</td>
     </tr>
     <tr>
       <th>Panel-Robust-LM-Error</th>
-      <td>2.228</td>
-      <td>2.218</td>
+      <td>2.315</td>
       <td>1</td>
-      <td>0.136</td>
-      <td>1.195</td>
-      <td>3.645</td>
+      <td>0.128</td>
+      <td>0.130</td>
+      <td>0.086</td>
+      <td>2.306</td>
+      <td>1.255</td>
+      <td>3.761</td>
     </tr>
     <tr>
       <th>Panel-Robust-LM-WX</th>
-      <td>4.141</td>
-      <td>4.149</td>
+      <td>4.228</td>
       <td>4</td>
-      <td>0.387</td>
-      <td>3.460</td>
-      <td>4.958</td>
+      <td>0.376</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>4.237</td>
+      <td>3.533</td>
+      <td>5.065</td>
     </tr>
   </tbody>
 </table>
@@ -4525,13 +4545,13 @@ removed.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/0fcf9bbf007037bed47d2ef555f3a6f9327c47a38c23f4c644ef156cfe23a6ad.svg" src="../_images/0fcf9bbf007037bed47d2ef555f3a6f9327c47a38c23f4c644ef156cfe23a6ad.svg" />
+<img alt="../_images/f0c20e840f1cc87fe13a18eda46539e68be4c5d7094782dfb04bb35b1d5ecd13.svg" src="../_images/f0c20e840f1cc87fe13a18eda46539e68be4c5d7094782dfb04bb35b1d5ecd13.svg" />
 </div>
 </div>
 <h3 id="refit-and-ask-again">Refit, and ask again<a class="headerlink" href="#refit-and-ask-again" title="Link to this heading">¶</a></h3>
 <p>The OLS panel’s tree names the model to fit next, and that model tests the terms
-it still leaves out: at the SAR panel, the neighbors’ covariates (toward the
-SDM) and the error process (toward SARAR, which neighbayes does not fit).</p>
+it still leaves out: at the SAR panel, the neighbors’ covariates and the error
+process. The SDM has the first and takes up part of the second, so both lead to it.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sar_panel</span><span class="o">.</span><span class="n">spatial_diagnostics</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
@@ -4558,14 +4578,18 @@ SDM) and the error process (toward SARAR, which neighbayes does not fit).</p>
     <tr style="text-align: right;">
       <th></th>
       <th>statistic</th>
-      <th>median</th>
       <th>df</th>
       <th>p_value</th>
-      <th>ci_lower</th>
-      <th>ci_upper</th>
+      <th>estimate</th>
+      <th>estimate_sd</th>
+      <th>lm_median</th>
+      <th>lm_lower</th>
+      <th>lm_upper</th>
     </tr>
     <tr>
       <th>test</th>
+      <th></th>
+      <th></th>
       <th></th>
       <th></th>
       <th></th>
@@ -4577,39 +4601,47 @@ SDM) and the error process (toward SARAR, which neighbayes does not fit).</p>
   <tbody>
     <tr>
       <th>Panel-LM-Error</th>
-      <td>1.360</td>
-      <td>1.454</td>
+      <td>1.362</td>
       <td>1</td>
-      <td>0.244</td>
-      <td>1.075</td>
-      <td>2.155</td>
+      <td>0.243</td>
+      <td>0.098</td>
+      <td>0.084</td>
+      <td>1.457</td>
+      <td>1.079</td>
+      <td>2.154</td>
     </tr>
     <tr>
       <th>Panel-LM-WX</th>
-      <td>2.680</td>
-      <td>2.668</td>
+      <td>2.682</td>
       <td>4</td>
-      <td>0.613</td>
+      <td>0.612</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>2.671</td>
       <td>2.216</td>
-      <td>3.101</td>
+      <td>3.107</td>
     </tr>
     <tr>
       <th>Panel-Robust-LM-WX</th>
-      <td>1.918</td>
-      <td>2.125</td>
+      <td>1.919</td>
       <td>4</td>
       <td>0.751</td>
-      <td>1.658</td>
-      <td>4.372</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>2.126</td>
+      <td>1.659</td>
+      <td>4.386</td>
     </tr>
     <tr>
       <th>Panel-Robust-LM-Error</th>
-      <td>0.597</td>
-      <td>0.886</td>
+      <td>0.599</td>
       <td>1</td>
-      <td>0.440</td>
-      <td>0.295</td>
-      <td>3.765</td>
+      <td>0.439</td>
+      <td>0.249</td>
+      <td>0.322</td>
+      <td>0.889</td>
+      <td>0.296</td>
+      <td>3.782</td>
     </tr>
   </tbody>
 </table>
@@ -4627,7 +4659,7 @@ SDM) and the error process (toward SARAR, which neighbayes does not fit).</p>
 </div>
 </div>
 </div>
-<p>No test rejects, so the search ends at the SAR. A random-effects fit has the same
+<p>Neither term is present, so the search ends at the SAR. A random-effects fit has the same
 tests and the same tree.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
@@ -4655,14 +4687,18 @@ tests and the same tree.</p>
     <tr style="text-align: right;">
       <th></th>
       <th>statistic</th>
-      <th>median</th>
       <th>df</th>
       <th>p_value</th>
-      <th>ci_lower</th>
-      <th>ci_upper</th>
+      <th>estimate</th>
+      <th>estimate_sd</th>
+      <th>lm_median</th>
+      <th>lm_lower</th>
+      <th>lm_upper</th>
     </tr>
     <tr>
       <th>test</th>
+      <th></th>
+      <th></th>
       <th></th>
       <th></th>
       <th></th>
@@ -4674,39 +4710,47 @@ tests and the same tree.</p>
   <tbody>
     <tr>
       <th>Panel-LM-Error</th>
-      <td>0.116</td>
-      <td>0.662</td>
+      <td>0.664</td>
       <td>1</td>
-      <td>0.734</td>
-      <td>0.002</td>
-      <td>4.347</td>
+      <td>0.415</td>
+      <td>0.065</td>
+      <td>0.079</td>
+      <td>0.781</td>
+      <td>0.509</td>
+      <td>1.358</td>
     </tr>
     <tr>
       <th>Panel-LM-WX</th>
-      <td>2.952</td>
-      <td>2.464</td>
+      <td>2.538</td>
       <td>4</td>
-      <td>0.566</td>
-      <td>1.981</td>
-      <td>3.018</td>
+      <td>0.638</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>2.530</td>
+      <td>2.134</td>
+      <td>2.913</td>
     </tr>
     <tr>
       <th>Panel-Robust-LM-WX</th>
-      <td>5.001</td>
-      <td>2.665</td>
+      <td>1.923</td>
       <td>4</td>
-      <td>0.287</td>
-      <td>1.747</td>
-      <td>10.223</td>
+      <td>0.750</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>1.934</td>
+      <td>1.667</td>
+      <td>2.279</td>
     </tr>
     <tr>
       <th>Panel-Robust-LM-Error</th>
-      <td>2.165</td>
-      <td>0.924</td>
+      <td>0.049</td>
       <td>1</td>
-      <td>0.141</td>
-      <td>0.002</td>
-      <td>11.083</td>
+      <td>0.825</td>
+      <td>0.037</td>
+      <td>0.165</td>
+      <td>0.144</td>
+      <td>0.011</td>
+      <td>1.009</td>
     </tr>
   </tbody>
 </table>

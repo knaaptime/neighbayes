@@ -891,8 +891,9 @@
 
 <h1 id="specification-tests-against-spreg">Specification tests against <code class="docutils literal notranslate"><span class="pre">spreg</span></code><a class="headerlink" href="#specification-tests-against-spreg" title="Link to this heading">¶</a></h1>
 <p><code class="docutils literal notranslate"><span class="pre">neighbayes</span></code> evaluates each Lagrange-multiplier statistic at the posterior mean of a fitted model, and
-<code class="docutils literal notranslate"><span class="pre">spreg</span></code> at the least-squares estimates. The score and its variance are otherwise the same, so the two
-should differ only as far as the estimates do. This page compares the eight tests at an OLS fit, on 49
+<code class="docutils literal notranslate"><span class="pre">spreg</span></code> at the least-squares estimates. <code class="docutils literal notranslate"><span class="pre">neighbayes</span></code> also takes the mean and variance of the lag and error
+scores <a class="reference internal" href="../reference/specification_tests.html"><span class="std std-doc">at the estimated coefficients</span></a>, which <code class="docutils literal notranslate"><span class="pre">spreg</span></code> takes as known.
+That difference is large when <span class="math notranslate nohighlight">\(X\)</span> has many columns and small for the two covariates here. This page compares the eight tests at an OLS fit, on 49
 units and on 900.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
@@ -990,18 +991,18 @@ units and on 900.</p>
   <tbody>
     <tr>
       <th>LM-Lag</th>
-      <td>5.614</td>
+      <td>6.667</td>
       <td>7.578</td>
-      <td>0.741</td>
-      <td>0.018</td>
+      <td>0.880</td>
+      <td>0.010</td>
       <td>0.006</td>
     </tr>
     <tr>
       <th>LM-Error</th>
-      <td>1.379</td>
+      <td>2.059</td>
       <td>2.048</td>
-      <td>0.673</td>
-      <td>0.240</td>
+      <td>1.006</td>
+      <td>0.151</td>
       <td>0.152</td>
     </tr>
     <tr>
@@ -1014,18 +1015,18 @@ units and on 900.</p>
     </tr>
     <tr>
       <th>LM-SDM-Joint</th>
-      <td>7.883</td>
+      <td>8.564</td>
       <td>9.997</td>
-      <td>0.789</td>
-      <td>0.048</td>
+      <td>0.857</td>
+      <td>0.036</td>
       <td>0.019</td>
     </tr>
     <tr>
       <th>LM-SLX-Error-Joint</th>
-      <td>7.883</td>
+      <td>8.564</td>
       <td>9.997</td>
-      <td>0.789</td>
-      <td>0.048</td>
+      <td>0.857</td>
+      <td>0.036</td>
       <td>0.019</td>
     </tr>
     <tr>
@@ -1038,27 +1039,28 @@ units and on 900.</p>
     </tr>
     <tr>
       <th>Robust-LM-Error</th>
-      <td>0.644</td>
+      <td>0.272</td>
       <td>0.433</td>
-      <td>1.486</td>
-      <td>0.422</td>
+      <td>0.627</td>
+      <td>0.602</td>
       <td>0.510</td>
     </tr>
     <tr>
       <th>Robust-LM-WX</th>
-      <td>2.269</td>
+      <td>1.897</td>
       <td>2.419</td>
-      <td>0.938</td>
-      <td>0.322</td>
+      <td>0.784</td>
+      <td>0.387</td>
       <td>0.298</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
-<p>The Bayesian statistics are smaller. The lag and <span class="math notranslate nohighlight">\(WX\)</span> statistics divide by the error variance, and the
-error statistic by its square. The posterior mean of <span class="math notranslate nohighlight">\(\sigma^2\)</span> allows for the estimated coefficients
-and carries its prior, and <code class="docutils literal notranslate"><span class="pre">spreg</span></code> uses the residual sum of squares over <span class="math notranslate nohighlight">\(n\)</span>, which is smaller. The
+<p>Most of the Bayesian statistics are smaller. The lag and <span class="math notranslate nohighlight">\(WX\)</span> statistics divide by the error variance, and
+the error statistic by its square. The posterior mean of <span class="math notranslate nohighlight">\(\sigma^2\)</span> allows for the estimated coefficients
+and carries its prior, and <code class="docutils literal notranslate"><span class="pre">spreg</span></code> uses the residual sum of squares over <span class="math notranslate nohighlight">\(n\)</span>, which is smaller. In the
+error statistic the correction for the estimated coefficients offsets that. The
 robust error statistic is what remains of the error score after the lag is taken out, a small difference
 that either estimate can move up or down. The ratio of the <code class="docutils literal notranslate"><span class="pre">spreg</span></code> variance to the posterior mean is</p>
 <div class="cell docutils container">
@@ -1074,7 +1076,7 @@ that either estimate can move up or down. The ratio of the <code class="docutils
 </div>
 </div>
 <h2 id="id1"><span id="900-units"></span>900 units<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
-<p>The two variances approach each other as <span class="math notranslate nohighlight">\(n\)</span> grows, and so do the tests.</p>
+<p>As <span class="math notranslate nohighlight">\(n\)</span> grows the two variances approach each other, the correction shrinks, and the tests agree.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">W_large</span> <span class="o">=</span> <span class="n">simulate_sar</span><span class="p">(</span><span class="n">n_side</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)[</span><span class="s2">"W_graph"</span><span class="p">]</span>
@@ -1113,17 +1115,17 @@ that either estimate can move up or down. The ratio of the <code class="docutils
   <tbody>
     <tr>
       <th>LM-Lag</th>
-      <td>203.094</td>
+      <td>204.305</td>
       <td>206.695</td>
-      <td>0.983</td>
+      <td>0.988</td>
       <td>0.000</td>
       <td>0.000</td>
     </tr>
     <tr>
       <th>LM-Error</th>
-      <td>59.294</td>
+      <td>60.546</td>
       <td>60.960</td>
-      <td>0.973</td>
+      <td>0.993</td>
       <td>0.000</td>
       <td>0.000</td>
     </tr>
@@ -1137,17 +1139,17 @@ that either estimate can move up or down. The ratio of the <code class="docutils
     </tr>
     <tr>
       <th>LM-SDM-Joint</th>
-      <td>203.167</td>
+      <td>204.418</td>
       <td>206.807</td>
-      <td>0.982</td>
+      <td>0.988</td>
       <td>0.000</td>
       <td>0.000</td>
     </tr>
     <tr>
       <th>LM-SLX-Error-Joint</th>
-      <td>203.167</td>
+      <td>204.418</td>
       <td>206.807</td>
-      <td>0.982</td>
+      <td>0.988</td>
       <td>0.000</td>
       <td>0.000</td>
     </tr>
@@ -1161,18 +1163,18 @@ that either estimate can move up or down. The ratio of the <code class="docutils
     </tr>
     <tr>
       <th>Robust-LM-Error</th>
-      <td>0.025</td>
+      <td>0.064</td>
       <td>0.061</td>
-      <td>0.399</td>
-      <td>0.876</td>
+      <td>1.043</td>
+      <td>0.800</td>
       <td>0.804</td>
     </tr>
     <tr>
       <th>Robust-LM-WX</th>
-      <td>0.073</td>
+      <td>0.113</td>
       <td>0.112</td>
-      <td>0.655</td>
-      <td>0.964</td>
+      <td>1.008</td>
+      <td>0.945</td>
       <td>0.946</td>
     </tr>
   </tbody>
