@@ -1006,7 +1006,8 @@ class SharedSpatialMethods:
         -------
         np.ndarray
             Posterior-mean fitted values (on the model's native scale;
-            fixed-effects-transformed for panel models).
+            fixed-effects-transformed for panel models).  A dynamic panel's
+            start at the second period, the first with a time lag.
         """
         self._require_fit()
         return self._fitted_mean_from_posterior()
@@ -1018,10 +1019,11 @@ class SharedSpatialMethods:
         -------
         np.ndarray
             Residual vector ``y - fitted_values`` on the same scale as
-            :meth:`fitted_values`.
+            :meth:`fitted_values`, and for the same periods.
         """
-        self._require_fit()
-        return self._y - self.fitted_values()
+        fitted = self.fitted_values()
+        # Only a dynamic panel has ``_y_dyn``, its y from the second period on.
+        return getattr(self, "_y_dyn", self._y) - fitted
 
     def _spatial_lag(self, X: np.ndarray) -> np.ndarray:
         """Compute the spatial lag of ``X`` for the spatial filter.

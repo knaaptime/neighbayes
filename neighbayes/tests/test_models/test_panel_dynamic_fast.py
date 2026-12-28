@@ -205,6 +205,31 @@ def test_dynamic_sdem_panel_fitted_values_and_effects():
     assert np.all(np.isfinite(effects["direct"].values))
 
 
+@pytest.mark.parametrize(
+    "cls, spatial, dynamic",
+    [
+        (OLS, (), True),
+        (SAR, ("rho",), True),
+        (SEM, ("lam",), True),
+        (SLX, (), True),
+        (SDM, ("rho", "theta"), True),
+        (SDM, ("rho",), "restricted"),
+        (SDEM, ("lam",), True),
+    ],
+    ids=lambda v: getattr(v, "__name__", str(v)),
+)
+def test_dynamic_residuals_start_at_the_second_period(cls, spatial, dynamic):
+    y, X, W, N, T = _panel_data()
+    model = cls(dynamic=dynamic, y=y, X=X, W=W, N=N, T=T)
+    beta = np.array([0.25, 0.85, 0.10])[: len(model._beta_names())]
+    draws = {"beta": np.stack([beta, beta]), "phi": np.array([0.4, 0.4])}
+    model._idata = _idata(draws | {name: np.array([0.2, 0.2]) for name in spatial})
+
+    residuals = model.residuals()
+    assert residuals.shape == (N * (T - 1),)
+    np.testing.assert_allclose(residuals + model.fitted_values(), y[N:])
+
+
 def test_dynamic_slx_panel_fitted_values_and_effects():
     y, X, W, N, T = _panel_data()
     beta = np.array([0.25, 0.85, 0.10])  # k=2, kw=1
