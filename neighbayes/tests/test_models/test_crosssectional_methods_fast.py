@@ -73,32 +73,25 @@ def test_beta_names_include_spatially_lagged_labels(model_cls):
     assert any(name.startswith("W*") for name in names)
 
 
-def test_slx_fitted_values_and_effects_with_mock_posterior():
-    y, X, W = _cs_data(seed=111, intercept=False)
-    model = SLX(y=y, X=X, W=W)
+@pytest.mark.parametrize("case", ["intercept", "no intercept", "one lagged covariate"])
+def test_slx_fitted_values_residuals_and_effects_with_mock_posterior(case):
+    """WX has a column per lagged covariate, which is fewer than X when an
+    intercept or ``durbin_vars`` leaves some unlagged."""
+    y, X, W = _cs_data(seed=111, intercept=case == "intercept")
+    durbin_vars = ["x0"] if case == "one lagged covariate" else None
+    model = SLX(y=y, X=X, W=W, durbin_vars=durbin_vars)
 
-    k = model._X.shape[1]
-    beta = np.linspace(0.3, 0.3 + 0.1 * (2 * k - 1), 2 * k)
-    model._idata = _idata({"beta": np.stack([beta, beta + 1e-3])})
+    k, k_wx = X.shape[1], model._WX.shape[1]
+    assert k_wx == (2 if case == "no intercept" else 1)
+    beta = np.linspace(0.3, 0.6, k + k_wx)
+    model._idata = _idata({"beta": np.stack([beta, beta])})
 
-    fitted = model.fitted_values()
+    expected = X @ beta[:k] + model._WX @ beta[k:]
+    np.testing.assert_allclose(model.fitted_values(), expected)
+    np.testing.assert_allclose(model.residuals(), y - expected)
     effects = model.impacts()
-
-    assert fitted.shape == y.shape
-    assert np.all(np.isfinite(fitted))
     assert set(effects.columns) == _EXPECTED_EFFECT_COLUMNS
     assert np.all(np.isfinite(effects["direct"].values))
-
-
-def test_slx_fitted_values_raises_on_unexpected_beta_dimension():
-    y, X, W = _cs_data(seed=112)
-    model = SLX(y=y, X=X, W=W)
-
-    bad_beta = np.array([0.3, 0.9])  # expected length is 3
-    model._idata = _idata({"beta": np.stack([bad_beta, bad_beta + 1e-3])})
-
-    with pytest.raises(ValueError, match="Unexpected beta dimension"):
-        model.fitted_values()
 
 
 def test_sem_sdem_sdm_fitted_values_and_effects_with_mock_posteriors():
