@@ -504,24 +504,29 @@ class SharedSpatialMethods:
         """The bound method that method ``name`` runs (see ``GaussianDesigns``)."""
         return getattr(self, name)
 
+    #: The unit means that ``mundlak`` adds to the design.
+    _mundlak_names: list[str] = []
+
     @property
     def _nonintercept_indices(self) -> list[int]:
-        """Return indices of non-constant (non-intercept) columns in X.
+        """Return indices of the covariates in X: neither constants nor unit means.
 
-        This is used to exclude the intercept from impact measures, since
-        the intercept has no meaningful impact interpretation.
+        This is used to exclude the others from impact measures: a constant has
+        no impact, and a Mundlak mean's coefficient measures how the unit
+        effects vary with the covariate, not an impact of changing it.
 
         Returns
         -------
         list[int]
             Column indices of X that are not constant/intercept columns.
         """
+        means = set(self._mundlak_names)
         indices: list[int] = []
         for j, name in enumerate(self._feature_names):
             column = self._X[:, j]
             is_named_intercept = name.lower() == "intercept"
             is_constant = np.allclose(column, column[0])
-            if not (is_named_intercept or is_constant):
+            if not (is_named_intercept or is_constant or name in means):
                 indices.append(j)
         return indices
 
@@ -903,7 +908,6 @@ class SharedSpatialMethods:
         spatial_param: str,
         nuts_sampler: str,
         spatial_lag_fn=None,
-        alpha_component: Optional[np.ndarray] = None,
     ) -> None:
         """Rebuild complete pointwise log-likelihood for Gaussian spatial models.
 
@@ -922,10 +926,6 @@ class SharedSpatialMethods:
             Function ``f(resid) -> W_resid`` for the SEM whitening step.
             If ``None``, uses ``self._spatial_lag`` (which delegates to the
             model's ``_structure``).
-        alpha_component : np.ndarray, optional
-            Random-effects contribution for panel RE models, shape
-            ``(n_draws, n_obs)``.  Added to the mean for ``rho`` models and
-            subtracted from residuals for ``lam`` models.
         """
         if not hasattr(self, "_idata"):
             return
@@ -950,13 +950,9 @@ class SharedSpatialMethods:
 
         if spatial_param == "rho":
             mu = spatial_draws[:, None] * self._Wy[None, :] + (beta_draws @ Z.T)
-            if alpha_component is not None:
-                mu = mu + alpha_component
             eps = self._y[None, :] - mu
         else:
             resid = self._y[None, :] - (beta_draws @ Z.T)
-            if alpha_component is not None:
-                resid = resid - alpha_component
             if spatial_lag_fn is not None:
                 W_resid = spatial_lag_fn(resid)
             else:
@@ -1316,6 +1312,21 @@ class SharedSpatialMethods:
     #: log-determinant, whose pool the impacts' gradient reuses; else ``None``.
     _fitted_probes = None
 
+    def _warmup_probes(self):
+        """The probe check of a stochastic log-determinant, or ``None`` for any other.
+
+        A :class:`~neighbayes._logdet._probe_check.WarmupProbes` on one period's
+        W, sized against the panel's ``T``-period Jacobian.
+        """
+        b = self._logdet_bounds
+        if b.method != "stoch_cheb" or not self.logdet_adapt:
+            return None
+        from ..._logdet._probe_check import WarmupProbes
+
+        return WarmupProbes(
+            self._W_sparse.tocsr(), T=self._T, rho_min=b.rho_min, rho_max=b.rho_max
+        )
+
     def _logdet_gradient(self, rho_draws) -> np.ndarray:
         """``g(ρ) = d/dρ log|I − ρW|`` of one period at each draw.
 
@@ -1323,9 +1334,13 @@ class SharedSpatialMethods:
         N×N spatial multiplier.  After a Gibbs fit that sized a stochastic probe
         pool it is that pool's gradient.
         """
+        return self._fitted_logdet.gradient(rho_draws)
+
+    @property
+    def _fitted_logdet(self) -> Logdet:
+        """:attr:`_logdet`, or the series of the probe pool the latest fit sized."""
         fitted = self._fitted_probes
-        logdet = self._logdet if fitted is None else fitted.logdet
-        return logdet.gradient(rho_draws)
+        return self._logdet if fitted is None else fitted.logdet
 
     # ------------------------------------------------------------------
     # Eigendecomposition-backed impact helpers

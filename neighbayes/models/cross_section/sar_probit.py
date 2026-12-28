@@ -43,15 +43,15 @@ class SARProbit(
     There is no NUTS path, the likelihood being an orthant probability.
 
     As a panel (``time_col`` or ``T``) the SAR is
-    :math:`(I - \rho W) y^*_t = X_t\beta + c + \varepsilon_t`, sampled on the
-    NumPy backend.  ``unit_effects="random"`` draws the unit effects
-    :math:`c` independently; ``unit_effects="spatial"`` gives them a SAR of
-    their own, :math:`c - \mu = \lambda W (c - \mu) + u` (``unit_effect_lam``).
+    :math:`(I - \rho W) y^*_t = X_t\beta + c + \varepsilon_t`.
+    ``unit_effects="random"`` draws the unit effects :math:`c` independently;
+    ``unit_effects="spatial"`` gives them a SAR of their own,
+    :math:`c - \mu = \lambda W (c - \mu) + u` (``unit_effect_lam``).
     ``mundlak=True`` adds the unit means of the time-varying covariates,
     ``mundlak="durbin"`` their spatial lag as well, so that the effects may
-    follow the covariates.  With both repairs, ``unit_effects="spatial"`` and
-    ``mundlak="durbin"``, the effects are correlated with the covariates and
-    with each other across space.
+    follow the covariates.  ``unit_effects="double"`` is ``"spatial"`` with
+    ``mundlak="durbin"``: effects correlated with the covariates and with each
+    other across space.
 
     Parameters
     ----------
@@ -73,8 +73,9 @@ class SARProbit(
         ``(2.5 / 1.6) / (2 sd(x_j))``).
     logdet_method, logdet_decomp
         As for :class:`~neighbayes.models.SAR`.
-    unit_effects : {None, "random", "spatial"}, optional
-        A panel's unit effects: independent, or with a SAR of their own.
+    unit_effects : {None, "random", "spatial", "double"}, optional
+        A panel's unit effects: independent, with a SAR of their own, or with
+        that SAR and ``mundlak="durbin"``.
     time_effects : bool, default False
         A panel's period effects, ``time_effect``.
     mundlak : {False, True, "durbin"}, default False

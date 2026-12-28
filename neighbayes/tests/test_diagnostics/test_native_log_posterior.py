@@ -12,6 +12,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 import scipy.sparse as sp
+from scipy import stats
+from scipy.special import logsumexp
 
 from neighbayes.diagnostics._native_log_posterior import native_log_posterior
 from neighbayes.diagnostics.bayesfactor import compile_log_posterior
@@ -20,6 +22,7 @@ from neighbayes.models.cross_section.sar import SAR
 from neighbayes.models.cross_section.sdem import SDEM
 from neighbayes.models.cross_section.sdm import SDM
 from neighbayes.models.cross_section.sem import SEM
+from neighbayes.models.cross_section.slx import SLX
 from neighbayes.tests.helpers import make_rook_W
 
 
@@ -190,67 +193,91 @@ def test_dynamic_panel_takes_the_pymc_route(panel_data):
     assert np.isfinite(bf.loc["a", "b"])
 
 
-def _dense_covariance(model, value, sigma2, sd):
-    """Covariance of the outcome (or filtered outcome) given the parameters."""
-    N, T = model._N, model._T
-    n = N * T
-    Z_unit = np.tile(np.eye(N), (T, 1))  # stacked by period, then unit
+def _dense_log_joint(model, at):
+    """``log p(y, log sigma^2, log sd | r, l)`` from an ``NT x NT`` covariance.
+
+    ``at`` holds the outcome's parameter, the effects' own, ``sigma^2`` and the
+    effects' sd.  The coefficients, any period effects and the unit effects are
+    integrated out by adding their prior covariances to the disturbances'.
+    """
+    r, l, s2, sd = at
+    N, T, eye = model._N, model._T, np.eye(model._N)
+    W = model._W_sparse.toarray()
+    Z, pv = model._random_block()
+    C = np.linalg.inv(eye - l * W)
+    V = np.kron(np.ones((T, T)), sd**2 * C @ C.T) + Z @ pv.beta_cov @ Z.T
+    y, out = model._y, 0.0
     if model._jacobian_param == "lam":
-        A = np.eye(N) - value * model._W_sparse.toarray()
-        B = np.kron(np.eye(T), A)
-        return sigma2 * np.linalg.inv(B.T @ B) + sd**2 * Z_unit @ Z_unit.T
-    return sigma2 * np.eye(n) + sd**2 * Z_unit @ Z_unit.T
-
-
-def _dense_outcome(model, value):
+        B = np.kron(np.eye(T), np.linalg.inv(eye - r * W))
+        V = V + s2 * B @ B.T  # the covariance carries the determinant
+    else:
+        V = V + s2 * np.eye(N * T)
     if model._jacobian_param == "rho":
-        return model._y - value * model._Wy
-    return model._y
+        y = y - r * model._Wy
+        out += T * np.linalg.slogdet(eye - r * W)[1]
+        out -= model._jacobian_shift * np.log1p(-r)
+    out += stats.multivariate_normal(Z @ pv.beta_mu, V).logpdf(y)
+    out += stats.invgamma(pv.sigma2_alpha, scale=pv.sigma2_beta).logpdf(s2)
+    out += stats.halfcauchy(scale=pv.unit_effect_sd_scale).logpdf(sd)
+    return out + np.log(s2) + np.log(sd)
 
 
-@pytest.mark.parametrize("cls", [OLS, SAR, SEM, SDEM])
-def test_random_effects_density_matches_a_dense_gaussian(cls, panel_data):
+@pytest.mark.parametrize(
+    "effects",
+    [{"unit_effects": "random"}, {"unit_effects": "double", "time_effects": True}],
+    ids=["random", "double"],
+)
+@pytest.mark.parametrize("cls", [OLS, SLX, SAR, SEM, SDM, SDEM])
+def test_random_effects_density_matches_a_dense_gaussian(cls, effects, panel_data):
     """Integrating the effects out must leave the exact marginal density."""
-    from scipy import stats
+    y, X, W = panel_data
+    model = cls(y=y, X=X, W=W, N=N_UNITS, T=N_PERIODS, **effects)
+    fn, names, info, _ = native_log_posterior(model)
+    param = model._jacobian_param
+    expected_names = [
+        *([f"{param}_interval__"] if param else []),
+        "sigma2_log__",
+        *(
+            ["unit_effect_lam_interval__"]
+            if effects["unit_effects"] != "random"
+            else []
+        ),
+        "unit_effect_sd_log__",
+    ]
+    assert names == expected_names
+    assert sum(info["sizes"].values()) == len(names)
 
-    model = _fit_panel(cls, panel_data, unit_effects="random")
-    fn, names, info, to_u = native_log_posterior(model)
-    assert names[-2:] == ["sigma2_log__", "unit_effect_sd_log__"]
-    assert sum(info["sizes"].values()) == to_u(model.inference_data.posterior).shape[1]
-
-    Z = model._design_matrix()
-    from neighbayes.models.panel._re import _re_prior_values
-
-    pv = _re_prior_values(model, Z)
-    k = Z.shape[1]
-    spatial = model._jacobian_param is not None
-    for theta in to_u(model.inference_data.posterior)[:8]:
-        offset = 1 if spatial else 0
-        u = theta[0] if spatial else 0.0
-        value = 2.0 * np.exp(u) / (1.0 + np.exp(u)) - 1.0 if spatial else 0.0
-        beta = theta[offset : offset + k]
-        s2, sd = np.exp(theta[offset + k]), np.exp(theta[offset + k + 1])
-
-        expected = stats.multivariate_normal(
-            Z @ beta, _dense_covariance(model, value, s2, sd)
-        ).logpdf(_dense_outcome(model, value))
-        # The default prior correlates the intercept with the slopes.
-        expected += stats.multivariate_normal(pv["beta_mu"], pv["beta_cov"]).logpdf(
-            beta
-        )
-        expected += stats.invgamma(pv["sigma2_alpha"], scale=pv["sigma2_beta"]).logpdf(
-            s2
-        ) + np.log(s2)
-        expected += stats.halfcauchy(scale=pv["unit_effect_sd_scale"]).logpdf(sd)
-        expected += np.log(sd)
-        if spatial:
-            # Uniform(-1, 1) on the interval transform, and the Jacobian.
-            expected += np.log(0.5) + np.log(2.0 * np.exp(u) / (1.0 + np.exp(u)) ** 2)
-        if model._jacobian_param == "rho":
-            # A SEM's covariance already carries the determinant.
-            expected += float(model._jacobian_logdet.value(value))
-
+    rng = np.random.default_rng(3)
+    for _ in range(4):
+        theta = rng.normal(scale=0.7, size=len(names))
+        at, expected = dict(zip(names, theta, strict=True)), 0.0
+        spatial = []
+        for name in (f"{param}_interval__", "unit_effect_lam_interval__"):
+            u = at.get(name)
+            spatial.append(0.0 if u is None else 2.0 / (1.0 + np.exp(-u)) - 1.0)
+            if u is not None:
+                # Uniform(-1, 1) on the interval transform, and the Jacobian.
+                expected += np.log(0.5) + np.log(2.0 * np.exp(u) / (1 + np.exp(u)) ** 2)
+        scales = np.exp([at["sigma2_log__"], at["unit_effect_sd_log__"]])
+        expected += _dense_log_joint(model, (*spatial, *scales))
         assert fn(theta) == pytest.approx(expected, abs=1e-7)
+
+
+def test_random_effects_draws_map_to_the_density_s_scale(panel_data):
+    """``to_unconstrained`` returns the draws in the density's order and scale."""
+    model = _fit_panel(SAR, panel_data, unit_effects="spatial")
+    _, names, _, to_u = native_log_posterior(model)
+    post = model.inference_data.posterior
+    u = dict(zip(names, to_u(post).T, strict=True))
+    for name in ("rho", "unit_effect_lam"):
+        back = 2.0 / (1.0 + np.exp(-u[f"{name}_interval__"])) - 1.0
+        np.testing.assert_allclose(back, post[name].values.ravel())
+    np.testing.assert_allclose(
+        np.exp(0.5 * u["sigma2_log__"]), post["sigma"].values.ravel()
+    )
+    np.testing.assert_allclose(
+        np.exp(u["unit_effect_sd_log__"]), post["unit_effect_sd"].values.ravel()
+    )
 
 
 def test_random_effects_with_student_t_errors_refuse_clearly(panel_data):
@@ -263,20 +290,11 @@ def test_random_effects_with_student_t_errors_refuse_clearly(panel_data):
 
 
 def _exact_random_effects_logml(model, m=14, width=8.0):
-    """log p(y) by quadrature over the spatial parameter, sigma and sigma_alpha.
+    """log p(y) by quadrature over the spatial parameter, sigma and the effects' sd.
 
-    Beta integrates out in closed form through a dense Gaussian.  Slow by design:
-    it is the reference, and it knows nothing of the native density's algebra.
+    Slow by design: it is the reference, and it knows nothing of the native
+    density's algebra.
     """
-    from scipy import stats
-    from scipy.special import logsumexp
-
-    from neighbayes.models.panel._re import _re_prior_values
-
-    Z = model._design_matrix()
-    pv = _re_prior_values(model, Z)
-    mu = np.asarray(pv["beta_mu"]) * np.ones(Z.shape[1])
-    V = np.diag((np.asarray(pv["beta_sigma"]) * np.ones(Z.shape[1])) ** 2)
     post = model.inference_data.posterior
     x, w = np.polynomial.legendre.leggauss(m)
 
@@ -285,35 +303,19 @@ def _exact_random_effects_logml(model, m=14, width=8.0):
         hi = draws.mean() + width * draws.std()
         return 0.5 * (hi - lo) * x + 0.5 * (hi + lo), np.log(0.5 * (hi - lo) * w)
 
-    param = model._jacobian_param
-    values, log_wv = grid(post[param].values.ravel(), -0.999)
-    sigmas, log_ws = grid(post["sigma"].values.ravel(), 1e-6)
-    sds, log_wd = grid(post["unit_effect_sd"].values.ravel(), 1e-6)
-    prior_s2 = stats.invgamma(pv["sigma2_alpha"], scale=pv["sigma2_beta"])
-    prior_sd = stats.halfcauchy(scale=pv["unit_effect_sd_scale"])
-    design_cov = Z @ V @ Z.T
-
-    terms = []
-    for value, lwv in zip(values, log_wv, strict=True):
-        outcome = _dense_outcome(model, value)
-        # A SEM's covariance already carries the determinant.
-        logdet = float(model._jacobian_logdet.value(value)) if param == "rho" else 0.0
-        for s, lws in zip(sigmas, log_ws, strict=True):
-            s2 = s * s
-            log_s = prior_s2.logpdf(s2) + np.log(2.0 * s)
-            for sd, lwd in zip(sds, log_wd, strict=True):
-                cov = _dense_covariance(model, value, s2, sd) + design_cov
-                ll = stats.multivariate_normal(Z @ mu, cov).logpdf(outcome)
-                terms.append(
-                    ll
-                    + logdet
-                    + np.log(0.5)
-                    + log_s
-                    + prior_sd.logpdf(sd)
-                    + lwv
-                    + lws
-                    + lwd
-                )
+    values, log_wv = grid(post[model._jacobian_param].values.ravel(), -0.999)
+    s2s, log_ws = grid(2.0 * np.log(post["sigma"].values.ravel()), -np.inf)
+    sds, log_wd = grid(np.log(post["unit_effect_sd"].values.ravel()), -np.inf)
+    terms = [
+        _dense_log_joint(model, (r, 0.0, np.exp(s), np.exp(d)))
+        + np.log(0.5)
+        + lwv
+        + lws
+        + lwd
+        for r, lwv in zip(values, log_wv, strict=True)
+        for s, lws in zip(s2s, log_ws, strict=True)
+        for d, lwd in zip(sds, log_wd, strict=True)
+    ]
     return float(logsumexp(terms))
 
 

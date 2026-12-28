@@ -1,544 +1,340 @@
-"""The random-effects design of the Gaussian process classes.
+r"""The random-effects design of the Gaussian process classes.
 
-Analogues of the legacy ``prandom`` (non-spatial GLS random effects) and the
-LeSage/Pace spatial panel routines, cast as hierarchical Bayesian models.
+Each static panel takes a normal effect per unit beside the pooled data.  With
+:math:`Z_t` the covariates (and their spatial lags in the SLX, SDM and SDEM),
 
-Model structure
----------------
 .. math::
-    y_{it} = \\mu_{it} + \\alpha_i + \\varepsilon_{it}
+    y_t = \rho W y_t + Z_t\beta + \alpha + \varepsilon_t
+    \qquad \text{or} \qquad
+    y_t = Z_t\beta + \alpha + u_t, \quad u_t = \lambda W u_t + \varepsilon_t,
 
-where :math:`\\mu_{it}` is the spatial or non-spatial mean depending on the model.
+with :math:`\varepsilon_t \sim N(0, \sigma^2 I)` and, by ``unit_effects``,
 
-    \\alpha_i \\sim N(0, \\sigma_\\alpha^2), \\quad
-    \\varepsilon_{it} \\sim N(0, \\sigma^2)
+``"random"``
+    :math:`\alpha \sim N(0, \sigma_\alpha^2 I)`.
+``"spatial"``
+    :math:`\alpha = \lambda_\alpha W \alpha + v`,
+    :math:`v \sim N(0, \sigma_\alpha^2 I)`.
+``"double"``
+    ``"spatial"`` with ``mundlak="durbin"``: doubly correlated random effects,
+    correlated with the covariates through their unit means and the means'
+    spatial lag, and with each other through the SAR on what the means leave.
 
-Priors and parameterization
----------------------------
-:math:`\\sigma_\\alpha` gets a half-t prior (half-Cauchy by default) scaled to
-``sd(y)``, and :math:`\\sigma^2` the package's ``Inv-Gamma(2, Var(y))``; the
-NUTS and Gibbs paths share both (see :func:`_re_prior_values`).  NUTS samples
-the effects non-centered by default, :math:`\\alpha_i = \\sigma_\\alpha z_i`
-with :math:`z_i \\sim N(0, 1)`: the same prior and posterior as the centered
-form, without the funnel between :math:`\\sigma_\\alpha` and
-:math:`\\alpha` that makes NUTS diverge when the effects are weakly
-identified.  ``centered=True`` restores the centered form, which mixes better
-when every unit has many observations.
+``mundlak`` adds those means to the design (Mundlak 1978; Debarsy 2012).
 
-Data convention
----------------
-Observations must be stacked time-first (time period changes slowest),
-so that observation index ``i`` belongs to unit ``i % N``.  This matches
-the convention used by all other panel classes in this package.
+Priors
+------
+:math:`\sigma_\alpha` has a half-t prior (half-Cauchy by default) scaled to
+``sd(y)``, :math:`\sigma^2` the package's ``Inv-Gamma(2, Var(y))``, and
+:math:`\lambda_\alpha` a uniform one on the interval of the outcome's spatial
+parameter.  NUTS and Gibbs share them (:meth:`RandomEffectsMixin._random_block`).
+
+The Gibbs sampler (:mod:`neighbayes.samplers.panel`) fits every kind of effect.
+NUTS fits the independent ones, and with them Student-t errors.  It samples them
+non-centered by default, :math:`\alpha_i = \sigma_\alpha z_i` with
+:math:`z_i \sim N(0, 1)`: the same posterior as the centered form, without the
+funnel between :math:`\sigma_\alpha` and :math:`\alpha` that makes NUTS diverge
+when the effects are weakly identified.  ``centered=True`` restores the centered
+form, which mixes better when every unit has many observations.
+
+Observations are stacked by period, then unit, so observation ``i`` belongs to
+unit ``i % N``.
 """
 
 from __future__ import annotations
+
+import warnings
 
 import numpy as np
 
 from ..._backends.sampler_helpers import use_jax_likelihood
 from ..._lazy_deps import pm, pt, pts, xr
 from ...samplers._registry import register
-from .._base._shared import beta_prior_rv
+from ...samplers._utils._beta_prior import append_independent
+from .._base._shared import (
+    _pointwise_gaussian_loglik,
+    _write_log_likelihood_to_idata,
+    beta_prior_rv,
+    carries_level,
+)
+from .._mixins._count_panel import effects_design, period_dummies
+from ..priors import REGibbsPriors
+
+#: The outcome's process, by the name of its spatial parameter.
+_PROCESS = {None: None, "rho": "lag", "lam": "error"}
 
 
-def _re_prior_values(model, Z: np.ndarray) -> dict:
-    """Resolved prior hyperparameters, shared by the NUTS and Gibbs paths.
+class RandomEffectsMixin:
+    """The random-effects design of every Gaussian process class (see the module).
 
-    ``Z`` is the design ``beta`` multiplies (``[X, WX]`` for SDEM); the
-    ``beta`` default is the data-scaled Gelman et al. (2008) prior on it.
-    ``unit_effect_sd_scale`` defaults to ``sd(y)``, so the half-t prior on
-    :math:`\\sigma_\\alpha` means the same thing whatever units ``y`` is in.
+    ``GaussianDesigns`` sets ``_unit_effects``, ``_mundlak`` and
+    ``_period_effects`` before the base class builds the pooled data, and calls
+    :meth:`_init_random` after.
     """
-    names = list(model._model_coords()["coefficient"])
-    beta_mu, beta_cov = model._resolved_beta_cov(Z, names)
-    p = model.priors
-    return {
-        "beta_mu": beta_mu,
-        "beta_sigma": np.sqrt(np.diag(beta_cov)),
-        "beta_cov": beta_cov,
-        "sigma2_alpha": float(p.get("sigma2_alpha", 2.0)),
-        "sigma2_beta": float(p.get("sigma2_beta", np.var(model._y))),
-        "unit_effect_sd_nu": float(p.get("unit_effect_sd_nu", 1.0)),
-        "unit_effect_sd_scale": float(p.get("unit_effect_sd_scale", np.std(model._y))),
-    }
 
-
-def _random_effects(pv: dict, centered: bool):
-    """``unit_effect_sd`` and the unit effects ``unit_effect``, inside a model context.
-
-    The half-t prior is ``HalfCauchy`` when ``nu == 1``.  Non-centered,
-    ``unit_effect`` is a ``Deterministic`` of the standardized ``unit_effect_raw``,
-    so the posterior carries ``unit_effect`` under either parameterization.
-    """
-    nu, scale = pv["unit_effect_sd_nu"], pv["unit_effect_sd_scale"]
-    if nu == 1.0:
-        sigma_alpha = pm.HalfCauchy("unit_effect_sd", beta=scale)
-    else:
-        sigma_alpha = pm.HalfStudentT("unit_effect_sd", nu=nu, sigma=scale)
-    if centered:
-        alpha = pm.Normal("unit_effect", mu=0.0, sigma=sigma_alpha, dims="unit")
-    else:
-        unit_effect_raw = pm.Normal("unit_effect_raw", mu=0.0, sigma=1.0, dims="unit")
-        alpha = pm.Deterministic(
-            "unit_effect", sigma_alpha * unit_effect_raw, dims="unit"
-        )
-    return sigma_alpha, alpha
-
-
-class _RandomEffectsMixin:
-    """The random-effects design: a normal effect per unit on pooled data.
-
-    Construction (``_init_random``), the ``unit`` coordinate, the Gibbs sampler
-    of the SAR and SEM, and the impacts are shared; each process's mixin supplies
-    its model and fitted mean.
-    """
+    #: ``"random"`` or ``"spatial"``, the effects' own distribution.
+    _unit_effects: str | None = None
+    _mundlak: bool | str = False
+    _period_effects: bool = False
 
     def _init_random(self) -> None:
-        # obs i → unit i % N  (time-first stacking)
+        """Add the unit means to the design, and absorb what period effects do."""
+        self._validate_wx_columns()
         self._unit_idx = np.arange(self._N * self._T) % self._N
+        self._X, self._feature_names, keep, self._mundlak_names, absorbed = (
+            effects_design(
+                self._X,
+                self._feature_names,
+                self._N,
+                self._T,
+                3 if self._period_effects else 1,
+                self._mundlak,
+                W=self._W_sparse,
+                lagged=self._wx_column_indices if self._has_wx_in_beta else (),
+            )
+        )
+        if keep is not None:
+            self._keep_columns(keep)
+        if absorbed:
+            warnings.warn(
+                f"{absorbed} vary only over time and are absorbed by the time "
+                "effects; their coefficients are not identified.",
+                UserWarning,
+                stacklevel=5,
+            )
+        self._D_tau = None
+        if self._period_effects:
+            if not carries_level(self._X):
+                raise ValueError(
+                    "Time effects are shifts from the first period, and random "
+                    "unit effects have mean zero, so the design must carry the "
+                    "level: keep the formula's intercept."
+                )
+            self._D_tau = period_dummies(self._N, self._T, 1)
+
+    def _keep_columns(self, keep) -> None:
+        """Point the lagged columns at the covariates left, and drop the others' lags."""
+        position = {int(j): i for i, j in enumerate(keep)}
+        kept = [c for c, j in enumerate(self._wx_column_indices) if j in position]
+        self._wx_column_indices = [position[self._wx_column_indices[c]] for c in kept]
+        self._wx_feature_names = [self._wx_feature_names[c] for c in kept]
+        self._WX = self._WX[:, kept]
+        self._validate_wx_columns()
+
+    @property
+    def _jacobian_shift(self) -> float:
+        """``T`` under period effects inside a lag of a row-standardized ``W``.
+
+        Their dummies are parameters, so an error process needs no such term: its
+        filter reaches them, and integrating them out supplies it.
+        """
+        if self._design != "random":
+            return super()._jacobian_shift
+        if not self._period_effects or self._jacobian_param != "rho":
+            return 0.0
+        return float(self._T) if self._W_row_standardized() else 0.0
+
+    @property
+    def _period_labels(self) -> list[str]:
+        return [f"t{t}" for t in range(1, self._T)]
 
     def _model_coords_random(self, extra=None) -> dict:
         coords = super()._model_coords(extra)
         coords["unit"] = list(range(self._N))
+        if self._period_effects:
+            coords["time"] = self._period_labels
         return coords
 
-    def _fit_gibbs_random(self, *, log_likelihood=False, **run) -> xr.DataTree:
-        """Sample the SAR or SEM posterior by :class:`~neighbayes.samplers.panel.REGibbs`."""
-        from ...samplers.panel import REGibbs, REGibbsPriors
+    def _random_block(self) -> tuple[np.ndarray, REGibbsPriors]:
+        """``(Z, priors)``: the covariates and any period dummies, with their priors.
 
+        The covariates keep the package's data-scaled default of Gelman et al.
+        (2008), and each period's effect is ``N(time_effect_mu,
+        time_effect_sigma²)``, by default ``N(0, (2.5 sd(y))²)``.
+        """
+        Z, p = self._design_matrix(), self.priors
+        mu, cov = self._resolved_beta_cov(Z, self._design_names())
+        sd_y = float(np.std(self._y))
+        if self._period_effects:
+            m = self._D_tau.shape[1]
+            sigma = float(p.get("time_effect_sigma", 2.5 * sd_y))
+            mu = np.r_[mu, np.full(m, float(p.get("time_effect_mu", 0.0)))]
+            cov = append_independent(cov, np.full(m, sigma))
+            Z = np.hstack([Z, self._D_tau])
         bounds = self._logdet_bounds
-        # The sampler fits a stochastic log-determinant itself, since it sizes
-        # the probe pool in warmup.
-        probes = self.logdet_adapt and bounds.method == "stoch_cheb"
-        gibbs = REGibbs(
-            y=self._y,
-            X=self._X,
-            W_sparse=self._W_sparse_NT,
-            Wy=self._Wy if self._jacobian_param == "rho" else None,
-            priors=REGibbsPriors(
-                rho_lower=bounds.rho_min,
-                rho_upper=bounds.rho_max,
-                **_re_prior_values(self, self._X),
-            ),
-            logdet=None if probes else self._jacobian_logdet,
-            feature_names=list(self._feature_names),
-            model_type=self._model_type,
-            N=self._N,
-            T=self._T,
-            unit_idx=self._unit_idx,
-            logdet_method=bounds.method,
-            logdet_adapt=self.logdet_adapt,
+        return Z, REGibbsPriors(
+            beta_mu=mu,
+            beta_sigma=np.sqrt(np.diag(cov)),
+            beta_cov=cov,
+            sigma2_alpha=float(p.get("sigma2_alpha", 2.0)),
+            sigma2_beta=float(p.get("sigma2_beta", np.var(self._y))),
+            unit_effect_sd_nu=float(p.get("unit_effect_sd_nu", 1.0)),
+            unit_effect_sd_scale=float(p.get("unit_effect_sd_scale", sd_y)),
+            rho_lower=float(bounds.rho_min),
+            rho_upper=float(bounds.rho_max),
         )
-        self._idata = gibbs.fit(log_likelihood=log_likelihood, **run)
-        self._fitted_probes = gibbs.warmup_probes
+
+    def _random_spec(self):
+        """``(spec, Z, priors)``: the model as :mod:`neighbayes.samplers.panel` reads it."""
+        from ...samplers.panel._model import Spec
+
+        Z, priors = self._random_block()
+        spec = Spec(
+            T=self._T,
+            N=self._N,
+            k=Z.shape[1],
+            process=_PROCESS[self._jacobian_param],
+            spatial=self._unit_effects == "spatial",
+            sd_nu=priors.unit_effect_sd_nu,
+            shift=self._jacobian_shift,
+        )
+        return spec, Z, priors
+
+    # ------------------------------------------------------------------
+    # Fitting
+    # ------------------------------------------------------------------
+
+    def _fit_gibbs_random(self, *, log_likelihood=False, **run) -> xr.DataTree:
+        """Sample the posterior by :class:`~neighbayes.samplers.panel.REGibbs`."""
+        from ...samplers.panel import REGibbs
+
+        spec, Z, priors = self._random_spec()
+        logdet = probes = None
+        if spec.process or spec.spatial:
+            probes = self._warmup_probes()
+            logdet = self._logdet if probes is None else None
+        self._fitted_probes = probes
+        self._idata = REGibbs(
+            spec,
+            self._y,
+            Z,
+            self._W_sparse,
+            priors,
+            feature_names=self._beta_names(),
+            logdet=logdet,
+            probes=probes,
+            period_labels=self._period_labels if self._period_effects else (),
+        ).fit(**run)
+        if log_likelihood:
+            self._reconstruct_panel_log_likelihood()
         return self._idata
 
-    def _compute_impacts_posterior_random(
-        self,
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Compute posterior samples of direct, indirect, and total effects."""
-        from ...diagnostics.lmtests import _get_posterior_draws
-
-        idata = self.inference_data
-        ni = self._nonintercept_indices
-        beta_draws = _get_posterior_draws(idata, "beta")[:, ni]
-        if self._model_type == "sar":
-            rho_draws = _get_posterior_draws(idata, "rho")
-            mean_diag = self._batch_mean_diag(rho_draws)
-            mean_row_sum = self._batch_mean_row_sum(rho_draws)
-            direct_samples = mean_diag[:, None] * beta_draws
-            total_samples = mean_row_sum[:, None] * beta_draws
-            indirect_samples = total_samples - direct_samples
-        else:
-            direct_samples = beta_draws.copy()
-            indirect_samples = np.zeros_like(beta_draws)
-            total_samples = beta_draws.copy()
-        return direct_samples, indirect_samples, total_samples
-
-
-class _OLSRandomEffects(_RandomEffectsMixin):
-    """The random-effects design of :class:`~neighbayes.models.OLS`.
-
-    .. math::
-        y_{it} = X_{it}\\beta + \\alpha_i + \\varepsilon_{it}
-
-    where :math:`\\alpha_i \\sim N(0, \\sigma_\\alpha^2)` are unit-level
-    random effects and :math:`\\varepsilon_{it} \\sim N(0, \\sigma^2)`.
-    """
-
-    def _build_pymc_model_random(self) -> pm.Model:
-        """Construct the PyMC model for non-spatial random effects panel.
-
-        Returns
-        -------
-        pymc.Model
-        """
-        pv = _re_prior_values(self, self._X)
-        beta_mu, beta_cov = pv["beta_mu"], pv["beta_cov"]
-        sigma2_alpha, sigma2_beta = pv["sigma2_alpha"], pv["sigma2_beta"]
-
-        unit_idx = self._unit_idx
-
-        with pm.Model(coords=self._model_coords()) as model:
-            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
-            sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
-            sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
-            sigma_alpha, alpha = _random_effects(pv, self.centered)
-
-            mu = pt.dot(self._X, beta) + alpha[unit_idx]
-            if self.robust:
-                nu = self._nu
-                pm.StudentT("obs", nu=nu, mu=mu, sigma=sigma, observed=self._y)
-            else:
-                pm.Normal("obs", mu=mu, sigma=sigma, observed=self._y)
-
-        return model
-
-    def _fitted_mean_from_posterior_random(self) -> np.ndarray:
-        """Posterior-mean fitted values including unit random effects.
-
-        Returns
-        -------
-        np.ndarray
-        """
-        beta = self._posterior_mean("beta")
-        alpha = self._posterior_mean("unit_effect")
-        return self._X @ beta + alpha[self._unit_idx]
-
-
-class _SARRandomEffects(_RandomEffectsMixin):
-    """The random-effects design of :class:`~neighbayes.models.SAR`.
-
-    .. math::
-        y_{it} = \\rho (Wy)_{it} + X_{it}\\beta + \\alpha_i + \\varepsilon_{it}
-
-    where :math:`\\alpha_i \\sim N(0, \\sigma_\\alpha^2)` are unit-level
-    random effects and :math:`\\varepsilon_{it} \\sim N(0, \\sigma^2)`.
-    """
-
-    def _build_pymc_model_random(self) -> pm.Model:
-        """Construct the PyMC model for SAR panel with random effects.
-
-        Returns
-        -------
-        pymc.Model
-        """
-        rho_lower = self.priors.get("rho_lower", -1.0)
-        rho_upper = self.priors.get("rho_upper", 1.0)
-        pv = _re_prior_values(self, self._X)
-        beta_mu, beta_cov = pv["beta_mu"], pv["beta_cov"]
-        sigma2_alpha, sigma2_beta = pv["sigma2_alpha"], pv["sigma2_beta"]
-
-        logdet_fn = self._symbolic_jacobian
-        unit_idx = self._unit_idx
-
-        with pm.Model(coords=self._model_coords()) as model:
-            rho = pm.Uniform("rho", lower=rho_lower, upper=rho_upper)
-            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
-            sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
-            sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
-            sigma_alpha, alpha = _random_effects(pv, self.centered)
-
-            mu = rho * self._Wy + pt.dot(self._X, beta) + alpha[unit_idx]
-            if self.robust:
-                nu = self._nu
-                pm.StudentT("obs", nu=nu, mu=mu, sigma=sigma, observed=self._y)
-            else:
-                pm.Normal("obs", mu=mu, sigma=sigma, observed=self._y)
-            pm.Potential("jacobian", logdet_fn(rho))
-
-        return model
-
-    def _fitted_mean_from_posterior_random(self) -> np.ndarray:
-        """Posterior-mean fitted values.
-
-        Returns
-        -------
-        np.ndarray
-        """
-        rho = float(self._posterior_mean("rho"))
-        beta = self._posterior_mean("beta")
-        alpha = self._posterior_mean("unit_effect")
-        return rho * self._Wy + self._X @ beta + alpha[self._unit_idx]
-
-
-class _SEMRandomEffects(_RandomEffectsMixin):
-    """The random-effects design of :class:`~neighbayes.models.SEM`.
-
-    .. math::
-        y_{it} = X_{it}\\beta + \\alpha_i + u_{it}, \\quad
-        u_{it} = \\lambda (Wu)_{it} + \\varepsilon_{it}
-
-    Equivalently the spatially-filtered residual is i.i.d.:
-
-    .. math::
-        \\varepsilon_{it} = (I - \\lambda W)(y - X\\beta - \\alpha)_{it}
-        \\sim N(0, \\sigma^2)
-    """
-
     def _build_pymc_model_random(self, nuts_sampler: str = "pymc") -> pm.Model:
-        """Construct the PyMC model for SEM panel with random effects.
+        """The PyMC model under independent effects.
 
-        Parameters
-        ----------
-        nuts_sampler :
-            Resolved sampler.  When JAX-backed, the likelihood is registered
-            via :class:`pymc.CustomDist` so PyMC's JAX path captures
-            ``log_likelihood`` natively; otherwise the
-            :func:`pymc.Potential` formulation is used.
-
-        Returns
-        -------
-        pymc.Model
+        The JAX samplers need an observed variable, so for them the error
+        process's likelihood is a :class:`pymc.CustomDist`, which also captures
+        its pointwise values; otherwise it is a :func:`pymc.Potential`.
         """
-        lam_lower = self.priors.get("lam_lower", -1.0)
-        lam_upper = self.priors.get("lam_upper", 1.0)
-        pv = _re_prior_values(self, self._X)
-        beta_mu, beta_cov = pv["beta_mu"], pv["beta_cov"]
-        sigma2_alpha, sigma2_beta = pv["sigma2_alpha"], pv["sigma2_beta"]
-
-        logdet_fn = self._symbolic_jacobian
-        W_pt = self._W_pt_sparse
-        unit_idx = self._unit_idx
-
-        n_obs = int(self._y.shape[0])
-        inv_n = 1.0 / n_obs  # the Jacobian already includes the T multiplier
-        jax_logp = use_jax_likelihood(nuts_sampler)
-
-        with pm.Model(coords=self._model_coords()) as model:
-            lam = pm.Uniform("lam", lower=lam_lower, upper=lam_upper)
-            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
-            sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
-            sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
-            sigma_alpha, alpha = _random_effects(pv, self.centered)
-
-            if jax_logp:
-                X_const = pt.as_tensor_variable(self._X)
-                y_const = pt.as_tensor_variable(self._y)
-                unit_idx_const = pt.as_tensor_variable(unit_idx)
-
-                def _eps(lam_, beta_, alpha_):
-                    resid = y_const - pt.dot(X_const, beta_) - alpha_[unit_idx_const]
-                    return (
-                        resid
-                        - lam_ * pts.structured_dot(W_pt, resid[:, None]).flatten()
-                    )
-
-                if self.robust:
-                    nu = self._nu
-
-                    def sempanel_re_logp(value, lam_, beta_, sigma_, alpha_, nu_):
-                        eps = _eps(lam_, beta_, alpha_)
-                        log_dens = pm.logp(
-                            pm.StudentT.dist(nu=nu_, mu=0.0, sigma=sigma_), eps
-                        )
-                        return log_dens + logdet_fn(lam_) * inv_n
-
-                    pm.CustomDist(
-                        "obs",
-                        lam,
-                        beta,
-                        sigma,
-                        alpha,
-                        nu,
-                        logp=sempanel_re_logp,
-                        observed=self._y,
-                    )
-                else:
-
-                    def sempanel_re_logp(value, lam_, beta_, sigma_, alpha_):
-                        eps = _eps(lam_, beta_, alpha_)
-                        log_dens = pm.logp(pm.Normal.dist(mu=0.0, sigma=sigma_), eps)
-                        return log_dens + logdet_fn(lam_) * inv_n
-
-                    pm.CustomDist(
-                        "obs",
-                        lam,
-                        beta,
-                        sigma,
-                        alpha,
-                        logp=sempanel_re_logp,
-                        observed=self._y,
-                    )
-            else:
-                # epsilon = (I - lam*W)(y - X@beta - alpha_expanded)
-                #         = resid - lam * W @ resid
-                resid = self._y - pt.dot(self._X, beta) - alpha[unit_idx]
-                eps = resid - lam * pts.structured_dot(W_pt, resid[:, None]).flatten()
-                if self.robust:
-                    nu = self._nu
-                    logp_eps = pm.logp(
-                        pm.StudentT.dist(nu=nu, mu=0.0, sigma=sigma), eps
-                    ).sum()
-                else:
-                    logp_eps = pm.logp(pm.Normal.dist(mu=0.0, sigma=sigma), eps).sum()
-                pm.Potential("eps_loglik", logp_eps)
-                pm.Potential("jacobian", logdet_fn(lam))
-
-        return model
-
-    def _fitted_mean_from_posterior_random(self) -> np.ndarray:
-        """Posterior-mean fitted values (on the observed y scale).
-
-        Returns
-        -------
-        np.ndarray
-        """
-        beta = self._posterior_mean("beta")
-        alpha = self._posterior_mean("unit_effect")
-        return self._X @ beta + alpha[self._unit_idx]
-
-
-class _SDEMRandomEffects(_RandomEffectsMixin):
-    """The random-effects design of :class:`~neighbayes.models.SDEM`.
-
-    .. math::
-        y_{it} = X_{it}\\beta + (WX)_{it}\\theta + \\alpha_i + u_{it}, \\quad
-        u_{it} = \\lambda (Wu)_{it} + \\varepsilon_{it}
-
-    Combines the SDEM mean structure (covariates plus their spatial lags)
-    with random unit effects :math:`\\alpha_i \\sim N(0, \\sigma_\\alpha^2)`
-    and a spatially-correlated error term governed by :math:`\\lambda`.
-    """
-
-    def _init_random(self) -> None:
-        if not self._wx_column_indices:
-            raise ValueError(
-                "SDEM with random unit effects requires at least one WX column. "
-                "Pass `durbin_vars=[...]` to choose which regressors receive a "
-                "spatial lag, or fit SEM(unit_effects='random') instead."
+        if self._unit_effects == "spatial":
+            raise NotImplementedError(
+                "Spatial unit effects are fitted by Gibbs sampling: use "
+                "sampler='gibbs' (the default)."
             )
-        super()._init_random()
-
-    def _build_pymc_model_random(self, nuts_sampler: str = "pymc") -> pm.Model:
-        """Construct the PyMC model for SDEM panel with random effects.
-
-        Parameters
-        ----------
-        nuts_sampler :
-            Resolved sampler.  When JAX-backed, the likelihood is registered
-            via :class:`pymc.CustomDist` so PyMC's JAX path captures
-            ``log_likelihood`` natively; otherwise the
-            :func:`pymc.Potential` formulation is used.
-        """
-        Z = np.hstack([self._X, self._WX])
-
-        lam_lower = self.priors.get("lam_lower", -1.0)
-        lam_upper = self.priors.get("lam_upper", 1.0)
-        pv = _re_prior_values(self, Z)
-        beta_mu, beta_cov = pv["beta_mu"], pv["beta_cov"]
-        sigma2_alpha, sigma2_beta = pv["sigma2_alpha"], pv["sigma2_beta"]
-
-        logdet_fn = self._symbolic_jacobian
-        W_pt = self._W_pt_sparse
-        unit_idx = self._unit_idx
-
-        n_obs = int(self._y.shape[0])
-        inv_n = 1.0 / n_obs  # the Jacobian already includes the T multiplier
-        jax_logp = use_jax_likelihood(nuts_sampler)
-
+        Z, pv = self._random_block()
+        k = Z.shape[1] - (self._T - 1 if self._period_effects else 0)
+        name = self._jacobian_param
         with pm.Model(coords=self._model_coords()) as model:
-            lam = pm.Uniform("lam", lower=lam_lower, upper=lam_upper)
-            beta = beta_prior_rv("beta", beta_mu, beta_cov, dims="coefficient")
-            sigma2 = pm.InverseGamma("sigma2", alpha=sigma2_alpha, beta=sigma2_beta)
+            if name is not None:
+                par = pm.Uniform(name, lower=pv.rho_lower, upper=pv.rho_upper)
+            beta = beta_prior_rv(
+                "beta", pv.beta_mu[:k], pv.beta_cov[:k, :k], dims="coefficient"
+            )
+            mean = pt.dot(Z[:, :k], beta)
+            if self._period_effects:
+                tau = pm.Normal(
+                    "time_effect", pv.beta_mu[k:], pv.beta_sigma[k:], dims="time"
+                )
+                mean = mean + pt.dot(Z[:, k:], tau)
+            sigma2 = pm.InverseGamma(
+                "sigma2", alpha=pv.sigma2_alpha, beta=pv.sigma2_beta
+            )
             sigma = pm.Deterministic("sigma", pt.sqrt(sigma2))
-            sigma_alpha, alpha = _random_effects(pv, self.centered)
+            mean = mean + self._pymc_effects(pv)[self._unit_idx]
 
-            if jax_logp:
-                Z_const = pt.as_tensor_variable(Z)
-                y_const = pt.as_tensor_variable(self._y)
-                unit_idx_const = pt.as_tensor_variable(unit_idx)
-
-                def _eps(lam_, beta_, alpha_):
-                    resid = y_const - pt.dot(Z_const, beta_) - alpha_[unit_idx_const]
-                    return (
-                        resid
-                        - lam_ * pts.structured_dot(W_pt, resid[:, None]).flatten()
-                    )
-
+            def innovation(sd):
                 if self.robust:
-                    nu = self._nu
+                    return pm.StudentT.dist(nu=self._nu, mu=0.0, sigma=sd)
+                return pm.Normal.dist(mu=0.0, sigma=sd)
 
-                    def sdempanel_re_logp(value, lam_, beta_, sigma_, alpha_, nu_):
-                        eps = _eps(lam_, beta_, alpha_)
-                        log_dens = pm.logp(
-                            pm.StudentT.dist(nu=nu_, mu=0.0, sigma=sigma_), eps
-                        )
-                        return log_dens + logdet_fn(lam_) * inv_n
-
-                    pm.CustomDist(
-                        "obs",
-                        lam,
-                        beta,
-                        sigma,
-                        alpha,
-                        nu,
-                        logp=sdempanel_re_logp,
-                        observed=self._y,
-                    )
-                else:
-
-                    def sdempanel_re_logp(value, lam_, beta_, sigma_, alpha_):
-                        eps = _eps(lam_, beta_, alpha_)
-                        log_dens = pm.logp(pm.Normal.dist(mu=0.0, sigma=sigma_), eps)
-                        return log_dens + logdet_fn(lam_) * inv_n
-
-                    pm.CustomDist(
-                        "obs",
-                        lam,
-                        beta,
-                        sigma,
-                        alpha,
-                        logp=sdempanel_re_logp,
-                        observed=self._y,
-                    )
+            if name == "lam":
+                self._observe_filtered(par, mean, sigma, innovation, nuts_sampler)
+                return model
+            if name == "rho":
+                mean = mean + par * self._Wy
+                pm.Potential("jacobian", self._symbolic_jacobian(par))
+            if self.robust:
+                pm.StudentT("obs", nu=self._nu, mu=mean, sigma=sigma, observed=self._y)
             else:
-                resid = self._y - pt.dot(Z, beta) - alpha[unit_idx]
-                eps = resid - lam * pts.structured_dot(W_pt, resid[:, None]).flatten()
-                if self.robust:
-                    nu = self._nu
-                    logp_eps = pm.logp(
-                        pm.StudentT.dist(nu=nu, mu=0.0, sigma=sigma), eps
-                    ).sum()
-                else:
-                    logp_eps = pm.logp(pm.Normal.dist(mu=0.0, sigma=sigma), eps).sum()
-                pm.Potential("eps_loglik", logp_eps)
-                pm.Potential("jacobian", logdet_fn(lam))
-
+                pm.Normal("obs", mu=mean, sigma=sigma, observed=self._y)
         return model
 
+    def _pymc_effects(self, pv: REGibbsPriors):
+        """``unit_effect`` and its sd, centered or not, inside a model context."""
+        nu, scale = pv.unit_effect_sd_nu, pv.unit_effect_sd_scale
+        if nu == 1.0:
+            sd = pm.HalfCauchy("unit_effect_sd", beta=scale)
+        else:
+            sd = pm.HalfStudentT("unit_effect_sd", nu=nu, sigma=scale)
+        if self.centered:
+            return pm.Normal("unit_effect", mu=0.0, sigma=sd, dims="unit")
+        raw = pm.Normal("unit_effect_raw", mu=0.0, sigma=1.0, dims="unit")
+        return pm.Deterministic("unit_effect", sd * raw, dims="unit")
+
+    def _observe_filtered(self, lam, mean, sigma, innovation, nuts_sampler) -> None:
+        """The error process's likelihood, ``(I - lam W)(y - mean)`` and its Jacobian."""
+        W, jacobian = self._W_pt_sparse, self._symbolic_jacobian
+
+        def filtered(y, lam, mean):
+            r = y - mean
+            return r - lam * pts.structured_dot(W, r[:, None]).flatten()
+
+        if not use_jax_likelihood(nuts_sampler):
+            eps = filtered(self._y, lam, mean)
+            pm.Potential("eps_loglik", pm.logp(innovation(sigma), eps).sum())
+            pm.Potential("jacobian", jacobian(lam))
+            return
+        # The Jacobian counts T periods already; spread it over the observations.
+        share = 1.0 / self._y.size
+
+        def logp(value, lam, mean, sigma):
+            eps = filtered(value, lam, mean)
+            return pm.logp(innovation(sigma), eps) + jacobian(lam) * share
+
+        pm.CustomDist("obs", lam, mean, sigma, logp=logp, observed=self._y)
+
+    # ------------------------------------------------------------------
+    # From the posterior
+    # ------------------------------------------------------------------
+
     def _fitted_mean_from_posterior_random(self) -> np.ndarray:
-        beta = self._posterior_mean("beta")
-        alpha = self._posterior_mean("unit_effect")
-        Z = np.hstack([self._X, self._WX])
-        return Z @ beta + alpha[self._unit_idx]
+        """Fitted values at the posterior means, the effects included."""
+        fitted = self._design_matrix() @ self._posterior_mean("beta")
+        fitted = fitted + self._posterior_mean("unit_effect")[self._unit_idx]
+        if self._period_effects:
+            fitted = fitted + self._D_tau @ self._posterior_mean("time_effect")
+        if self._jacobian_param == "rho":
+            fitted = fitted + float(self._posterior_mean("rho")) * self._Wy
+        return fitted
 
-    def _compute_impacts_posterior_random(
-        self,
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Posterior samples of direct/indirect/total effects (SDEM form)."""
-        from ...diagnostics.lmtests import _get_posterior_draws
+    def _reconstruct_panel_log_likelihood_random(self, **_) -> None:
+        """Each observation's share of ``log p(y | theta, effects)``, per draw.
 
-        idata = self.inference_data
-        beta_draws = _get_posterior_draws(idata, "beta")
-        k = self._X.shape[1]
-        kw = self._WX.shape[1]
-        beta1_draws = beta_draws[:, :k]
-        beta2_draws = beta_draws[:, k : k + kw]
-
-        mean_diag_w = float(self._W_sparse.diagonal().mean())
-        mean_row_sum_w = float(self._W_sparse.sum() / self._W_sparse.shape[0])
-
-        wx_idx = self._wx_column_indices
-        direct_samples = beta1_draws[:, wx_idx] + mean_diag_w * beta2_draws
-        total_samples = beta1_draws[:, wx_idx] + mean_row_sum_w * beta2_draws
-        indirect_samples = total_samples - direct_samples
-        return direct_samples, indirect_samples, total_samples
+        ``fit`` turns it into the leave-one-out conditional
+        (``_store_conditional_log_likelihood``) and keeps its sum.
+        """
+        post, name = self._idata.posterior, self._jacobian_param
+        sigma = post["sigma"].values.reshape(-1)
+        par = post[name].values.reshape(-1) if name else np.zeros_like(sigma)
+        e = self._static_innovations(post, name, par, unit_effects=True)
+        nu = np.full(sigma.size, self._nu) if self.robust else None
+        ll = _pointwise_gaussian_loglik(e, sigma, nu)
+        if name:
+            jacobian = self._T * self._fitted_logdet.values(par)
+            jacobian = jacobian - self._jacobian_shift * np.log1p(-par)
+            ll = ll + jacobian[:, None] / e.shape[1]
+        shape = (post.sizes["chain"], post.sizes["draw"], -1)
+        _write_log_likelihood_to_idata(self._idata, ll.reshape(shape))
 
 
-register(
-    "gaussian",
-    "panel_re",
-    backends={"numpy"},
-)
+register("gaussian", "panel_re", backends={"numpy", "jax"})

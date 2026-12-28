@@ -1,10 +1,11 @@
-"""The Gibbs sampler of the SAR and SEM panels with random unit effects.
+"""The Gibbs sampler of the Gaussian panels with random unit effects.
 
-:class:`REGibbs` runs it (:mod:`._re_core`) under the priors in
-:class:`REGibbsPriors`.
+:class:`REGibbs` runs it, on NumPy (:mod:`._core`) or JAX (:mod:`._jax`), under
+the priors in :class:`REGibbsPriors`.  Both read the reduced model of
+:mod:`._model`, which the Bayes factors share.
 """
 
-from ._re_core import REGibbsPriors
-from ._re_estimation import REGibbs
+from ...models.priors import REGibbsPriors
+from ._estimation import REGibbs
 
 __all__ = ["REGibbs", "REGibbsPriors"]

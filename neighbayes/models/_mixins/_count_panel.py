@@ -83,15 +83,24 @@ def _panel_column_kinds(M: np.ndarray, n_groups: int, T: int):
     return period_only, time_varying
 
 
-def effects_design(M, names, n_groups: int, T: int, effects: int, mundlak, W=None):
+def period_dummies(n_groups: int, T: int, first: int) -> np.ndarray:
+    """An indicator column for each period from ``first`` on, on the stacked panel."""
+    return np.kron(np.eye(T)[:, first:], np.ones((n_groups, 1)))
+
+
+def effects_design(
+    M, names, n_groups: int, T: int, effects: int, mundlak, W=None, lagged=()
+):
     """A design under group (pooled) and period effects.
 
     Period effects absorb the columns constant across groups within every
     period; beside unit effects (``T − 1`` period effects) the first constant
     column stays as the baseline level.  Unit effects absorb nothing.  With
-    ``mundlak`` and unit effects, the unit means of the time-varying columns
-    are appended (``{x}_mean``); ``mundlak="durbin"`` appends their spatial
-    lag as well (``W_{x}_mean``, Debarsy 2012), which needs the units' ``W``.
+    ``mundlak`` and unit effects, the unit means of the columns that vary over
+    time and across units are appended (``{x}_mean``), with the spatial lag of
+    those means (``W_{x}_mean``) for the columns ``lagged``, whose lags are
+    regressors too; ``mundlak="durbin"`` appends every mean's lag (Debarsy
+    2012).  The lags need the units' ``W``.
 
     Returns
     -------
@@ -120,15 +129,17 @@ def effects_design(M, names, n_groups: int, T: int, effects: int, mundlak, W=Non
     M_new, names_new = M[:, keep], [names[j] for j in keep]
     mundlak_names: list[str] = []
     if mundlak and groups:
-        tv = [j for j in keep if time_varying[j]]
+        # A column that varies over time alone has one mean: another constant.
+        tv = [j for j in keep if time_varying[j] and not period_only[j]]
         if tv:
             means = M.reshape(T, n_groups, -1)[:, :, tv].mean(axis=0)
             mundlak_names = [f"{names[j]}_mean" for j in tv]
-            if mundlak == "durbin":
+            lags = [i for i, j in enumerate(tv) if mundlak == "durbin" or j in lagged]
+            if lags:
                 if W is None:
-                    raise ValueError("mundlak='durbin' needs the units' weights.")
-                means = np.hstack([means, np.asarray(W @ means)])
-                mundlak_names = mundlak_names + [f"W_{names[j]}_mean" for j in tv]
+                    raise ValueError("The means' spatial lags need the units' weights.")
+                means = np.hstack([means, np.asarray(W @ means[:, lags])])
+                mundlak_names += [f"W_{names[tv[i]]}_mean" for i in lags]
             M_new = np.hstack([M_new, np.tile(means, (T, 1))])
             names_new = names_new + mundlak_names
     return M_new, names_new, (keep if absorbed.any() else None), mundlak_names, slopes
@@ -250,11 +261,7 @@ class CountPanelFEMixin:
         self._D_tau = None
         if self._fe_periods:
             self._n_tau = T - 1 if self._fe_groups else T
-            t0 = T - self._n_tau
-            D = np.zeros((n_groups * T, self._n_tau))
-            for t in range(t0, T):
-                D[t * n_groups : (t + 1) * n_groups, t - t0] = 1.0
-            self._D_tau = D
+            self._D_tau = period_dummies(n_groups, T, T - self._n_tau)
 
         if self._fe_groups and self._warn_empty_groups:
             totals = np.bincount(
@@ -288,18 +295,6 @@ class CountPanelFEMixin:
                 "must carry the level: keep the formula's intercept, or set the "
                 f"effects' mean with priors={{{key!r}: ...}}."
             )
-
-    @property
-    def _nonintercept_indices(self) -> list[int]:
-        """Non-constant design columns, without the Mundlak group means."""
-        skip = set(getattr(self, "_mundlak_names", ()))
-        out = []
-        for j, name in enumerate(self._feature_names):
-            col = self._X[:, j]
-            if name in skip or name.lower() == "intercept" or np.allclose(col, col[0]):
-                continue
-            out.append(j)
-        return out
 
     def _count_y(self) -> np.ndarray:
         return self._y_int_vec

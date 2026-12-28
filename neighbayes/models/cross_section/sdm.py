@@ -14,11 +14,18 @@ from .._mixins import GaussianLikelihoodMixin, GaussianPredictionMixin
 from .._mixins._designs import GaussianDesigns
 from ..base import SpatialModel
 from ..panel._dynamic import _SDMDynamic, _SDMRestrictedDynamic
-from ..priors import PanelSDMRDynamicPriors, PanelSDMUDynamicPriors, SDMPriors
+from ..panel._re import RandomEffectsMixin
+from ..priors import (
+    PanelSDMRDynamicPriors,
+    PanelSDMREPriors,
+    PanelSDMUDynamicPriors,
+    SDMPriors,
+)
 
 
 class SDM(
     GaussianDesigns,
+    RandomEffectsMixin,
     _SDMDynamic,
     _SDMRestrictedDynamic,
     GaussianPredictionMixin,
@@ -124,11 +131,24 @@ class SDM(
     N, T : int, optional
         Matrix-mode panel: the numbers of units and periods; ``T=1`` is the
         cross-section.
-    unit_effects : {None, "fixed"}, default None
-        Panel unit effects: ``"fixed"`` applies the within transformation
-        (with Lee and Yu's 2010 likelihood dimensions).
+    unit_effects : {None, "fixed", "random", "spatial", "double"}, default None
+        Panel unit effects.  ``"fixed"`` applies the within transformation (with
+        Lee and Yu's 2010 likelihood dimensions).  ``"random"`` draws a normal
+        effect per unit, ``unit_effect`` with sd ``unit_effect_sd`` (priors
+        ``unit_effect_sd_nu`` and ``unit_effect_sd_scale``, half-Cauchy on
+        ``sd(y)`` by default).  ``"spatial"`` gives the effects a SAR of their
+        own, with parameter ``unit_effect_lam``.  ``"double"`` is ``"spatial"``
+        with ``mundlak="durbin"``: effects correlated with the covariates and
+        with their neighbors'.
+    mundlak : {False, True, "durbin"}, default False
+        Beside ``"random"`` or ``"spatial"`` effects, adds the unit means of the
+        time-varying covariates (``{x}_mean``), and with ``"durbin"`` the means'
+        spatial lags (``W_{x}_mean``).  The unit means of the lagged
+        covariates are those lags, so ``True`` includes them.  Impacts leave them out.
     time_effects : bool, default False
-        Fixed time effects (panels).
+        Time effects (panels): removed by the within transformation, or with
+        random unit effects estimated as shifts from the first period,
+        ``time_effect`` (priors ``time_effect_mu`` and ``time_effect_sigma``).
     dynamic : {False, True, "restricted"}, default False
         Add the time lag :math:`\\phi y_{t-1}` (priors ``phi_lower``,
         ``phi_upper``).  ``True`` adds
@@ -136,6 +156,10 @@ class SDM(
         ``theta_lower``, ``theta_upper``); ``"restricted"`` pins it to
         :math:`-\\rho\\phi`.  A dynamic panel takes no unit effects
         (Nickell 1981).
+    centered : bool, default False
+        With ``unit_effects="random"``, sample the effects centered under NUTS
+        rather than as :math:`\\alpha_i = \\sigma_\\alpha z_i`; better when every
+        unit has many observations.
 
     Notes
     -----
@@ -160,6 +184,10 @@ class SDM(
 
     _DESIGNS = {
         "static": {},
+        "random": {
+            "_priors_cls": PanelSDMREPriors,
+            "_gibbs_key": ("gaussian", "panel_re"),
+        },
         "dynamic": {
             "_priors_cls": PanelSDMUDynamicPriors,
             "_jacobian_param": None,

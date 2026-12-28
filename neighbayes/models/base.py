@@ -723,8 +723,9 @@ class SpatialModel(SharedSpatialMethods, ABC):
         """Store ``log p(y_i | y_-i, theta)``; keep the joint in ``log_joint``.
 
         A Gaussian model's conditional is closed form and a robust model's a
-        one-dimensional integral (``_base/_conditional.py``).  Random effects are
-        integrated out under a lag process and conditioned on otherwise.  A robust
+        one-dimensional integral (``_base/_conditional.py``).  Independent random
+        effects without an error process are integrated out; others are conditioned
+        on, which targets the same leave-one-out density with noisier weights.  A robust
         model with fixed effects or a lagged outcome has neither form and keeps the
         stored term, with a warning.
         """
@@ -765,13 +766,14 @@ class SpatialModel(SharedSpatialMethods, ABC):
             name = next((v for v in ("rho", "lam") if v in post), None)
         par = post[name].values.reshape(-1) if name else np.zeros_like(sigma)
         T, lag = self._T, None
+        conditioned = self.robust or name == "lam" or "unit_effect_lam" in post
         if dynamic:
             e, lag = self._dynamic_innovations(post, name, par)
             T = self._n_time_eff
         else:
-            e = self._static_innovations(post, name, par)
+            e = self._static_innovations(post, name, par, unit_effects=conditioned)
         c = 1.0 / T if self._fe_unit else 0.0
-        if "unit_effect_sd" in post and name != "lam" and not self.robust:
+        if "unit_effect_sd" in post and not conditioned:
             sa2 = post["unit_effect_sd"].values.reshape(-1) ** 2
             c = sa2 / (sigma**2 + T * sa2)
         if self.robust:
@@ -792,12 +794,15 @@ class SpatialModel(SharedSpatialMethods, ABC):
         _write_log_likelihood_to_idata(idata, ll.reshape(chains, draws, -1))
         return idata
 
-    def _static_innovations(self, post, name, par):
-        """Innovations ``e = A y - h`` per draw, sampled effects removed."""
+    def _static_innovations(self, post, name, par, *, unit_effects: bool):
+        """Innovations ``e = A y - h`` per draw, ``unit_effects`` out of them or left in."""
         y = np.asarray(self._y, dtype=np.float64)
         Z = np.hstack([self._X, self._WX]) if self._has_wx_in_beta else self._X
         fitted = post["beta"].values.reshape(-1, Z.shape[1]) @ Z.T
-        if "unit_effect_sd" in post and (name == "lam" or self.robust):
+        if "time_effect" in post:
+            tau = post["time_effect"].values.reshape(len(par), -1)
+            fitted = fitted + tau @ self._D_tau.T
+        if "unit_effect_sd" in post and unit_effects:
             alpha = post["unit_effect"].values.reshape(-1, self._N)
             fitted = fitted + alpha[:, np.asarray(self._unit_idx, dtype=np.int64)]
         if name == "lam":
@@ -865,25 +870,13 @@ class SpatialModel(SharedSpatialMethods, ABC):
         """Rebuild complete pointwise log-likelihood for static panel models.
 
         Delegates to :meth:`SharedSpatialMethods._reconstruct_gaussian_log_likelihood`
-        with panel-specific spatial lag and random-effects handling.
+        with the panel's spatial lag.
         """
         T_mult = int(self._T if T_eff is None else T_eff)
-
-        alpha_component = None
-        if (
-            hasattr(self, "_idata")
-            and "unit_effect" in self._idata.posterior
-            and hasattr(self, "_unit_idx")
-        ):
-            alpha_draws = self._idata.posterior["unit_effect"].values
-            alpha_flat = alpha_draws.reshape(-1, alpha_draws.shape[-1])
-            alpha_component = alpha_flat[:, np.asarray(self._unit_idx, dtype=np.int64)]
-
         self._reconstruct_gaussian_log_likelihood(
             spatial_param=spatial_param,
             nuts_sampler=nuts_sampler,
             spatial_lag_fn=lambda resid: self._batch_sparse_lag(resid, T_eff=T_mult),
-            alpha_component=alpha_component,
         )
 
     def _fit_gibbs(

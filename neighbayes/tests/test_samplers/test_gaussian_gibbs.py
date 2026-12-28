@@ -36,7 +36,6 @@ from neighbayes.samplers.gaussian._core import (
     _sem_precision_terms,
     initialize,
 )
-from neighbayes.samplers.panel._re_core import REGibbsPriors, _sample_beta_conjugate
 from neighbayes.tests.helpers import W_to_graph, make_rook_W
 
 # Skip JAX tests when JAX is not installed
@@ -266,34 +265,6 @@ class TestBetaBlock:
         sd = np.sqrt(np.diag(post_cov))
         se = np.outer(sd, sd) / np.sqrt(len(draws))
         assert np.all(np.abs(np.cov(draws.T) - post_cov) < 5 * se)
-
-    def test_conjugate_normal_matches_analytical(self):
-        """Posterior mean of many draws should match analytical posterior mean."""
-        rng = np.random.default_rng(42)
-        n, k = 50, 3
-        X = np.column_stack([np.ones(n), rng.standard_normal((n, 2))])
-        beta_true = np.array([1.0, 2.0, -0.5])
-        r = X @ beta_true + 0.5 * rng.standard_normal(n)
-        sigma2 = 0.25
-        priors = REGibbsPriors(beta_mu=0.0, beta_sigma=100.0)
-        XtX = X.T @ X
-
-        # Analytical posterior
-        prior_prec = np.diag(1.0 / np.full(k, 100.0) ** 2)
-        post_prec = XtX / sigma2 + prior_prec
-        post_cov = np.linalg.inv(post_prec)
-        post_mean = post_cov @ (X.T @ r / sigma2 + prior_prec @ np.zeros(k))
-
-        # Draw many samples
-        draws = np.array(
-            [
-                _sample_beta_conjugate(r, X, XtX, sigma2, priors, rng)
-                for _ in range(5000)
-            ]
-        )
-
-        # Sample mean should be close to analytical posterior mean
-        np.testing.assert_allclose(draws.mean(axis=0), post_mean, atol=0.1)
 
 
 class TestSigma2Block:

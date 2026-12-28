@@ -8,6 +8,12 @@ flow restriction are constructor arguments:
     Giving time makes the model a panel; ``T=1`` is a cross-section.
 ``unit_effects`` / ``pair_effects``
     ``None``, ``"fixed"``, or ``"random"``; flows index their effects by pair.
+    The Gaussian panels and the SAR probit and logit also take ``"spatial"``, a
+    SAR on the effects, and ``"double"``, that SAR on what the covariates' unit
+    means and the means' spatial lag leave.
+``mundlak``
+    ``True`` adds the covariates' unit means beside random effects, and
+    ``"durbin"`` the means' spatial lag as well.
 ``time_effects``
     ``True`` adds fixed time effects (panels only).
 ``dynamic``
@@ -37,7 +43,8 @@ def _pop_design(kw: dict, *, pair: bool = False, spatial: bool = False) -> tuple
 
     ``spatial`` admits ``unit_effects="spatial"``, random unit effects with a
     SAR of their own, for the classes that implement it; every other class
-    refuses it here, so it can never pass as no effects.
+    refuses it here, so it can never pass as no effects.  :func:`_expand_double`
+    has already rewritten ``"double"``.
     """
     index = "pair_effects" if pair else "unit_effects"
     other = "unit_effects" if pair else "pair_effects"
@@ -56,12 +63,12 @@ def _pop_design(kw: dict, *, pair: bool = False, spatial: bool = False) -> tuple
     if unit == "spatial" and not pair:
         if not spatial:
             raise NotImplementedError(
-                "unit_effects='spatial' is implemented for the SAR probit "
-                "and logit panels (SARProbit, SARLogit)."
+                "unit_effects='spatial' and 'double' are implemented for the "
+                "Gaussian panels and the SAR probit and logit (SARProbit, SARLogit)."
             )
     elif unit not in _UNIT_VALUES:
         allowed = (
-            "None, 'fixed', 'random', or 'spatial'"
+            "None, 'fixed', 'random', 'spatial', or 'double'"
             if spatial
             else "None, 'fixed', or 'random'"
         )
@@ -73,6 +80,24 @@ def _pop_design(kw: dict, *, pair: bool = False, spatial: bool = False) -> tuple
             f"dynamic must be False, True, or 'restricted'; got {dynamic!r}."
         )
     return unit, time, dynamic
+
+
+def _expand_double(unit, mundlak) -> tuple:
+    """``(unit_effects, mundlak)``, with ``"double"`` written out as its two parts."""
+    if mundlak not in (False, True, "durbin"):
+        raise ValueError(f"mundlak must be False, True, or 'durbin'; got {mundlak!r}.")
+    if unit == "double":
+        if mundlak:
+            raise ValueError(
+                "unit_effects='double' already adds the covariates' unit means and "
+                "their spatial lag; drop mundlak."
+            )
+        return "spatial", "durbin"
+    if mundlak and unit not in ("random", "spatial"):
+        raise ValueError(
+            "mundlak needs random unit effects (unit_effects='random' or 'spatial')."
+        )
+    return unit, mundlak
 
 
 def _is_panel(kw: dict) -> bool:
