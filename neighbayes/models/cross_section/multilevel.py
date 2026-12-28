@@ -42,7 +42,12 @@ from ...samplers.multilevel import (
     MultilevelGibbsPriors,
     MultilevelStructure,
 )
-from .._base._shared import _parse_W, beta_prior_rv, gelman_default_beta_cov
+from .._base._shared import (
+    _parse_W,
+    beta_prior_rv,
+    gelman_default_beta_cov,
+    within_group_variance,
+)
 from ..base import SpatialModel
 from ..priors import MultilevelPriors
 
@@ -565,36 +570,17 @@ class Multilevel(SpatialModel):
             cov = np.diag(sd_over**2)
         return mu, cov
 
-    def _within_group_variance(self) -> float:
-        """Pooled variance of ``y`` within level-1 groups: the units' share of Var(y).
-
-        The data-informed scale of the σ₀² prior.  ``Var(y)``, the single-level
-        choice, also counts every upper level's variance, and an
-        Inv-Γ(a, b) prior shifts the posterior mean of σ₀² by about ``2b/n``:
-        with the upper levels holding most of Var(y) that was 3–4 posterior sd.
-        Falls back to ``Var(y)`` when there are no groups or no group has two
-        units.
-        """
-        y = self._y
-        parent = self._levels[0].parent if len(self._levels) > 1 else None
-        if parent is None:
-            return float(np.var(y))
-        counts = np.bincount(parent)
-        means = np.bincount(parent, weights=y) / np.maximum(counts, 1)
-        resid = y - means[parent]
-        dof = y.size - np.count_nonzero(counts)
-        return float(resid @ resid / dof) if dof > 0 else float(np.var(y))
-
     def _variance_priors(self) -> dict[str, float]:
         p = self.priors_obj
         sd_y = float(np.std(self._y)) or 1.0
+        scale = p.sigma2_beta
+        if scale is None and len(self._levels) > 1:
+            scale = within_group_variance(self._y, self._levels[0].parent)
+        elif scale is None:
+            scale = np.var(self._y)
         return {
             "sigma2_alpha": float(p.sigma2_alpha),
-            "sigma2_beta": float(
-                p.sigma2_beta
-                if p.sigma2_beta is not None
-                else self._within_group_variance()
-            ),
+            "sigma2_beta": float(scale),
             "sigma_nu": float(p.sigma_nu),
             "sigma_scale": float(p.sigma_scale if p.sigma_scale is not None else sd_y),
         }

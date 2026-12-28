@@ -72,6 +72,9 @@ def test_designs(cls):
     np.testing.assert_allclose(
         m._X[:36, 3], W @ m._X[:36, 2], atol=1e-12
     )  # W x̄, repeated each period
+    double = cls("y ~ x", unit_effects="double", time_effects=True, **kw)
+    assert double._spatial_effects
+    np.testing.assert_array_equal(double._X, m._X)
     assert cls("y ~ x", mundlak=True, unit_effects="random", **kw)._mundlak_names == [
         "x_mean"
     ]
@@ -92,13 +95,10 @@ def test_refusals():
     with pytest.raises(ValueError, match="mundlak needs"):
         SARProbit("y ~ x", mundlak=True, **kw)
     d = dgp.simulate_sar_probit(n_side=4, seed=0)
-    with pytest.raises(ValueError, match="needs a panel"):
-        SARProbit(y=d["y"], X=d["X"], W=d["W_sparse"], mundlak=True)
     with pytest.raises(NotImplementedError, match="takes no unit effects"):
         SARProbit(y=d["y"], X=d["X"], W=d["W_sparse"], unit_effects="random")
-    # "spatial" never passes silently as no effects in a class without it.
-    with pytest.raises(NotImplementedError, match="unit_effects='spatial'"):
-        SAR(y=d["X"][:, 1], X=d["X"], W=d["W_sparse"], unit_effects="spatial", T=1)
+    with pytest.raises(ValueError, match="drop mundlak"):
+        SARProbit("y ~ x", unit_effects="double", mundlak=True, **kw)
 
 
 def test_count_panels_take_durbin_terms():

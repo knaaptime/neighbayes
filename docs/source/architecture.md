@@ -200,8 +200,8 @@ to know before calling it:
   supports it and the `jax` extra is installed. The JAX path solves with sparse
   factorizations (sparsax), compiles once per model structure, and draws Pólya–Gamma
   variables exactly (augax), where the NumPy path's draws carry a known bias in the
-  `polyagamma` package and warn. The Gaussian random-effects panels, the count panels
-  without a spatial term, and a few flow panels are NumPy-only.
+  `polyagamma` package and warn. The count panels without a spatial term and a few flow
+  panels are NumPy-only.
 
 `options`
 : The family-specific `fit` keywords the sampler accepts, e.g. `slice_width`,

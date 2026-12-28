@@ -8,7 +8,11 @@ of drawn effects is ``unit_effect_sd`` (``pair_effect_sd`` for flows) and
 ``time_effect_sd``, each defaulting to 0.5 when its effects are requested.
 
 Fixed and random unit effects draw the same data, effects from
-:math:`N(0, \\sigma^2)`: the distinction is the model's, not the data's.
+:math:`N(0, \\sigma^2)`: the distinction is the model's, not the data's.  The
+static Gaussian panels also draw ``"spatial"`` effects, a SAR with parameter
+``unit_effect_lam`` (0.5 by default), and ``"double"`` ones, that SAR beside the
+covariates' unit means and the means' spatial lag, whose coefficients are
+``mean_beta`` (all 1 by default).
 Defaults match the class defaults: ``simulate_sar_logit()`` draws the SAR
 that ``SARLogit()`` fits.
 """
@@ -19,6 +23,8 @@ import functools
 import importlib
 import inspect
 
+import numpy as np
+
 _DESIGN = {
     "T": None,
     "N": None,
@@ -28,6 +34,8 @@ _DESIGN = {
     "dynamic": False,
     "separable": False,
     "unit_effect_sd": None,
+    "unit_effect_lam": None,
+    "mean_beta": None,
     "pair_effect_sd": None,
     "time_effect_sd": None,
 }
@@ -37,6 +45,7 @@ _RETIRED = {
     "sigma2": "a panel's unit_effects='random' with unit_effect_sd=",
 }
 _DEFAULT_SD = 0.5
+_DEFAULT_LAM = 0.5
 _NICKELL = (
     "Dynamic panels take no unit effects: within-demeaning correlates the "
     "demeaned time lag with the demeaned disturbance (Nickell 1981)."
@@ -112,9 +121,15 @@ def _private(module, name):
     return getattr(importlib.import_module(f"neighbayes.dgp.{module}"), name)
 
 
-def _validate(design, index="unit_effects"):
+def _validate(design, index="unit_effects", spatial=False):
     unit = design.get(index)
-    if unit not in (None, "fixed", "random"):
+    if unit in ("spatial", "double") and index == "unit_effects":
+        if not spatial:
+            raise NotImplementedError(
+                "unit_effects='spatial' and 'double' are drawn for the Gaussian "
+                "panels only."
+            )
+    elif unit not in (None, "fixed", "random"):
         raise ValueError(f"{index} must be None, 'fixed', or 'random'; got {unit!r}.")
     time = design.get("time_effects", False)
     if not isinstance(time, bool):
@@ -146,6 +161,27 @@ def _scale(design, key, on, what):
     if sd is not None and not on:
         raise ValueError(f"{key} needs {what}.")
     return (_DEFAULT_SD if sd is None else float(sd)) if on else 0.0
+
+
+def _correlated_effects(design, unit, kw):
+    """The parameters of ``"spatial"`` and ``"double"`` unit effects."""
+    lam, mean_beta = design.get("unit_effect_lam"), design.get("mean_beta")
+    if unit in ("spatial", "double"):
+        kw["unit_effect_lam"] = _DEFAULT_LAM if lam is None else float(lam)
+    elif lam is not None:
+        raise ValueError("unit_effect_lam needs unit_effects='spatial' or 'double'.")
+    if unit == "double":
+        beta = kw.get("beta1", kw.get("beta"))
+        covariates = 1 if beta is None else len(beta) - 1
+        coef = np.ones(2 * covariates) if mean_beta is None else mean_beta
+        kw["mean_beta"] = np.asarray(coef, dtype=float)
+        if kw["mean_beta"].shape != (2 * covariates,):
+            raise ValueError(
+                "mean_beta takes a coefficient for each covariate's unit mean, then "
+                f"one for each mean's spatial lag: {2 * covariates} here."
+            )
+    elif mean_beta is not None:
+        raise ValueError("mean_beta needs unit_effects='double'.")
 
 
 def _with_N(target, kw):
@@ -195,13 +231,15 @@ _GAUSSIAN = {
     "time_effects",
     "dynamic",
     "unit_effect_sd",
+    "unit_effect_lam",
+    "mean_beta",
     "time_effect_sd",
 )
 def gaussian(fn, design, kw):
     """OLS, SLX, SAR, SEM, SDM, SDEM: panels with effects or the time lag."""
     name = fn.__name__
     proc = _GAUSSIAN[name]
-    unit, time, dynamic = _validate(design)
+    unit, time, dynamic = _validate(design, spatial=True)
     if not _panel(design, kw):
         if unit is not None:
             raise NotImplementedError(
@@ -210,7 +248,9 @@ def gaussian(fn, design, kw):
         _no_panel_only(name, time, dynamic)
         _scale(design, "unit_effect_sd", False, "unit_effects")
         _scale(design, "time_effect_sd", False, "time_effects")
+        _correlated_effects(design, None, kw)
         return fn, kw
+    _correlated_effects(design, unit, kw)
     if dynamic:
         if unit is not None:
             raise ValueError(_NICKELL)

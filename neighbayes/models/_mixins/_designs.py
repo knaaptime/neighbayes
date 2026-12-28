@@ -12,7 +12,8 @@ The Gaussian processes (OLS, SLX, SAR, SEM, SDM, SDEM), :class:`GaussianDesigns`
 ``"static"``
     The cross-section, and the static panel with or without fixed effects.
 ``"random"``
-    The panel with random unit effects (:mod:`..panel._re`).
+    The panel with random unit effects, independent or spatial, with or without
+    the covariates' unit means (:mod:`..panel._re`).
 ``"dynamic"``, ``"restricted"``
     The dynamic panel (:mod:`..panel._dynamic`); ``"restricted"`` is the
     restricted dynamic SDM and otherwise reuses the dynamic implementations.
@@ -65,6 +66,7 @@ from .._design import (
     _NICKELL,
     _cross_section_only,
     _effects_code,
+    _expand_double,
     _is_panel,
     _pop_design,
 )
@@ -117,7 +119,7 @@ class DesignDispatch:
 class GaussianDesigns(DesignDispatch):
     """Design dispatch for the Gaussian process classes (see the module)."""
 
-    _FALLBACK = {"restricted": "dynamic"}
+    _FALLBACK = {"restricted": "dynamic", "random": "static"}
 
     def __init__(
         self,
@@ -130,9 +132,11 @@ class GaussianDesigns(DesignDispatch):
         unit_effects=None,
         time_effects=False,
         dynamic=False,
+        mundlak=False,
         centered=False,
         **kwargs,
     ):
+        unit_effects, mundlak = _expand_double(unit_effects, mundlak)
         design, kwargs = self._resolve_design(
             dict(
                 kwargs,
@@ -141,13 +145,23 @@ class GaussianDesigns(DesignDispatch):
                 dynamic=dynamic,
             )
         )
-        if centered and design != "random":
+        if centered and unit_effects != "random":
             raise ValueError(
                 "centered applies to random unit effects (unit_effects='random')."
             )
         self._set_design(design)
         if design == "random":
             self.centered = bool(centered)
+            self._unit_effects, self._mundlak = unit_effects, mundlak
+            self._period_effects = time_effects
+            if kwargs.get("robust"):
+                if unit_effects == "spatial":
+                    raise NotImplementedError(
+                        "Spatial unit effects take normal errors: Student-t ones "
+                        "(robust=True) are fitted by NUTS, which takes "
+                        "unit_effects='random'."
+                    )
+                self._gibbs_key = None
         super().__init__(formula, data, y, X, W, **kwargs)
         if (
             design == "static"
@@ -163,7 +177,7 @@ class GaussianDesigns(DesignDispatch):
     def _resolve_design(cls, kw: dict) -> tuple[str, dict]:
         """The design the arguments describe, and the base class's arguments."""
         name = cls.__name__
-        unit, time, dynamic = _pop_design(kw)
+        unit, time, dynamic = _pop_design(kw, spatial=True)
         if not _is_panel(kw):
             _cross_section_only(name, time, dynamic)
             if unit is not None:
@@ -181,15 +195,7 @@ class GaussianDesigns(DesignDispatch):
                 )
             kw["effects"] = _effects_code(False, time)
             return design, kw
-        if unit == "random":
-            if time:
-                raise NotImplementedError(
-                    f"{name} with random unit effects takes no time effects."
-                )
-            if "random" not in cls._DESIGNS:
-                raise NotImplementedError(
-                    f"{name} is not implemented with random unit effects."
-                )
+        if unit in ("random", "spatial"):
             return "random", kw
         kw["effects"] = _effects_code(unit == "fixed", time)
         return "static", kw
@@ -200,6 +206,7 @@ class GaussianDesigns(DesignDispatch):
     _compute_impacts_posterior = _by_design("_compute_impacts_posterior")
     _model_coords = _by_design("_model_coords")
     _beta_names = _by_design("_beta_names")
+    _reconstruct_panel_log_likelihood = _by_design("_reconstruct_panel_log_likelihood")
     fit = _by_design("fit")
     fit.__doc__ = SpatialModel.fit.__doc__
     fit.__wrapped__ = SpatialModel.fit
@@ -211,10 +218,12 @@ class BinaryDesigns(DesignDispatch):
     The response is validated as binary.  A cross-section takes no unit
     effects.  A class with ``_has_panel`` (the SAR probit and logit) is
     also a panel: pooled, with random unit effects
-    (``unit_effects="random"``) or spatially correlated ones
-    (``unit_effects="spatial"``, a SAR on the effects), time effects, and
-    Mundlak terms (``mundlak=True`` for the unit means, ``"durbin"`` for the
-    means and their spatial lag).
+    (``unit_effects="random"``), spatially correlated ones
+    (``unit_effects="spatial"``, a SAR on the effects) or doubly correlated
+    ones (``unit_effects="double"``, that SAR on what the covariates' unit
+    means and the means' spatial lag leave), time effects, and Mundlak terms
+    (``mundlak=True`` for the unit means, ``"durbin"`` for the means and
+    their spatial lag).
     """
 
     _likelihood: str = "binary"
@@ -240,6 +249,7 @@ class BinaryDesigns(DesignDispatch):
         mundlak=False,
         **kwargs,
     ):
+        unit_effects, mundlak = _expand_double(unit_effects, mundlak)
         design, kwargs = self._resolve_design(
             dict(
                 kwargs,
@@ -250,8 +260,6 @@ class BinaryDesigns(DesignDispatch):
         )
         panel = "effects" in kwargs
         effects = kwargs.pop("effects", 0)
-        if mundlak and not panel:
-            raise ValueError("mundlak needs a panel with unit effects.")
         if kwargs.get("robust"):
             raise NotImplementedError(
                 f"robust=True is not supported for {type(self).__name__}."

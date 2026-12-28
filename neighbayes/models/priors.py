@@ -89,7 +89,9 @@ class BasePriors:
         form.  Default ``alpha=2.0`` gives a finite-mean weakly
         informative prior; if ``sigma2_beta`` is ``None`` the model
         resolves it to ``Var(y)`` at construction so the prior mean is
-        scale-aware (~ Var(y)).
+        scale-aware (~ Var(y)).  Beside random unit effects it resolves to
+        the variance of ``y`` within units, which leaves the effects' own
+        variance out, as in :class:`MultilevelPriors`.
     nu
         Student-t degrees of freedom used when ``robust=True``.  Following
         LeSage (2009) this is a **fixed** hyperparameter rather than a
@@ -508,7 +510,8 @@ class PanelBasePriors:
     sigma2_alpha, sigma2_beta
         Inverse-gamma prior on the observation-noise variance
         :math:`\\sigma^2`.  Default ``alpha=2.0``; ``sigma2_beta`` defaults
-        to ``Var(y)`` when ``None``.
+        to ``Var(y)`` when ``None``, or beside random unit effects to the
+        variance of ``y`` within units.
     nu
         Student-t degrees of freedom used when ``robust=True``.  Fixed
         rather than sampled; see :class:`BasePriors`.
@@ -528,8 +531,8 @@ class PanelOLSPriors(PanelBasePriors):
 
 @dataclass(frozen=True)
 class PanelSARPriors(PanelBasePriors):
-    """Panel priors with ``rho`` bounds: the base of the SAR random-effects and
-    count panel priors."""
+    """Panel priors with ``rho`` bounds: the base of the SAR and SDM random-effects
+    priors and the count panels'."""
 
     rho_lower: float = -1.0
     rho_upper: float = 1.0
@@ -680,7 +683,7 @@ class PanelSDEMPriors(PanelSEMPriors):
 
 @dataclass(frozen=True)
 class PanelREMixinPriors:
-    r"""Mixin providing the random-effects scale prior.
+    r"""Mixin providing the random-effects design's own priors.
 
     Attributes
     ----------
@@ -694,18 +697,28 @@ class PanelREMixinPriors:
         when units are few or weakly identified.  ``unit_effect_sd_scale``
         (``A``) defaults to ``sd(y)`` at construction, so the prior is
         scale-aware like the Gelman et al. (2008) default for
-        :math:`\beta`.  NUTS and Gibbs use the same prior; the Gibbs
-        sampler keeps it conditionally conjugate through the inverse-gamma
-        scale mixture of Huang & Wand (2013).
+        :math:`\beta`.  Under ``unit_effects="spatial"`` or ``"double"`` it is
+        the scale of the disturbances of the effects' own SAR, whose parameter
+        ``unit_effect_lam`` is uniform on the interval of the outcome's.
+    time_effect_mu, time_effect_sigma
+        Normal prior on each period's effect, a shift from the first period.
+        ``time_effect_sigma`` defaults to ``2.5 * sd(y)``.
     """
 
     unit_effect_sd_nu: float = 1.0
     unit_effect_sd_scale: float | None = None
+    time_effect_mu: float = 0.0
+    time_effect_sigma: float | None = None
 
 
 @dataclass(frozen=True)
 class PanelOLSREPriors(PanelOLSPriors, PanelREMixinPriors):
     """Priors for :class:`neighbayes.models.OLS` with random unit effects."""
+
+
+@dataclass(frozen=True)
+class PanelSLXREPriors(PanelBasePriors, PanelREMixinPriors):
+    """Priors for :class:`neighbayes.models.SLX` with random unit effects."""
 
 
 @dataclass(frozen=True)
@@ -716,6 +729,11 @@ class PanelSARREPriors(PanelSARPriors, PanelREMixinPriors):
 @dataclass(frozen=True)
 class PanelSEMREPriors(PanelSEMPriors, PanelREMixinPriors):
     """Priors for :class:`neighbayes.models.SEM` with random unit effects."""
+
+
+@dataclass(frozen=True)
+class PanelSDMREPriors(PanelSARPriors, PanelREMixinPriors):
+    """Priors for :class:`neighbayes.models.SDM` with random unit effects."""
 
 
 @dataclass(frozen=True)
@@ -905,18 +923,17 @@ class BinaryGibbsPriors(GibbsBasePriors):
 
 @dataclass
 class REGibbsPriors(GibbsBasePriors):
-    """Prior hyperparameters for RE panel Gibbs sampler.
+    """Prior hyperparameters for the random-effects panels' Gibbs sampler.
 
     Inherits ``beta_mu`` / ``beta_sigma`` / ``rho_lower`` / ``rho_upper``
-    from :class:`GibbsBasePriors`.  The models resolve every field to the
-    same values their NUTS build uses, so both backends target one
-    posterior:
+    from :class:`GibbsBasePriors`; the interval also bounds the parameter of
+    the effects' own SAR.  The models resolve every field to the same values
+    their NUTS build uses, so both target one posterior:
 
     * ``sigma2_alpha``, ``sigma2_beta``: σ² ~ Inv-Γ(sigma2_alpha,
-      sigma2_beta), the models' default ``Inv-Γ(2, Var(y))``.
+      sigma2_beta), by default 2 and the variance of ``y`` within units.
     * ``unit_effect_sd_nu``, ``unit_effect_sd_scale``: σ_α ~ half-t_ν(0, A),
-      half-Cauchy by default (see :class:`PanelREMixinPriors`), sampled
-      through the Huang & Wand (2013) inverse-gamma mixture.
+      half-Cauchy by default (see :class:`PanelREMixinPriors`).
     """
 
     sigma2_alpha: float = 2.0
@@ -951,8 +968,10 @@ __all__ = [
     "PanelSEMPriors",
     "PanelSDEMPriors",
     "PanelOLSREPriors",
+    "PanelSLXREPriors",
     "PanelSARREPriors",
     "PanelSEMREPriors",
+    "PanelSDMREPriors",
     "PanelSDEMREPriors",
     "PanelDynamicBasePriors",
     "PanelOLSDynamicPriors",

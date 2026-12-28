@@ -1,20 +1,16 @@
-"""The random-effect scale prior: half-t on both backends, non-centered NUTS.
+"""The random effects' scale prior: half-t on both backends, non-centered NUTS.
 
-``sigma_alpha`` gets a half-t prior (half-Cauchy by default) scaled to
-``sd(y)``.  NUTS places it directly; the Gibbs sampler draws it through the
-inverse-gamma mixture of Huang & Wand (2013).  These tests pin the mixture to
-the half-t, and the two backends to one posterior.
+``unit_effect_sd`` gets a half-t prior (half-Cauchy by default) scaled to
+``sd(y)``.  NUTS samples it directly; the Gibbs sampler's Metropolis step and
+slice read its density.  These tests pin the two to one posterior.
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
-from scipy import stats
 
 from neighbayes.models import SAR
-from neighbayes.models.priors import REGibbsPriors
-from neighbayes.samplers.panel._re_core import _sample_sigma_alpha2
 from neighbayes.tests.helpers import (
     PANEL_N,
     PANEL_T,
@@ -22,26 +18,6 @@ from neighbayes.tests.helpers import (
     make_line_W,
     make_panel_sar_data,
 )
-
-
-@pytest.mark.parametrize("nu, scale", [(1.0, 2.0), (3.0, 0.5), (7.0, 10.0)])
-def test_gibbs_mixture_targets_the_half_t_prior(nu, scale):
-    """With no unit effects the σ_α² conditional is the prior itself.
-
-    Alternating the two conjugate draws then samples σ_α ~ half-t_ν(0, A), so
-    its quantiles must match the half-t's.
-    """
-    rng = np.random.default_rng(0)
-    priors = REGibbsPriors(unit_effect_sd_nu=nu, unit_effect_sd_scale=scale)
-    no_effects = np.zeros(0)
-    s2, draws = scale**2, np.empty(200_000)
-    for i in range(draws.size):
-        s2 = _sample_sigma_alpha2(no_effects, s2, priors, rng)
-        draws[i] = np.sqrt(s2)
-    probs = np.array([0.25, 0.5, 0.75, 0.9])
-    # The half-t is the |t| distribution: its p-quantile is t's (1+p)/2.
-    want = scale * stats.t.ppf((1 + probs) / 2, df=nu)
-    np.testing.assert_allclose(np.quantile(draws, probs), want, rtol=0.03)
 
 
 def test_old_half_normal_key_is_rejected():
@@ -60,6 +36,24 @@ def test_old_half_normal_key_is_rejected():
             T=PANEL_T,
             priors={"sigma_alpha_sigma": 10.0},
         )
+
+
+@pytest.mark.parametrize("effects", ["random", "spatial", "double"])
+def test_sigma2_scale_leaves_out_the_unit_effects(effects):
+    """The default scale is ``Multilevel``'s: the variance of ``y`` within units."""
+    W = make_line_W(PANEL_N)
+    y, X, _ = make_panel_sar_data(
+        np.random.default_rng(0), W, PANEL_N, PANEL_T, rho=0.3, sigma_alpha=3.0
+    )
+
+    def scale(**kw):
+        model = SAR(y=y, X=X, W=W_to_graph(W), N=PANEL_N, T=PANEL_T, **kw)
+        return model._random_block()[1].sigma2_beta
+
+    within = y.reshape(PANEL_T, PANEL_N).var(axis=0, ddof=1).mean()
+    assert scale(unit_effects=effects) == pytest.approx(within)
+    assert within < np.var(y)
+    assert scale(unit_effects=effects, priors={"sigma2_beta": 2.5}) == 2.5
 
 
 @pytest.mark.validation

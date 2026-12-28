@@ -151,24 +151,6 @@ class SpatialDiscreteMixin:
             priors, beta_mu=mu, beta_sigma=sd, beta_cov=cov
         )
 
-    def _warmup_probes(self):
-        """The probe check of a stochastic log-determinant, or ``None`` for any other.
-
-        A :class:`~neighbayes._logdet._probe_check.WarmupProbes` on one period's
-        W, sized against the panel's ``T``-period Jacobian.
-        """
-        b = self._logdet_bounds
-        if b.method != "stoch_cheb" or not self.logdet_adapt:
-            return None
-        from ..._logdet._probe_check import WarmupProbes
-
-        return WarmupProbes(
-            self._W_sparse.tocsr(),
-            T=self._panel_kwargs().get("T", 1),
-            rho_min=b.rho_min,
-            rho_max=b.rho_max,
-        )
-
     def _panel_kwargs(self) -> dict:
         """``T`` and the unit-effect spec the samplers take for a panel."""
         if not self._is_panel:

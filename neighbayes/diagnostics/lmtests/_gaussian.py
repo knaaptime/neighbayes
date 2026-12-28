@@ -707,6 +707,16 @@ def gaussian_scores(model) -> GaussianScores:
         raise NotImplementedError(
             "The Gaussian LM tests take a null with one spatial parameter."
         )
+    if "unit_effect_lam" in post:
+        raise NotImplementedError(
+            "LM tests under spatial unit effects (unit_effects='spatial' or "
+            "'double') are not derived; fit unit_effects='random' or 'fixed'."
+        )
+    if "time_effect" in post:
+        raise NotImplementedError(
+            "LM tests under random unit effects with time effects are not "
+            "derived; fit unit_effects='fixed' with time_effects=True."
+        )
 
     def draws(name):
         """The scalar's draws, zero when the null fixes it."""

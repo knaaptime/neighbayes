@@ -86,11 +86,11 @@ class SARLogit(
         raises.
     robust : bool, default False
         Not supported. Raises ``NotImplementedError`` if True.
-    unit_effects : {None, "random", "spatial"}, optional
+    unit_effects : {None, "random", "spatial", "double"}, optional
         A panel's unit effects inside the filter, :math:`(I - \\rho W)y^*_t
-        = X_t\\beta + c + \\varepsilon_t`: independent, or with a SAR of their
+        = X_t\\beta + c + \\varepsilon_t`: independent, with a SAR of their
         own, :math:`c - \\mu = \\lambda W(c - \\mu) + u`
-        (``unit_effect_lam``).  Panels are sampled on the NumPy backend.
+        (``unit_effect_lam``), or with that SAR and ``mundlak="durbin"``.
     time_effects : bool, default False
         A panel's period effects, ``time_effect``.
     mundlak : {False, True, "durbin"}, default False

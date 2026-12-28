@@ -69,9 +69,9 @@ The unit effects $c$ sit inside the multiplier with the covariates and each peri
   Impacts leave these columns out.
 - `time_effects=True` adds the period effects $\tau_t$.
 
-Random effects whose spatial pattern the Mundlak terms do not absorb misstate $\rho$. With both
-`mundlak="durbin"` and `unit_effects="spatial"`, the specification covers effects that follow the
-covariates and effects correlated across space.
+Random effects whose spatial pattern the Mundlak terms do not absorb misstate $\rho$.
+`unit_effects="double"` is `"spatial"` with `mundlak="durbin"`: doubly correlated effects, which follow
+the covariates and are correlated across space.
 
 The sweep is the cross-section's on $I_T \otimes W$, with the log-determinant counted $T$ times,
 plus the effects. Given the utilities and $\beta$, $c$ is Gaussian with sparse precision
