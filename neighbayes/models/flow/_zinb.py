@@ -54,7 +54,8 @@ class SARZINBFlow(TwoPartFlowMixin, FlowCountDesigns, ZINBMixin, _FlowCount, Flo
         As :class:`SARNegBinFlow` with ``separable=True``.
     X_zero : array-like or pandas.DataFrame, optional
         Zero-part design, time-first stacked ``(n²·T, p)``.  Default: ``X``
-        (then the zero part's impacts are available).
+        (then the zero part's impacts are available). A column of ones is added if it
+        has no constant.
     W_zero : libpysal.graph.Graph or scipy.sparse matrix, optional
         ``n × n`` zero-part weights.  Default: ``W``.
     priors : dict, optional

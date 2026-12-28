@@ -1,16 +1,18 @@
 """The level of a panel with pooled effects, and of any effects beside an offset.
 
 Pooled effects have mean zero, so the design carries the level.  A spatial
-filter around a design without one makes ρ absorb the level instead, silently:
-such a design is refused unless the user sets the effects' mean.  Period
-effects and the flows' levels, which do carry the level, are centered on the
-outcome's rate, ``log(mean(y) / mean(exposure))``, so the units of an offset's
-exposure move the level and nothing else.
+filter around a design without one makes ρ absorb the level instead, silently.
+An array gets the constant it lacks; a formula that drops its intercept is
+refused unless the user sets the effects' mean.  Period effects and the flows'
+levels, which do carry the level, are centered on the outcome's rate,
+``log(mean(y) / mean(exposure))``, so the units of an offset's exposure move the
+level and nothing else.
 """
 
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from neighbayes import dgp
@@ -32,22 +34,31 @@ def _counts(seed=1):
     return dgp.simulate_sar_negbin(n_side=6, T=T, rho=0.3, seed=seed)
 
 
+def _no_intercept(d, y=None, **kw):
+    """Formula arguments for the counts' slopes alone, in a panel with random effects."""
+    data = pd.DataFrame(d["X"][:, 1:], columns=["x1"]).assign(
+        y=d["y"] if y is None else y,
+        unit=np.tile(np.arange(N), T),
+        time=np.repeat(np.arange(T), N),
+    )
+    return dict(
+        formula="y ~ 0 + x1", data=data, W=d["W_graph"],
+        unit_col="unit", time_col="time", **kw,
+    )  # fmt: skip
+
+
 @pytest.mark.parametrize("cls", [SARNegBin, SARZINB, SARHurdleNegBin])
 def test_pooled_effects_need_a_level(cls):
     d = _counts()
-    kw = dict(y=d["y"], W=d["W_graph"], **PANEL, **RANDOM)
-    slopes = d["X"][:, 1:]
     with pytest.raises(ValueError, match="unit_effect_mu"):
-        cls(X=slopes, **kw)
-    assert cls(X=d["X"], **kw)._count_fe_priors()["effect_mu"] == 0.0
+        cls(**_no_intercept(d, **RANDOM))
+    for X in (d["X"], d["X"][:, 1:]):  # an array gets the constant it lacks
+        m = cls(y=d["y"], X=X, W=d["W_graph"], **PANEL, **RANDOM)
+        assert m._count_fe_priors()["effect_mu"] == 0.0
 
 
 def test_the_users_mean_lifts_the_refusal():
-    d = _counts()
-    m = SARNegBin(
-        y=d["y"], X=d["X"][:, 1:], W=d["W_graph"],
-        priors={"unit_effect_mu": 0.7}, **PANEL, **RANDOM,
-    )  # fmt: skip
+    m = SARNegBin(**_no_intercept(_counts(), priors={"unit_effect_mu": 0.7}, **RANDOM))
     assert m._count_fe_priors()["effect_mu"] == 0.7
 
 
@@ -61,22 +72,17 @@ def test_dummies_that_sum_to_one_carry_the_level():
 
 def test_other_panels_are_checked_too():
     d = _counts()
-    slopes = d["X"][:, 1:]
     with pytest.raises(ValueError, match="unit_effect_mu"):
-        NegBin(y=d["y"], X=slopes, W=d["W_graph"], **PANEL, **RANDOM)
+        NegBin(**_no_intercept(d, **RANDOM))
     with pytest.raises(ValueError, match="unit_effect_mu"):
-        SARProbit(
-            y=(d["y"] > 1).astype(float), X=slopes, W=d["W_graph"], **PANEL, **RANDOM
-        )
+        SARProbit(**_no_intercept(d, y=(d["y"] > 1).astype(float), **RANDOM))
     # The hurdle's zero part has effects, and so a level, of its own.
+    kw = _no_intercept(d, **RANDOM) | {"formula": "y ~ x1"}
     with pytest.raises(ValueError, match="unit_effect_mu_zero"):
-        SARHurdleNegBin(
-            y=d["y"], X=d["X"], X_zero=slopes, W=d["W_graph"],
-            **PANEL, **RANDOM,
-        )  # fmt: skip
+        SARHurdleNegBin(formula_zero="~ 0 + x1", **kw)
     # No effects, or period effects that carry the level: nothing to refuse.
-    SARNegBin(y=d["y"], X=slopes, W=d["W_graph"], **PANEL)
-    SARNegBin(y=d["y"], X=slopes, W=d["W_graph"], time_effects=True, **PANEL)
+    SARNegBin(**_no_intercept(d))
+    SARNegBin(**_no_intercept(d, time_effects=True))
 
 
 @pytest.mark.parametrize("cls", [SARNegBin, SARZINB, SARHurdleNegBin])

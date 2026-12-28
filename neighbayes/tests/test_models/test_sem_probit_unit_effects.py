@@ -109,8 +109,9 @@ def test_formula_mode_validation_and_parsing():
 
 
 def test_build_model_requires_predictor_columns():
+    data = pd.DataFrame({"y": Y4, "unit": [0, 0, 1, 1]})
     model = SEMProbit(
-        unit_effects="random", y=Y4, X=np.empty((4, 0)), W=_W2(), units=[0, 0, 1, 1]
+        unit_effects="random", formula="y ~ 0", data=data, W=_W2(), unit_col="unit"
     )
     with pytest.raises(ValueError, match="at least one predictor"):
         model._build_pymc_model()

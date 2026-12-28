@@ -60,6 +60,7 @@ import inspect
 import numpy as np
 
 from .._base._panel import _EFFECTS_NAMES
+from .._base._shared import with_constant
 from .._design import (
     _NICKELL,
     _cross_section_only,
@@ -711,12 +712,12 @@ class FlowCountDesigns(FlowDesigns):
                     f"X_zero must have n²·T = {self._N * self._T} rows, "
                     f"got {Z_arr.shape[0]}."
                 )
-            self._sel_feature_names = (
+            names = (
                 [str(c) for c in X_zero.columns]
                 if isinstance(X_zero, pd.DataFrame)
                 else [f"z{j}" for j in range(Z_arr.shape[1])]
             )
-            self._Z = Z_arr
+            self._Z, self._sel_feature_names = with_constant(Z_arr, names, "intercept")
         if W_zero is None:
             self._W_zero_sparse, self._same_W = self._W_sparse, True
         else:

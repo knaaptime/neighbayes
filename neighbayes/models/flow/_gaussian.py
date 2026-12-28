@@ -199,7 +199,7 @@ _COMMON_PARAMS = """
     X : np.ndarray or pandas.DataFrame, shape (n² T, p)
         Origin-destination design, typically from
         :func:`~neighbayes.graph.flow_design_matrix`; DataFrame columns are
-        kept as feature names.
+        kept as feature names. A column of ones is added if it has no constant.
     W : libpysal.graph.Graph or scipy.sparse / dense (n×n) matrix
         Row-standardized weights on *n* units.
     T : int, default 1

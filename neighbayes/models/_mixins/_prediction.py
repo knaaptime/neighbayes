@@ -46,6 +46,8 @@ class GaussianPredictionMixin:
     def _new_design(self, X_new: Any) -> np.ndarray:
         """Covariates for new units, in the column order of the fitted ``X``."""
         k = self._X.shape[1]
+        # The constant a model adds to an X without one, X_new may leave out too.
+        constant = self._model_spec is None and self._feature_names[0] == "Intercept"
         if isinstance(X_new, pd.DataFrame):
             if self._model_spec is not None:
                 X_mm = self._model_spec.get_model_matrix(X_new)
@@ -53,6 +55,8 @@ class GaussianPredictionMixin:
                 if missing:
                     raise ValueError(f"X_new does not produce columns {missing}.")
                 return X_mm[self._feature_names].to_numpy(dtype=np.float64)
+            if constant and "Intercept" not in X_new.columns:
+                X_new = X_new.assign(Intercept=1.0)
             missing = [c for c in self._feature_names if c not in X_new.columns]
             if missing:
                 raise ValueError(f"X_new is missing columns {missing}.")
@@ -63,6 +67,8 @@ class GaussianPredictionMixin:
                 "with the variables the formula uses."
             )
         X_arr = np.asarray(X_new, dtype=np.float64)
+        if constant and X_arr.ndim == 2 and X_arr.shape[1] == k - 1:
+            X_arr = np.column_stack([np.ones(len(X_arr)), X_arr])
         if X_arr.ndim != 2 or X_arr.shape[1] != k:
             raise ValueError(f"X_new must have shape (n_new, {k}), got {X_arr.shape}.")
         return X_arr

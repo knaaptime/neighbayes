@@ -63,7 +63,8 @@ class OLS(
     y : array-like, optional
         Dependent variable of shape ``(n,)``.  Required in matrix mode.
     X : array-like or pandas.DataFrame, optional
-        Predictor matrix.  Required in matrix mode.
+        Predictor matrix.  Required in matrix mode. A column of ones is added if it has
+        no constant.
     W : libpysal.graph.Graph or scipy.sparse matrix, optional
         Spatial weights matrix of shape ``(n, n)``.  Not used during
         estimation; required for Bayesian LM specification tests.

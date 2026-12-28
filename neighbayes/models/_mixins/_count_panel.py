@@ -41,6 +41,7 @@ import numpy as np
 
 from ..._lazy_deps import pm, pt, xr
 from .._base._nb import nb_alpha_fixed
+from .._base._shared import carries_level
 from ..priors import CountGibbsPriors
 
 #: Per-draw unit (pair) effects are kept when they fit in this many bytes.
@@ -141,20 +142,6 @@ def _pooled_moments(moments: np.ndarray, dims: list[str], coords: dict) -> xr.Da
     means, sds = moments[:, 0], moments[:, 1]
     sd = np.sqrt((sds**2).mean(axis=0) + means.var(axis=0))
     return xr.Dataset({"mean": (dims, means.mean(axis=0)), "sd": (dims, sd)}, coords)
-
-
-def carries_level(M: np.ndarray) -> bool:
-    """Whether a design spans the constant: an intercept, or dummies summing to one."""
-    M = np.asarray(M, dtype=np.float64)
-    if not M.shape[1]:
-        return False
-    if np.any(np.all(M == M[:1], axis=0) & (M[0] != 0)):
-        return True
-    scale = np.linalg.norm(M, axis=0)
-    M = M / np.where(scale > 0, scale, 1.0)
-    one = np.ones(M.shape[0])
-    rest = one - M @ np.linalg.lstsq(M, one, rcond=None)[0]
-    return bool(np.linalg.norm(rest) < 1e-8 * np.sqrt(one.size))
 
 
 def log_rate(y, offset=None) -> float:
@@ -298,7 +285,7 @@ class CountPanelFEMixin:
             part = "zero part's design" if zero else "design"
             raise ValueError(
                 f"Random {self._effect_index} effects have mean zero, so the {part} "
-                "must carry the level: add an intercept column, or set the "
+                "must carry the level: keep the formula's intercept, or set the "
                 f"effects' mean with priors={{{key!r}: ...}}."
             )
 

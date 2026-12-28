@@ -11,7 +11,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from .._base._shared import _parse_W
+from .._base._shared import _parse_W, with_constant
 
 
 def _selection_design(Z, formula_zero, data, n: int):
@@ -38,7 +38,7 @@ def _selection_design(Z, formula_zero, data, n: int):
         return None, None
     if Z_arr.shape[0] != n:
         raise ValueError(f"Z has {Z_arr.shape[0]} rows but y has {n} observations.")
-    return Z_arr, names
+    return (Z_arr, names) if Z is None else with_constant(Z_arr, names)
 
 
 class ZeroPartMixin:

@@ -32,6 +32,7 @@ from ..._logdet import (
 from ..._logdet._flow_aaa import FlowAAALogdet
 from ...graph import _weights_to_csr
 from .._base._panel import _absorbed_columns, _demean_panel
+from .._base._shared import with_constant
 from .._mixins._flow_shared import FlowSharedMethods
 from ..base import SpatialModel
 from ._effects import EFFECT_KEYS, FlowEffectSums, aspatial_sums, flow_effects
@@ -58,7 +59,8 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         ``(T, n, n)``, ``(T, N)`` or ``(N T,)`` for a panel.
     X : np.ndarray or pandas.DataFrame, shape (N T, p)
         Full origin-destination design matrix, periods stacked time-first.
-        If a DataFrame, column names are inferred automatically.
+        If a DataFrame, column names are inferred automatically. A column of ones is
+        added if it has no constant.
     W : libpysal.graph.Graph or scipy.sparse / dense (n×n) matrix
         Row-standardized weights on *n* units (Graph or matrix).
         Validated by :func:`~neighbayes.graph._graph_to_csr`.
@@ -172,14 +174,11 @@ class FlowModel(FlowSharedMethods, SpatialModel):
             raise ValueError(
                 f"X must have n^2*T={self._N * self._T} rows, got {X_arr.shape[0]}."
             )
+        if col_names is None:
+            col_names = [f"x{i}" for i in range(X_arr.shape[1])]
+        self._feature_names: list[str]
+        X_arr, self._feature_names = with_constant(X_arr, list(col_names), "intercept")
         self._X_raw = X_arr
-
-        if col_names is not None:
-            self._feature_names: list[str] = list(col_names)
-        elif X_arr.shape[1] == 0:
-            self._feature_names = []
-        else:
-            self._feature_names = [f"x{i}" for i in range(X_arr.shape[1])]
 
         # The design's destination and origin columns, and for each destination
         # column its intraunit one (Thomas-Agnan & LeSage 2014, §83.4), which adds

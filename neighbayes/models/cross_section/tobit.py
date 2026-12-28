@@ -299,7 +299,8 @@ class SARTobit(_SpatialTobitBase):
         Observed (censored) response of shape ``(n,)``. Required in
         matrix mode.
     X : array-like or pandas.DataFrame, optional
-        Design matrix. Required in matrix mode.
+        Design matrix. Required in matrix mode. A column of ones is added if it has no
+        constant.
     W : libpysal.graph.Graph or scipy.sparse matrix
         Spatial weights of shape ``(n, n)``; see :class:`SAR` for
         accepted formats.
@@ -505,7 +506,8 @@ class SEMTobit(_SpatialTobitBase):
     y : array-like, optional
         Observed (censored) response. Required in matrix mode.
     X : array-like or pandas.DataFrame, optional
-        Design matrix. Required in matrix mode.
+        Design matrix. Required in matrix mode. A column of ones is added if it has no
+        constant.
     W : libpysal.graph.Graph or scipy.sparse matrix
         Spatial weights of shape ``(n, n)``; see :class:`SAR` for
         accepted formats.
@@ -765,7 +767,8 @@ class SDMTobit(_SpatialTobitBase):
     y : array-like, optional
         Observed (censored) response. Required in matrix mode.
     X : array-like or pandas.DataFrame, optional
-        Design matrix. Required in matrix mode.
+        Design matrix. Required in matrix mode. A column of ones is added if it has no
+        constant.
     W : libpysal.graph.Graph or scipy.sparse matrix
         Spatial weights of shape ``(n, n)``.
     censoring : float, default 0.0
