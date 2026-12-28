@@ -573,7 +573,7 @@ class PanelCountPriors(_PanelCountBasePriors):
     ----------
     unit_effect_mu
         Mean of the unit effects, a constant: 0, the design carrying the
-        level.  A design without an intercept is refused unless this is set.
+        level.  A formula without an intercept is refused unless this is set.
     unit_effect_sd_scale
         Scale of the half-Student-t(3) prior on the effects' sd, which is
         learned (the effects are partially pooled).  Default 1.

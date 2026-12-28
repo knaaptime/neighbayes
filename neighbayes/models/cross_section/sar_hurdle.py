@@ -41,10 +41,12 @@ class SARHurdleNegBin(
     y : array-like, optional
         Non-negative integer counts of shape ``(n,)`` (matrix mode).
     X : array-like, optional
-        Count-part design of shape ``(n, k)`` (matrix mode).
+        Count-part design of shape ``(n, k)`` (matrix mode). A column of ones is added
+        if it has no constant.
     X_zero : array-like or pandas.DataFrame, optional
         Zero-part design of shape ``(n, p)``; a DataFrame's column names
-        label ``beta_zero``.  Default: ``X``.
+        label ``beta_zero``.  Default: ``X``. A column of ones is added if it has no
+        constant.
     formula_zero : str, optional
         Zero-part right-hand side, e.g. ``"~ z1 + z2"`` (formula mode).
     W : libpysal.graph.Graph or scipy.sparse matrix

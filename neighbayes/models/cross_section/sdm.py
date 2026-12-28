@@ -50,7 +50,7 @@ class SDM(
         Dependent variable of shape ``(n,)``. Required in matrix mode.
     X : array-like or pandas.DataFrame, optional
         Design matrix. Required in matrix mode. DataFrame columns are
-        preserved as feature names.
+        preserved as feature names. A column of ones is added if it has no constant.
     W : libpysal.graph.Graph or scipy.sparse matrix
         Spatial weights of shape ``(n, n)``. Accepts a
         :class:`libpysal.graph.Graph` or any :class:`scipy.sparse`

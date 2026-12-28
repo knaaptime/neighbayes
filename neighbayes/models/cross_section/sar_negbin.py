@@ -45,7 +45,7 @@ class SARNegBin(CountDesigns, SpatialNegBinMixin, CountPanelFEMixin, SpatialMode
     y : array-like, optional
         Non-negative integer counts of shape ``(n,)`` (matrix mode).
     X : array-like or pandas.DataFrame, optional
-        Design matrix (matrix mode).
+        Design matrix (matrix mode). A column of ones is added if it has no constant.
     W : libpysal.graph.Graph or scipy.sparse matrix
         Spatial weights, ``n × n`` (``N × N`` in a panel), row-standardized.
     priors : dict, optional

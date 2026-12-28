@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import arviz as az
 import numpy as np
+import pandas as pd
 import pytest
 import xarray as xr
 
@@ -78,9 +79,14 @@ def test_slx_fitted_values_residuals_and_effects_with_mock_posterior(case):
     """WX has a column per lagged covariate, which is fewer than X when an
     intercept or ``durbin_vars`` leaves some unlagged."""
     y, X, W = _cs_data(seed=111, intercept=case == "intercept")
-    durbin_vars = ["x0"] if case == "one lagged covariate" else None
-    model = SLX(y=y, X=X, W=W, durbin_vars=durbin_vars)
+    if case == "no intercept":
+        data = pd.DataFrame(X, columns=["x0", "x1"]).assign(y=y)
+        model = SLX(formula="y ~ 0 + x0 + x1", data=data, W=W)
+    else:
+        durbin_vars = ["x0"] if case == "one lagged covariate" else None
+        model = SLX(y=y, X=X, W=W, durbin_vars=durbin_vars)
 
+    X = model._X
     k, k_wx = X.shape[1], model._WX.shape[1]
     assert k_wx == (2 if case == "no intercept" else 1)
     beta = np.linspace(0.3, 0.6, k + k_wx)

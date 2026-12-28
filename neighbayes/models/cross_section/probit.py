@@ -43,7 +43,8 @@ class Probit(BinaryDesigns, SpatialModel):
         Binary dependent variable of shape ``(n,)``.  Required in matrix mode.
         Must contain only 0/1 values.
     X : array-like or pandas.DataFrame, optional
-        Design matrix.  Required in matrix mode.
+        Design matrix.  Required in matrix mode. A column of ones is added if it has no
+        constant.
     W : libpysal.graph.Graph or scipy.sparse matrix, optional
         Spatial weights matrix.  Not used during estimation; required for
         post-hoc Bayesian LM spatial diagnostics.

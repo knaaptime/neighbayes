@@ -234,7 +234,10 @@ def test_random_effects_density_matches_a_dense_gaussian(cls, panel_data):
         expected = stats.multivariate_normal(
             Z @ beta, _dense_covariance(model, value, s2, sd)
         ).logpdf(_dense_outcome(model, value))
-        expected += stats.norm(pv["beta_mu"], pv["beta_sigma"]).logpdf(beta).sum()
+        # The default prior correlates the intercept with the slopes.
+        expected += stats.multivariate_normal(pv["beta_mu"], pv["beta_cov"]).logpdf(
+            beta
+        )
         expected += stats.invgamma(pv["sigma2_alpha"], scale=pv["sigma2_beta"]).logpdf(
             s2
         ) + np.log(s2)

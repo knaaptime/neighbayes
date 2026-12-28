@@ -48,7 +48,7 @@ class SEMNegBin(CountDesigns, SpatialNegBinMixin, SpatialModel):
     y : array-like, optional
         Non-negative integer counts of shape ``(n,)`` (matrix mode).
     X : array-like or pandas.DataFrame, optional
-        Design matrix (matrix mode).
+        Design matrix (matrix mode). A column of ones is added if it has no constant.
     W : libpysal.graph.Graph or scipy.sparse matrix
         Spatial weights of shape ``(n, n)``.
     priors : dict or SEMNegBinPriors, optional

@@ -152,3 +152,16 @@ def test_spatial_kfold_refit_keeps_durbin_vars():
     model = SDM(formula="y ~ X_1 + X_2", data=gdf, W=W, durbin_vars=["X_1"])
     res = spatial_kfold(model, PredefinedSplit(np.arange(len(gdf)) % 2), **FIT_KW)
     assert np.isfinite(res.elpd)
+
+
+@pytest.mark.parametrize("formula", ["y ~ 0 + X_1", "y ~ X_1 + np.exp(X_1)"])
+def test_spatial_kfold_refits_the_same_columns(sar_grid, formula):
+    """A model without an intercept is refit without one."""
+    from neighbayes.diagnostics.spatial_cv import _refit_on_train
+
+    gdf, W = sar_grid
+    model = SAR(formula=formula, data=gdf, W=W)
+    train = np.arange(len(gdf)) % 2 == 0
+    refit = _refit_on_train(model, np.flatnonzero(train), FIT_KW)
+    assert refit._feature_names == model._feature_names
+    np.testing.assert_array_equal(refit._X, model._X[train])

@@ -68,7 +68,7 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
     y : array-like, optional
         Binary dependent variable (0/1) (matrix mode).
     X : array-like or pandas.DataFrame, optional
-        Design matrix (matrix mode).
+        Design matrix (matrix mode). A column of ones is added if it has no constant.
     W : libpysal.graph.Graph or scipy.sparse matrix
         Spatial weights over the units.  Without unit effects every
         observation is a unit, ``(n, n)``; with them, ``(m, m)`` over the

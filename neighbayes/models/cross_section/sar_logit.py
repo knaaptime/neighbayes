@@ -53,7 +53,8 @@ class SARLogit(
         Binary dependent variable of shape ``(n,)``. Required in matrix
         mode. Must contain only 0 and 1.
     X : array-like or pandas.DataFrame, optional
-        Design matrix. Required in matrix mode.
+        Design matrix. Required in matrix mode. A column of ones is added if it has no
+        constant.
     W : libpysal.graph.Graph or scipy.sparse matrix
         Spatial weights of shape ``(n, n)``.
     priors : dict or SARLogitPriors, optional

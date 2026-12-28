@@ -47,7 +47,8 @@ class NegBin(CountDesigns, _CountPanel, SpatialModel):
         Non-negative integer dependent variable of shape ``(n,)``.
         Required in matrix mode.
     X : array-like or pandas.DataFrame, optional
-        Design matrix.  Required in matrix mode.
+        Design matrix.  Required in matrix mode. A column of ones is added if it has no
+        constant.
     W : libpysal.graph.Graph or scipy.sparse matrix, optional
         Spatial weights matrix.  Not used during estimation; required for
         post-hoc Bayesian LM spatial diagnostics, and by a panel.

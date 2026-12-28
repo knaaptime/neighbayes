@@ -30,4 +30,8 @@ the model is constructed.
 | `separable=True` | pins $\rho_w = -\rho_d \rho_o$ in a flow model |
 | `robust=True` | gives a Gaussian or Tobit model Student-t errors with fixed degrees of freedom |
 
+A formula puts a constant in the design unless it says `0 +` or `- 1`, and an array or DataFrame `X`
+without a constant gets one too. Every spatial model needs it: under a row-standardized $W$ the
+constant is its own spatial lag, so without it $\rho$ or $\lambda$ takes up the outcome's level.
+
 Panel arrays are stacked by period, then unit, in the order of the rows of $W$ within each period.

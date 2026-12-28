@@ -140,6 +140,33 @@ def gelman_default_beta_cov(
     return mu, T @ np.diag(s**2) @ T.T
 
 
+def carries_level(M: np.ndarray) -> bool:
+    """Whether a design spans the constant: an intercept, or dummies summing to one."""
+    M = np.asarray(M, dtype=np.float64)
+    if not M.shape[1]:
+        return False
+    if np.any(np.all(M == M[:1], axis=0) & (M[0] != 0)):
+        return True
+    scale = np.linalg.norm(M, axis=0)
+    M = M / np.where(scale > 0, scale, 1.0)
+    one = np.ones(M.shape[0])
+    rest = one - M @ np.linalg.lstsq(M, one, rcond=None)[0]
+    return bool(np.linalg.norm(rest) < 1e-8 * np.sqrt(one.size))
+
+
+def with_constant(
+    X: np.ndarray, names: list[str], label: str = "Intercept"
+) -> tuple[np.ndarray, list[str]]:
+    """The design and its names, with a column of ones first if it has no constant.
+
+    A formula adds one too.  Without it a spatial parameter takes up the outcome's
+    level, because the constant is its own lag under a row-standardized ``W``.
+    """
+    if carries_level(X):
+        return X, names
+    return np.column_stack([np.ones(X.shape[0]), X]), [label, *names]
+
+
 def beta_prior_rv(name: str, mu: np.ndarray, cov: np.ndarray, dims=None):
     """The PyMC coefficient prior: ``Normal`` when ``cov`` is diagonal (a user's
     ``beta_sigma``, or the default without an intercept), ``MvNormal`` for the
@@ -1057,14 +1084,19 @@ class SharedSpatialMethods:
             self._y if y is None else y, design, list(feature_names), link=link
         )
         k = design.shape[1]
-        mu = np.broadcast_to(
-            np.asarray(self.priors.get(mu_key, mu), dtype=np.float64), (k,)
-        ).copy()
+
+        def per_column(key, default=None):
+            value = np.asarray(self.priors.get(key, default), dtype=np.float64)
+            if value.size not in (1, k):
+                raise ValueError(
+                    f"priors[{key!r}] has {value.size} values for the {k} columns "
+                    f"{list(feature_names)}; give one per column, or a single value."
+                )
+            return np.broadcast_to(value, (k,)).copy()
+
+        mu = per_column(mu_key, mu)
         if self.priors.get(sigma_key) is not None:
-            sd = np.broadcast_to(
-                np.asarray(self.priors[sigma_key], dtype=np.float64), (k,)
-            )
-            cov = np.diag(sd**2)
+            cov = np.diag(per_column(sigma_key) ** 2)
         return mu, cov
 
     def impacts(
@@ -1215,7 +1247,8 @@ class SharedSpatialMethods:
         Returns
         -------
         tuple[np.ndarray, np.ndarray, list[str]]
-            Dependent variable, design matrix, and feature names.
+            Dependent variable, design matrix, and feature names, the constant
+            included (:func:`with_constant`).
         """
         y_arr = np.asarray(y, dtype=np.float64)
         if isinstance(X, pd.DataFrame):
@@ -1224,7 +1257,7 @@ class SharedSpatialMethods:
         else:
             X_arr = np.asarray(X, dtype=np.float64)
             feature_names = [f"x{i}" for i in range(X_arr.shape[1])]
-        return y_arr, X_arr, feature_names
+        return y_arr, *with_constant(X_arr, feature_names)
 
     def _require_W(self):
         """Raise if no spatial weights matrix was supplied."""

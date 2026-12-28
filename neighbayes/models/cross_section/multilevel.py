@@ -74,7 +74,8 @@ class Level:
         The level's rows.  At the units, the data the formula reads.  Above,
         one row per group, matched to the groups by ``key`` (or the index).
     y, X : array-like, optional
-        Matrix mode in place of ``formula``/``data`` (``y`` at the units only).
+        Matrix mode in place of ``formula``/``data`` (``y`` at the units only).  The
+        units' ``X`` gets a column of ones if it has no constant.
     W : libpysal.graph.Graph or scipy.sparse matrix
         The level's graph over **all** its groups, regardless of parent.
         Optional when ``process=None``.

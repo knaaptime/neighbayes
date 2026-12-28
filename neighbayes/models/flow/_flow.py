@@ -32,6 +32,7 @@ from ..._logdet import (
 from ..._logdet._flow_aaa import FlowAAALogdet
 from ...graph import _weights_to_csr
 from .._base._panel import _absorbed_columns, _demean_panel
+from .._base._shared import with_constant
 from .._mixins._flow_shared import FlowSharedMethods
 from ..base import SpatialModel
 from ._effects import EFFECT_KEYS, FlowEffectSums, aspatial_sums, flow_effects
@@ -58,7 +59,8 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         ``(T, n, n)``, ``(T, N)`` or ``(N T,)`` for a panel.
     X : np.ndarray or pandas.DataFrame, shape (N T, p)
         Full origin-destination design matrix, periods stacked time-first.
-        If a DataFrame, column names are inferred automatically.
+        If a DataFrame, column names are inferred automatically. A column of ones is
+        added if it has no constant.
     W : libpysal.graph.Graph or scipy.sparse / dense (n×n) matrix
         Row-standardized weights on *n* units (Graph or matrix).
         Validated by :func:`~neighbayes.graph._graph_to_csr`.
@@ -172,53 +174,39 @@ class FlowModel(FlowSharedMethods, SpatialModel):
             raise ValueError(
                 f"X must have n^2*T={self._N * self._T} rows, got {X_arr.shape[0]}."
             )
+        if col_names is None:
+            col_names = [f"x{i}" for i in range(X_arr.shape[1])]
+        self._feature_names: list[str]
+        X_arr, self._feature_names = with_constant(X_arr, list(col_names), "intercept")
         self._X_raw = X_arr
 
-        if col_names is not None:
-            self._feature_names: list[str] = list(col_names)
-        elif X_arr.shape[1] == 0:
-            self._feature_names = []
+        # The design's destination and origin columns, and for each destination
+        # column its intraunit one (Thomas-Agnan & LeSage 2014, §83.4), which adds
+        # to the intraunit shock.  They are found by name; ``k`` reads them off the
+        # standard layout, [intercept, intra_indicator, dest_*, orig_*, intra_*, (dist)].
+        names = self._feature_names
+        if k is None:
+            self._dest = [i for i, c in enumerate(names) if c.startswith("dest_")]
+            self._orig = [i for i, c in enumerate(names) if c.startswith("orig_")]
+            intra = [f"intra_{names[i].removeprefix('dest_')}" for i in self._dest]
+            self._intra = [names.index(c) if c in names else None for c in intra]
         else:
-            self._feature_names = [f"x{i}" for i in range(X_arr.shape[1])]
-
-        # Infer k_d and k_o (number of unit attribute columns) for effects computation.
-        # Standard LeSage layout: [intercept, intra_indicator, dest_*, orig_*, intra_*, (dist)]
-        if k is not None:
-            self._k_d = self._k_o = int(k)
-        else:
-            self._k_d = sum(n.startswith("dest_") for n in self._feature_names)
-            self._k_o = sum(n.startswith("orig_") for n in self._feature_names)
-
-        # Locate β_intra slice (Thomas-Agnan & LeSage 2014, §83.4): coefficients
-        # on the `intra_*` block contribute to the intraunit shock.  When
-        # the design lacks these columns the intra contribution is zero.
-        if self._k_d > 0:
-            intra_cols = [
-                i
-                for i, name in enumerate(self._feature_names)
-                if name.startswith("intra_")
+            self._dest = list(range(2, 2 + k))
+            self._orig = list(range(2 + k, 2 + 2 * k))
+            self._intra = [
+                i if i < len(names) and names[i].startswith("intra_") else None
+                for i in range(2 + 2 * k, 2 + 3 * k)
             ]
-            self._intra_idx: Optional[np.ndarray] = (
-                np.asarray(intra_cols, dtype=np.int64) if intra_cols else None
-            )
-        else:
-            self._intra_idx = None
+        self._k_d, self._k_o = len(self._dest), len(self._orig)
 
         # Detect whether the destination and origin design blocks are
         # identical (the symmetric Xo = Xd case), on the raw design.  When
         # asymmetric the Thomas-Agnan & LeSage (2014, §83.5.2) shortcut of
         # summing dest and orig effects is not appropriate, and
         # `impacts(mode="auto")` falls back to reporting both sides separately.
-        if (
-            shared_od_covariates is None
-            and self._k_d > 0
-            and self._k_d == self._k_o
-            and X_arr.shape[1] >= 2 + self._k_d + self._k_o
-        ):
-            dest_block = X_arr[:, 2 : 2 + self._k_d]
-            orig_block = X_arr[:, 2 + self._k_d : 2 + self._k_d + self._k_o]
+        if shared_od_covariates is None and self._k_d > 0 and self._k_d == self._k_o:
             self._shared_od_covariates: bool = bool(
-                np.array_equal(dest_block, orig_block)
+                np.array_equal(X_arr[:, self._dest], X_arr[:, self._orig])
             )
         else:
             self._shared_od_covariates = (
@@ -368,8 +356,7 @@ class FlowModel(FlowSharedMethods, SpatialModel):
     def _beta_layout(self, posterior) -> np.ndarray:
         """Posterior ``beta`` draws in the full design layout.
 
-        The effects code indexes the design by position (intercept, intra
-        indicator, dest, orig, intra blocks).  Columns absorbed by the fixed
+        The effects code indexes the full design.  Columns absorbed by the fixed
         effects were not sampled and come back as NaN.
         """
         beta = posterior["beta"].values.reshape(-1, len(self._feature_names))
@@ -600,15 +587,18 @@ class FlowModel(FlowSharedMethods, SpatialModel):
         ``beta`` is in the full design's layout.  ``rho`` holds the draws of
         ``(ρ_d, ρ_o, ρ_w)``; ``None`` means the mean is ``Xβ``.
         """
-        k_d, k_o = self._k_d, self._k_o
         sums = (
             aspatial_sums(self._n)
             if rho is None
             else self._flow_effect_sums(*(r[:draws] for r in rho))
         )
-        dest, orig, intra = np.split(beta[:draws, 2:], [k_d, k_d + k_o], axis=1)
-        has_intra = self._intra_idx is not None and intra.shape[1] >= k_d
-        return flow_effects(sums, dest, orig, intra[:, :k_d] if has_intra else None)
+        beta = beta[:draws]
+        dest, orig = beta[:, self._dest], beta[:, self._orig]
+        intra = np.zeros_like(dest)
+        for j, i in enumerate(self._intra):
+            if i is not None:
+                intra[:, j] = beta[:, i]
+        return flow_effects(sums, dest, orig, intra)
 
     def _spatial_draws(self, posterior, keys: str = "dow") -> list[np.ndarray]:
         """The flattened draws of the spatial parameters ``keys`` (``d``, ``o``, ``w``)."""

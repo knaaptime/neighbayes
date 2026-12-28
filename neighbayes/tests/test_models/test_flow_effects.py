@@ -275,3 +275,55 @@ def test_calc_effects_reference_match():
         assert np.isclose(samples["origin"][0, p], ref_origin)
         assert np.isclose(samples["destination"][0, p], ref_dest)
         assert np.isclose(samples["network"][0, p], ref_network)
+
+
+@pytest.mark.parametrize(
+    "order",
+    [
+        [
+            "intercept",
+            "intra_indicator",
+            "dest_a",
+            "dest_b",
+            "orig_a",
+            "orig_b",
+            "dist",
+        ],
+        ["intercept", "dest_a", "dest_b", "orig_a", "orig_b", "dist"],
+        ["dist", "orig_a", "orig_b", "intra_b", "dest_a", "dest_b", "intercept"],
+    ],
+    ids=["no intra block", "no intra indicator", "another order"],
+)
+def test_impacts_find_the_columns_by_name(order):
+    """The effects take each coefficient from its own column, wherever it sits."""
+    n = 5
+    rng = np.random.default_rng(0)
+    a, b = rng.normal(size=(2, n))
+    ones, diag = np.ones(n), np.eye(n).ravel()
+    columns = {
+        "intercept": np.ones(n * n),
+        "intra_indicator": diag,
+        "dest_a": np.kron(ones, a),
+        "dest_b": np.kron(ones, b),
+        "orig_a": np.kron(a, ones),
+        "orig_b": np.kron(b, ones),
+        "intra_b": diag * np.kron(ones, b),
+        "dist": rng.normal(size=n * n),
+    }
+    coef = dict(zip(columns, [1.0, 9.0, 0.8, -0.3, 0.2, 0.5, 0.4, 7.0], strict=True))
+    model = SARFlow(
+        rng.normal(size=n * n),
+        np.column_stack([columns[c] for c in order]),
+        _row_standardized(np.ones((n, n)) - np.eye(n)),
+        col_names=order,
+    )
+    out = model._flow_effects(np.array([[coef[c] for c in order]]))
+    intra = [0.0, coef["intra_b"] if "intra_b" in order else 0.0]
+    expected = flow_effects(
+        aspatial_sums(n),
+        np.array([[coef["dest_a"], coef["dest_b"]]]),
+        np.array([[coef["orig_a"], coef["orig_b"]]]),
+        np.array([intra]),
+    )
+    for key, value in expected.items():
+        np.testing.assert_allclose(out[key], value, err_msg=key)

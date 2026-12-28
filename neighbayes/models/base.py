@@ -53,7 +53,8 @@ class SpatialModel(SharedSpatialMethods, ABC):
         panel.
     X : array-like, optional
         Predictor matrix. Required in matrix mode. If a DataFrame, column
-        names are preserved for labeling.
+        names are preserved for labeling. A column of ones is added if it has no
+        constant.
     W : libpysal.graph.Graph or scipy.sparse matrix
         Spatial weights matrix of shape ``(N, N)`` (for a panel, also the full
         ``(N*T, N*T)`` block matrix). Accepts a

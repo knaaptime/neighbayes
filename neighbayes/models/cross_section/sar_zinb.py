@@ -50,11 +50,12 @@ class SARZINB(
         matrix mode.
     X : array-like, optional
         Count covariate matrix of shape ``(n, k)``. Required in matrix
-        mode.
+        mode. A column of ones is added if it has no constant.
     X_zero : array-like or pandas.DataFrame, optional
         Zero-part covariate matrix of shape ``(n, p)``; a DataFrame's column
         names label ``beta_zero``. If ``None`` (and no ``formula_zero``),
-        defaults to ``X`` (the same covariates in both parts).
+        defaults to ``X`` (the same covariates in both parts). A column of ones is added
+        if it has no constant.
     formula_zero : str, optional
         Right-hand side for the **zero** part, e.g. ``"~ z1 + z2"``,
         evaluated on ``data`` (formula mode). Alternative to ``X_zero``.

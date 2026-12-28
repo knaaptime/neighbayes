@@ -158,11 +158,14 @@ def _refit_on_train(
         W_train = W_train.tocsr()
     else:
         W_train = None
-    # Named columns, so the refit lags the same covariates (``durbin_vars``).
-    X_train = pd.DataFrame(model._X[train_idx, :], columns=model._feature_names)
+    # The model's own columns by name, so the refit lags the same covariates
+    # (``durbin_vars``), and in a formula with ``0 +``, so it adds no constant.
+    names = [str(c) for c in model._feature_names]
+    train = pd.DataFrame(model._X[train_idx, :], columns=names)
+    train["_y"] = model._y[train_idx]
     new = model.__class__(
-        y=model._y[train_idx],
-        X=X_train,
+        formula="_y ~ 0 + " + " + ".join(f"`{c}`" for c in names),
+        data=train,
         W=W_train,
         priors=model.priors_obj,
         logdet_method=model.logdet_method,
