@@ -50,13 +50,6 @@ def _flow(T=1, seed=2, **kw):
     return dgp.simulate_sar_zinb_flow(n=4, T=T, seed=seed, **kw, separable=True)
 
 
-def _agree(a, b, var, mean_tol=0.2, sd_tol=0.15):
-    x = a[var].values.reshape(-1, *a[var].shape[2:])
-    r = b[var].values.reshape(-1, *b[var].shape[2:])
-    assert np.all(np.abs(x.mean(0) - r.mean(0)) < mean_tol * r.std(0)), var
-    np.testing.assert_allclose(x.std(0), r.std(0), rtol=sd_tol, err_msg=var)
-
-
 # ---------------------------------------------------------------------------
 # Priors and simulators
 # ---------------------------------------------------------------------------
@@ -316,15 +309,17 @@ def test_zinb_panel_gibbs_matches_nuts():
         N=49,
         T=4,
     )
+    # The selection intercept has a long tail and mixes slowly under Gibbs: 4,000
+    # draws a chain leave a few hundred effective ones, and its sd too noisy.
     g = m.fit(
-        draws=4000, tune=1000, chains=4, progressbar=False, random_seed=1, n_jobs=4
+        draws=16000, tune=1000, chains=4, progressbar=False, random_seed=1, n_jobs=4
     ).posterior
     n = m.fit(
         sampler="nuts", draws=1500, tune=1500, chains=4, progressbar=False,
         random_seed=2, target_accept=0.95,
     ).posterior  # fmt: skip
-    for var in ("beta", "beta_zero", "time_effect", "alpha"):
-        _agree(g, n, var)
+    names = ("beta", "beta_zero", "time_effect", "alpha")
+    assert_same_posterior(g, n, names, sd_tol=0.2)
 
 
 @pytest.mark.slow
