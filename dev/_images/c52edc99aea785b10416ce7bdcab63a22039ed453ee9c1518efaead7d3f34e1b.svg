@@ -9,8 +9,8 @@
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 677.2)">
 <polygon fill="white" stroke="none" points="-4,4 -4,-677.2 1321.8,-677.2 1321.8,4 -4,4"/>
 <text xml:space="preserve" text-anchor="middle" x="658.9" y="-655.9" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#1a1a1a">OLS: what is missing, with less than 0.1 negligible</text>
-<text xml:space="preserve" text-anchor="middle" x="658.9" y="-638.65" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#1a1a1a">Still open, error: &#45;0.76 [&#45;1.59, 0.07], undetermined</text>
-<text xml:space="preserve" text-anchor="middle" x="658.9" y="-621.4" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#1a1a1a">Still open, WX: W*num_spots 1.40 [0.65, 2.16], present</text>
+<text xml:space="preserve" text-anchor="middle" x="658.9" y="-638.65" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#1a1a1a">Still open, error: &#45;0.78 [&#45;1.60, 0.05], undetermined</text>
+<text xml:space="preserve" text-anchor="middle" x="658.9" y="-621.4" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#1a1a1a">Still open, WX: W*num_spots 1.40 [0.65, 2.15], present</text>
 <!-- n0 -->
 <g id="node1" class="node">
 <title>n0</title>
@@ -23,7 +23,7 @@
 <title>n1</title>
 <ellipse fill="#ffd966" stroke="#b58900" stroke-width="2" cx="841" cy="-470.99" rx="80.5" ry="27.24"/>
 <text xml:space="preserve" text-anchor="middle" x="841" y="-474.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">LM&#45;Error</text>
-<text xml:space="preserve" text-anchor="middle" x="841" y="-460.54" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">0.41 [0.01, 0.81]</text>
+<text xml:space="preserve" text-anchor="middle" x="841" y="-460.54" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">0.41 [0.01, 0.80]</text>
 </g>
 <!-- n0&#45;&gt;n1 -->
 <g id="edge1" class="edge">
@@ -50,7 +50,7 @@
 <title>n2</title>
 <ellipse fill="#ffd966" stroke="#b58900" stroke-width="2" cx="388" cy="-355.76" rx="80.5" ry="27.24"/>
 <text xml:space="preserve" text-anchor="middle" x="388" y="-358.81" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">Robust&#45;LM&#45;Lag</text>
-<text xml:space="preserve" text-anchor="middle" x="388" y="-345.31" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">1.17 [0.45, 1.90]</text>
+<text xml:space="preserve" text-anchor="middle" x="388" y="-345.31" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">1.18 [0.46, 1.90]</text>
 </g>
 <!-- n1&#45;&gt;n2 -->
 <g id="edge2" class="edge">
@@ -77,7 +77,7 @@
 <title>n3</title>
 <ellipse fill="#ffd966" stroke="#b58900" stroke-width="2" cx="113" cy="-240.54" rx="85.81" ry="27.24"/>
 <text xml:space="preserve" text-anchor="middle" x="113" y="-243.59" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">Robust&#45;LM&#45;Error</text>
-<text xml:space="preserve" text-anchor="middle" x="113" y="-230.09" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">&#45;0.76 [&#45;1.59, 0.07]</text>
+<text xml:space="preserve" text-anchor="middle" x="113" y="-230.09" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#1a1a1a">&#45;0.78 [&#45;1.60, 0.05]</text>
 </g>
 <!-- n2&#45;&gt;n3 -->
 <g id="edge3" class="edge">
