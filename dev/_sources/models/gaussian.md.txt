@@ -33,15 +33,57 @@ transformation, and the likelihood is the transformed one of Lee and Yu (2010).
 
 ### Random effects
 
-`unit_effects="random"` draws the unit effects from a common distribution,
-$a_i \sim \mathcal{N}(0, \sigma_\alpha^2)$. `OLS`, `SAR`, `SEM` and `SDEM` take it, without time
+`unit_effects="random"`, `"spatial"` and `"double"` draw the unit effects from a distribution whose
+standard deviation is estimated:
+
+$$a = \bar X\pi_1 + W\bar X\pi_2 + \zeta, \qquad \zeta = \lambda_a W\zeta + v, \qquad v \sim \mathcal{N}(0, \sigma_a^2 I),$$
+
+where $\bar X$ holds each unit's means of the covariates that vary over time.
+
+| `unit_effects` | $\pi_1$, $\pi_2$ | $\lambda_a$ | The effects are |
+|---|---|---|---|
+| `"random"` | 0 | 0 | independent |
+| `"spatial"` | 0 | estimated | correlated with their neighbors' |
+| `"double"` | estimated | estimated | correlated with the covariates and with their neighbors' |
+
+All six classes take them. In the posterior $\zeta$ is `unit_effect`, $\sigma_a$ is `unit_effect_sd`
+and $\lambda_a$ is `unit_effect_lam`. The coefficients $\pi_1$ and $\pi_2$ are in `beta`, on columns
+named `{x}_mean` and `W_{x}_mean`. Impacts leave those columns out, since they describe the
 effects.
 
-The Gibbs sampler updates $\sigma_\alpha$ by interweaving a centered step
-($\sigma_\alpha \mid \alpha$) with a non-centered one ($\sigma_\alpha \mid \alpha/\sigma_\alpha$,
-exact under the Gaussian likelihood). The centered step alone mixes at about 1% of draws when the
-unit effects are small against $\sigma/\sqrt{T}$, the common spatial panel of many units and few
-periods.
+The means are the terms of Mundlak (1978) and their lags those of Debarsy (2012), and
+`mundlak` adds them beside `"random"` or `"spatial"` effects: `True` the means alone, `"durbin"` the
+means and their lags. `"double"` is `unit_effects="spatial"` with `mundlak="durbin"`. Where the model
+has $WX$ among its covariates, `mundlak=True` includes the unit means of $WX$ too, which are the lags
+of the means.
+
+Random effects that leave out a correlation the data have misstate the estimates. On 200 simulated
+SAR panels of 400 units and 5 periods, with $\rho = 0.4$, $\beta = 1$ and effects correlated both
+ways:
+
+| `unit_effects` | Mean $\hat\rho$ | 95% intervals that cover $\rho$ | Mean $\hat\beta$ | 95% intervals that cover $\beta$ |
+|---|---|---|---|---|
+| `"random"` | 0.503 | 2% | 1.124 | 5% |
+| `"spatial"` | 0.405 | 96% | 1.128 | 2% |
+| `"double"` | 0.398 | 96% | 1.003 | 97% |
+| `"fixed"` | 0.398 | 97% | 1.003 | 97% |
+
+Fixed effects allow any correlation with the covariates, but drop the covariates that do not vary
+over time. `"double"` keeps those.
+
+`time_effects=True` adds one effect per period, a shift from the first period with a normal prior
+(`time_effect`). Inside a spatial lag with a row-standardized $W$ the likelihood carries the
+correction described for the [count panels](counts.md#panels).
+
+The prior on $\sigma^2$ is $\text{Inv-}\Gamma(2, s_w^2)$ with $s_w^2$ the variance of $y$ within units, as in
+[`Multilevel`](multilevel.md), and the prior on $\sigma_a$ is half-Cauchy with scale $\mathrm{sd}(y)$.
+
+The Gibbs sampler proposes the spatial parameters and the two standard deviations together, with the
+unit effects and $\beta$ integrated out, then updates each one given the effects. The second step alone
+gives about one effective draw per 100 sweeps when the unit effects are small against
+$\sigma/\sqrt{T}$, the common spatial panel of many units and few periods. A sweep reads the data through cross-products and unit
+means, so it costs the same whatever the number of periods. NUTS fits `"random"` effects only, and is
+what fits them with `robust=True`; `"spatial"` and `"double"` effects take normal errors.
 
 ## Dynamic panels
 

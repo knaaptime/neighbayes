@@ -1207,7 +1207,9 @@ data give (traces counted <span class="math notranslate nohighlight">\(T - 1\)</
 <span class="math notranslate nohighlight">\(\mathbf 1\)</span> removed under time effects), random unit effects are integrated out
 of the likelihood (Baltagi, Song &amp; Koh 2003), and a dynamic panel conditions on
 its first period with the lagged outcome as a regressor; the functions carry the
-<code class="docutils literal notranslate"><span class="pre">bayesian_panel_lm_*</span></code> prefix.</p>
+<code class="docutils literal notranslate"><span class="pre">bayesian_panel_lm_*</span></code> prefix. The tests are not derived for spatial or doubly
+correlated unit effects, nor for random ones beside time effects, and raise an
+error on those fits.</p>
 <h3 id="relations-among-the-tests">Relations among the tests<a class="headerlink" href="#relations-among-the-tests" title="Link to this heading">¶</a></h3>
 <p>At the OLS null the lag score is the error score plus <span class="math notranslate nohighlight">\(\hat\beta^\top\)</span> times
 the WX score, and the error and WX scores are uncorrelated. So the two joint tests

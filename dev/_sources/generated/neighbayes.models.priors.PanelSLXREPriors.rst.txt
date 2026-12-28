@@ -1,0 +1,36 @@
+﻿neighbayes.models.priors.PanelSLXREPriors
+=========================================
+
+.. currentmodule:: neighbayes.models.priors
+
+.. autoclass:: PanelSLXREPriors
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~PanelSLXREPriors.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~PanelSLXREPriors.beta_mu
+      ~PanelSLXREPriors.beta_sigma
+      ~PanelSLXREPriors.nu
+      ~PanelSLXREPriors.sigma2_alpha
+      ~PanelSLXREPriors.sigma2_beta
+      ~PanelSLXREPriors.time_effect_mu
+      ~PanelSLXREPriors.time_effect_sigma
+      ~PanelSLXREPriors.unit_effect_sd_nu
+      ~PanelSLXREPriors.unit_effect_sd_scale
+   
+   

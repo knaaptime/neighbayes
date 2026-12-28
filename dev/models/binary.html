@@ -1027,9 +1027,9 @@ integrates each observation’s utility out, given the others’, for LOO.</p>
 Impacts leave these columns out.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">time_effects=True</span></code> adds the period effects <span class="math notranslate nohighlight">\(\tau_t\)</span>.</p></li>
 </ul>
-<p>Random effects whose spatial pattern the Mundlak terms do not absorb misstate <span class="math notranslate nohighlight">\(\rho\)</span>. With both
-<code class="docutils literal notranslate"><span class="pre">mundlak=&quot;durbin&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;spatial&quot;</span></code>, the specification covers effects that follow the
-covariates and effects correlated across space.</p>
+<p>Random effects whose spatial pattern the Mundlak terms do not absorb misstate <span class="math notranslate nohighlight">\(\rho\)</span>.
+<code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;double&quot;</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code> with <code class="docutils literal notranslate"><span class="pre">mundlak=&quot;durbin&quot;</span></code>: doubly correlated effects, which follow
+the covariates and are correlated across space.</p>
 <p>The sweep is the cross-section’s on <span class="math notranslate nohighlight">\(I_T \otimes W\)</span>, with the log-determinant counted <span class="math notranslate nohighlight">\(T\)</span> times,
 plus the effects. Given the utilities and <span class="math notranslate nohighlight">\(\beta\)</span>, <span class="math notranslate nohighlight">\(c\)</span> is Gaussian with sparse precision
 <span class="math notranslate nohighlight">\(D'PD + B'B/\sigma^2\)</span>, <span class="math notranslate nohighlight">\(B = I - \lambda W\)</span>, drawn with one sparse Cholesky factorization per sweep

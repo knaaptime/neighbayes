@@ -1028,14 +1028,98 @@ holds in every period, with <span class="math notranslate nohighlight">\(W\)</sp
 per period; both together give the two-way model. The effects are removed by a within
 transformation, and the likelihood is the transformed one of Lee and Yu (2010).</p>
 <h3 id="random-effects">Random effects<a class="headerlink" href="#random-effects" title="Link to this heading">¶</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;random&quot;</span></code> draws the unit effects from a common distribution,
-<span class="math notranslate nohighlight">\(a_i \sim \mathcal{N}(0, \sigma_\alpha^2)\)</span>. <code class="docutils literal notranslate"><span class="pre">OLS</span></code>, <code class="docutils literal notranslate"><span class="pre">SAR</span></code>, <code class="docutils literal notranslate"><span class="pre">SEM</span></code> and <code class="docutils literal notranslate"><span class="pre">SDEM</span></code> take it, without time
+<p><code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;random&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;double&quot;</span></code> draw the unit effects from a distribution whose
+standard deviation is estimated:</p>
+<div class="math notranslate nohighlight">
+\[a = \bar X\pi_1 + W\bar X\pi_2 + \zeta, \qquad \zeta = \lambda_a W\zeta + v, \qquad v \sim \mathcal{N}(0, \sigma_a^2 I),\]</div>
+<p>where <span class="math notranslate nohighlight">\(\bar X\)</span> holds each unit’s means of the covariates that vary over time.</p>
+<table class="docutils data align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">unit_effects</span></code></p></th>
+<th class="head"><p><span class="math notranslate nohighlight">\(\pi_1\)</span>, <span class="math notranslate nohighlight">\(\pi_2\)</span></p></th>
+<th class="head"><p><span class="math notranslate nohighlight">\(\lambda_a\)</span></p></th>
+<th class="head"><p>The effects are</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code></p></td>
+<td><p>0</p></td>
+<td><p>0</p></td>
+<td><p>independent</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code></p></td>
+<td><p>0</p></td>
+<td><p>estimated</p></td>
+<td><p>correlated with their neighbors’</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;double&quot;</span></code></p></td>
+<td><p>estimated</p></td>
+<td><p>estimated</p></td>
+<td><p>correlated with the covariates and with their neighbors’</p></td>
+</tr>
+</tbody>
+</table>
+<p>All six classes take them. In the posterior <span class="math notranslate nohighlight">\(\zeta\)</span> is <code class="docutils literal notranslate"><span class="pre">unit_effect</span></code>, <span class="math notranslate nohighlight">\(\sigma_a\)</span> is <code class="docutils literal notranslate"><span class="pre">unit_effect_sd</span></code>
+and <span class="math notranslate nohighlight">\(\lambda_a\)</span> is <code class="docutils literal notranslate"><span class="pre">unit_effect_lam</span></code>. The coefficients <span class="math notranslate nohighlight">\(\pi_1\)</span> and <span class="math notranslate nohighlight">\(\pi_2\)</span> are in <code class="docutils literal notranslate"><span class="pre">beta</span></code>, on columns
+named <code class="docutils literal notranslate"><span class="pre">{x}_mean</span></code> and <code class="docutils literal notranslate"><span class="pre">W_{x}_mean</span></code>. Impacts leave those columns out, since they describe the
 effects.</p>
-<p>The Gibbs sampler updates <span class="math notranslate nohighlight">\(\sigma_\alpha\)</span> by interweaving a centered step
-(<span class="math notranslate nohighlight">\(\sigma_\alpha \mid \alpha\)</span>) with a non-centered one (<span class="math notranslate nohighlight">\(\sigma_\alpha \mid \alpha/\sigma_\alpha\)</span>,
-exact under the Gaussian likelihood). The centered step alone mixes at about 1% of draws when the
-unit effects are small against <span class="math notranslate nohighlight">\(\sigma/\sqrt{T}\)</span>, the common spatial panel of many units and few
-periods.</p>
+<p>The means are the terms of Mundlak (1978) and their lags those of Debarsy (2012), and
+<code class="docutils literal notranslate"><span class="pre">mundlak</span></code> adds them beside <code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code> effects: <code class="docutils literal notranslate"><span class="pre">True</span></code> the means alone, <code class="docutils literal notranslate"><span class="pre">&quot;durbin&quot;</span></code> the
+means and their lags. <code class="docutils literal notranslate"><span class="pre">&quot;double&quot;</span></code> is <code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;spatial&quot;</span></code> with <code class="docutils literal notranslate"><span class="pre">mundlak=&quot;durbin&quot;</span></code>. Where the model
+has <span class="math notranslate nohighlight">\(WX\)</span> among its covariates, <code class="docutils literal notranslate"><span class="pre">mundlak=True</span></code> includes the unit means of <span class="math notranslate nohighlight">\(WX\)</span> too, which are the lags
+of the means.</p>
+<p>Random effects that leave out a correlation the data have misstate the estimates. On 200 simulated
+SAR panels of 400 units and 5 periods, with <span class="math notranslate nohighlight">\(\rho = 0.4\)</span>, <span class="math notranslate nohighlight">\(\beta = 1\)</span> and effects correlated both
+ways:</p>
+<table class="docutils data align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">unit_effects</span></code></p></th>
+<th class="head"><p>Mean <span class="math notranslate nohighlight">\(\hat\rho\)</span></p></th>
+<th class="head"><p>95% intervals that cover <span class="math notranslate nohighlight">\(\rho\)</span></p></th>
+<th class="head"><p>Mean <span class="math notranslate nohighlight">\(\hat\beta\)</span></p></th>
+<th class="head"><p>95% intervals that cover <span class="math notranslate nohighlight">\(\beta\)</span></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code></p></td>
+<td><p>0.503</p></td>
+<td><p>2%</p></td>
+<td><p>1.124</p></td>
+<td><p>5%</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code></p></td>
+<td><p>0.405</p></td>
+<td><p>96%</p></td>
+<td><p>1.128</p></td>
+<td><p>2%</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;double&quot;</span></code></p></td>
+<td><p>0.398</p></td>
+<td><p>96%</p></td>
+<td><p>1.003</p></td>
+<td><p>97%</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;fixed&quot;</span></code></p></td>
+<td><p>0.398</p></td>
+<td><p>97%</p></td>
+<td><p>1.003</p></td>
+<td><p>97%</p></td>
+</tr>
+</tbody>
+</table>
+<p>Fixed effects allow any correlation with the covariates, but drop the covariates that do not vary
+over time. <code class="docutils literal notranslate"><span class="pre">&quot;double&quot;</span></code> keeps those.</p>
+<p><code class="docutils literal notranslate"><span class="pre">time_effects=True</span></code> adds one effect per period, a shift from the first period with a normal prior
+(<code class="docutils literal notranslate"><span class="pre">time_effect</span></code>). Inside a spatial lag with a row-standardized <span class="math notranslate nohighlight">\(W\)</span> the likelihood carries the
+correction described for the <a class="reference internal" href="counts.html#panels"><span class="std std-ref">count panels</span></a>.</p>
+<p>The prior on <span class="math notranslate nohighlight">\(\sigma^2\)</span> is <span class="math notranslate nohighlight">\(\text{Inv-}\Gamma(2, s_w^2)\)</span> with <span class="math notranslate nohighlight">\(s_w^2\)</span> the variance of <span class="math notranslate nohighlight">\(y\)</span> within units, as in
+<a class="reference internal" href="multilevel.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">Multilevel</span></code></span></a>, and the prior on <span class="math notranslate nohighlight">\(\sigma_a\)</span> is half-Cauchy with scale <span class="math notranslate nohighlight">\(\mathrm{sd}(y)\)</span>.</p>
+<p>The Gibbs sampler proposes the spatial parameters and the two standard deviations together, with the
+unit effects and <span class="math notranslate nohighlight">\(\beta\)</span> integrated out, then updates each one given the effects. The second step alone
+gives about one effective draw per 100 sweeps when the unit effects are small against
+<span class="math notranslate nohighlight">\(\sigma/\sqrt{T}\)</span>, the common spatial panel of many units and few periods. A sweep reads the data through cross-products and unit
+means, so it costs the same whatever the number of periods. NUTS fits <code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code> effects only, and is
+what fits them with <code class="docutils literal notranslate"><span class="pre">robust=True</span></code>; <code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;double&quot;</span></code> effects take normal errors.</p>
 <h2 id="dynamic-panels">Dynamic panels<a class="headerlink" href="#dynamic-panels" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">dynamic=True</span></code> adds the outcome’s time lag. A dynamic panel takes <code class="docutils literal notranslate"><span class="pre">time_effects=True</span></code> but no unit
 effects: demeaning by unit would correlate the demeaned time lag with the demeaned disturbance

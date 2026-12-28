@@ -1148,8 +1148,8 @@ to know before calling it:</p>
 supports it and the <code class="docutils literal notranslate"><span class="pre">jax</span></code> extra is installed. The JAX path solves with sparse
 factorizations (sparsax), compiles once per model structure, and draws Pólya–Gamma
 variables exactly (augax), where the NumPy path’s draws carry a known bias in the
-<code class="docutils literal notranslate"><span class="pre">polyagamma</span></code> package and warn. The Gaussian random-effects panels, the count panels
-without a spatial term, and a few flow panels are NumPy-only.</p>
+<code class="docutils literal notranslate"><span class="pre">polyagamma</span></code> package and warn. The count panels without a spatial term and a few flow
+panels are NumPy-only.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">options</span></code></dt><dd><p>The family-specific <code class="docutils literal notranslate"><span class="pre">fit</span></code> keywords the sampler accepts, e.g. <code class="docutils literal notranslate"><span class="pre">slice_width</span></code>,
 <code class="docutils literal notranslate"><span class="pre">store_effects</span></code>. The base <code class="docutils literal notranslate"><span class="pre">fit()</span></code> pops exactly these and raises on anything left over,

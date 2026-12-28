@@ -9,9 +9,10 @@
 |---|---|---|
 | `SAR`, `SEM`, `SDM`, `SDEM`, cross-section or static panel | default | yes |
 | the same, with `robust=True` | default, but not with random effects | yes |
-| `SDEM` with random effects, dynamic panels | no | yes |
+| any Gaussian panel with random unit effects | default | yes, but not with spatial or doubly correlated ones |
+| dynamic panels | no | yes |
 | `Multilevel` | default | yes |
-| `OLS`, `SLX`, the Tobits, `Logit`, `Probit` | no | yes |
+| `OLS`, `SLX` without random effects, the Tobits, `Logit`, `Probit` | no | yes |
 | the SAR, SEM and SDEM logits, probits and negative binomials, `SARZINB`, `SARHurdleNegBin` | default | no |
 | `SEMProbit` with random effects | no | yes |
 | `NegBin` | default as a panel, no in a cross-section | yes |
@@ -38,7 +39,7 @@ Both run the same sampler on the same posterior. For NUTS, `backend` names the i
 `"pymc"` (the default), `"nutpie"`, `"numpyro"` or `"blackjax"`. A backend that belongs to the
 other sampler raises.
 
-These Gibbs samplers run on NumPy only: Gaussian panels with random effects, the aspatial count panels
+These Gibbs samplers run on NumPy only: the aspatial count panels
 (`NegBin`, `ZINB`, `HurdleNegBin`), `NegBinFlow`, `SARPoissonFlow`, the unrestricted `SARFlow` and
 `SEMFlow`, and the unrestricted `SARNegBinFlow` as a panel.
 
@@ -70,8 +71,9 @@ a quadratic whose coefficients are computed once per sweep. For an error process
 factors a $k \times k$ matrix. With `robust=True` the sweep first draws the scales that make the
 Student-t errors a normal mixture (Geweke 1993). `slice_width` sets the initial slice interval.
 
-Panels with random unit effects have a sampler of their own, which integrates the effects out of the
-ρ step and [interweaves two updates of their standard deviation](../models/gaussian.md#random-effects).
+Panels with random unit effects have a sampler of their own, which also [updates the spatial parameters
+and the standard deviations together](../models/gaussian.md#random-effects), the effects and β
+integrated out. It serves `OLS` and `SLX` too.
 
 ## Panels of `NegBin`
 

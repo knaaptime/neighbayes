@@ -28,6 +28,8 @@
       ~PanelOLSREPriors.nu
       ~PanelOLSREPriors.sigma2_alpha
       ~PanelOLSREPriors.sigma2_beta
+      ~PanelOLSREPriors.time_effect_mu
+      ~PanelOLSREPriors.time_effect_sigma
       ~PanelOLSREPriors.unit_effect_sd_nu
       ~PanelOLSREPriors.unit_effect_sd_scale
    

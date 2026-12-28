@@ -688,6 +688,16 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#effects-correlated-with-the-covariates-and-across-space" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Effects correlated with the covariates and across space</span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -985,6 +995,16 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#effects-correlated-with-the-covariates-and-across-space" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span>Effects correlated with the covariates and across space</span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1079,8 +1099,8 @@ panel specification tests to choose the spatial terms the data support.</p>
 here are its panel counterparts. Work through the cells in order.</p>
 <p>A panel stacks the same units across periods, which adds two things the
 cross-sectional models did not have: unit effects <span class="math notranslate nohighlight">\(a_i\)</span> and time effects
-<span class="math notranslate nohighlight">\(\tau_t\)</span>. <code class="docutils literal notranslate"><span class="pre">unit_effects</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;fixed&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code>, and
-<code class="docutils literal notranslate"><span class="pre">time_effects=True</span></code> adds the period effects.</p>
+<span class="math notranslate nohighlight">\(\tau_t\)</span>. <code class="docutils literal notranslate"><span class="pre">unit_effects</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;fixed&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;double&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">None</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">time_effects=True</span></code> adds the time effects.</p>
 <p>The equations for each class are in <a class="reference internal" href="../models/gaussian.html"><span class="std std-doc">Gaussian models</span></a>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
@@ -2933,7 +2953,7 @@ cross-sectional models did not have: unit effects <span class="math notranslate 
 <h3 id="check-the-chains-before-comparing-anything">Check the chains before comparing anything<a class="headerlink" href="#check-the-chains-before-comparing-anything" title="Link to this heading">¶</a></h3>
 <p>Panel SAR/SDEM models inherit the slow-mixing behavior of <span class="math notranslate nohighlight">\(\rho\)</span>
 (or <span class="math notranslate nohighlight">\(\lambda\)</span>) documented by Wolf, Anselin &amp; Arribas-Bel (2018)
-<span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id62" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>. The
+<span class="bibtex-citation" id="id1">[<a class="reference internal" href="../references.html#id64" title="Levi John Wolf, Luc Anselin, and Daniel Arribas-Bel. Stochastic Efficiency of Bayesian Markov Chain Monte Carlo in Spatial Econometric Models: An Empirical Comparison of Exact Sampling Methods. Geographical Analysis, 50(1):97–119, 2018. URL: https://onlinelibrary.wiley.com/doi/abs/10.1111/gean.12135 (visited on 2026-04-20), doi:10.1111/gean.12135.">Wolf <em>et al.</em>, 2018</a>]</span>. The
 <code class="docutils literal notranslate"><span class="pre">spatial_mcmc_diagnostic</span></code> helper checks ESS, sampler yield, <span class="math notranslate nohighlight">\(\hat{R}\)</span>,
 and HPDI stability for the spatial scalar.</p>
 <div class="cell docutils container">
@@ -2998,7 +3018,7 @@ and HPDI stability for the spatial scalar.</p>
 </div></div></div>
 </div>
 <h2 id="swap-fixed-effects-for-random-effects">Swap fixed effects for random effects<a class="headerlink" href="#swap-fixed-effects-for-random-effects" title="Link to this heading">¶</a></h2>
-<p>A random-effects model draws the unit effects from a distribution, <span class="math notranslate nohighlight">\(a_i \sim N(0, \sigma_a^2)\)</span>, and estimates its standard deviation (<code class="docutils literal notranslate"><span class="pre">unit_effect_sd</span></code>). It is more precise than fixed effects when the effects are unrelated to the covariates, and biased when they are not. A random-effects panel takes no period effects.</p>
+<p>A random-effects model draws the unit effects from a distribution, <span class="math notranslate nohighlight">\(a_i \sim N(0, \sigma_a^2)\)</span>, and estimates its standard deviation (<code class="docutils literal notranslate"><span class="pre">unit_effect_sd</span></code>). It is more precise than fixed effects when the effects are unrelated to the covariates, and biased when they are not.</p>
 <h3 id="the-non-spatial-random-effects-baseline">The non-spatial random-effects baseline<a class="headerlink" href="#the-non-spatial-random-effects-baseline" title="Link to this heading">¶</a></h3>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
@@ -3050,16 +3070,40 @@ and HPDI stability for the spatial scalar.</p>
   </thead>
   <tbody>
     <tr>
+      <th>sigma</th>
+      <td>1.026</td>
+      <td>0.021</td>
+      <td>0.994</td>
+      <td>1.060</td>
+      <td>3628.368</td>
+      <td>3758.065</td>
+      <td>1.000</td>
+      <td>0.000</td>
+      <td>0.000</td>
+    </tr>
+    <tr>
+      <th>unit_effect_sd</th>
+      <td>0.605</td>
+      <td>0.038</td>
+      <td>0.545</td>
+      <td>0.668</td>
+      <td>3621.432</td>
+      <td>3611.522</td>
+      <td>1.000</td>
+      <td>0.001</td>
+      <td>0.000</td>
+    </tr>
+    <tr>
       <th>Intercept</th>
-      <td>2.366</td>
+      <td>2.365</td>
       <td>0.040</td>
-      <td>2.302</td>
+      <td>2.301</td>
       <td>2.430</td>
-      <td>2055.083</td>
-      <td>2615.659</td>
-      <td>1.001</td>
+      <td>3798.962</td>
+      <td>3898.872</td>
+      <td>1.000</td>
       <td>0.001</td>
-      <td>0.001</td>
+      <td>0.000</td>
     </tr>
     <tr>
       <th>poverty</th>
@@ -3067,8 +3111,8 @@ and HPDI stability for the spatial scalar.</p>
       <td>0.027</td>
       <td>-0.819</td>
       <td>-0.733</td>
-      <td>4929.783</td>
-      <td>3028.471</td>
+      <td>4073.185</td>
+      <td>3671.729</td>
       <td>1.000</td>
       <td>0.000</td>
       <td>0.000</td>
@@ -3077,34 +3121,10 @@ and HPDI stability for the spatial scalar.</p>
       <th>rev_rating</th>
       <td>0.604</td>
       <td>0.028</td>
-      <td>0.559</td>
+      <td>0.560</td>
       <td>0.650</td>
-      <td>5622.595</td>
-      <td>3265.744</td>
-      <td>1.001</td>
-      <td>0.000</td>
-      <td>0.000</td>
-    </tr>
-    <tr>
-      <th>num_spots</th>
-      <td>0.434</td>
-      <td>0.029</td>
-      <td>0.387</td>
-      <td>0.480</td>
-      <td>5072.567</td>
-      <td>2902.337</td>
-      <td>1.002</td>
-      <td>0.000</td>
-      <td>0.000</td>
-    </tr>
-    <tr>
-      <th>crowded</th>
-      <td>-0.554</td>
-      <td>0.027</td>
-      <td>-0.597</td>
-      <td>-0.510</td>
-      <td>4069.867</td>
-      <td>2852.469</td>
+      <td>3540.234</td>
+      <td>3496.319</td>
       <td>1.000</td>
       <td>0.000</td>
       <td>0.000</td>
@@ -3123,67 +3143,67 @@ and HPDI stability for the spatial scalar.</p>
     </tr>
     <tr>
       <th>unit_effect[395]</th>
-      <td>0.248</td>
-      <td>0.384</td>
-      <td>-0.375</td>
-      <td>0.862</td>
-      <td>5609.660</td>
-      <td>2976.401</td>
+      <td>0.243</td>
+      <td>0.389</td>
+      <td>-0.383</td>
+      <td>0.866</td>
+      <td>3922.928</td>
+      <td>3754.554</td>
       <td>1.001</td>
-      <td>0.005</td>
       <td>0.006</td>
+      <td>0.004</td>
     </tr>
     <tr>
       <th>unit_effect[396]</th>
-      <td>-0.664</td>
-      <td>0.404</td>
-      <td>-1.327</td>
-      <td>-0.012</td>
-      <td>4422.524</td>
-      <td>2802.373</td>
-      <td>1.002</td>
+      <td>-0.659</td>
+      <td>0.398</td>
+      <td>-1.295</td>
+      <td>-0.024</td>
+      <td>3866.806</td>
+      <td>3624.925</td>
+      <td>1.000</td>
       <td>0.006</td>
-      <td>0.006</td>
+      <td>0.004</td>
     </tr>
     <tr>
       <th>unit_effect[397]</th>
-      <td>0.214</td>
-      <td>0.395</td>
-      <td>-0.423</td>
-      <td>0.838</td>
-      <td>6511.846</td>
-      <td>2872.476</td>
-      <td>1.002</td>
-      <td>0.005</td>
+      <td>0.235</td>
+      <td>0.404</td>
+      <td>-0.417</td>
+      <td>0.887</td>
+      <td>3598.657</td>
+      <td>3771.465</td>
+      <td>1.000</td>
       <td>0.007</td>
+      <td>0.005</td>
     </tr>
     <tr>
       <th>unit_effect[398]</th>
-      <td>0.647</td>
-      <td>0.398</td>
-      <td>0.017</td>
-      <td>1.288</td>
-      <td>6612.056</td>
-      <td>3021.741</td>
-      <td>1.002</td>
-      <td>0.005</td>
-      <td>0.007</td>
+      <td>0.655</td>
+      <td>0.390</td>
+      <td>0.023</td>
+      <td>1.282</td>
+      <td>3744.424</td>
+      <td>3841.516</td>
+      <td>1.001</td>
+      <td>0.006</td>
+      <td>0.004</td>
     </tr>
     <tr>
       <th>unit_effect[399]</th>
-      <td>-0.352</td>
-      <td>0.398</td>
-      <td>-0.996</td>
-      <td>0.278</td>
-      <td>4329.569</td>
-      <td>2982.930</td>
-      <td>1.001</td>
+      <td>-0.349</td>
+      <td>0.397</td>
+      <td>-0.994</td>
+      <td>0.292</td>
+      <td>3731.358</td>
+      <td>3544.394</td>
+      <td>1.000</td>
       <td>0.006</td>
-      <td>0.007</td>
+      <td>0.005</td>
     </tr>
   </tbody>
 </table>
-<p>808 rows × 9 columns</p>
+<p>407 rows × 9 columns</p>
 </div></div><div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -3234,62 +3254,62 @@ and HPDI stability for the spatial scalar.</p>
   <tbody>
     <tr>
       <th>poverty</th>
-      <td>-0.776270</td>
-      <td>-0.828235</td>
-      <td>-0.723538</td>
+      <td>-0.775838</td>
+      <td>-0.830551</td>
+      <td>-0.723977</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
-      <td>-0.776270</td>
-      <td>-0.828235</td>
-      <td>-0.723538</td>
+      <td>-0.775838</td>
+      <td>-0.830551</td>
+      <td>-0.723977</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>rev_rating</th>
-      <td>0.604216</td>
-      <td>0.549908</td>
-      <td>0.659111</td>
+      <td>0.604169</td>
+      <td>0.551228</td>
+      <td>0.660272</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
-      <td>0.604216</td>
-      <td>0.549908</td>
-      <td>0.659111</td>
+      <td>0.604169</td>
+      <td>0.551228</td>
+      <td>0.660272</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>num_spots</th>
-      <td>0.433956</td>
-      <td>0.377217</td>
-      <td>0.491438</td>
+      <td>0.433048</td>
+      <td>0.376850</td>
+      <td>0.488997</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
-      <td>0.433956</td>
-      <td>0.377217</td>
-      <td>0.491438</td>
+      <td>0.433048</td>
+      <td>0.376850</td>
+      <td>0.488997</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>crowded</th>
-      <td>-0.553606</td>
-      <td>-0.606160</td>
-      <td>-0.499178</td>
+      <td>-0.553784</td>
+      <td>-0.605570</td>
+      <td>-0.501056</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
-      <td>-0.553606</td>
-      <td>-0.606160</td>
-      <td>-0.499178</td>
+      <td>-0.553784</td>
+      <td>-0.605570</td>
+      <td>-0.501056</td>
       <td>0.0</td>
     </tr>
   </tbody>
@@ -3322,63 +3342,63 @@ and HPDI stability for the spatial scalar.</p>
   <tbody>
     <tr>
       <th>beta[Intercept]</th>
-      <td>2.366</td>
+      <td>2.365</td>
       <td>0.040</td>
-      <td>2055.083</td>
-      <td>2615.659</td>
-      <td>1.001</td>
+      <td>3798.962</td>
+      <td>3898.872</td>
+      <td>1.000</td>
     </tr>
     <tr>
       <th>beta[poverty]</th>
       <td>-0.776</td>
       <td>0.027</td>
-      <td>4929.783</td>
-      <td>3028.471</td>
+      <td>4073.185</td>
+      <td>3671.729</td>
       <td>1.000</td>
     </tr>
     <tr>
       <th>beta[rev_rating]</th>
       <td>0.604</td>
       <td>0.028</td>
-      <td>5622.595</td>
-      <td>3265.744</td>
-      <td>1.001</td>
+      <td>3540.234</td>
+      <td>3496.319</td>
+      <td>1.000</td>
     </tr>
     <tr>
       <th>beta[num_spots]</th>
-      <td>0.434</td>
-      <td>0.029</td>
-      <td>5072.567</td>
-      <td>2902.337</td>
-      <td>1.002</td>
+      <td>0.433</td>
+      <td>0.028</td>
+      <td>3864.862</td>
+      <td>3850.504</td>
+      <td>1.000</td>
     </tr>
     <tr>
       <th>beta[crowded]</th>
       <td>-0.554</td>
       <td>0.027</td>
-      <td>4069.867</td>
-      <td>2852.469</td>
-      <td>1.000</td>
+      <td>3901.742</td>
+      <td>3723.570</td>
+      <td>1.002</td>
     </tr>
     <tr>
       <th>sigma</th>
-      <td>1.027</td>
+      <td>1.026</td>
       <td>0.021</td>
-      <td>3477.813</td>
-      <td>2658.591</td>
-      <td>1.001</td>
+      <td>3628.368</td>
+      <td>3758.065</td>
+      <td>1.000</td>
     </tr>
     <tr>
       <th>unit_effect_sd</th>
-      <td>0.604</td>
+      <td>0.605</td>
       <td>0.038</td>
-      <td>1513.502</td>
-      <td>1998.118</td>
-      <td>1.002</td>
+      <td>3621.432</td>
+      <td>3611.522</td>
+      <td>1.000</td>
     </tr>
   </tbody>
 </table>
-</div></div><img alt="../_images/ec4e7cdc1c59808ca1859d46e05fdb9b42a116c57182e3b09ec4806e5e6efec8.png" src="../_images/ec4e7cdc1c59808ca1859d46e05fdb9b42a116c57182e3b09ec4806e5e6efec8.png" />
+</div></div><img alt="../_images/07fcfede8952f98638eb273e7226fc6094ef71025681bc4bee6dd01408afc69c.png" src="../_images/07fcfede8952f98638eb273e7226fc6094ef71025681bc4bee6dd01408afc69c.png" />
 </div>
 </div>
 <h3 id="random-effects-with-a-spatial-lag">Random effects with a spatial lag<a class="headerlink" href="#random-effects-with-a-spatial-lag" title="Link to this heading">¶</a></h3>
@@ -3435,24 +3455,24 @@ and HPDI stability for the spatial scalar.</p>
   <tbody>
     <tr>
       <th>rho</th>
-      <td>0.311</td>
+      <td>0.313</td>
       <td>0.031</td>
       <td>0.263</td>
-      <td>0.361</td>
-      <td>263.351</td>
-      <td>667.227</td>
-      <td>1.004</td>
-      <td>0.002</td>
-      <td>0.001</td>
+      <td>0.363</td>
+      <td>3946.366</td>
+      <td>3674.592</td>
+      <td>1.000</td>
+      <td>0.000</td>
+      <td>0.000</td>
     </tr>
     <tr>
       <th>sigma</th>
-      <td>0.993</td>
+      <td>0.992</td>
       <td>0.020</td>
-      <td>0.961</td>
-      <td>1.027</td>
-      <td>2021.053</td>
-      <td>2927.355</td>
+      <td>0.960</td>
+      <td>1.026</td>
+      <td>3019.315</td>
+      <td>3899.128</td>
       <td>1.001</td>
       <td>0.000</td>
       <td>0.000</td>
@@ -3460,35 +3480,35 @@ and HPDI stability for the spatial scalar.</p>
     <tr>
       <th>unit_effect_sd</th>
       <td>0.576</td>
-      <td>0.036</td>
-      <td>0.520</td>
-      <td>0.634</td>
-      <td>1863.250</td>
-      <td>2586.974</td>
-      <td>1.001</td>
+      <td>0.037</td>
+      <td>0.517</td>
+      <td>0.635</td>
+      <td>3580.152</td>
+      <td>3312.428</td>
+      <td>1.000</td>
       <td>0.001</td>
       <td>0.000</td>
     </tr>
     <tr>
       <th>Intercept</th>
-      <td>1.625</td>
-      <td>0.082</td>
-      <td>1.491</td>
+      <td>1.618</td>
+      <td>0.083</td>
+      <td>1.486</td>
       <td>1.754</td>
-      <td>227.092</td>
-      <td>562.494</td>
-      <td>1.005</td>
-      <td>0.005</td>
-      <td>0.003</td>
+      <td>3885.188</td>
+      <td>3775.351</td>
+      <td>1.001</td>
+      <td>0.001</td>
+      <td>0.001</td>
     </tr>
     <tr>
       <th>poverty</th>
       <td>-0.773</td>
       <td>0.026</td>
-      <td>-0.814</td>
-      <td>-0.729</td>
-      <td>2960.255</td>
-      <td>3481.472</td>
+      <td>-0.816</td>
+      <td>-0.731</td>
+      <td>3836.684</td>
+      <td>3429.420</td>
       <td>1.000</td>
       <td>0.000</td>
       <td>0.000</td>
@@ -3507,60 +3527,60 @@ and HPDI stability for the spatial scalar.</p>
     </tr>
     <tr>
       <th>unit_effect[395]</th>
-      <td>0.269</td>
-      <td>0.377</td>
-      <td>-0.327</td>
-      <td>0.876</td>
-      <td>3784.176</td>
-      <td>3805.704</td>
-      <td>1.001</td>
+      <td>0.260</td>
+      <td>0.374</td>
+      <td>-0.329</td>
+      <td>0.865</td>
+      <td>3888.225</td>
+      <td>3859.739</td>
+      <td>1.000</td>
       <td>0.006</td>
       <td>0.004</td>
     </tr>
     <tr>
       <th>unit_effect[396]</th>
-      <td>-0.678</td>
-      <td>0.383</td>
-      <td>-1.298</td>
-      <td>-0.072</td>
-      <td>4030.139</td>
-      <td>4090.208</td>
+      <td>-0.672</td>
+      <td>0.386</td>
+      <td>-1.287</td>
+      <td>-0.052</td>
+      <td>3891.192</td>
+      <td>4011.507</td>
       <td>1.000</td>
       <td>0.006</td>
       <td>0.004</td>
     </tr>
     <tr>
       <th>unit_effect[397]</th>
-      <td>0.189</td>
-      <td>0.377</td>
-      <td>-0.419</td>
-      <td>0.795</td>
-      <td>4056.724</td>
-      <td>3748.864</td>
+      <td>0.198</td>
+      <td>0.388</td>
+      <td>-0.423</td>
+      <td>0.815</td>
+      <td>3540.939</td>
+      <td>3445.956</td>
       <td>1.000</td>
-      <td>0.006</td>
+      <td>0.007</td>
       <td>0.004</td>
     </tr>
     <tr>
       <th>unit_effect[398]</th>
       <td>0.687</td>
-      <td>0.386</td>
-      <td>0.069</td>
-      <td>1.305</td>
-      <td>4300.702</td>
-      <td>3824.605</td>
-      <td>1.001</td>
+      <td>0.374</td>
+      <td>0.092</td>
+      <td>1.293</td>
+      <td>3751.008</td>
+      <td>3933.008</td>
+      <td>1.002</td>
       <td>0.006</td>
       <td>0.004</td>
     </tr>
     <tr>
       <th>unit_effect[399]</th>
-      <td>-0.498</td>
-      <td>0.377</td>
-      <td>-1.080</td>
-      <td>0.102</td>
-      <td>3730.552</td>
-      <td>3629.167</td>
+      <td>-0.500</td>
+      <td>0.383</td>
+      <td>-1.111</td>
+      <td>0.107</td>
+      <td>3712.298</td>
+      <td>3634.370</td>
       <td>1.000</td>
       <td>0.006</td>
       <td>0.004</td>
@@ -3618,62 +3638,62 @@ and HPDI stability for the spatial scalar.</p>
   <tbody>
     <tr>
       <th>poverty</th>
-      <td>-0.785040</td>
-      <td>-0.836110</td>
-      <td>-0.732116</td>
+      <td>-0.785869</td>
+      <td>-0.835673</td>
+      <td>-0.732939</td>
       <td>0.0</td>
-      <td>-0.339356</td>
-      <td>-0.441845</td>
-      <td>-0.250116</td>
+      <td>-0.342992</td>
+      <td>-0.448328</td>
+      <td>-0.250176</td>
       <td>0.0</td>
-      <td>-1.124397</td>
-      <td>-1.251251</td>
-      <td>-1.008720</td>
+      <td>-1.128861</td>
+      <td>-1.260752</td>
+      <td>-1.011081</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>rev_rating</th>
-      <td>0.599100</td>
-      <td>0.546059</td>
-      <td>0.652263</td>
+      <td>0.598797</td>
+      <td>0.546619</td>
+      <td>0.650716</td>
       <td>0.0</td>
-      <td>0.258968</td>
-      <td>0.190774</td>
-      <td>0.337823</td>
+      <td>0.261272</td>
+      <td>0.191018</td>
+      <td>0.340612</td>
       <td>0.0</td>
-      <td>0.858068</td>
-      <td>0.757525</td>
-      <td>0.967082</td>
+      <td>0.860069</td>
+      <td>0.760570</td>
+      <td>0.970562</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>num_spots</th>
-      <td>0.432402</td>
-      <td>0.377891</td>
-      <td>0.487802</td>
+      <td>0.432450</td>
+      <td>0.376626</td>
+      <td>0.486801</td>
       <td>0.0</td>
-      <td>0.186872</td>
-      <td>0.135393</td>
-      <td>0.248648</td>
+      <td>0.188673</td>
+      <td>0.136005</td>
+      <td>0.249262</td>
       <td>0.0</td>
-      <td>0.619274</td>
-      <td>0.527713</td>
-      <td>0.717417</td>
+      <td>0.621123</td>
+      <td>0.526923</td>
+      <td>0.718442</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>crowded</th>
-      <td>-0.550506</td>
-      <td>-0.603651</td>
-      <td>-0.497939</td>
+      <td>-0.551411</td>
+      <td>-0.603450</td>
+      <td>-0.500947</td>
       <td>0.0</td>
-      <td>-0.237944</td>
-      <td>-0.309745</td>
-      <td>-0.174430</td>
+      <td>-0.240600</td>
+      <td>-0.315726</td>
+      <td>-0.175993</td>
       <td>0.0</td>
-      <td>-0.788450</td>
-      <td>-0.892329</td>
-      <td>-0.690483</td>
+      <td>-0.792011</td>
+      <td>-0.895038</td>
+      <td>-0.697810</td>
       <td>0.0</td>
     </tr>
   </tbody>
@@ -3706,71 +3726,71 @@ and HPDI stability for the spatial scalar.</p>
   <tbody>
     <tr>
       <th>rho</th>
-      <td>0.311</td>
+      <td>0.313</td>
       <td>0.031</td>
-      <td>263.351</td>
-      <td>667.227</td>
-      <td>1.004</td>
+      <td>3946.366</td>
+      <td>3674.592</td>
+      <td>1.000</td>
     </tr>
     <tr>
       <th>beta[Intercept]</th>
-      <td>1.625</td>
-      <td>0.082</td>
-      <td>227.092</td>
-      <td>562.494</td>
-      <td>1.005</td>
+      <td>1.618</td>
+      <td>0.083</td>
+      <td>3885.188</td>
+      <td>3775.351</td>
+      <td>1.001</td>
     </tr>
     <tr>
       <th>beta[poverty]</th>
       <td>-0.773</td>
       <td>0.026</td>
-      <td>2960.255</td>
-      <td>3481.472</td>
+      <td>3836.684</td>
+      <td>3429.420</td>
       <td>1.000</td>
     </tr>
     <tr>
       <th>beta[rev_rating]</th>
-      <td>0.590</td>
-      <td>0.027</td>
-      <td>2976.986</td>
-      <td>3643.287</td>
-      <td>1.000</td>
+      <td>0.589</td>
+      <td>0.026</td>
+      <td>3757.416</td>
+      <td>3474.810</td>
+      <td>1.001</td>
     </tr>
     <tr>
       <th>beta[num_spots]</th>
       <td>0.426</td>
-      <td>0.028</td>
-      <td>2629.933</td>
-      <td>3344.867</td>
+      <td>0.027</td>
+      <td>3676.305</td>
+      <td>3844.810</td>
       <td>1.000</td>
     </tr>
     <tr>
       <th>beta[crowded]</th>
-      <td>-0.542</td>
+      <td>-0.543</td>
       <td>0.026</td>
-      <td>3024.649</td>
-      <td>3514.299</td>
-      <td>1.000</td>
+      <td>3781.827</td>
+      <td>3600.551</td>
+      <td>1.001</td>
     </tr>
     <tr>
       <th>sigma</th>
-      <td>0.993</td>
+      <td>0.992</td>
       <td>0.020</td>
-      <td>2021.053</td>
-      <td>2927.355</td>
+      <td>3019.315</td>
+      <td>3899.128</td>
       <td>1.001</td>
     </tr>
     <tr>
       <th>unit_effect_sd</th>
       <td>0.576</td>
-      <td>0.036</td>
-      <td>1863.250</td>
-      <td>2586.974</td>
-      <td>1.001</td>
+      <td>0.037</td>
+      <td>3580.152</td>
+      <td>3312.428</td>
+      <td>1.000</td>
     </tr>
   </tbody>
 </table>
-</div></div><img alt="../_images/4cff623abd9bfb0c31070f2df0cba484aeb792404b88b06b3607d3f9ff31af3e.png" src="../_images/4cff623abd9bfb0c31070f2df0cba484aeb792404b88b06b3607d3f9ff31af3e.png" />
+</div></div><img alt="../_images/e22de35004f57381deac3047df56b33d98cb575152963381ccfbbb53cb0f4415.png" src="../_images/e22de35004f57381deac3047df56b33d98cb575152963381ccfbbb53cb0f4415.png" />
 </div>
 </div>
 <h3 id="random-effects-with-spatial-errors">Random effects with spatial errors<a class="headerlink" href="#random-effects-with-spatial-errors" title="Link to this heading">¶</a></h3>
@@ -3827,13 +3847,13 @@ and HPDI stability for the spatial scalar.</p>
   <tbody>
     <tr>
       <th>lam</th>
-      <td>0.375</td>
+      <td>0.376</td>
       <td>0.043</td>
-      <td>0.307</td>
-      <td>0.444</td>
-      <td>3666.683</td>
-      <td>3287.034</td>
-      <td>1.002</td>
+      <td>0.308</td>
+      <td>0.445</td>
+      <td>3443.744</td>
+      <td>3791.576</td>
+      <td>1.000</td>
       <td>0.001</td>
       <td>0.001</td>
     </tr>
@@ -3843,32 +3863,32 @@ and HPDI stability for the spatial scalar.</p>
       <td>0.021</td>
       <td>0.966</td>
       <td>1.033</td>
-      <td>1947.676</td>
-      <td>3244.631</td>
-      <td>1.001</td>
+      <td>3643.816</td>
+      <td>3375.149</td>
+      <td>1.000</td>
       <td>0.000</td>
       <td>0.000</td>
     </tr>
     <tr>
       <th>unit_effect_sd</th>
-      <td>0.574</td>
+      <td>0.573</td>
       <td>0.039</td>
       <td>0.512</td>
-      <td>0.638</td>
-      <td>1583.203</td>
-      <td>2201.264</td>
-      <td>1.001</td>
+      <td>0.635</td>
+      <td>3395.028</td>
+      <td>2953.372</td>
+      <td>1.000</td>
       <td>0.001</td>
-      <td>0.001</td>
+      <td>0.000</td>
     </tr>
     <tr>
       <th>Intercept</th>
-      <td>2.365</td>
-      <td>0.050</td>
-      <td>2.284</td>
-      <td>2.446</td>
-      <td>2091.837</td>
-      <td>3240.843</td>
+      <td>2.366</td>
+      <td>0.049</td>
+      <td>2.287</td>
+      <td>2.445</td>
+      <td>3802.939</td>
+      <td>3792.473</td>
       <td>1.000</td>
       <td>0.001</td>
       <td>0.001</td>
@@ -3876,13 +3896,13 @@ and HPDI stability for the spatial scalar.</p>
     <tr>
       <th>poverty</th>
       <td>-0.765</td>
-      <td>0.027</td>
-      <td>-0.809</td>
-      <td>-0.723</td>
-      <td>2501.699</td>
-      <td>3289.911</td>
-      <td>1.001</td>
-      <td>0.001</td>
+      <td>0.026</td>
+      <td>-0.807</td>
+      <td>-0.724</td>
+      <td>4050.032</td>
+      <td>3736.043</td>
+      <td>1.000</td>
+      <td>0.000</td>
       <td>0.000</td>
     </tr>
     <tr>
@@ -3899,62 +3919,62 @@ and HPDI stability for the spatial scalar.</p>
     </tr>
     <tr>
       <th>unit_effect[395]</th>
-      <td>0.244</td>
-      <td>0.377</td>
-      <td>-0.359</td>
-      <td>0.855</td>
-      <td>3998.077</td>
-      <td>3422.550</td>
-      <td>1.000</td>
+      <td>0.238</td>
+      <td>0.376</td>
+      <td>-0.369</td>
+      <td>0.839</td>
+      <td>3755.986</td>
+      <td>4008.395</td>
+      <td>1.001</td>
       <td>0.006</td>
       <td>0.004</td>
     </tr>
     <tr>
       <th>unit_effect[396]</th>
-      <td>-0.723</td>
-      <td>0.381</td>
-      <td>-1.325</td>
-      <td>-0.113</td>
-      <td>4002.271</td>
-      <td>4008.256</td>
+      <td>-0.727</td>
+      <td>0.376</td>
+      <td>-1.334</td>
+      <td>-0.120</td>
+      <td>3867.383</td>
+      <td>3802.444</td>
       <td>1.000</td>
       <td>0.006</td>
       <td>0.004</td>
     </tr>
     <tr>
       <th>unit_effect[397]</th>
-      <td>0.173</td>
-      <td>0.382</td>
-      <td>-0.432</td>
-      <td>0.787</td>
-      <td>3929.314</td>
-      <td>3694.474</td>
+      <td>0.179</td>
+      <td>0.380</td>
+      <td>-0.429</td>
+      <td>0.789</td>
+      <td>4170.643</td>
+      <td>3973.128</td>
       <td>1.000</td>
       <td>0.006</td>
       <td>0.004</td>
     </tr>
     <tr>
       <th>unit_effect[398]</th>
-      <td>0.656</td>
-      <td>0.388</td>
-      <td>0.039</td>
-      <td>1.276</td>
-      <td>3885.023</td>
-      <td>3865.256</td>
+      <td>0.647</td>
+      <td>0.378</td>
+      <td>0.033</td>
+      <td>1.253</td>
+      <td>3763.025</td>
+      <td>3852.720</td>
       <td>1.001</td>
       <td>0.006</td>
-      <td>0.005</td>
+      <td>0.004</td>
     </tr>
     <tr>
       <th>unit_effect[399]</th>
-      <td>-0.398</td>
-      <td>0.383</td>
-      <td>-1.013</td>
-      <td>0.210</td>
-      <td>4030.128</td>
-      <td>3836.423</td>
+      <td>-0.396</td>
+      <td>0.381</td>
+      <td>-0.996</td>
+      <td>0.216</td>
+      <td>3265.750</td>
+      <td>3973.078</td>
       <td>1.000</td>
-      <td>0.006</td>
+      <td>0.007</td>
       <td>0.004</td>
     </tr>
   </tbody>
@@ -4010,62 +4030,62 @@ and HPDI stability for the spatial scalar.</p>
   <tbody>
     <tr>
       <th>poverty</th>
-      <td>-0.765314</td>
-      <td>-0.819180</td>
-      <td>-0.712121</td>
+      <td>-0.765118</td>
+      <td>-0.816860</td>
+      <td>-0.714813</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
-      <td>-0.765314</td>
-      <td>-0.819180</td>
-      <td>-0.712121</td>
+      <td>-0.765118</td>
+      <td>-0.816860</td>
+      <td>-0.714813</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>rev_rating</th>
-      <td>0.581759</td>
-      <td>0.530346</td>
-      <td>0.634204</td>
+      <td>0.581225</td>
+      <td>0.530061</td>
+      <td>0.635685</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
-      <td>0.581759</td>
-      <td>0.530346</td>
-      <td>0.634204</td>
+      <td>0.581225</td>
+      <td>0.530061</td>
+      <td>0.635685</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>num_spots</th>
-      <td>0.419700</td>
-      <td>0.365175</td>
-      <td>0.474444</td>
+      <td>0.419768</td>
+      <td>0.365626</td>
+      <td>0.474366</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
-      <td>0.419700</td>
-      <td>0.365175</td>
-      <td>0.474444</td>
+      <td>0.419768</td>
+      <td>0.365626</td>
+      <td>0.474366</td>
       <td>0.0</td>
     </tr>
     <tr>
       <th>crowded</th>
-      <td>-0.535229</td>
-      <td>-0.583658</td>
-      <td>-0.486370</td>
+      <td>-0.535392</td>
+      <td>-0.584827</td>
+      <td>-0.484691</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
       <td>0.0</td>
-      <td>-0.535229</td>
-      <td>-0.583658</td>
-      <td>-0.486370</td>
+      <td>-0.535392</td>
+      <td>-0.584827</td>
+      <td>-0.484691</td>
       <td>0.0</td>
     </tr>
   </tbody>
@@ -4098,71 +4118,537 @@ and HPDI stability for the spatial scalar.</p>
   <tbody>
     <tr>
       <th>lam</th>
-      <td>0.375</td>
+      <td>0.376</td>
       <td>0.043</td>
-      <td>3666.683</td>
-      <td>3287.034</td>
-      <td>1.002</td>
+      <td>3443.744</td>
+      <td>3791.576</td>
+      <td>1.000</td>
     </tr>
     <tr>
       <th>beta[Intercept]</th>
-      <td>2.365</td>
-      <td>0.050</td>
-      <td>2091.837</td>
-      <td>3240.843</td>
+      <td>2.366</td>
+      <td>0.049</td>
+      <td>3802.939</td>
+      <td>3792.473</td>
       <td>1.000</td>
     </tr>
     <tr>
       <th>beta[poverty]</th>
       <td>-0.765</td>
-      <td>0.027</td>
-      <td>2501.699</td>
-      <td>3289.911</td>
-      <td>1.001</td>
+      <td>0.026</td>
+      <td>4050.032</td>
+      <td>3736.043</td>
+      <td>1.000</td>
     </tr>
     <tr>
       <th>beta[rev_rating]</th>
-      <td>0.582</td>
+      <td>0.581</td>
       <td>0.027</td>
-      <td>2803.223</td>
-      <td>3509.566</td>
+      <td>3592.359</td>
+      <td>3594.753</td>
       <td>1.000</td>
     </tr>
     <tr>
       <th>beta[num_spots]</th>
       <td>0.420</td>
-      <td>0.028</td>
-      <td>2869.605</td>
-      <td>3303.519</td>
+      <td>0.027</td>
+      <td>3865.146</td>
+      <td>3895.508</td>
       <td>1.000</td>
     </tr>
     <tr>
       <th>beta[crowded]</th>
       <td>-0.535</td>
       <td>0.026</td>
-      <td>2819.558</td>
-      <td>3434.673</td>
-      <td>1.000</td>
+      <td>3975.480</td>
+      <td>3690.213</td>
+      <td>1.001</td>
     </tr>
     <tr>
       <th>sigma</th>
       <td>0.999</td>
       <td>0.021</td>
-      <td>1947.676</td>
-      <td>3244.631</td>
+      <td>3643.816</td>
+      <td>3375.149</td>
+      <td>1.000</td>
+    </tr>
+    <tr>
+      <th>unit_effect_sd</th>
+      <td>0.573</td>
+      <td>0.039</td>
+      <td>3395.028</td>
+      <td>2953.372</td>
+      <td>1.000</td>
+    </tr>
+  </tbody>
+</table>
+</div></div><img alt="../_images/f1d04f0055af25f03e07392d05ded1b2a793ef1c28383dda001ac32c489db62e.png" src="../_images/f1d04f0055af25f03e07392d05ded1b2a793ef1c28383dda001ac32c489db62e.png" />
+</div>
+</div>
+<h3 id="effects-correlated-with-the-covariates-and-across-space">Effects correlated with the covariates and across space<a class="headerlink" href="#effects-correlated-with-the-covariates-and-across-space" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;double&quot;</span></code> drops both assumptions of the random-effects model. It adds each covariate’s unit mean (<code class="docutils literal notranslate"><span class="pre">{x}_mean</span></code>) and that mean’s spatial lag (<code class="docutils literal notranslate"><span class="pre">W_{x}_mean</span></code>) to the design, so the effects may follow the covariates of the unit and of its neighbors, and it gives what they leave a SAR of its own, with parameter <code class="docutils literal notranslate"><span class="pre">unit_effect_lam</span></code>. The effects in this panel were drawn independently, so the coefficients on the means and <code class="docutils literal notranslate"><span class="pre">unit_effect_lam</span></code> should all be near zero.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sar_panel_double</span><span class="p">,</span> <span class="n">summary_sar_double</span><span class="p">,</span> <span class="n">effects_sar_double</span> <span class="o">=</span> <span class="n">fit_panel_model</span><span class="p">(</span>
+    <span class="n">SAR</span><span class="p">,</span> <span class="n">formula</span><span class="p">,</span> <span class="n">panel</span><span class="p">,</span> <span class="n">W</span><span class="p">,</span> <span class="n">unit_effects</span><span class="o">=</span><span class="s2">"double"</span>
+<span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">summary_sar_double</span><span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">effects_sar_double</span><span class="p">)</span>
+<span class="n">display</span><span class="p">(</span>
+    <span class="n">diagnostics_table</span><span class="p">(</span>
+        <span class="n">sar_panel_double</span><span class="o">.</span><span class="n">inference_data</span><span class="p">,</span>
+        <span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"beta"</span><span class="p">,</span> <span class="s2">"sigma"</span><span class="p">,</span> <span class="s2">"unit_effect_sd"</span><span class="p">,</span> <span class="s2">"unit_effect_lam"</span><span class="p">],</span>
+    <span class="p">)</span>
+<span class="p">)</span>
+<span class="n">show_trace</span><span class="p">(</span>
+    <span class="n">sar_panel_double</span><span class="o">.</span><span class="n">inference_data</span><span class="p">,</span>
+    <span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="s2">"sigma"</span><span class="p">,</span> <span class="s2">"unit_effect_sd"</span><span class="p">,</span> <span class="s2">"unit_effect_lam"</span><span class="p">],</span>
+    <span class="s2">"SAR, doubly correlated random effects: trace"</span><span class="p">,</span>
+<span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>mean</th>
+      <th>sd</th>
+      <th>eti89_lb</th>
+      <th>eti89_ub</th>
+      <th>ess_bulk</th>
+      <th>ess_tail</th>
+      <th>r_hat</th>
+      <th>mcse_mean</th>
+      <th>mcse_sd</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>rho</th>
+      <td>0.294</td>
+      <td>0.035</td>
+      <td>0.237</td>
+      <td>0.350</td>
+      <td>3501.524</td>
+      <td>3172.395</td>
+      <td>1.001</td>
+      <td>0.001</td>
+      <td>0.000</td>
+    </tr>
+    <tr>
+      <th>unit_effect_lam</th>
+      <td>0.136</td>
+      <td>0.172</td>
+      <td>-0.159</td>
+      <td>0.391</td>
+      <td>2918.991</td>
+      <td>2868.696</td>
+      <td>1.000</td>
+      <td>0.003</td>
+      <td>0.002</td>
+    </tr>
+    <tr>
+      <th>sigma</th>
+      <td>0.993</td>
+      <td>0.021</td>
+      <td>0.961</td>
+      <td>1.026</td>
+      <td>3490.536</td>
+      <td>3836.173</td>
+      <td>1.001</td>
+      <td>0.000</td>
+      <td>0.000</td>
+    </tr>
+    <tr>
+      <th>unit_effect_sd</th>
+      <td>0.558</td>
+      <td>0.038</td>
+      <td>0.498</td>
+      <td>0.619</td>
+      <td>3455.135</td>
+      <td>3472.999</td>
+      <td>1.001</td>
+      <td>0.001</td>
+      <td>0.000</td>
+    </tr>
+    <tr>
+      <th>Intercept</th>
+      <td>1.661</td>
+      <td>0.093</td>
+      <td>1.515</td>
+      <td>1.813</td>
+      <td>3547.435</td>
+      <td>3757.758</td>
+      <td>1.000</td>
+      <td>0.002</td>
+      <td>0.001</td>
+    </tr>
+    <tr>
+      <th>...</th>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+    </tr>
+    <tr>
+      <th>unit_effect[395]</th>
+      <td>0.130</td>
+      <td>0.373</td>
+      <td>-0.471</td>
+      <td>0.720</td>
+      <td>3748.942</td>
+      <td>3777.515</td>
+      <td>1.001</td>
+      <td>0.006</td>
+      <td>0.004</td>
+    </tr>
+    <tr>
+      <th>unit_effect[396]</th>
+      <td>-0.524</td>
+      <td>0.376</td>
+      <td>-1.119</td>
+      <td>0.073</td>
+      <td>3843.780</td>
+      <td>3896.405</td>
+      <td>1.000</td>
+      <td>0.006</td>
+      <td>0.004</td>
+    </tr>
+    <tr>
+      <th>unit_effect[397]</th>
+      <td>0.266</td>
+      <td>0.374</td>
+      <td>-0.331</td>
+      <td>0.865</td>
+      <td>4151.180</td>
+      <td>4069.646</td>
+      <td>1.000</td>
+      <td>0.006</td>
+      <td>0.004</td>
+    </tr>
+    <tr>
+      <th>unit_effect[398]</th>
+      <td>0.700</td>
+      <td>0.380</td>
+      <td>0.104</td>
+      <td>1.305</td>
+      <td>3670.474</td>
+      <td>3817.377</td>
+      <td>1.001</td>
+      <td>0.006</td>
+      <td>0.004</td>
+    </tr>
+    <tr>
+      <th>unit_effect[399]</th>
+      <td>-0.424</td>
+      <td>0.382</td>
+      <td>-1.028</td>
+      <td>0.186</td>
+      <td>3282.188</td>
+      <td>3619.566</td>
+      <td>1.000</td>
+      <td>0.007</td>
+      <td>0.004</td>
+    </tr>
+  </tbody>
+</table>
+<p>417 rows × 9 columns</p>
+</div></div><div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>direct</th>
+      <th>direct_ci_lower</th>
+      <th>direct_ci_upper</th>
+      <th>direct_pvalue</th>
+      <th>indirect</th>
+      <th>indirect_ci_lower</th>
+      <th>indirect_ci_upper</th>
+      <th>indirect_pvalue</th>
+      <th>total</th>
+      <th>total_ci_lower</th>
+      <th>total_ci_upper</th>
+      <th>total_pvalue</th>
+    </tr>
+    <tr>
+      <th>variable</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>poverty</th>
+      <td>-0.763333</td>
+      <td>-0.817873</td>
+      <td>-0.708219</td>
+      <td>0.0</td>
+      <td>-0.305403</td>
+      <td>-0.415073</td>
+      <td>-0.209842</td>
+      <td>0.0</td>
+      <td>-1.068735</td>
+      <td>-1.207449</td>
+      <td>-0.946115</td>
+      <td>0.0</td>
+    </tr>
+    <tr>
+      <th>rev_rating</th>
+      <td>0.591284</td>
+      <td>0.534702</td>
+      <td>0.646383</td>
+      <td>0.0</td>
+      <td>0.236440</td>
+      <td>0.164753</td>
+      <td>0.318927</td>
+      <td>0.0</td>
+      <td>0.827724</td>
+      <td>0.724045</td>
+      <td>0.943392</td>
+      <td>0.0</td>
+    </tr>
+    <tr>
+      <th>num_spots</th>
+      <td>0.455155</td>
+      <td>0.396451</td>
+      <td>0.513228</td>
+      <td>0.0</td>
+      <td>0.182052</td>
+      <td>0.122765</td>
+      <td>0.250462</td>
+      <td>0.0</td>
+      <td>0.637207</td>
+      <td>0.536539</td>
+      <td>0.745549</td>
+      <td>0.0</td>
+    </tr>
+    <tr>
+      <th>crowded</th>
+      <td>-0.533402</td>
+      <td>-0.588749</td>
+      <td>-0.478887</td>
+      <td>0.0</td>
+      <td>-0.213310</td>
+      <td>-0.291436</td>
+      <td>-0.146470</td>
+      <td>0.0</td>
+      <td>-0.746712</td>
+      <td>-0.855391</td>
+      <td>-0.649677</td>
+      <td>0.0</td>
+    </tr>
+  </tbody>
+</table>
+</div></div><div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>mean</th>
+      <th>sd</th>
+      <th>ess_bulk</th>
+      <th>ess_tail</th>
+      <th>r_hat</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>rho</th>
+      <td>0.294</td>
+      <td>0.035</td>
+      <td>3501.524</td>
+      <td>3172.395</td>
+      <td>1.001</td>
+    </tr>
+    <tr>
+      <th>beta[Intercept]</th>
+      <td>1.661</td>
+      <td>0.093</td>
+      <td>3547.435</td>
+      <td>3757.758</td>
+      <td>1.000</td>
+    </tr>
+    <tr>
+      <th>beta[poverty]</th>
+      <td>-0.753</td>
+      <td>0.028</td>
+      <td>3917.853</td>
+      <td>3804.178</td>
+      <td>1.000</td>
+    </tr>
+    <tr>
+      <th>beta[rev_rating]</th>
+      <td>0.583</td>
+      <td>0.028</td>
+      <td>4065.621</td>
+      <td>3751.650</td>
+      <td>1.001</td>
+    </tr>
+    <tr>
+      <th>beta[num_spots]</th>
+      <td>0.449</td>
+      <td>0.029</td>
+      <td>3509.805</td>
+      <td>3666.191</td>
+      <td>1.000</td>
+    </tr>
+    <tr>
+      <th>beta[crowded]</th>
+      <td>-0.526</td>
+      <td>0.028</td>
+      <td>3937.801</td>
+      <td>3857.050</td>
+      <td>1.001</td>
+    </tr>
+    <tr>
+      <th>beta[poverty_mean]</th>
+      <td>-0.195</td>
+      <td>0.080</td>
+      <td>3902.338</td>
+      <td>3902.354</td>
+      <td>1.000</td>
+    </tr>
+    <tr>
+      <th>beta[rev_rating_mean]</th>
+      <td>0.064</td>
+      <td>0.080</td>
+      <td>3879.714</td>
+      <td>3811.110</td>
+      <td>1.000</td>
+    </tr>
+    <tr>
+      <th>beta[num_spots_mean]</th>
+      <td>-0.187</td>
+      <td>0.083</td>
+      <td>3854.612</td>
+      <td>3790.162</td>
+      <td>1.000</td>
+    </tr>
+    <tr>
+      <th>beta[crowded_mean]</th>
+      <td>-0.135</td>
+      <td>0.080</td>
+      <td>3934.843</td>
+      <td>3638.721</td>
+      <td>1.000</td>
+    </tr>
+    <tr>
+      <th>beta[W_poverty_mean]</th>
+      <td>-0.001</td>
+      <td>0.195</td>
+      <td>3735.928</td>
+      <td>3630.877</td>
+      <td>1.001</td>
+    </tr>
+    <tr>
+      <th>beta[W_rev_rating_mean]</th>
+      <td>0.358</td>
+      <td>0.231</td>
+      <td>3838.321</td>
+      <td>3911.502</td>
+      <td>1.000</td>
+    </tr>
+    <tr>
+      <th>beta[W_num_spots_mean]</th>
+      <td>0.328</td>
+      <td>0.223</td>
+      <td>3379.471</td>
+      <td>3533.784</td>
+      <td>1.001</td>
+    </tr>
+    <tr>
+      <th>beta[W_crowded_mean]</th>
+      <td>0.132</td>
+      <td>0.241</td>
+      <td>4155.963</td>
+      <td>4087.553</td>
+      <td>1.002</td>
+    </tr>
+    <tr>
+      <th>sigma</th>
+      <td>0.993</td>
+      <td>0.021</td>
+      <td>3490.536</td>
+      <td>3836.173</td>
       <td>1.001</td>
     </tr>
     <tr>
       <th>unit_effect_sd</th>
-      <td>0.574</td>
-      <td>0.039</td>
-      <td>1583.203</td>
-      <td>2201.264</td>
+      <td>0.558</td>
+      <td>0.038</td>
+      <td>3455.135</td>
+      <td>3472.999</td>
       <td>1.001</td>
+    </tr>
+    <tr>
+      <th>unit_effect_lam</th>
+      <td>0.136</td>
+      <td>0.172</td>
+      <td>2918.991</td>
+      <td>2868.696</td>
+      <td>1.000</td>
     </tr>
   </tbody>
 </table>
-</div></div><img alt="../_images/5db2980f7a947104e8613b7ad5e1a10afcbeb203e914116475afa364f6348d22.png" src="../_images/5db2980f7a947104e8613b7ad5e1a10afcbeb203e914116475afa364f6348d22.png" />
+</div></div><img alt="../_images/f953339fbe96014d961efce0e4f68ad95ab73f2a35488dca07b5017f2f8a6592.png" src="../_images/f953339fbe96014d961efce0e4f68ad95ab73f2a35488dca07b5017f2f8a6592.png" />
 </div>
 </div>
 <h2 id="compare-what-you-have-fitted">Compare what you have fitted<a class="headerlink" href="#compare-what-you-have-fitted" title="Link to this heading">¶</a></h2>
@@ -4180,7 +4666,12 @@ the row’s model over the column’s, so positive values favor the row.</p>
     <span class="s2">"SDM"</span><span class="p">:</span> <span class="n">sdm_panel</span><span class="p">,</span>
     <span class="s2">"SDEM"</span><span class="p">:</span> <span class="n">sdem_panel</span><span class="p">,</span>
 <span class="p">}</span>
-<span class="n">random</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"OLS"</span><span class="p">:</span> <span class="n">ols_panel_re</span><span class="p">,</span> <span class="s2">"SAR"</span><span class="p">:</span> <span class="n">sar_panel_re</span><span class="p">,</span> <span class="s2">"SEM"</span><span class="p">:</span> <span class="n">sem_panel_re</span><span class="p">}</span>
+<span class="n">random</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"OLS"</span><span class="p">:</span> <span class="n">ols_panel_re</span><span class="p">,</span>
+    <span class="s2">"SAR"</span><span class="p">:</span> <span class="n">sar_panel_re</span><span class="p">,</span>
+    <span class="s2">"SEM"</span><span class="p">:</span> <span class="n">sem_panel_re</span><span class="p">,</span>
+    <span class="s2">"SAR, double"</span><span class="p">:</span> <span class="n">sar_panel_double</span><span class="p">,</span>
+<span class="p">}</span>
 
 <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span>
     <span class="p">{</span>
@@ -4218,6 +4709,7 @@ the row’s model over the column’s, so positive values favor the row.</p>
       <th>SEM</th>
       <th>SDM</th>
       <th>SDEM</th>
+      <th>SAR, double</th>
     </tr>
   </thead>
   <tbody>
@@ -4229,6 +4721,7 @@ the row’s model over the column’s, so positive values favor the row.</p>
       <td>-22.7</td>
       <td>-11.2</td>
       <td>-12.2</td>
+      <td>NaN</td>
     </tr>
     <tr>
       <th>SAR</th>
@@ -4237,6 +4730,7 @@ the row’s model over the column’s, so positive values favor the row.</p>
       <td>6.6</td>
       <td>18.2</td>
       <td>17.1</td>
+      <td>NaN</td>
     </tr>
     <tr>
       <th>SEM</th>
@@ -4245,6 +4739,7 @@ the row’s model over the column’s, so positive values favor the row.</p>
       <td>0.0</td>
       <td>11.5</td>
       <td>10.5</td>
+      <td>NaN</td>
     </tr>
     <tr>
       <th>SDM</th>
@@ -4253,6 +4748,7 @@ the row’s model over the column’s, so positive values favor the row.</p>
       <td>-11.5</td>
       <td>0.0</td>
       <td>-1.0</td>
+      <td>NaN</td>
     </tr>
     <tr>
       <th>SDEM</th>
@@ -4261,15 +4757,17 @@ the row’s model over the column’s, so positive values favor the row.</p>
       <td>-10.5</td>
       <td>1.0</td>
       <td>0.0</td>
+      <td>NaN</td>
     </tr>
     <tr>
-      <th rowspan="3" valign="top">random</th>
+      <th rowspan="4" valign="top">random</th>
       <th>OLS</th>
       <td>0.0</td>
       <td>-42.6</td>
       <td>-29.4</td>
       <td>NaN</td>
       <td>NaN</td>
+      <td>-13.8</td>
     </tr>
     <tr>
       <th>SAR</th>
@@ -4278,6 +4776,7 @@ the row’s model over the column’s, so positive values favor the row.</p>
       <td>13.2</td>
       <td>NaN</td>
       <td>NaN</td>
+      <td>28.8</td>
     </tr>
     <tr>
       <th>SEM</th>
@@ -4286,11 +4785,24 @@ the row’s model over the column’s, so positive values favor the row.</p>
       <td>0.0</td>
       <td>NaN</td>
       <td>NaN</td>
+      <td>15.6</td>
+    </tr>
+    <tr>
+      <th>SAR, double</th>
+      <td>13.8</td>
+      <td>-28.8</td>
+      <td>-15.6</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>0.0</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
+<p>Among the random-effects models the SAR with independent effects beats the one with
+doubly correlated effects, as it should: independent effects drew this panel, and the
+means’ coefficients and <code class="docutils literal notranslate"><span class="pre">unit_effect_lam</span></code> add parameters the data do not support.</p>
 <p>Fixed and random effects cannot be compared this way. A fixed-effects likelihood
 is the random-effects likelihood under a flat prior on the effects, which is
 improper, so it has no marginal likelihood. <code class="docutils literal notranslate"><span class="pre">az.loo</span></code> can compare them, because
@@ -4305,12 +4817,14 @@ leaves <span class="math notranslate nohighlight">\(\beta\)</span> alone.</p>
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">fe_estimates</span> <span class="o">=</span> <span class="n">sar_panel</span><span class="o">.</span><span class="n">summary</span><span class="p">()</span>
 <span class="n">re_estimates</span> <span class="o">=</span> <span class="n">sar_panel_re</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"~unit_effect"</span><span class="p">])</span>
+<span class="n">double_estimates</span> <span class="o">=</span> <span class="n">sar_panel_double</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">var_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"~unit_effect"</span><span class="p">])</span>
 <span class="n">shared</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"rho"</span><span class="p">,</span> <span class="o">*</span><span class="n">xcols</span><span class="p">]</span>
 
 <span class="n">contrast</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
     <span class="p">{</span>
         <span class="s2">"fixed"</span><span class="p">:</span> <span class="n">fe_estimates</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">shared</span><span class="p">,</span> <span class="s2">"mean"</span><span class="p">],</span>
         <span class="s2">"random"</span><span class="p">:</span> <span class="n">re_estimates</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">shared</span><span class="p">,</span> <span class="s2">"mean"</span><span class="p">],</span>
+        <span class="s2">"double"</span><span class="p">:</span> <span class="n">double_estimates</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">shared</span><span class="p">,</span> <span class="s2">"mean"</span><span class="p">],</span>
     <span class="p">}</span>
 <span class="p">)</span>
 <span class="n">contrast</span><span class="p">[</span><span class="s2">"gap in fixed-effects SDs"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
@@ -4341,6 +4855,7 @@ leaves <span class="math notranslate nohighlight">\(\beta\)</span> alone.</p>
       <th></th>
       <th>fixed</th>
       <th>random</th>
+      <th>double</th>
       <th>gap in fixed-effects SDs</th>
     </tr>
   </thead>
@@ -4348,32 +4863,37 @@ leaves <span class="math notranslate nohighlight">\(\beta\)</span> alone.</p>
     <tr>
       <th>rho</th>
       <td>0.302</td>
-      <td>0.311</td>
-      <td>0.266</td>
+      <td>0.313</td>
+      <td>0.294</td>
+      <td>0.327</td>
     </tr>
     <tr>
       <th>poverty</th>
       <td>-0.753</td>
       <td>-0.773</td>
-      <td>-0.723</td>
+      <td>-0.753</td>
+      <td>-0.745</td>
     </tr>
     <tr>
       <th>rev_rating</th>
       <td>0.583</td>
-      <td>0.590</td>
-      <td>0.233</td>
+      <td>0.589</td>
+      <td>0.583</td>
+      <td>0.218</td>
     </tr>
     <tr>
       <th>num_spots</th>
       <td>0.449</td>
       <td>0.426</td>
-      <td>-0.776</td>
+      <td>0.449</td>
+      <td>-0.778</td>
     </tr>
     <tr>
       <th>crowded</th>
       <td>-0.526</td>
-      <td>-0.542</td>
-      <td>-0.576</td>
+      <td>-0.543</td>
+      <td>-0.526</td>
+      <td>-0.604</td>
     </tr>
   </tbody>
 </table>
@@ -4381,10 +4901,11 @@ leaves <span class="math notranslate nohighlight">\(\beta\)</span> alone.</p>
 </div>
 <p>Gaps under about one posterior standard deviation give no reason to doubt the
 random effects. Larger ones, in <span class="math notranslate nohighlight">\(\beta\)</span> especially, point to unit effects that
-move with the covariates, which only the fixed effects absorb.</p>
+move with the covariates. Fixed effects absorb them, and <code class="docutils literal notranslate"><span class="pre">&quot;double&quot;</span></code> estimates how
+they move.</p>
 <h2 id="let-the-tests-pick-the-specification">Let the tests pick the specification<a class="headerlink" href="#let-the-tests-pick-the-specification" title="Link to this heading">¶</a></h2>
 <p>The panel models run the cross-section’s Lagrange-multiplier tests, written for
-the panel as in <span class="bibtex-citation" id="id2">Knaap [<a class="reference internal" href="../references.html#id29" title="Elijah Knaap. A Bayesian Lagrange-multiplier framework for spatial cross-section, panel and flow models. Spatial Economic Analysis, pages 1–22, 2026. URL: https://doi.org/10.1080/17421772.2026.2747002, doi:10.1080/17421772.2026.2747002.">2026</a>]</span> and named with a
+the panel as in <span class="bibtex-citation" id="id2">Knaap [<a class="reference internal" href="../references.html#id30" title="Elijah Knaap. A Bayesian Lagrange-multiplier framework for spatial cross-section, panel and flow models. Spatial Economic Analysis, pages 1–22, 2026. URL: https://doi.org/10.1080/17421772.2026.2747002, doi:10.1080/17421772.2026.2747002.">2026</a>]</span> and named with a
 <code class="docutils literal notranslate"><span class="pre">Panel-</span></code> prefix. Under fixed effects they score the
 transformed likelihood the demeaned data give (Lee &amp; Yu 2010); under random
 effects the unit effects are integrated out of the likelihood.
@@ -4710,47 +5231,47 @@ tests and the same tree.</p>
   <tbody>
     <tr>
       <th>Panel-LM-Error</th>
-      <td>0.664</td>
+      <td>0.674</td>
       <td>1</td>
-      <td>0.415</td>
+      <td>0.412</td>
       <td>0.065</td>
       <td>0.079</td>
-      <td>0.781</td>
-      <td>0.509</td>
-      <td>1.358</td>
+      <td>0.787</td>
+      <td>0.529</td>
+      <td>1.390</td>
     </tr>
     <tr>
       <th>Panel-LM-WX</th>
-      <td>2.538</td>
+      <td>2.541</td>
       <td>4</td>
-      <td>0.638</td>
+      <td>0.637</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>2.530</td>
-      <td>2.134</td>
-      <td>2.913</td>
+      <td>2.539</td>
+      <td>2.121</td>
+      <td>2.924</td>
     </tr>
     <tr>
       <th>Panel-Robust-LM-WX</th>
-      <td>1.923</td>
+      <td>1.920</td>
       <td>4</td>
-      <td>0.750</td>
+      <td>0.751</td>
       <td>NaN</td>
       <td>NaN</td>
-      <td>1.934</td>
-      <td>1.667</td>
-      <td>2.279</td>
+      <td>1.936</td>
+      <td>1.656</td>
+      <td>2.273</td>
     </tr>
     <tr>
       <th>Panel-Robust-LM-Error</th>
-      <td>0.049</td>
+      <td>0.053</td>
       <td>1</td>
-      <td>0.825</td>
-      <td>0.037</td>
+      <td>0.819</td>
+      <td>0.038</td>
       <td>0.165</td>
-      <td>0.144</td>
-      <td>0.011</td>
-      <td>1.009</td>
+      <td>0.147</td>
+      <td>0.012</td>
+      <td>1.083</td>
     </tr>
   </tbody>
 </table>

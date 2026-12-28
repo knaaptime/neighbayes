@@ -30,6 +30,8 @@
       ~PanelSARREPriors.rho_upper
       ~PanelSARREPriors.sigma2_alpha
       ~PanelSARREPriors.sigma2_beta
+      ~PanelSARREPriors.time_effect_mu
+      ~PanelSARREPriors.time_effect_sigma
       ~PanelSARREPriors.unit_effect_sd_nu
       ~PanelSARREPriors.unit_effect_sd_scale
    

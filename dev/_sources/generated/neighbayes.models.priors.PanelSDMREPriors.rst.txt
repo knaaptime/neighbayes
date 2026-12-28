@@ -1,0 +1,38 @@
+﻿neighbayes.models.priors.PanelSDMREPriors
+=========================================
+
+.. currentmodule:: neighbayes.models.priors
+
+.. autoclass:: PanelSDMREPriors
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~PanelSDMREPriors.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~PanelSDMREPriors.beta_mu
+      ~PanelSDMREPriors.beta_sigma
+      ~PanelSDMREPriors.nu
+      ~PanelSDMREPriors.rho_lower
+      ~PanelSDMREPriors.rho_upper
+      ~PanelSDMREPriors.sigma2_alpha
+      ~PanelSDMREPriors.sigma2_beta
+      ~PanelSDMREPriors.time_effect_mu
+      ~PanelSDMREPriors.time_effect_sigma
+      ~PanelSDMREPriors.unit_effect_sd_nu
+      ~PanelSDMREPriors.unit_effect_sd_scale
+   
+   

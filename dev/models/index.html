@@ -930,7 +930,7 @@ the model is constructed.</p>
 <tbody>
 <tr class="row-even"><td><p><a class="reference internal" href="gaussian.html"><span class="std std-doc">Continuous</span></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">OLS</span></code>, <code class="docutils literal notranslate"><span class="pre">SLX</span></code>, <code class="docutils literal notranslate"><span class="pre">SAR</span></code>, <code class="docutils literal notranslate"><span class="pre">SEM</span></code>, <code class="docutils literal notranslate"><span class="pre">SDM</span></code>, <code class="docutils literal notranslate"><span class="pre">SDEM</span></code></p></td>
-<td><p>all, with fixed unit effects, time effects or a lagged outcome; <code class="docutils literal notranslate"><span class="pre">OLS</span></code>, <code class="docutils literal notranslate"><span class="pre">SAR</span></code>, <code class="docutils literal notranslate"><span class="pre">SEM</span></code> and <code class="docutils literal notranslate"><span class="pre">SDEM</span></code> with random unit effects</p></td>
+<td><p>all, with fixed, random, spatial or doubly correlated unit effects, time effects, or a lagged outcome</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="multilevel.html"><span class="std std-doc">Continuous, in nested groups</span></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Multilevel</span></code></p></td>
@@ -938,7 +938,7 @@ the model is constructed.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="binary.html"><span class="std std-doc">Binary</span></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">Logit</span></code>, <code class="docutils literal notranslate"><span class="pre">SARLogit</span></code>, <code class="docutils literal notranslate"><span class="pre">SEMLogit</span></code>, <code class="docutils literal notranslate"><span class="pre">SDEMLogit</span></code>, <code class="docutils literal notranslate"><span class="pre">Probit</span></code>, <code class="docutils literal notranslate"><span class="pre">SARProbit</span></code>, <code class="docutils literal notranslate"><span class="pre">SEMProbit</span></code>, <code class="docutils literal notranslate"><span class="pre">SDEMProbit</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">SARLogit</span></code> and <code class="docutils literal notranslate"><span class="pre">SARProbit</span></code>, with random or spatial unit effects and time effects</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SARLogit</span></code> and <code class="docutils literal notranslate"><span class="pre">SARProbit</span></code>, with random, spatial or doubly correlated unit effects and time effects</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="censored.html"><span class="std std-doc">Censored</span></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">SARTobit</span></code>, <code class="docutils literal notranslate"><span class="pre">SEMTobit</span></code>, <code class="docutils literal notranslate"><span class="pre">SDMTobit</span></code></p></td>
@@ -974,18 +974,21 @@ the model is constructed.</p>
 <td><p>makes the model a panel; a flow takes <code class="docutils literal notranslate"><span class="pre">T</span></code> alone</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">unit_effects</span></code>, or <code class="docutils literal notranslate"><span class="pre">pair_effects</span></code> for a flow</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;fixed&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code>; the binary SAR panels also take <code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;fixed&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code>; the Gaussian and the binary SAR panels also take <code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;double&quot;</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">time_effects=True</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">mundlak</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> adds the covariates’ unit means beside random unit effects; <code class="docutils literal notranslate"><span class="pre">&quot;durbin&quot;</span></code> adds the means’ spatial lags as well</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">time_effects=True</span></code></p></td>
 <td><p>adds one effect per period</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dynamic=True</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dynamic=True</span></code></p></td>
 <td><p>adds the outcome’s time lag; <code class="docutils literal notranslate"><span class="pre">&quot;restricted&quot;</span></code> gives the restricted dynamic SDM</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">separable=True</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">separable=True</span></code></p></td>
 <td><p>pins <span class="math notranslate nohighlight">\(\rho_w = -\rho_d \rho_o\)</span> in a flow model</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">robust=True</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">robust=True</span></code></p></td>
 <td><p>gives a Gaussian or Tobit model Student-t errors with fixed degrees of freedom</p></td>
 </tr>
 </tbody>

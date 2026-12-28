@@ -30,6 +30,8 @@
       ~PanelSEMREPriors.nu
       ~PanelSEMREPriors.sigma2_alpha
       ~PanelSEMREPriors.sigma2_beta
+      ~PanelSEMREPriors.time_effect_mu
+      ~PanelSEMREPriors.time_effect_sigma
       ~PanelSEMREPriors.unit_effect_sd_nu
       ~PanelSEMREPriors.unit_effect_sd_scale
    

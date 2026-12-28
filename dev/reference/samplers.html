@@ -901,47 +901,51 @@
 <td><p>default, but not with random effects</p></td>
 <td><p>yes</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SDEM</span></code> with random effects, dynamic panels</p></td>
+<tr class="row-even"><td><p>any Gaussian panel with random unit effects</p></td>
+<td><p>default</p></td>
+<td><p>yes, but not with spatial or doubly correlated ones</p></td>
+</tr>
+<tr class="row-odd"><td><p>dynamic panels</p></td>
 <td><p>no</p></td>
 <td><p>yes</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Multilevel</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Multilevel</span></code></p></td>
 <td><p>default</p></td>
 <td><p>yes</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">OLS</span></code>, <code class="docutils literal notranslate"><span class="pre">SLX</span></code>, the Tobits, <code class="docutils literal notranslate"><span class="pre">Logit</span></code>, <code class="docutils literal notranslate"><span class="pre">Probit</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">OLS</span></code>, <code class="docutils literal notranslate"><span class="pre">SLX</span></code> without random effects, the Tobits, <code class="docutils literal notranslate"><span class="pre">Logit</span></code>, <code class="docutils literal notranslate"><span class="pre">Probit</span></code></p></td>
 <td><p>no</p></td>
 <td><p>yes</p></td>
 </tr>
-<tr class="row-odd"><td><p>the SAR, SEM and SDEM logits, probits and negative binomials, <code class="docutils literal notranslate"><span class="pre">SARZINB</span></code>, <code class="docutils literal notranslate"><span class="pre">SARHurdleNegBin</span></code></p></td>
+<tr class="row-even"><td><p>the SAR, SEM and SDEM logits, probits and negative binomials, <code class="docutils literal notranslate"><span class="pre">SARZINB</span></code>, <code class="docutils literal notranslate"><span class="pre">SARHurdleNegBin</span></code></p></td>
 <td><p>default</p></td>
 <td><p>no</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SEMProbit</span></code> with random effects</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SEMProbit</span></code> with random effects</p></td>
 <td><p>no</p></td>
 <td><p>yes</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NegBin</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NegBin</span></code></p></td>
 <td><p>default as a panel, no in a cross-section</p></td>
 <td><p>yes</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ZINB</span></code>, <code class="docutils literal notranslate"><span class="pre">HurdleNegBin</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ZINB</span></code>, <code class="docutils literal notranslate"><span class="pre">HurdleNegBin</span></code></p></td>
 <td><p>default</p></td>
 <td><p>yes</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SARFlow</span></code>, <code class="docutils literal notranslate"><span class="pre">SEMFlow</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SARFlow</span></code>, <code class="docutils literal notranslate"><span class="pre">SEMFlow</span></code></p></td>
 <td><p>default, but not with <code class="docutils literal notranslate"><span class="pre">separable=True</span></code> or <code class="docutils literal notranslate"><span class="pre">robust=True</span></code></p></td>
 <td><p>yes</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">OLSFlow</span></code></p></td>
 <td><p>no</p></td>
 <td><p>yes</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NegBinFlow</span></code>, <code class="docutils literal notranslate"><span class="pre">SARNegBinFlow</span></code>, <code class="docutils literal notranslate"><span class="pre">SARZINBFlow</span></code>, <code class="docutils literal notranslate"><span class="pre">SARHurdleNegBinFlow</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NegBinFlow</span></code>, <code class="docutils literal notranslate"><span class="pre">SARNegBinFlow</span></code>, <code class="docutils literal notranslate"><span class="pre">SARZINBFlow</span></code>, <code class="docutils literal notranslate"><span class="pre">SARHurdleNegBinFlow</span></code></p></td>
 <td><p>default</p></td>
 <td><p>yes, but not with fixed effects</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SARPoissonFlow</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SARPoissonFlow</span></code></p></td>
 <td><p>default</p></td>
 <td><p>no</p></td>
 </tr>
@@ -972,7 +976,7 @@ NUTS needs the <code class="docutils literal notranslate"><span class="pre">nuts
 <p>Both run the same sampler on the same posterior. For NUTS, <code class="docutils literal notranslate"><span class="pre">backend</span></code> names the implementation:
 <code class="docutils literal notranslate"><span class="pre">&quot;pymc&quot;</span></code> (the default), <code class="docutils literal notranslate"><span class="pre">&quot;nutpie&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;numpyro&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;blackjax&quot;</span></code>. A backend that belongs to the
 other sampler raises.</p>
-<p>These Gibbs samplers run on NumPy only: Gaussian panels with random effects, the aspatial count panels
+<p>These Gibbs samplers run on NumPy only: the aspatial count panels
 (<code class="docutils literal notranslate"><span class="pre">NegBin</span></code>, <code class="docutils literal notranslate"><span class="pre">ZINB</span></code>, <code class="docutils literal notranslate"><span class="pre">HurdleNegBin</span></code>), <code class="docutils literal notranslate"><span class="pre">NegBinFlow</span></code>, <code class="docutils literal notranslate"><span class="pre">SARPoissonFlow</span></code>, the unrestricted <code class="docutils literal notranslate"><span class="pre">SARFlow</span></code> and
 <code class="docutils literal notranslate"><span class="pre">SEMFlow</span></code>, and the unrestricted <code class="docutils literal notranslate"><span class="pre">SARNegBinFlow</span></code> as a panel.</p>
 <p>On Apple silicon <code class="docutils literal notranslate"><span class="pre">&quot;pymc&quot;</span></code> spawns a process for each chain, as PyMC does from
@@ -1014,8 +1018,9 @@ each kept draw is one from the joint posterior. For a lag the density of ρ is t
 a quadratic whose coefficients are computed once per sweep. For an error process each evaluation also
 factors a <span class="math notranslate nohighlight">\(k \times k\)</span> matrix. With <code class="docutils literal notranslate"><span class="pre">robust=True</span></code> the sweep first draws the scales that make the
 Student-t errors a normal mixture (Geweke 1993). <code class="docutils literal notranslate"><span class="pre">slice_width</span></code> sets the initial slice interval.</p>
-<p>Panels with random unit effects have a sampler of their own, which integrates the effects out of the
-ρ step and <a class="reference internal" href="../models/gaussian.html#random-effects"><span class="std std-ref">interweaves two updates of their standard deviation</span></a>.</p>
+<p>Panels with random unit effects have a sampler of their own, which also <a class="reference internal" href="../models/gaussian.html#random-effects"><span class="std std-ref">updates the spatial parameters
+and the standard deviations together</span></a>, the effects and β
+integrated out. It serves <code class="docutils literal notranslate"><span class="pre">OLS</span></code> and <code class="docutils literal notranslate"><span class="pre">SLX</span></code> too.</p>
 <h2 id="panels-of-negbin">Panels of <code class="docutils literal notranslate"><span class="pre">NegBin</span></code><a class="headerlink" href="#panels-of-negbin" title="Link to this heading">¶</a></h2>
 <table class="docutils data align-default">
 <thead>
