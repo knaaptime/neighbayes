@@ -14,7 +14,7 @@
         <link rel="prev" href="neighbayes.models.priors.SARLogitPriors.html">
       
       
-        <link rel="next" href="neighbayes.models.priors.PanelBasePriors.html">
+        <link rel="next" href="neighbayes.models.priors.PanelBinaryPriors.html">
       
       
       <link rel="icon" href="../_static/pysal_favicon.ico">
@@ -45,7 +45,7 @@
         <link rel="stylesheet" type="text/css" href="../_static/sphinx_immaterial_theme.6efbe22605a23fcd6.min.css?v=b2ceb110" />
         <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
         <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
-        <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=93c5fc88" />
+        <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d127c87d" />
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
@@ -90,7 +90,7 @@
 
   
 
-<header class="md-header md-header--shadow" data-md-component="header">
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../index.html" title="neighbayes" class="md-header__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -216,6 +216,104 @@
     
   </nav>
   
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Home</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Get started</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../how-to/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>User guide</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="../reference/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Reference</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../background.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Background</span>
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
 </header>
     
     <div class="md-container" data-md-component="container">
@@ -223,8 +321,6 @@
       
       
       
-        
-          
         
       
       <main class="md-main" data-md-component="main">
@@ -238,8 +334,10 @@
                     
 
 
+  
 
-<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
     <a href="../index.html" title="neighbayes" class="md-nav__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -292,12 +390,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../installation.html" class="md-nav__link">
+      <a href="../tutorial/index.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Installation</span>
+    <span>Get started</span>
     
   </span>
   
@@ -309,580 +407,24 @@
     
       
       
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Tutorial</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Tutorial</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
   
   
   
   
   
     <li class="md-nav__item">
-      <a href="../tutorial/quickstart.html" class="md-nav__link">
+      <a href="../how-to/index.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Getting Started with neighbayes</span>
+    <span>User guide</span>
     
   </span>
   
 
       </a>
     </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_spatial_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Bayesian spatial models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Spatial panel models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>How-<wbr>to guides</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4">
-            <span class="md-nav__icon md-icon"></span>
-            <span>How-<wbr>to guides</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/priors.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to set priors</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/gibbs_sampler.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to choose and configure the Gibbs sampler</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/spatial_logit.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit a spatial logit model</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/negbin_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate spatial negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/zinb_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit zero-<wbr>inflated SAR negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/poisson_flow.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate Poisson origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/tobit_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/tobit_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit panel models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/panel_flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate panel flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/bayesian_lmtests.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run Bayesian LM specification tests</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/spatial_cv_demo.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run spatial block cross-<wbr>validation</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/prediction.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to predict at new locations</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Explanation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Explanation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../concept.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Why neighbayes</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../architecture.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Architecture</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
   
 
     
@@ -898,6 +440,9 @@
     
       
         
+        
+      
+      
         
       
     
@@ -906,11 +451,12 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../reference/index.html" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
@@ -919,11 +465,17 @@
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
             <span class="md-nav__icon md-icon"></span>
             <span>Reference</span>
           </label>
@@ -937,12 +489,36 @@
   
   
     <li class="md-nav__item">
-      <a href="../models.html" class="md-nav__link">
+      <a href="../reference/index.html#models" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Supported Models</span>
+    <span>Models</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/index.html#methods" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Methods</span>
     
   </span>
   
@@ -964,13 +540,66 @@
     
     
       
+      
+        
+      
     
     
     <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_2" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../reference/index.html#api-and-sources" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>API and sources</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            <span>API and sources</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3_1" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -979,7 +608,7 @@
   
   
   <span class="md-ellipsis">
-    <span>API reference</span>
+    <span>API</span>
     
   </span>
   
@@ -987,16 +616,16 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_6_2" id="__nav_6_2_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_4_3_1" id="__nav_4_3_1_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_2_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_6_2">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_3_1_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4_3_1">
             <span class="md-nav__icon md-icon"></span>
-            <span>API reference</span>
+            <span>API</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -1032,12 +661,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../api.html#default-gibbs-priors" class="md-nav__link">
+      <a href="../api.html#priors-for-gibbs-sampling" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Default Gibbs Priors</span>
+    <span>Priors for Gibbs sampling</span>
     
   </span>
   
@@ -1059,22 +688,25 @@
     
     
       
+      
+        
+      
     
     
     <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_2_3" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3_1_3" checked>
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../api.html#default-nuts-priors" class="md-nav__link ">
+            <a href="../api.html#priors-for-nuts" class="md-nav__link ">
               
   
   
   <span class="md-ellipsis">
-    <span>Default NUTS Priors</span>
+    <span>Priors for NUTS</span>
     
   </span>
   
@@ -1082,18 +714,42 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_6_2_3" id="__nav_6_2_3_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_4_3_1_3" id="__nav_4_3_1_3_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_6_2_3_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_6_2_3">
+        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_4_3_1_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4_3_1_3">
             <span class="md-nav__icon md-icon"></span>
-            <span>Default NUTS Priors</span>
+            <span>Priors for NUTS</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="neighbayes.models.priors.BasePriors.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>neighbayes.<wbr>models.<wbr>priors.<wbr>Base<wbr>Priors</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -1391,6 +1047,30 @@
   
   
     <li class="md-nav__item">
+      <a href="neighbayes.models.priors.ProbitPriors.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>neighbayes.<wbr>models.<wbr>priors.<wbr>Probit<wbr>Priors</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="neighbayes.models.priors.SARProbitPriors.html" class="md-nav__link">
         
   
@@ -1539,7 +1219,7 @@
       <span aria-label="Python class" class="objinfo-icon objinfo-icon__data" title="Python class">C</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.priors.SEMLogitPriors (Python class) — Priors for neighbayes.models.SEMLogit, the latent SEM logit."><span>neighbayes.<wbr>models.<wbr>priors.<wbr>SEMLogit<wbr>Priors</span></span>
+      <span title="neighbayes.models.priors.SEMLogitPriors (Python class) — Priors for neighbayes.models.SEMLogit."><span>neighbayes.<wbr>models.<wbr>priors.<wbr>SEMLogit<wbr>Priors</span></span>
     </span>
   </a>
   
@@ -1615,6 +1295,30 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="neighbayes.models.priors.PanelBinaryPriors.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>neighbayes.<wbr>models.<wbr>priors.<wbr>Panel<wbr>Binary<wbr>Priors</span>
+    
+  </span>
+  
+
+      </a>
     </li>
   
 
@@ -2213,12 +1917,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../api.html#bayesian-diagnostics" class="md-nav__link">
+      <a href="../api.html#specification-tests" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Bayesian Diagnostics</span>
+    <span>Specification tests</span>
     
   </span>
   
@@ -2237,12 +1941,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../api.html#data-generating-processes" class="md-nav__link">
+      <a href="../api.html#model-comparison" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Data Generating Processes</span>
+    <span>Model comparison</span>
     
   </span>
   
@@ -2261,12 +1965,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../api.html#graph-utilities" class="md-nav__link">
+      <a href="../api.html#sampler-diagnostics" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Graph Utilities</span>
+    <span>Sampler diagnostics</span>
     
   </span>
   
@@ -2285,12 +1989,108 @@
   
   
     <li class="md-nav__item">
-      <a href="../api.html#runtime-configuration" class="md-nav__link">
+      <a href="../api.html#cross-validation" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Runtime Configuration</span>
+    <span>Cross-<wbr>validation</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html#simulators" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Simulators</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html#flow-graphs-and-designs" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Flow graphs and designs</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html#log-determinants" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Log-<wbr>determinants</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html#configuration" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Configuration</span>
     
   </span>
   
@@ -2323,226 +2123,7 @@
   
   
   <span class="md-ellipsis">
-    <span>References</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
-        
-          
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Validation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Validation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../validation/index.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>External Validation &amp; Replication</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
-        
-          
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Performance</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../performance/index.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance &amp; Profiling</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
-        
-          
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>For contributors</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
-            <span class="md-nav__icon md-icon"></span>
-            <span>For contributors</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Git<wbr>Hub</span>
+    <span>Bibliography</span>
     
   </span>
   
@@ -2566,7 +2147,7 @@
   
   
   <span class="md-ellipsis">
-    <span>Changelog</span>
+    <span>Release notes</span>
     
   </span>
   
@@ -2582,6 +2163,38 @@
       
     </li>
   
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../background.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Background</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
   
 
     
@@ -2614,7 +2227,7 @@
       <span aria-label="Python class" class="objinfo-icon objinfo-icon__data" title="Python class">C</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.priors.SEMLogitPriors (Python class) — Priors for neighbayes.models.SEMLogit, the latent SEM logit."><span>neighbayes.<wbr>models.<wbr>priors.<wbr>SEMLogit<wbr>Priors</span></span>
+      <span title="neighbayes.models.priors.SEMLogitPriors (Python class) — Priors for neighbayes.models.SEMLogit."><span>neighbayes.<wbr>models.<wbr>priors.<wbr>SEMLogit<wbr>Priors</span></span>
     </span>
   </a>
   
@@ -2713,13 +2326,13 @@
 <h1 id="neighbayes-models-priors-semlogitpriors">neighbayes.models.priors.SEMLogitPriors<a class="headerlink" href="#neighbayes-models-priors-semlogitpriors" title="Link to this heading">¶</a></h1>
 <dl class="py class objdesc">
 <dt class="sig sig-object highlight sig-wrap py" id="neighbayes.models.priors.SEMLogitPriors">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">neighbayes.models.priors.</span></span><span class="sig-name descname"><span class="pre">SEMLogitPriors</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.lam_lower (Python parameter)"><span class="n"><span class="pre">lam_lower</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="o">-</span><span class="mf">0.999</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.lam_upper (Python parameter)"><span class="n"><span class="pre">lam_upper</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.999</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.beta_mu (Python parameter)"><span class="n"><span class="pre">beta_mu</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.beta_sigma (Python parameter)"><span class="n"><span class="pre">beta_sigma</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.2.0/neighbayes/models/priors.py#L343-L354"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.SEMLogitPriors" title="Link to this definition">¶</a></dt>
-<dd><p>Priors for <a class="reference internal" href="neighbayes.models.SEMLogit.html#neighbayes.models.SEMLogit" title="neighbayes.models.SEMLogit (Python class) — Bayesian latent SEM logit, sampled by an exact Gibbs sweep."><code class="xref py py-class docutils literal notranslate"><span class="pre">neighbayes.models.SEMLogit</span></code></a>, the latent SEM logit.</p>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">neighbayes.models.priors.</span></span><span class="sig-name descname"><span class="pre">SEMLogitPriors</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.lam_lower (Python parameter)"><span class="n"><span class="pre">lam_lower</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="o">-</span><span class="mf">0.999</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.lam_upper (Python parameter)"><span class="n"><span class="pre">lam_upper</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.999</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.beta_mu (Python parameter)"><span class="n"><span class="pre">beta_mu</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.beta_sigma (Python parameter)"><span class="n"><span class="pre">beta_sigma</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.3.0/neighbayes/models/priors.py#L339-L350"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.SEMLogitPriors" title="Link to this definition">¶</a></dt>
+<dd><p>Priors for <a class="reference internal" href="neighbayes.models.SEMLogit.html#neighbayes.models.SEMLogit" title="neighbayes.models.SEMLogit (Python class) — Bayesian SEM logit, sampled by an exact Gibbs sweep."><code class="xref py py-class docutils literal notranslate"><span class="pre">neighbayes.models.SEMLogit</span></code></a>.</p>
 <p><a class="reference internal" href="neighbayes.models.priors.SARLogitPriors.html#neighbayes.models.priors.SARLogitPriors" title="neighbayes.models.priors.SARLogitPriors (Python class) — Priors for neighbayes.models.SARLogit."><code class="xref py py-class docutils literal notranslate"><span class="pre">SARLogitPriors</span></code></a> with the bounds on the spatial error parameter
 <code class="docutils literal notranslate"><span class="pre">lam</span></code> in place of <code class="docutils literal notranslate"><span class="pre">rho</span></code>’s.</p>
 <dl class="py method objdesc">
 <dt class="sig sig-object highlight sig-wrap py" id="neighbayes.models.priors.SEMLogitPriors.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.lam_lower (Python parameter)"><span class="n"><span class="pre">lam_lower</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="o">-</span><span class="mf">0.999</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.lam_upper (Python parameter)"><span class="n"><span class="pre">lam_upper</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.999</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.beta_mu (Python parameter)"><span class="n"><span class="pre">beta_mu</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.beta_sigma (Python parameter)"><span class="n"><span class="pre">beta_sigma</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.2.0/neighbayes/models/priors.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.SEMLogitPriors.__init__" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.lam_lower (Python parameter)"><span class="n"><span class="pre">lam_lower</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="o">-</span><span class="mf">0.999</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.lam_upper (Python parameter)"><span class="n"><span class="pre">lam_upper</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">0.999</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.beta_mu (Python parameter)"><span class="n"><span class="pre">beta_mu</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.SEMLogitPriors" title="neighbayes.models.priors.SEMLogitPriors.__init__.beta_sigma (Python parameter)"><span class="n"><span class="pre">beta_sigma</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.3.0/neighbayes/models/priors.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.SEMLogitPriors.__init__" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <p class="rubric">Methods</p>
@@ -2749,22 +2362,22 @@
 </table>
 <dl class="py attribute objdesc">
 <dt class="sig sig-object highlight py" id="neighbayes.models.priors.SEMLogitPriors.beta_mu">
-<span class="sig-name descname"><span class="pre">beta_mu</span></span><span class="p"> <span class="pre">=</span> </span><code class="code python docutils literal highlight highlight-python"><span class="kc">None</span></code><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.2.0/neighbayes/models/priors.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.SEMLogitPriors.beta_mu" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">beta_mu</span></span><span class="p"> <span class="pre">=</span> </span><code class="code python docutils literal highlight highlight-python"><span class="kc">None</span></code><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.3.0/neighbayes/models/priors.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.SEMLogitPriors.beta_mu" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute objdesc">
 <dt class="sig sig-object highlight py" id="neighbayes.models.priors.SEMLogitPriors.beta_sigma">
-<span class="sig-name descname"><span class="pre">beta_sigma</span></span><span class="p"> <span class="pre">=</span> </span><code class="code python docutils literal highlight highlight-python"><span class="kc">None</span></code><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.2.0/neighbayes/models/priors.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.SEMLogitPriors.beta_sigma" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">beta_sigma</span></span><span class="p"> <span class="pre">=</span> </span><code class="code python docutils literal highlight highlight-python"><span class="kc">None</span></code><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.3.0/neighbayes/models/priors.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.SEMLogitPriors.beta_sigma" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute objdesc">
 <dt class="sig sig-object highlight py" id="neighbayes.models.priors.SEMLogitPriors.lam_lower">
-<span class="sig-name descname"><span class="pre">lam_lower</span></span><span class="p"> <span class="pre">=</span> </span><code class="code python docutils literal highlight highlight-python"><span class="o">-</span><span class="mf">0.999</span></code><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.2.0/neighbayes/models/priors.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.SEMLogitPriors.lam_lower" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">lam_lower</span></span><span class="p"> <span class="pre">=</span> </span><code class="code python docutils literal highlight highlight-python"><span class="o">-</span><span class="mf">0.999</span></code><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.3.0/neighbayes/models/priors.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.SEMLogitPriors.lam_lower" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute objdesc">
 <dt class="sig sig-object highlight py" id="neighbayes.models.priors.SEMLogitPriors.lam_upper">
-<span class="sig-name descname"><span class="pre">lam_upper</span></span><span class="p"> <span class="pre">=</span> </span><code class="code python docutils literal highlight highlight-python"><span class="mf">0.999</span></code><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.2.0/neighbayes/models/priors.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.SEMLogitPriors.lam_upper" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">lam_upper</span></span><span class="p"> <span class="pre">=</span> </span><code class="code python docutils literal highlight highlight-python"><span class="mf">0.999</span></code><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.3.0/neighbayes/models/priors.py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.SEMLogitPriors.lam_upper" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 </dd></dl>
@@ -2831,7 +2444,7 @@
     </div>
     
     
-    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
+    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
     
       
         <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>

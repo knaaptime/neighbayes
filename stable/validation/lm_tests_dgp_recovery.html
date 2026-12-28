@@ -21,7 +21,7 @@
     
     
       
-        <title>LM decision-tree recovery on known DGPs - neighbayes</title>
+        <title>Decision-tree recovery - neighbayes</title>
       
     
     
@@ -45,7 +45,7 @@
         <link rel="stylesheet" type="text/css" href="../_static/sphinx_immaterial_theme.6efbe22605a23fcd6.min.css?v=b2ceb110" />
         <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
         <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
-        <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=93c5fc88" />
+        <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d127c87d" />
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
@@ -90,7 +90,7 @@
 
   
 
-<header class="md-header md-header--shadow" data-md-component="header">
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../index.html" title="neighbayes" class="md-header__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -109,7 +109,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              LM decision-tree recovery on known DGPs
+              Decision-tree recovery
             
           </span>
         </div>
@@ -216,6 +216,104 @@
     
   </nav>
   
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Home</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Get started</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../how-to/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>User guide</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../reference/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Reference</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="../background.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Background</span>
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
 </header>
     
     <div class="md-container" data-md-component="container">
@@ -223,8 +321,6 @@
       
       
       
-        
-          
         
       
       <main class="md-main" data-md-component="main">
@@ -238,8 +334,10 @@
                     
 
 
+  
 
-<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
     <a href="../index.html" title="neighbayes" class="md-nav__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -292,12 +390,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../installation.html" class="md-nav__link">
+      <a href="../tutorial/index.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Installation</span>
+    <span>Get started</span>
     
   </span>
   
@@ -313,520 +411,96 @@
   
   
   
+  
+    <li class="md-nav__item">
+      <a href="../how-to/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>User guide</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Reference</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
     
     
       
         
         
       
+      
+        
+      
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
         
           
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../background.html" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
-    <span>Tutorial</span>
+    <span>Background</span>
     
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Tutorial</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/quickstart.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Getting Started with neighbayes</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
             
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_spatial_models.html" class="md-nav__link">
+          </div>
         
-  
-  
-  <span class="md-ellipsis">
-    <span>Bayesian spatial models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Spatial panel models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>How-<wbr>to guides</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4">
-            <span class="md-nav__icon md-icon"></span>
-            <span>How-<wbr>to guides</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/priors.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to set priors</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/gibbs_sampler.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to choose and configure the Gibbs sampler</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/spatial_logit.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit a spatial logit model</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/negbin_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate spatial negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/zinb_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit zero-<wbr>inflated SAR negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/poisson_flow.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate Poisson origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/tobit_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/tobit_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit panel models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/panel_flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate panel flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/bayesian_lmtests.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run Bayesian LM specification tests</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/spatial_cv_demo.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run spatial block cross-<wbr>validation</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/prediction.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to predict at new locations</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Explanation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
           <label class="md-nav__title" for="__nav_5">
             <span class="md-nav__icon md-icon"></span>
-            <span>Explanation</span>
+            <span>Background</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -878,178 +552,6 @@
 
               
             
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Reference</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Reference</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Supported Models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>API reference</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../references.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>References</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-    
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Validation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_7">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Validation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
               
                 
   
@@ -1060,6 +562,9 @@
   
     
     
+      
+      
+        
       
     
     
@@ -1067,7 +572,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -1076,7 +581,7 @@
   
   
   <span class="md-ellipsis">
-    <span>External Validation &amp; Replication</span>
+    <span>Validation</span>
     
   </span>
   
@@ -1084,16 +589,16 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_7_1" id="__nav_7_1_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_1_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_7_1">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5_3">
             <span class="md-nav__icon md-icon"></span>
-            <span>External Validation &amp; Replication</span>
+            <span>Validation</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -1110,7 +615,7 @@
   
   
   <span class="md-ellipsis">
-    <span>`spreg` Comparison</span>
+    <span>Cross-<wbr>sections against spreg</span>
     
   </span>
   
@@ -1134,7 +639,7 @@
   
   
   <span class="md-ellipsis">
-    <span>MATLAB Toolkit Comparison</span>
+    <span>MATLAB toolkits</span>
     
   </span>
   
@@ -1158,7 +663,7 @@
   
   
   <span class="md-ellipsis">
-    <span>Elhorst Panel Replication</span>
+    <span>Elhorst et al.<wbr> <wbr>(2024)</span>
     
   </span>
   
@@ -1182,7 +687,7 @@
   
   
   <span class="md-ellipsis">
-    <span>LM Tests vs `spreg`</span>
+    <span>Tests against spreg</span>
     
   </span>
   
@@ -1213,7 +718,7 @@
   
   
   <span class="md-ellipsis">
-    <span>LM Decision-<wbr>Tree Recovery</span>
+    <span>Decision-<wbr>tree recovery</span>
     
   </span>
   
@@ -1226,7 +731,7 @@
   
   
   <span class="md-ellipsis">
-    <span>LM Decision-<wbr>Tree Recovery</span>
+    <span>Decision-<wbr>tree recovery</span>
     
   </span>
   
@@ -1285,55 +790,6 @@
 
               
             
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
-        
-          
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Performance</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
               
                 
   
@@ -1347,104 +803,7 @@
   
   
   <span class="md-ellipsis">
-    <span>Performance &amp; Profiling</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
-        
-          
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>For contributors</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
-            <span class="md-nav__icon md-icon"></span>
-            <span>For contributors</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Git<wbr>Hub</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes/releases" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Changelog</span>
+    <span>Performance</span>
     
   </span>
   
@@ -1530,73 +889,22 @@
   
   
 
-<h1 id="lm-decision-tree-recovery-on-known-dgps">LM decision-tree recovery on known DGPs<a class="headerlink" href="#lm-decision-tree-recovery-on-known-dgps" title="Link to this heading">¶</a></h1>
-<p>Does the specification-test decision tree land on the model that generated the
-data? Each scenario simulates from a known DGP, runs the tree from one or more
-starting models, and records the terminal recommendation.</p>
-<p>This is evidence about the implementation, not a guide to using it — for that
-see <a class="reference internal" href="../how-to/bayesian_lmtests.html"><span class="std std-doc">How to run Bayesian LM specification tests</span></a>.</p>
+<h1 id="decision-tree-recovery">Decision-tree recovery<a class="headerlink" href="#decision-tree-recovery" title="Link to this heading">¶</a></h1>
+<p>Does the decision tree of the <a class="reference internal" href="../how-to/bayesian_lmtests.html"><span class="std std-doc">specification tests</span></a>
+recommend the model that generated the data? Each row below simulates one data set
+from a known model, fits a starting model to it, and records the recommendation.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
-
-<span class="kn">import</span><span class="w"> </span><span class="nn">libpysal</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">OLS</span><span class="p">,</span> <span class="n">SAR</span><span class="p">,</span> <span class="n">SEM</span><span class="p">,</span> <span class="n">SLX</span>
-
-<span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">category</span><span class="o">=</span><span class="ne">FutureWarning</span><span class="p">)</span>
-<span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">category</span><span class="o">=</span><span class="ne">UserWarning</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-</div>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">geopandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">gpd</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">libpysal.graph</span><span class="w"> </span><span class="kn">import</span> <span class="n">Graph</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">libpysal.weights</span><span class="w"> </span><span class="kn">import</span> <span class="n">Rook</span>
-
-<span class="c1"># Generate data under H0: no spatial dependence</span>
-<span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
-
-<span class="c1"># Load Columbus dataset for spatial weights</span>
-<span class="n">columbus_path</span> <span class="o">=</span> <span class="n">libpysal</span><span class="o">.</span><span class="n">examples</span><span class="o">.</span><span class="n">get_path</span><span class="p">(</span><span class="s2">"columbus.shp"</span><span class="p">)</span>
-<span class="n">gdf</span> <span class="o">=</span> <span class="n">gpd</span><span class="o">.</span><span class="n">read_file</span><span class="p">(</span><span class="n">columbus_path</span><span class="p">)</span>
-
-<span class="c1"># Create a Graph (modern libpysal API) for neighbayes models</span>
-<span class="c1"># Row-standardize the graph so spatial models work correctly</span>
-<span class="n">g</span> <span class="o">=</span> <span class="n">Graph</span><span class="o">.</span><span class="n">build_contiguity</span><span class="p">(</span><span class="n">gdf</span><span class="p">,</span> <span class="n">rook</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">transform</span><span class="p">(</span><span class="s2">"r"</span><span class="p">)</span>
-<span class="n">n</span> <span class="o">=</span> <span class="n">g</span><span class="o">.</span><span class="n">n</span>
-
-<span class="c1"># Legacy W for spreg comparison</span>
-<span class="n">w_spreg</span> <span class="o">=</span> <span class="n">Rook</span><span class="o">.</span><span class="n">from_shapefile</span><span class="p">(</span><span class="n">columbus_path</span><span class="p">)</span>
-<span class="n">w_spreg</span><span class="o">.</span><span class="n">transform</span> <span class="o">=</span> <span class="s2">"r"</span>
-
-<span class="c1"># Get sparse and dense W matrices</span>
-<span class="n">W_sparse</span> <span class="o">=</span> <span class="n">g</span><span class="o">.</span><span class="n">sparse</span><span class="o">.</span><span class="n">tocsr</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-<span class="n">W_dense</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">W_sparse</span><span class="o">.</span><span class="n">todense</span><span class="p">())</span>
-
-<span class="c1"># Design matrix</span>
-<span class="n">k</span> <span class="o">=</span> <span class="mi">3</span>
-<span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">k</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))])</span>
-<span class="n">beta_true</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.5</span><span class="p">])</span>
-<span class="n">y</span> <span class="o">=</span> <span class="n">X</span> <span class="o">@</span> <span class="n">beta_true</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"W shape: </span><span class="si">{</span><span class="n">W_sparse</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, nnz: </span><span class="si">{</span><span class="n">W_sparse</span><span class="o">.</span><span class="n">nnz</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>W shape: (49, 49), nnz: 200
 </code></pre></div>
 </div>
 </div>
 </div>
 <h2 id="cross-sectional-recovery">Cross-sectional recovery<a class="headerlink" href="#cross-sectional-recovery" title="Link to this heading">¶</a></h2>
-<p>Simulate from each cross-sectional DGP, start the
-decision tree from several plausible models, and record where it lands.</p>
+<p>A 12 × 12 grid, with strong dependence.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.dgp</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -1630,26 +938,6 @@ decision tree from several plausible models, and record where it lands.</p>
     <span class="s2">"SDM"</span><span class="p">:</span> <span class="n">simulate_sdm</span><span class="p">(</span><span class="n">rho</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">beta1</span><span class="o">=</span><span class="n">beta1</span><span class="p">,</span> <span class="n">beta2</span><span class="o">=</span><span class="n">beta2</span><span class="p">,</span> <span class="o">**</span><span class="n">COMMON</span><span class="p">),</span>
     <span class="s2">"SDEM"</span><span class="p">:</span> <span class="n">simulate_sdem</span><span class="p">(</span><span class="n">lam</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">beta1</span><span class="o">=</span><span class="n">beta1</span><span class="p">,</span> <span class="n">beta2</span><span class="o">=</span><span class="n">beta2</span><span class="p">,</span> <span class="o">**</span><span class="n">COMMON</span><span class="p">),</span>
 <span class="p">}</span>
-
-<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">scenarios</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="nb">print</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">5s</span><span class="si">}</span><span class="s2">  n=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s1">'y'</span><span class="p">])</span><span class="si">:</span><span class="s2">3d</span><span class="si">}</span><span class="s2">  X.shape=</span><span class="si">{</span><span class="n">d</span><span class="p">[</span><span class="s1">'X'</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">  "</span>
-        <span class="sa">f</span><span class="s2">"true params: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s1">'params_true'</span><span class="p">]</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2">"</span>
-    <span class="p">)</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>OLS    n=144  X.shape=(144, 2)  true params: ['beta', 'sigma']
-SAR    n=144  X.shape=(144, 2)  true params: ['rho', 'beta', 'sigma']
-SEM    n=144  X.shape=(144, 2)  true params: ['lam', 'beta', 'sigma']
-SLX    n=144  X.shape=(144, 2)  true params: ['beta1', 'beta2', 'sigma']
-SDM    n=144  X.shape=(144, 2)  true params: ['rho', 'beta1', 'beta2', 'sigma']
-SDEM   n=144  X.shape=(144, 2)  true params: ['lam', 'beta1', 'beta2', 'sigma']
-</code></pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>/home/runner/micromamba/envs/test/lib/python3.14/site-packages/tqdm/auto.py:21: TqdmWarning: IProgress not found. Please update jupyter and ipywidgets. See https://ipywidgets.readthedocs.io/en/stable/user_install.html
-  from .autonotebook import tqdm as notebook_tqdm
 </code></pre></div>
 </div>
 </div>
@@ -1671,11 +959,12 @@ SDEM   n=144  X.shape=(144, 2)  true params: ['lam', 'beta1', 'beta2', 'sigma']
     <span class="k">return</span> <span class="n">model</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">diagnose</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">ALPHA</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Return (recommended_model, diagnostics_df)."""</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">diagnose</span><span class="p">(</span><span class="n">model</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The recommended model, and the tests that reject."""</span>
     <span class="n">diag</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">spatial_diagnostics</span><span class="p">()</span>
-    <span class="n">rec</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="n">alpha</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"model"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">rec</span><span class="p">,</span> <span class="n">diag</span>
+    <span class="n">rejecting</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">diag</span><span class="o">.</span><span class="n">index</span><span class="p">[</span><span class="n">diag</span><span class="p">[</span><span class="s2">"p_value"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">ALPHA</span><span class="p">])</span>
+    <span class="n">recommended</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="n">ALPHA</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"model"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">recommended</span><span class="p">,</span> <span class="n">rejecting</span>
 </code></pre></div>
 </div>
 </div>
@@ -1695,12 +984,10 @@ SDEM   n=144  X.shape=(144, 2)  true params: ['lam', 'beta1', 'beta2', 'sigma']
 <span class="p">]</span>
 
 <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="n">fitted</span> <span class="o">=</span> <span class="p">{}</span>
 <span class="k">for</span> <span class="n">dgp_name</span><span class="p">,</span> <span class="n">start_cls</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="n">experiments</span><span class="p">:</span>
     <span class="n">sim</span> <span class="o">=</span> <span class="n">scenarios</span><span class="p">[</span><span class="n">dgp_name</span><span class="p">]</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">fit_start</span><span class="p">(</span><span class="n">start_cls</span><span class="p">,</span> <span class="n">sim</span><span class="p">)</span>
-    <span class="n">rec</span><span class="p">,</span> <span class="n">diag</span> <span class="o">=</span> <span class="n">diagnose</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
-    <span class="n">fitted</span><span class="p">[(</span><span class="n">dgp_name</span><span class="p">,</span> <span class="n">start_cls</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)]</span> <span class="o">=</span> <span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">diag</span><span class="p">)</span>
+    <span class="n">rec</span><span class="p">,</span> <span class="n">rejecting</span> <span class="o">=</span> <span class="n">diagnose</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
     <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
         <span class="p">{</span>
             <span class="s2">"DGP"</span><span class="p">:</span> <span class="n">dgp_name</span><span class="p">,</span>
@@ -1708,52 +995,15 @@ SDEM   n=144  X.shape=(144, 2)  true params: ['lam', 'beta1', 'beta2', 'sigma']
             <span class="s2">"Recommended"</span><span class="p">:</span> <span class="n">rec</span><span class="p">,</span>
             <span class="s2">"Expected"</span><span class="p">:</span> <span class="n">expected</span><span class="p">,</span>
             <span class="s2">"Match"</span><span class="p">:</span> <span class="s2">"yes"</span> <span class="k">if</span> <span class="n">rec</span> <span class="o">==</span> <span class="n">expected</span> <span class="k">else</span> <span class="s2">"no"</span><span class="p">,</span>
+            <span class="s2">"Tests rejecting"</span><span class="p">:</span> <span class="n">rejecting</span><span class="p">,</span>
         <span class="p">}</span>
     <span class="p">)</span>
 
-<span class="n">summary</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>
-<span class="n">summary</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 600 tune and 600 draw iterations (1_200 + 1_200 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 600 tune and 600 draw iterations (1_200 + 1_200 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 600 tune and 600 draw iterations (1_200 + 1_200 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 600 tune and 600 draw iterations (1_200 + 1_200 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 600 tune and 600 draw iterations (1_200 + 1_200 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 600 tune and 600 draw iterations (1_200 + 1_200 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 600 tune and 600 draw iterations (1_200 + 1_200 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-</code></pre></div>
-</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -1777,6 +1027,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <th>Recommended</th>
       <th>Expected</th>
       <th>Match</th>
+      <th>Tests rejecting</th>
     </tr>
   </thead>
   <tbody>
@@ -1787,6 +1038,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>OLS</td>
       <td>OLS</td>
       <td>yes</td>
+      <td></td>
     </tr>
     <tr>
       <th>1</th>
@@ -1795,6 +1047,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SAR</td>
       <td>SAR</td>
       <td>yes</td>
+      <td>LM-Lag, LM-Error, LM-WX, LM-SDM-Joint, LM-SLX-...</td>
     </tr>
     <tr>
       <th>2</th>
@@ -1803,6 +1056,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SEM</td>
       <td>SEM</td>
       <td>yes</td>
+      <td>LM-Lag, LM-Error, LM-SDM-Joint, LM-SLX-Error-J...</td>
     </tr>
     <tr>
       <th>3</th>
@@ -1811,6 +1065,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SLX</td>
       <td>SLX</td>
       <td>yes</td>
+      <td>LM-Lag, LM-WX, LM-SDM-Joint, LM-SLX-Error-Join...</td>
     </tr>
     <tr>
       <th>4</th>
@@ -1819,6 +1074,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SLX</td>
       <td>SLX</td>
       <td>yes</td>
+      <td></td>
     </tr>
     <tr>
       <th>5</th>
@@ -1827,6 +1083,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SDM</td>
       <td>SDM</td>
       <td>yes</td>
+      <td>LM-Error, LM-WX, Robust-LM-WX</td>
     </tr>
     <tr>
       <th>6</th>
@@ -1835,6 +1092,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SDM</td>
       <td>SDM</td>
       <td>yes</td>
+      <td>LM-Lag, LM-Error, Robust-LM-Lag-SDM</td>
     </tr>
     <tr>
       <th>7</th>
@@ -1843,6 +1101,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SDEM</td>
       <td>SDEM</td>
       <td>yes</td>
+      <td>LM-Lag, LM-WX, Robust-LM-WX</td>
     </tr>
     <tr>
       <th>8</th>
@@ -1851,169 +1110,23 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SDEM</td>
       <td>SDEM</td>
       <td>yes</td>
+      <td>LM-Lag, LM-Error, Robust-LM-Error-SDEM</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="k">for</span> <span class="p">(</span><span class="n">dgp_name</span><span class="p">,</span> <span class="n">start_name</span><span class="p">),</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">diag</span><span class="p">)</span> <span class="ow">in</span> <span class="n">fitted</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="n">rec</span> <span class="o">=</span> <span class="n">summary</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"DGP == @dgp_name and `Starting model` == @start_name"</span><span class="p">)</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="nb">print</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">=== DGP=</span><span class="si">{</span><span class="n">dgp_name</span><span class="si">}</span><span class="s2"> | start=</span><span class="si">{</span><span class="n">start_name</span><span class="si">}</span><span class="s2"> | "</span>
-        <span class="sa">f</span><span class="s2">"recommended=</span><span class="si">{</span><span class="n">rec</span><span class="p">[</span><span class="s1">'Recommended'</span><span class="p">]</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">rec</span><span class="p">[</span><span class="s1">'Match'</span><span class="p">]</span><span class="si">}</span><span class="s2"> expected </span><span class="si">{</span><span class="n">rec</span><span class="p">[</span><span class="s1">'Expected'</span><span class="p">]</span><span class="si">}</span><span class="s2">) ==="</span>
-    <span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">diag</span><span class="p">[[</span><span class="s2">"statistic"</span><span class="p">,</span> <span class="s2">"df"</span><span class="p">,</span> <span class="s2">"p_value"</span><span class="p">]]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="o">.</span><span class="n">to_string</span><span class="p">())</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>=== DGP=OLS | start=OLS | recommended=OLS (yes expected OLS) ===
-                    statistic  df  p_value
-test                                      
-LM-Lag                 0.3825   1   0.5363
-LM-Error               0.0419   1   0.8379
-LM-WX                  0.8676   1   0.3516
-LM-SDM-Joint           0.9095   2   0.6346
-LM-SLX-Error-Joint     0.9095   2   0.6346
-Robust-LM-Lag          0.8676   1   0.3516
-Robust-LM-Error        0.5270   1   0.4679
-Robust-LM-WX           0.5270   1   0.4679
-
-=== DGP=SAR | start=OLS | recommended=SAR (yes expected SAR) ===
-                    statistic  df  p_value
-test                                      
-LM-Lag                59.0700   1   0.0000
-LM-Error              24.0491   1   0.0000
-LM-WX                 35.0624   1   0.0000
-LM-SDM-Joint          59.1115   2   0.0000
-LM-SLX-Error-Joint    59.1115   2   0.0000
-Robust-LM-Lag         35.0624   1   0.0000
-Robust-LM-Error        0.0415   1   0.8387
-Robust-LM-WX           0.0415   1   0.8387
-
-=== DGP=SEM | start=OLS | recommended=SEM (yes expected SEM) ===
-                    statistic  df  p_value
-test                                      
-LM-Lag                 7.2826   1   0.0070
-LM-Error              27.3355   1   0.0000
-LM-WX                  1.2500   1   0.2635
-LM-SDM-Joint          28.5856   2   0.0000
-LM-SLX-Error-Joint    28.5856   2   0.0000
-Robust-LM-Lag          1.2500   1   0.2635
-Robust-LM-Error       21.3029   1   0.0000
-Robust-LM-WX          21.3029   1   0.0000
-
-=== DGP=SLX | start=OLS | recommended=SLX (yes expected SLX) ===
-                    statistic  df  p_value
-test                                      
-LM-Lag                20.3651   1   0.0000
-LM-Error               0.2460   1   0.6199
-LM-WX                 40.2809   1   0.0000
-LM-SDM-Joint          40.5269   2   0.0000
-LM-SLX-Error-Joint    40.5269   2   0.0000
-Robust-LM-Lag         40.2809   1   0.0000
-Robust-LM-Error       20.1619   1   0.0000
-Robust-LM-WX          20.1619   1   0.0000
-
-=== DGP=SLX | start=SLX | recommended=SLX (yes expected SLX) ===
-                      statistic  df  p_value
-test                                        
-LM-Lag                   0.1074   1   0.7431
-LM-Error                 0.0061   1   0.9380
-Robust-LM-Lag-SDM        1.0313   1   0.3099
-Robust-LM-Error-SDEM     0.9299   1   0.3349
-
-=== DGP=SDM | start=SAR | recommended=SDM (yes expected SDM) ===
-                 statistic  df  p_value
-test                                   
-LM-Error            8.3958   1   0.0038
-LM-WX              22.5639   1   0.0000
-Robust-LM-WX       14.3119   1   0.0002
-Robust-LM-Error     0.1438   1   0.7045
-
-=== DGP=SDM | start=SLX | recommended=SDM (yes expected SDM) ===
-                      statistic  df  p_value
-test                                        
-LM-Lag                  25.8363   1   0.0000
-LM-Error                16.4891   1   0.0000
-Robust-LM-Lag-SDM        9.3680   1   0.0022
-Robust-LM-Error-SDEM     0.0207   1   0.8855
-
-=== DGP=SDEM | start=SEM | recommended=SDEM (yes expected SDEM) ===
-               statistic  df  p_value
-test                                 
-LM-Lag           33.6571   1   0.0000
-LM-WX            39.1419   1   0.0000
-Robust-LM-Lag     0.6373   1   0.4247
-Robust-LM-WX      6.1221   1   0.0134
-
-=== DGP=SDEM | start=SLX | recommended=SDEM (yes expected SDEM) ===
-                      statistic  df  p_value
-test                                        
-LM-Lag                  10.3930   1   0.0013
-LM-Error                15.1211   1   0.0001
-Robust-LM-Lag-SDM        1.3559   1   0.2443
-Robust-LM-Error-SDEM     6.0840   1   0.0136
-</code></pre></div>
-</div>
-</div>
-</div>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="c1"># ASCII rendering of the full decision tree with the traversed path highlighted.</span>
-<span class="n">model_sdm_from_slx</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">fitted</span><span class="p">[(</span><span class="s2">"SDM"</span><span class="p">,</span> <span class="s2">"SLX"</span><span class="p">)]</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">model_sdm_from_slx</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="n">ALPHA</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"ascii"</span><span class="p">))</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>LM-Lag *  (p=0.0000, alpha=0.05)
-├── &lt;sig&gt; LM-Error *  (p=0.0000, alpha=0.05)
-│   ├── &lt;sig&gt; Robust-LM-Lag-SDM *  (p=0.0022, alpha=0.05)
-│   │   ├── &lt;sig&gt; Robust-LM-Error-SDEM *  (p=0.8855, alpha=0.05)
-│   │   │   ├── &lt;sig&gt; Robust-LM-Lag-SDM p &lt;= Robust-LM-Error-SDEM p
-│   │   │   │   ├── &lt;true&gt; [SDM]
-│   │   │   │   └── &lt;false&gt; [SDEM]
-│   │   │   └── &lt;not sig&gt; [SDM] * ← SELECTED
-│   │   └── &lt;not sig&gt; Robust-LM-Error-SDEM
-│   │       ├── &lt;sig&gt; [SDEM]
-│   │       └── &lt;not sig&gt; Robust-LM-Lag-SDM p &lt;= Robust-LM-Error-SDEM p
-│   │           ├── &lt;true&gt; [SDM]
-│   │           └── &lt;false&gt; [SDEM]
-│   └── &lt;not sig&gt; [SDM]
-└── &lt;not sig&gt; LM-Error
-    ├── &lt;sig&gt; [SDEM]
-    └── &lt;not sig&gt; [SLX]
-</code></pre></div>
-</div>
-</div>
-</div>
-<p><strong>Reading the table.</strong> Each scenario is one simulated dataset with a strong
-signal, so a miss here points to routing rather than to low power. Note what each
-starting model can reach: the OLS tree ends at OLS, SAR, SEM or SLX, so a
-Durbin model is reached by fitting the model the tree points to and asking again.
-<code class="docutils literal notranslate"><span class="pre">SARAR</span></code> and <code class="docutils literal notranslate"><span class="pre">GNS</span></code> are where the tests point when both remaining terms register;
-neighbayes does not fit them, so fit the SDM and the SDEM and compare them with
-<code class="docutils literal notranslate"><span class="pre">bayes_factor_compare_models</span></code>.</p>
-<p>The tree thresholds at a single <code class="docutils literal notranslate"><span class="pre">alpha</span></code>; for borderline cases read
-<code class="docutils literal notranslate"><span class="pre">spatial_diagnostics()</span></code> directly.</p>
+<p>Each scenario is one simulated data set with a strong signal, so a miss would point
+to the tree and not to low power. The search usually reaches a Durbin model in two steps, by fitting the model the tree points
+to and asking again. The tests do not choose between the SDM and the SDEM, so fit both
+and compare them with <code class="docutils literal notranslate"><span class="pre">bayes_factor_compare_models</span></code>.</p>
+<p>The tree applies one <code class="docutils literal notranslate"><span class="pre">alpha</span></code> and one <code class="docutils literal notranslate"><span class="pre">negligible</span></code> to every test. For borderline cases read the
+sizes and intervals of <code class="docutils literal notranslate"><span class="pre">spatial_diagnostics_decision(format=&quot;table&quot;)</span></code>.</p>
 <h2 id="panel-recovery">Panel recovery<a class="headerlink" href="#panel-recovery" title="Link to this heading">¶</a></h2>
-<p>The same sweep over the fixed-effects panel DGPs.</p>
+<p>The same comparison for panels with fixed effects, 100 units over 5 periods.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.dgp</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-    <span class="n">simulate_ols</span><span class="p">,</span>
-    <span class="n">simulate_sar</span><span class="p">,</span>
-    <span class="n">simulate_sdem</span><span class="p">,</span>
-    <span class="n">simulate_sdm</span><span class="p">,</span>
-    <span class="n">simulate_sem</span><span class="p">,</span>
-    <span class="n">simulate_slx</span><span class="p">,</span>
-<span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">OLS</span><span class="p">,</span> <span class="n">SAR</span><span class="p">,</span> <span class="n">SEM</span><span class="p">,</span> <span class="n">SLX</span>
-
-<span class="n">PANEL_N_SIDE</span> <span class="o">=</span> <span class="mi">10</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">PANEL_N_SIDE</span> <span class="o">=</span> <span class="mi">10</span>
 <span class="n">_</span><span class="p">,</span> <span class="n">W_panel_graph</span> <span class="o">=</span> <span class="n">rook_grid_weights</span><span class="p">(</span><span class="n">PANEL_N_SIDE</span><span class="p">)</span>
 <span class="n">PANEL_N</span> <span class="o">=</span> <span class="n">PANEL_N_SIDE</span> <span class="o">*</span> <span class="n">PANEL_N_SIDE</span>
 <span class="n">PANEL_T</span> <span class="o">=</span> <span class="mi">5</span>
@@ -2066,12 +1179,9 @@ neighbayes does not fit them, so fit the SDM and the SDEM and compare them with
 <span class="p">]</span>
 
 <span class="n">panel_results</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="n">panel_fitted</span> <span class="o">=</span> <span class="p">{}</span>
 <span class="k">for</span> <span class="n">dgp_name</span><span class="p">,</span> <span class="n">start_cls</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="n">panel_experiments</span><span class="p">:</span>
     <span class="n">m</span> <span class="o">=</span> <span class="n">fit_panel_start</span><span class="p">(</span><span class="n">start_cls</span><span class="p">,</span> <span class="n">panel_scenarios</span><span class="p">[</span><span class="n">dgp_name</span><span class="p">])</span>
-    <span class="n">diag</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">spatial_diagnostics</span><span class="p">()</span>
-    <span class="n">rec</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">spatial_diagnostics_decision</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="n">ALPHA</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"model"</span><span class="p">)</span>
-    <span class="n">panel_fitted</span><span class="p">[(</span><span class="n">dgp_name</span><span class="p">,</span> <span class="n">start_cls</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)]</span> <span class="o">=</span> <span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">diag</span><span class="p">)</span>
+    <span class="n">rec</span><span class="p">,</span> <span class="n">rejecting</span> <span class="o">=</span> <span class="n">diagnose</span><span class="p">(</span><span class="n">m</span><span class="p">)</span>
     <span class="n">panel_results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
         <span class="p">{</span>
             <span class="s2">"DGP"</span><span class="p">:</span> <span class="n">dgp_name</span><span class="p">,</span>
@@ -2079,53 +1189,15 @@ neighbayes does not fit them, so fit the SDM and the SDEM and compare them with
             <span class="s2">"Recommended"</span><span class="p">:</span> <span class="n">rec</span><span class="p">,</span>
             <span class="s2">"Expected"</span><span class="p">:</span> <span class="n">expected</span><span class="p">,</span>
             <span class="s2">"Match"</span><span class="p">:</span> <span class="s2">"yes"</span> <span class="k">if</span> <span class="n">rec</span> <span class="o">==</span> <span class="n">expected</span> <span class="k">else</span> <span class="s2">"no"</span><span class="p">,</span>
+            <span class="s2">"Tests rejecting"</span><span class="p">:</span> <span class="n">rejecting</span><span class="p">,</span>
         <span class="p">}</span>
     <span class="p">)</span>
 
-<span class="n">panel_summary</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">panel_results</span><span class="p">)</span>
-<span class="n">panel_summary</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">panel_results</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 400 tune and 400 draw iterations (800 + 800 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 400 tune and 400 draw iterations (800 + 800 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 400 tune and 400 draw iterations (800 + 800 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 400 tune and 400 draw iterations (800 + 800 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-The rhat statistic is larger than 1.01 for some parameters. This indicates problems during sampling. See https://arxiv.org/abs/1903.08008 for details
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 400 tune and 400 draw iterations (800 + 800 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 400 tune and 400 draw iterations (800 + 800 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-Initializing NUTS using jitter+adapt_diag...
-Multiprocess sampling (2 chains in 2 jobs)
-NUTS: [beta, sigma2]
-Sampling 2 chains for 400 tune and 400 draw iterations (800 + 800 draws total) took 2 seconds.
-We recommend running at least 4 chains for robust computation of convergence diagnostics
-</code></pre></div>
-</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -2149,6 +1221,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <th>Recommended</th>
       <th>Expected</th>
       <th>Match</th>
+      <th>Tests rejecting</th>
     </tr>
   </thead>
   <tbody>
@@ -2159,6 +1232,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>OLS</td>
       <td>OLS</td>
       <td>yes</td>
+      <td></td>
     </tr>
     <tr>
       <th>1</th>
@@ -2167,6 +1241,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SAR</td>
       <td>SAR</td>
       <td>yes</td>
+      <td>Panel-LM-Lag, Panel-LM-Error, Panel-LM-WX, Pan...</td>
     </tr>
     <tr>
       <th>2</th>
@@ -2175,6 +1250,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SEM</td>
       <td>SEM</td>
       <td>yes</td>
+      <td>Panel-LM-Lag, Panel-LM-Error, Panel-LM-SDM-Joi...</td>
     </tr>
     <tr>
       <th>3</th>
@@ -2183,6 +1259,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SLX</td>
       <td>SLX</td>
       <td>yes</td>
+      <td>Panel-LM-Lag, Panel-LM-WX, Panel-LM-SDM-Joint,...</td>
     </tr>
     <tr>
       <th>4</th>
@@ -2191,6 +1268,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SLX</td>
       <td>SLX</td>
       <td>yes</td>
+      <td></td>
     </tr>
     <tr>
       <th>5</th>
@@ -2199,6 +1277,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SDM</td>
       <td>SDM</td>
       <td>yes</td>
+      <td>Panel-LM-Error, Panel-LM-WX, Panel-Robust-LM-WX</td>
     </tr>
     <tr>
       <th>6</th>
@@ -2207,6 +1286,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SDM</td>
       <td>SDM</td>
       <td>yes</td>
+      <td>Panel-LM-Lag, Panel-LM-Error, Panel-Robust-LM-...</td>
     </tr>
     <tr>
       <th>7</th>
@@ -2215,6 +1295,7 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SDEM</td>
       <td>SDEM</td>
       <td>yes</td>
+      <td>Panel-LM-Lag, Panel-LM-WX, Panel-Robust-LM-Lag...</td>
     </tr>
     <tr>
       <th>8</th>
@@ -2223,119 +1304,13 @@ We recommend running at least 4 chains for robust computation of convergence dia
       <td>SDEM</td>
       <td>SDEM</td>
       <td>yes</td>
+      <td>Panel-LM-Lag, Panel-LM-Error, Panel-Robust-LM-...</td>
     </tr>
   </tbody>
 </table>
 </div></div></div>
 </div>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="k">for</span> <span class="p">(</span><span class="n">dgp_name</span><span class="p">,</span> <span class="n">start_name</span><span class="p">),</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">diag</span><span class="p">)</span> <span class="ow">in</span> <span class="n">panel_fitted</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="n">rec</span> <span class="o">=</span> <span class="n">panel_summary</span><span class="o">.</span><span class="n">query</span><span class="p">(</span>
-        <span class="s2">"DGP == @dgp_name and `Starting model` == @start_name"</span>
-    <span class="p">)</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="nb">print</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">=== DGP=</span><span class="si">{</span><span class="n">dgp_name</span><span class="si">}</span><span class="s2"> | start=</span><span class="si">{</span><span class="n">start_name</span><span class="si">}</span><span class="s2"> | "</span>
-        <span class="sa">f</span><span class="s2">"recommended=</span><span class="si">{</span><span class="n">rec</span><span class="p">[</span><span class="s1">'Recommended'</span><span class="p">]</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">rec</span><span class="p">[</span><span class="s1">'Match'</span><span class="p">]</span><span class="si">}</span><span class="s2"> expected </span><span class="si">{</span><span class="n">rec</span><span class="p">[</span><span class="s1">'Expected'</span><span class="p">]</span><span class="si">}</span><span class="s2">) ==="</span>
-    <span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">diag</span><span class="p">[[</span><span class="s2">"statistic"</span><span class="p">,</span> <span class="s2">"df"</span><span class="p">,</span> <span class="s2">"p_value"</span><span class="p">]]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="o">.</span><span class="n">to_string</span><span class="p">())</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>=== DGP=OLS | start=OLS | recommended=OLS (yes expected OLS) ===
-                          statistic  df  p_value
-test                                            
-Panel-LM-Lag                 0.2817   1   0.5956
-Panel-LM-Error               0.0006   1   0.9811
-Panel-LM-WX                  0.4026   1   0.5258
-Panel-LM-SDM-Joint           0.4031   2   0.8174
-Panel-LM-SLX-Error-Joint     0.4031   2   0.8174
-Panel-Robust-LM-Lag          0.4026   1   0.5258
-Panel-Robust-LM-Error        0.1215   1   0.7274
-Panel-Robust-LM-WX           0.1215   1   0.7274
-
-=== DGP=SAR | start=OLS | recommended=SAR (yes expected SAR) ===
-                          statistic  df  p_value
-test                                            
-Panel-LM-Lag               124.0337   1   0.0000
-Panel-LM-Error              38.8659   1   0.0000
-Panel-LM-WX                 86.2147   1   0.0000
-Panel-LM-SDM-Joint         125.0806   2   0.0000
-Panel-LM-SLX-Error-Joint   125.0806   2   0.0000
-Panel-Robust-LM-Lag         86.2147   1   0.0000
-Panel-Robust-LM-Error        1.0469   1   0.3062
-Panel-Robust-LM-WX           1.0469   1   0.3062
-
-=== DGP=SEM | start=OLS | recommended=SEM (yes expected SEM) ===
-                          statistic  df  p_value
-test                                            
-Panel-LM-Lag                13.3731   1   0.0003
-Panel-LM-Error              47.4830   1   0.0000
-Panel-LM-WX                  0.6353   1   0.4254
-Panel-LM-SDM-Joint          48.1184   2   0.0000
-Panel-LM-SLX-Error-Joint    48.1184   2   0.0000
-Panel-Robust-LM-Lag          0.6353   1   0.4254
-Panel-Robust-LM-Error       34.7453   1   0.0000
-Panel-Robust-LM-WX          34.7453   1   0.0000
-
-=== DGP=SLX | start=OLS | recommended=SLX (yes expected SLX) ===
-                          statistic  df  p_value
-test                                            
-Panel-LM-Lag                76.9249   1   0.0000
-Panel-LM-Error               0.1998   1   0.6549
-Panel-LM-WX                141.7907   1   0.0000
-Panel-LM-SDM-Joint         141.9905   2   0.0000
-Panel-LM-SLX-Error-Joint   141.9905   2   0.0000
-Panel-Robust-LM-Lag        141.7907   1   0.0000
-Panel-Robust-LM-Error       65.0657   1   0.0000
-Panel-Robust-LM-WX          65.0657   1   0.0000
-
-=== DGP=SLX | start=SLX | recommended=SLX (yes expected SLX) ===
-                            statistic  df  p_value
-test                                              
-Panel-LM-Lag                   0.0218   1   0.8827
-Panel-LM-Error                 0.0017   1   0.9674
-Panel-Robust-LM-Lag-SDM        0.0498   1   0.8234
-Panel-Robust-LM-Error-SDEM     0.0297   1   0.8631
-
-=== DGP=SDM | start=SAR | recommended=SDM (yes expected SDM) ===
-                       statistic  df  p_value
-test                                         
-Panel-LM-Error           27.6323   1   0.0000
-Panel-LM-WX              76.9247   1   0.0000
-Panel-Robust-LM-WX       49.6594   1   0.0000
-Panel-Robust-LM-Error     0.3669   1   0.5447
-
-=== DGP=SDM | start=SLX | recommended=SDM (yes expected SDM) ===
-                            statistic  df  p_value
-test                                              
-Panel-LM-Lag                  42.2132   1   0.0000
-Panel-LM-Error                16.8409   1   0.0000
-Panel-Robust-LM-Lag-SDM       26.2594   1   0.0000
-Panel-Robust-LM-Error-SDEM     0.8871   1   0.3463
-
-=== DGP=SDEM | start=SEM | recommended=SDEM (yes expected SDEM) ===
-                     statistic  df  p_value
-test                                       
-Panel-LM-Lag          123.9686   1   0.0000
-Panel-LM-WX           140.4812   1   0.0000
-Panel-Robust-LM-Lag     5.1293   1   0.0235
-Panel-Robust-LM-WX     21.6418   1   0.0000
-
-=== DGP=SDEM | start=SLX | recommended=SDEM (yes expected SDEM) ===
-                            statistic  df  p_value
-test                                              
-Panel-LM-Lag                  17.1584   1   0.0000
-Panel-LM-Error                26.9326   1   0.0000
-Panel-Robust-LM-Lag-SDM        0.7467   1   0.3875
-Panel-Robust-LM-Error-SDEM    10.5209   1   0.0012
-</code></pre></div>
-</div>
-</div>
-</div>
-<p><strong>Reading the table (panel).</strong> The panel trees are the cross-sectional ones run
-on the <code class="docutils literal notranslate"><span class="pre">Panel-</span></code> tests, so the same reading applies.</p>
+<p>The panel trees are the cross-sectional ones applied to the <code class="docutils literal notranslate"><span class="pre">Panel-</span></code> tests.</p>
 
 
 
@@ -2399,7 +1374,7 @@ on the <code class="docutils literal notranslate"><span class="pre">Panel-</span
     </div>
     
     
-    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
+    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
     
       
         <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>

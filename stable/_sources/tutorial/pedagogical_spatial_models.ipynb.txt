@@ -11,9 +11,9 @@
     "followed the package's specification tests from OLS to the model they point to,\n",
     "and used Bayes factors to rank the models those tests leave standing.\n",
     "\n",
-    "You do not need to know the spatial econometrics beforehand — each model is\n",
-    "introduced when the previous one runs out of road. Work through the cells in\n",
-    "order; every step produces something you can look at."
+    "You need no spatial econometrics beforehand. Each model is introduced where the\n",
+    "previous one falls short. Work through the cells in order; every step produces\n",
+    "something you can look at."
    ]
   },
   {
@@ -27,8 +27,8 @@
     "SAR(formula=\"y ~ x1 + x2\", data=gdf, W=W)\n",
     "```\n",
     "\n",
-    "The equations behind each one are in [Supported Models](../models.md) if you\n",
-    "want them; you will not need them to follow along."
+    "[Gaussian models](../models/gaussian.md) in the reference has the full\n",
+    "definitions; you will not need them to follow along."
    ]
   },
   {
@@ -67,8 +67,7 @@
     "# Build contiguity graph (queen)\n",
     "W = Graph.build_contiguity(gdf, rook=False).transform(\"r\")\n",
     "\n",
-    "print(f\"Observations: {len(gdf)}\")\n",
-    "print(f\"Predictors: {xcols}\")"
+    "len(gdf)"
    ]
   },
   {
@@ -76,15 +75,7 @@
    "id": "4",
    "metadata": {},
    "source": [
-    "__Helper Functions__\n",
-    "\n",
-    "To keep each model section focused, we use utility functions to:\n",
-    "\n",
-    "* fit with consistent MCMC settings,\n",
-    "* print posterior summaries,\n",
-    "* tabulate direct/indirect/total effects.\n",
-    "\n",
-    "For a quick pedagogical run, we use small draw counts. Increase these for real inference.\n"
+    "A helper fits each model with the same settings and returns it with its summary and its impacts. The draw counts are small so that the lesson runs quickly. Use more in your own work.\n"
    ]
   },
   {
@@ -119,13 +110,7 @@
    "id": "6",
    "metadata": {},
    "source": [
-    "__Convergence Diagnostics Helper__\n",
-    "\n",
-    "For each fitted model, we will inspect:\n",
-    "\n",
-    "* `r_hat` (target close to 1.00)\n",
-    "* effective sample sizes (`ess_bulk`, `ess_tail`)\n",
-    "* trace plots for key parameters.\n"
+    "Two more show whether the chains converged: `r_hat` should be close to 1.00, the effective sample sizes (`ess_bulk`, `ess_tail`) in the hundreds, and the trace plots free of drift.\n"
    ]
   },
   {
@@ -330,7 +315,7 @@
     "\n",
     "Interpretation:\n",
     "\n",
-    "* Spatial dependence is moved to latent shocks rather than outcome feedback.\n",
+    "* The dependence is in the errors, and the outcome has no feedback.\n",
     "* Useful when omitted spatial factors induce correlated residuals.\n"
    ]
   },
@@ -501,46 +486,33 @@
     "Every fitted model can test for the spatial terms it leaves out. The tests are\n",
     "Lagrange-multiplier (score) tests, which need only the fit you already have:\n",
     "`model.spatial_diagnostics()` runs the ones that apply to that model, and\n",
-    "`model.spatial_diagnostics_decision()` reads them and recommends a model.\n",
+    "`model.spatial_diagnostics_decision()` recommends a model from them.\n",
     "\n",
     "A fitted model that leaves out two terms has a plain and a robust test for\n",
     "each. SAR leaves out the neighbors' covariates $WX\\theta$ and the error process\n",
     "$\\lambda Wu$; OLS leaves out both and the lag $\\rho Wy$ as well. A plain\n",
     "test is valid when the other term is absent. A robust test stays valid when the\n",
-    "other term is present but small, and pays for that in power. So the decision\n",
-    "reads them in order:\n",
+    "other term is present but small, and pays for that in power.\n",
     "\n",
-    "1. Neither plain test rejects: keep the model.\n",
-    "2. One rejects: add that term.\n",
-    "3. Both reject: add the term whose robust test rejects; if both or neither do,\n",
-    "   the one with the smaller robust p-value.\n",
+    "Each test also estimates the term it tests, so the search weighs its size as well\n",
+    "as its p-value. In a large sample a $\\rho$ of 0.02 rejects, and in a small one a\n",
+    "$\\rho$ of 0.2 may not. `negligible` is the largest $\\rho$ or $\\lambda$ that would\n",
+    "not matter, 0.1 unless you set it, and a term counts as present when its test rejects\n",
+    "and its 95% interval is not inside ±`negligible`. The decision then takes the terms in\n",
+    "order:\n",
+    "\n",
+    "1. Neither is present: keep the model.\n",
+    "2. One is: add it.\n",
+    "3. Both are: add the one its robust test still finds; if a lag and an error both\n",
+    "   are, fit the SDM, and otherwise the smaller robust p-value decides.\n",
     "\n",
     "This is the specific-to-general strategy of Anselin et al. (1996), the one\n",
-    "`spreg`'s `stge_classic` implements. You fit the recommended model and ask\n",
-    "again, until the tests stop rejecting. The p-values are Bayesian: each statistic\n",
-    "is evaluated at the posterior mean and referred to its $\\chi^2$. The interval\n",
-    "beside it covers the same form evaluated at every posterior draw. It shows how\n",
-    "far the score moves over the posterior and is no part of the test."
-   ]
-  },
-  {
-   "cell_type": "code",
-   "execution_count": null,
-   "id": "32",
-   "metadata": {},
-   "outputs": [],
-   "source": [
-    "def read_tests(model, alpha=0.05):\n",
-    "    \"\"\"Show a fitted model's LM tests and say which reject.\"\"\"\n",
-    "    diag = model.spatial_diagnostics()\n",
-    "    rejecting = diag.index[diag[\"p_value\"] < alpha].tolist()\n",
-    "    name = type(model).__name__\n",
-    "    print(f\"{name}: tests rejecting at {alpha}: {', '.join(rejecting) or 'none'}\")\n",
-    "    print(\n",
-    "        f\"{name}: recommended model: \"\n",
-    "        f\"{model.spatial_diagnostics_decision(alpha=alpha, format='model')}\"\n",
-    "    )\n",
-    "    return diag[[\"statistic\", \"df\", \"p_value\", \"ci_lower\", \"ci_upper\"]].round(3)"
+    "`spreg`'s `stge_classic` implements, with \"present\" in place of \"significant\".\n",
+    "You fit the recommended model and ask again, until it recommends the model you\n",
+    "have. The p-values are Bayesian: each statistic is evaluated at the posterior mean\n",
+    "and referred to its $\\chi^2$. `lm_lower` and `lm_upper` cover the same form\n",
+    "evaluated at every posterior draw. They show how far the score moves over the\n",
+    "posterior and are no part of the test."
    ]
   },
   {
@@ -551,9 +523,9 @@
     "### Start from OLS\n",
     "\n",
     "The OLS tests ask whether the outcome, the errors or the neighbors' covariates\n",
-    "carry spatial dependence. A lone rejection points to the SAR, SEM or SLX. When\n",
-    "the lag and the error both reject, their robust pair decides, and the $WX$\n",
-    "question waits for the SAR or SEM fit. When the lag and $WX$ both reject,\n",
+    "carry spatial dependence. One term alone points to the SAR, SEM or SLX. When\n",
+    "the lag and the error are both present, their robust pair decides, and the $WX$\n",
+    "question waits for the SAR or SEM fit. When the lag and $WX$ are both present,\n",
     "Koley and Bera's robust pair decides: $WX$ robust to the lag (Robust-LM-WX), and\n",
     "the lag robust to $WX$, which at the OLS fit is the error test. The lag's score\n",
     "there is the error's score plus a fixed combination of the $WX$ scores, which is\n",
@@ -567,7 +539,7 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "read_tests(ols)"
+    "ols.spatial_diagnostics().round(3)"
    ]
   },
   {
@@ -590,17 +562,16 @@
     "The OLS tree names the model to fit next, and that model tests the terms it\n",
     "still leaves out:\n",
     "\n",
-    "- the SAR, the neighbors' covariates (toward the SDM) and the error process\n",
-    "  (toward SARAR, a SAR with spatial errors, which neighbayes does not fit);\n",
+    "- the SAR, the neighbors' covariates and the error process (both toward the SDM);\n",
     "- the SLX, the lag (toward the SDM) and the error process (toward the SDEM);\n",
-    "- the SEM, the lag (toward SARAR) and the neighbors' covariates (toward the\n",
+    "- the SEM, the lag (toward the SDM) and the neighbors' covariates (toward the\n",
     "  SDEM);\n",
-    "- the SDM and SDEM, one term each, whose test decides whether to go on to the\n",
-    "  general nesting model (GNS).\n",
+    "- the SDEM, the lag (toward the SDM);\n",
+    "- the SDM, the error process, which no larger model here holds.\n",
     "\n",
-    "The walk ends at the first model whose tests do not reject. The cell below\n",
-    "follows the recommendations through the models fitted above and draws each tree\n",
-    "it consults."
+    "The search ends at the first model whose missing terms are not present. Here the OLS tests\n",
+    "find the lag and the error, and of their robust pair only the lag's rejects, so ask the\n",
+    "SAR next."
    ]
   },
   {
@@ -610,29 +581,44 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "def walk(start, fitted, alpha=0.05, show=True):\n",
-    "    \"\"\"Follow the recommendations from ``start`` through the fitted models.\"\"\"\n",
-    "    model, path = start, [type(start).__name__]\n",
-    "    while True:\n",
-    "        nxt = model.spatial_diagnostics_decision(alpha=alpha, format=\"model\")\n",
-    "        if nxt == path[-1]:\n",
-    "            break\n",
-    "        if nxt not in fitted:\n",
-    "            path.append(f\"{nxt} (not fitted here)\")\n",
-    "            break\n",
-    "        model = fitted[nxt]\n",
-    "        path.append(nxt)\n",
-    "        if show:\n",
-    "            print(f\"--- at the {nxt} fit ---\")\n",
-    "            display(read_tests(model, alpha))\n",
-    "            display(model.spatial_diagnostics_decision(alpha=alpha))\n",
-    "    if show:\n",
-    "        print(\" → \".join(path))\n",
-    "    return path\n",
-    "\n",
-    "\n",
-    "fitted = {\"SLX\": slx, \"SAR\": sar, \"SEM\": sem, \"SDM\": sdm, \"SDEM\": sdem}\n",
-    "path = walk(ols, fitted)"
+    "sar.spatial_diagnostics().round(3)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "n37-0",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sar.spatial_diagnostics_decision(format=\"model\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "n37-1",
+   "metadata": {},
+   "source": [
+    "The neighbors' covariates are present at the SAR, which leads to the SDM. The SDM leaves out\n",
+    "only the error process:"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "n37-2",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sdm.spatial_diagnostics().round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "n37-3",
+   "metadata": {},
+   "source": [
+    "Its test does not reject, so the search ends at the SDM."
    ]
   },
   {
@@ -650,16 +636,14 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "# Collect all fitted models for comparison\n",
-    "model_dict = {\n",
+    "models = {\n",
     "    \"OLS\": ols,\n",
     "    \"SLX\": slx,\n",
     "    \"SAR\": sar,\n",
     "    \"SEM\": sem,\n",
     "    \"SDM\": sdm,\n",
     "    \"SDEM\": sdem,\n",
-    "}\n",
-    "idata_dict = {name: m.inference_data for name, m in model_dict.items()}"
+    "}"
    ]
   },
   {
@@ -708,7 +692,7 @@
     "from neighbayes.diagnostics import post_prob\n",
     "\n",
     "log_bf = {\n",
-    "    method: bayes_factor_compare_models(model_dict, method=method, log=True)\n",
+    "    method: bayes_factor_compare_models(models, method=method, log=True)\n",
     "    for method in (\"quadrature\", \"bridge\", \"bic\")\n",
     "}\n",
     "exact = log_bf[\"quadrature\"]\n",
@@ -755,8 +739,8 @@
     "Bayes factor ranks it. Use the tests to screen the models and the Bayes factors\n",
     "to rank the ones that pass.\n",
     "\n",
-    "The cell below lists each fitted model's rejecting tests beside its log marginal\n",
-    "likelihood, and picks the best model among those that pass."
+    "The table lists the tests that reject each model at the 5% level beside its log\n",
+    "marginal likelihood."
    ]
   },
   {
@@ -766,28 +750,28 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "alpha = 0.05\n",
-    "\n",
-    "\n",
     "def rejecting(model):\n",
     "    diag = model.spatial_diagnostics()\n",
-    "    return \", \".join(diag.index[diag[\"p_value\"] < alpha]) or \"none\"\n",
+    "    return \", \".join(diag.index[diag[\"p_value\"] < 0.05]) or \"none\"\n",
     "\n",
     "\n",
-    "screen = pd.DataFrame(\n",
+    "pd.DataFrame(\n",
     "    {\n",
-    "        \"rejecting tests\": {name: rejecting(m) for name, m in model_dict.items()},\n",
+    "        \"rejecting tests\": {name: rejecting(m) for name, m in models.items()},\n",
     "        \"log ML vs best\": exact[best],\n",
     "    }\n",
-    ")\n",
-    "passing = screen.index[screen[\"rejecting tests\"] == \"none\"]\n",
-    "print(f\"Best by Bayes factor alone: {best}\")\n",
-    "print(\n",
-    "    f\"Best among the models that pass their tests: \"\n",
-    "    f\"{screen.loc[passing, 'log ML vs best'].idxmax() if len(passing) else 'none'}\"\n",
-    ")\n",
-    "print(f\"End of the walk: {path[-1]}\")\n",
-    "screen.sort_values(\"log ML vs best\", ascending=False).round(3)"
+    ").sort_values(\"log ML vs best\", ascending=False).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "n45-0",
+   "metadata": {},
+   "source": [
+    "The SAR and the SEM have the highest marginal likelihoods, but both leave out\n",
+    "$WX$, and the test for it rejects them. Two models pass, the SDM and the SDEM. The\n",
+    "tests led to the SDM, and the marginal likelihood puts the SDEM ahead by a factor\n",
+    "of less than two, so these data do not choose between them. Report both."
    ]
   },
   {
@@ -810,20 +794,17 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "# Compare spatial parameters across models\n",
-    "spatial_rows = []\n",
-    "for name, model, var in [\n",
-    "    (\"SAR\", sar, \"rho\"),\n",
-    "    (\"SEM\", sem, \"lam\"),\n",
-    "    (\"SDM\", sdm, \"rho\"),\n",
-    "    (\"SDEM\", sdem, \"lam\"),\n",
-    "]:\n",
-    "    if var in model.inference_data.posterior:\n",
-    "        summary = az.summary(model.inference_data, var_names=[var], round_to=3)\n",
-    "        summary.insert(0, \"model\", name)\n",
-    "        spatial_rows.append(summary)\n",
-    "\n",
-    "pd.concat(spatial_rows)"
+    "pd.concat(\n",
+    "    {\n",
+    "        name: az.summary(models[name].inference_data, var_names=[var], round_to=3)\n",
+    "        for name, var in {\n",
+    "            \"SAR\": \"rho\",\n",
+    "            \"SEM\": \"lam\",\n",
+    "            \"SDM\": \"rho\",\n",
+    "            \"SDEM\": \"lam\",\n",
+    "        }.items()\n",
+    "    }\n",
+    ")"
    ]
   },
   {
@@ -833,18 +814,15 @@
    "source": [
     "## Where to go next\n",
     "\n",
-    "- [How to run Bayesian LM specification tests](../how-to/bayesian_lmtests.ipynb)\n",
-    "  — the tests used above, in full\n",
-    "- [How to run spatial block cross-validation](../how-to/spatial_cv_demo.ipynb)\n",
-    "  — an out-of-sample check on the specification you chose\n",
-    "- [How to set priors](../how-to/priors.ipynb)\n",
-    "- [Supported Models](../models.md) — every model and its equations"
+    "- [Spatial panel models](pedagogical_panel_models.ipynb): the same models over several periods\n",
+    "- [User guide](../how-to/index.md): other outcomes, priors, cross-validation and prediction\n",
+    "- [Models](../models/index.md): every model and its equations"
    ]
   }
  ],
  "metadata": {
   "kernelspec": {
-   "display_name": "bayespreg",
+   "display_name": "Python 3",
    "language": "python",
    "name": "python3"
   },

@@ -1,0 +1,296 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "00-3108b5",
+   "metadata": {},
+   "source": [
+    "# Flow counts\n",
+    "\n",
+    "When flows are counts (migrants, trips, visits) the logarithm fails at the zeros, and a count model\n",
+    "avoids it. The count flow models put the spatial filter on the log-mean,\n",
+    "\n",
+    "$$\\log\\boldsymbol\\mu = A(\\boldsymbol\\rho)^{-1}X\\beta, \\qquad A(\\boldsymbol\\rho) = I - \\rho_d W_d - \\rho_o W_o - \\rho_w W_w,$$\n",
+    "\n",
+    "so a covariate's effect spreads to the flows of neighboring origins and destinations. The counts are\n",
+    "independent given $\\boldsymbol\\mu$.\n",
+    "\n",
+    "| Class | Counts |\n",
+    "|---|---|\n",
+    "| `NegBinFlow` | negative binomial, without spatial dependence |\n",
+    "| `SARNegBinFlow` | negative binomial |\n",
+    "| `SARPoissonFlow` | Poisson, in a cross-section |\n",
+    "| `SARZINBFlow`, `SARHurdleNegBinFlow` | with a second equation for the zeros |\n",
+    "\n",
+    "[Flows](../models/flows.md#flow-counts) in the reference has their equations, effects and samplers."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "01-51ec44",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import arviz as az\n",
+    "import numpy as np\n",
+    "import pandas as pd\n",
+    "\n",
+    "from neighbayes.dgp import simulate_sar_negbin_flow, simulate_sar_poisson_flow\n",
+    "from neighbayes.models import SARNegBinFlow, SARPoissonFlow\n",
+    "\n",
+    "RUN = dict(draws=1000, tune=1000, chains=4, random_seed=11, progressbar=False)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "02-78e998",
+   "metadata": {},
+   "source": [
+    "## Simulate a known process\n",
+    "\n",
+    "25 units form 625 pairs. The counts are Poisson given their means."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "03-fbfd91",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "data = simulate_sar_poisson_flow(n=25, rho_d=0.35, rho_o=0.25, separable=True, seed=7)\n",
+    "y, X, G, names = data[\"y_vec\"], data[\"X\"], data[\"G\"], data[\"col_names\"]\n",
+    "\n",
+    "pd.Series({\"mean\": y.mean(), \"variance\": y.var(), \"zeros\": (y == 0).mean()}).round(2)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "04-3fe31e",
+   "metadata": {},
+   "source": [
+    "The variance is far above the mean although the counts are Poisson: the means themselves differ by\n",
+    "orders of magnitude between pairs. Overdispersion shows only against a fitted mean.\n",
+    "\n",
+    "## Fit a negative binomial\n",
+    "\n",
+    "Use `separable=True`, which pins $\\rho_w = -\\rho_d\\rho_o$. With three free parameters the count flows\n",
+    "mix badly: on data of this size 4,000 draws are worth fewer than 100 independent ones."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "05-1bd3e8",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "negbin = SARNegBinFlow(y, X, G, separable=True, col_names=names)\n",
+    "idata_negbin = negbin.fit(**RUN, idata_kwargs={\"log_likelihood\": True})\n",
+    "\n",
+    "az.summary(idata_negbin, var_names=[\"rho_d\", \"rho_o\", \"rho_w\", \"alpha\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "06-215756",
+   "metadata": {},
+   "source": [
+    "`rho_w` is computed from the other two.\n",
+    "\n",
+    "The variance of the negative binomial is $\\mu + \\mu^2/\\alpha$, so as $\\alpha$ grows it becomes the\n",
+    "Poisson. Here the posterior of `alpha` is large and wide: the data cannot locate it, because there is\n",
+    "no overdispersion to locate.\n",
+    "\n",
+    "## Interpret the impacts\n",
+    "\n",
+    "A change in a unit's covariate moves the flows that leave the unit, those that enter it, its intraunit\n",
+    "flow, and through the filter all the others (network)."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "07-a21815",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "negbin.impacts(mode=\"combined\").round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "08-cbccca",
+   "metadata": {},
+   "source": [
+    "## Decide between negative binomial and Poisson"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "09-e8c4bc",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "poisson = SARPoissonFlow(y, X, G, separable=True, col_names=names)\n",
+    "idata_poisson = poisson.fit(**RUN, idata_kwargs={\"log_likelihood\": True})\n",
+    "\n",
+    "az.summary(idata_poisson, var_names=[\"rho_d\", \"rho_o\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "10-e8d0a3",
+   "metadata": {},
+   "source": [
+    "`fit()` stores the Pearson dispersion, the ratio of the residual variance to the Poisson's, which is\n",
+    "near 1 when the counts are Poisson given their means. It warns above 2."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "11-8247bb",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "idata_poisson.attrs[\"pearson_dispersion\"]"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "12-15b436",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "az.compare({\"poisson\": idata_poisson, \"negative binomial\": idata_negbin})"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "13-093397",
+   "metadata": {},
+   "source": [
+    "The two are equally good here, so the simpler one is enough. Replicated data say whether it also\n",
+    "reproduces what the likelihood did not fit directly: the spread, the zeros and the largest count."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "14-856e07",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "def features(counts):\n",
+    "    return [\n",
+    "        counts.var(axis=-1) / counts.mean(axis=-1),\n",
+    "        (counts == 0).mean(axis=-1),\n",
+    "        counts.max(axis=-1),\n",
+    "    ]\n",
+    "\n",
+    "\n",
+    "replicated = [np.mean(f) for f in features(poisson.posterior_predictive(random_seed=0))]\n",
+    "pd.DataFrame(\n",
+    "    {\"observed\": features(y), \"replicated\": replicated},\n",
+    "    index=[\"variance / mean\", \"zeros\", \"maximum\"],\n",
+    ").round(2)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "15-a1266f",
+   "metadata": {},
+   "source": [
+    "Replicated counts with less spread or fewer zeros than the observed ones mean that the counts are\n",
+    "overdispersed, and then the negative binomial is the model to use.\n",
+    "\n",
+    ":::{note}\n",
+    "A Bayesian Poisson is not the Poisson pseudo-maximum-likelihood estimator of Santos Silva and\n",
+    "Tenreyro. That estimator stays consistent when the counts are overdispersed, and its sandwich\n",
+    "standard errors allow for it. The posterior of a Poisson fitted to overdispersed counts has intervals\n",
+    "that are too narrow, and nothing widens them.\n",
+    ":::\n",
+    "\n",
+    "## Fit a panel with pair effects\n",
+    "\n",
+    "With several periods, `pair_effects=\"fixed\"` adds one level per pair. The levels absorb everything\n",
+    "about a pair that does not change, such as distance, so $\\rho$ and $\\beta$ come from changes over\n",
+    "time."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "id": "16-91e7eb",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "panel = simulate_sar_negbin_flow(\n",
+    "    n=25,\n",
+    "    T=4,\n",
+    "    rho_d=0.35,\n",
+    "    rho_o=0.25,\n",
+    "    beta_d=[1.0],\n",
+    "    beta_o=[0.4],\n",
+    "    alpha=2.0,\n",
+    "    separable=True,\n",
+    "    seed=0,\n",
+    ")\n",
+    "panel_model = SARNegBinFlow(\n",
+    "    panel[\"y\"],\n",
+    "    panel[\"X\"],\n",
+    "    panel[\"G\"],\n",
+    "    T=4,\n",
+    "    separable=True,\n",
+    "    pair_effects=\"fixed\",\n",
+    "    col_names=panel[\"col_names\"],\n",
+    ")\n",
+    "idata_panel = panel_model.fit(**RUN)\n",
+    "\n",
+    "az.summary(idata_panel, var_names=[\"rho_d\", \"rho_o\", \"beta\", \"alpha\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "17-3e969b",
+   "metadata": {},
+   "source": [
+    "A pair with no count in any period says nothing about its level and leaves the likelihood.\n",
+    "\n",
+    "`origin_effects` and `destination_effects` add a level per origin and per destination instead, as in a\n",
+    "gravity model constrained at either end.\n",
+    "\n",
+    "## Model the zeros\n",
+    "\n",
+    "Many zeros are ordinary: a pair with a small mean often has a count of zero, and Santos Silva and\n",
+    "Tenreyro (2011) argue that the zeros in trade are of this kind. Compare the zeros in the table above\n",
+    "before adding an equation for them. When whether a flow occurs is a question of its own, use\n",
+    "`SARHurdleNegBinFlow`. `SARZINBFlow` separates pairs that are closed from pairs that are open but had\n",
+    "no flow, which takes a panel with pair effects to identify. [Excess zeros](zinb_estimation.ipynb)\n",
+    "explains the difference.\n",
+    "\n",
+    "## See also\n",
+    "\n",
+    "- [Flows](flow_models.ipynb): the design matrix, and models of continuous flows\n",
+    "- [Counts](negbin_estimation.ipynb): counts on units\n",
+    "- [Samplers and backends](../reference/samplers.md)"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

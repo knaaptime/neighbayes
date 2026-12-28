@@ -2,35 +2,36 @@
  "cells": [
   {
    "cell_type": "markdown",
-   "id": "0",
+   "id": "00-44c8d4",
    "metadata": {},
    "source": [
-    "# How to estimate spatial negative binomial models\n",
+    "# Counts\n",
     "\n",
-    "Overdispersed counts with spatial dependence. The unmarked `SARNegBin` is the\n",
-    "latent SAR, whose multiplier propagates the negative binomial's own gamma\n",
-    "disturbance; it samples by an exact Gibbs sweep over the log-means and has no\n",
-    "NUTS path. This guide fits the reduced form, `SARNegBin(latent=False)`, whose\n",
-    "spatial lag acts on the log-mean only.\n",
+    "The count models are negative binomial. The log-mean carries the log of a gamma disturbance,\n",
+    "$\\varepsilon_i = \\log\\gamma_i$, whose parameter $\\alpha$ sets the overdispersion, and the spatial\n",
+    "process is on the log-mean:\n",
     "\n",
-    "The reduced form samples by Pólya–Gamma Gibbs, which `fit()` selects for you,\n",
-    "and also has a NUTS path. Equations and constructor arguments are in\n",
-    "[Supported Models](../models.md)."
+    "| Class | Log-mean | What reaches the neighbors |\n",
+    "|---|---|---|\n",
+    "| `NegBin` | $\\eta = X\\beta + \\varepsilon$ | nothing |\n",
+    "| `SARNegBin` | $\\eta = (I - \\rho W)^{-1}(X\\beta + \\varepsilon)$ | covariates and disturbance |\n",
+    "| `SEMNegBin` | $\\eta = X\\beta + (I - \\lambda W)^{-1}\\varepsilon$ | disturbance only |\n",
+    "| `SDEMNegBin` | $\\eta = X\\beta + WX\\theta + (I - \\lambda W)^{-1}\\varepsilon$ | each, with its own coefficients |\n",
+    "\n",
+    "Each spatial model is `NegBin` when $\\rho$ or $\\lambda$ is zero.\n",
+    "[Counts](../models/counts.md) in the reference has their impacts, samplers and panels."
    ]
   },
   {
    "cell_type": "code",
    "execution_count": null,
-   "id": "1",
+   "id": "01-3c161c",
    "metadata": {},
    "outputs": [],
    "source": [
-    "import contextlib\n",
-    "import io\n",
-    "import time\n",
-    "\n",
     "import arviz as az\n",
     "import numpy as np\n",
+    "import pandas as pd\n",
     "\n",
     "from neighbayes.dgp import simulate_sar_negbin\n",
     "from neighbayes.models import SARNegBin"
@@ -38,261 +39,168 @@
   },
   {
    "cell_type": "markdown",
-   "id": "2",
+   "id": "02-1a5224",
    "metadata": {},
    "source": [
     "## Simulate a known process\n",
     "\n",
-    "`simulate_sar_negbin` builds a square grid of side `n`, so `n=25` gives 625\n",
-    "observations. As with the spatial logit models, $\\rho$ in a count model is\n",
-    "weakly identified at small $n$ — a few hundred units is the floor for the\n",
-    "spatial parameter to be recoverable at all."
+    "`n_side=25` gives a 25 × 25 grid, 625 units. Below a few hundred units the counts say little about\n",
+    "$\\rho$."
    ]
   },
   {
    "cell_type": "code",
    "execution_count": null,
-   "id": "3",
+   "id": "03-e179f8",
    "metadata": {},
    "outputs": [],
    "source": [
-    "RHO_TRUE, ALPHA_TRUE = 0.4, 2.0\n",
+    "RHO, ALPHA = 0.4, 2.0\n",
     "\n",
-    "data = simulate_sar_negbin(n_side=25, rho=RHO_TRUE, seed=1, latent=False)\n",
+    "data = simulate_sar_negbin(n_side=25, rho=RHO, alpha=ALPHA, seed=1)\n",
     "y, X, W = data[\"y\"], data[\"X\"], data[\"W_graph\"]\n",
     "\n",
-    "print(f\"observations   : {len(y)}\")\n",
-    "print(f\"true parameters: {data['params_true']}\")\n",
-    "print(f\"mean count     : {y.mean():.2f}\")\n",
-    "print(f\"variance       : {y.var():.2f}   (>> mean: overdispersed, as intended)\")"
+    "pd.Series({\"units\": len(y), \"mean\": y.mean(), \"variance\": y.var()}).round(2)"
    ]
   },
   {
    "cell_type": "markdown",
-   "id": "4",
+   "id": "04-3b7eee",
    "metadata": {},
    "source": [
-    "## Fit the reduced-form model (`latent=False`)"
+    "## Fit a SAR negative binomial"
    ]
   },
   {
    "cell_type": "code",
    "execution_count": null,
-   "id": "5",
+   "id": "05-6182fc",
    "metadata": {},
    "outputs": [],
    "source": [
-    "def fit_timed(model, **kw):\n",
-    "    start = time.perf_counter()\n",
-    "    with (\n",
-    "        contextlib.redirect_stdout(io.StringIO()),\n",
-    "        contextlib.redirect_stderr(io.StringIO()),\n",
-    "    ):\n",
-    "        idata = model.fit(progressbar=False, **kw)\n",
-    "    return idata, time.perf_counter() - start\n",
+    "RUN = dict(draws=1500, tune=800, chains=4, random_seed=1, progressbar=False)\n",
     "\n",
+    "model = SARNegBin(y=y, X=X, W=W)\n",
+    "idata = model.fit(**RUN)\n",
     "\n",
-    "COMMON = dict(draws=1500, tune=800, chains=4, random_seed=1)\n",
+    "az.summary(idata, var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "06-816bf8",
+   "metadata": {},
+   "source": [
+    "The data were simulated at $\\rho = 0.4$ and $\\alpha = 2$. With 625 counts the posterior standard\n",
+    "deviation of $\\rho$ is about 0.05.\n",
     "\n",
-    "idata_gibbs, secs_gibbs = fit_timed(SARNegBin(y=y, X=X, W=W, latent=False), **COMMON)\n",
-    "az.summary(idata_gibbs, var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
+    "As $\\alpha$ grows the negative binomial becomes the Poisson. A posterior for `alpha` that is large\n",
+    "and wide says that the counts are not overdispersed given their mean; here it is well away from that\n",
+    "limit.\n",
+    "\n",
+    "## Interpret the impacts\n",
+    "\n",
+    "`impacts()` gives the direct, indirect and total impacts on the log-mean. `scale=\"count\"` gives them\n",
+    "on the expected count, which averages over the propagated disturbances."
    ]
   },
   {
    "cell_type": "code",
    "execution_count": null,
-   "id": "6",
+   "id": "07-bd80c0",
    "metadata": {},
    "outputs": [],
    "source": [
-    "print(f\"rho   : {float(idata_gibbs.posterior['rho'].mean()):.3f}   (true {RHO_TRUE})\")\n",
-    "print(\n",
-    "    f\"alpha : {float(idata_gibbs.posterior['alpha'].mean()):.3f}   (true {ALPHA_TRUE})\"\n",
-    ")"
+    "model.impacts(scale=\"count\").round(3)"
    ]
   },
   {
    "cell_type": "markdown",
-   "id": "7",
+   "id": "08-a8b7ce",
    "metadata": {},
    "source": [
-    "The dispersion parameter recovers tightly. $\\rho$ recovers to within its\n",
-    "posterior standard deviation — read the interval, not the point."
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "8",
-   "metadata": {},
-   "source": [
-    "## Account for exposure with an offset\n",
+    "## Account for exposure\n",
     "\n",
-    "Counts from places of different sizes need an exposure: the population at risk, the\n",
-    "hours observed. Pass its logarithm as `offset`, an array in the rows' order or the\n",
-    "name of a column of `data`. It is added to the log mean with no coefficient, outside\n",
-    "the spatial filter, so the model describes the rate and a neighbor's population does\n",
-    "not spill over."
+    "Counts from places of different sizes need an exposure: the population at risk, or the hours\n",
+    "observed. Pass its logarithm as `offset`, an array in the order of the rows or the name of a column\n",
+    "of `data`. It is added to the log-mean with no coefficient, outside the spatial filter, so the model\n",
+    "describes the rate and a neighbor's population does not spill over."
    ]
   },
   {
    "cell_type": "code",
    "execution_count": null,
-   "id": "9",
+   "id": "09-2f8567",
    "metadata": {},
    "outputs": [],
    "source": [
     "population = np.random.default_rng(0).lognormal(mean=8, sigma=1, size=len(y))\n",
-    "rates = simulate_sar_negbin(\n",
-    "    n_side=25, rho=RHO_TRUE, seed=1, latent=False, offset=np.log(population / 1000)\n",
-    ")\n",
+    "exposure = np.log(population / 1000)\n",
+    "rates = simulate_sar_negbin(n_side=25, rho=RHO, alpha=ALPHA, seed=1, offset=exposure)\n",
     "\n",
-    "idata_rate, _ = fit_timed(\n",
-    "    SARNegBin(\n",
-    "        y=rates[\"y\"],\n",
-    "        X=rates[\"X\"],\n",
-    "        W=rates[\"W_graph\"],\n",
-    "        latent=False,\n",
-    "        offset=np.log(population / 1000),\n",
-    "    ),\n",
-    "    **COMMON,\n",
-    ")\n",
-    "az.summary(idata_rate, var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
+    "rate_model = SARNegBin(y=rates[\"y\"], X=rates[\"X\"], W=rates[\"W_graph\"], offset=exposure)\n",
+    "az.summary(rate_model.fit(**RUN), var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
    ]
   },
   {
    "cell_type": "markdown",
-   "id": "10",
+   "id": "10-f90013",
    "metadata": {},
    "source": [
-    "The coefficients are those of the log rate per 1,000 people. A different unit moves\n",
-    "the intercept and leaves the other coefficients alone."
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "15",
-   "metadata": {},
-   "source": [
-    "## Configure the sampler\n",
+    "The coefficients are those of the log rate per 1,000 people. Another unit of population moves the\n",
+    "intercept and leaves the other coefficients alone.\n",
     "\n",
-    "`backend` is `\"auto\"` (JAX when installed, else NumPy), `\"jax\"`, or\n",
-    "`\"numpy\"`, as elsewhere in the package. `SARNegBin(latent=False)` accepts these\n",
-    "additional options; anything else raises `TypeError`.\n",
+    "## Choose the backend\n",
     "\n",
-    "| Option | Meaning |\n",
-    "|---|---|\n",
-    "| `slice_width` | initial slice interval for ρ |\n",
-    "| `init_jitter` | dispersion of the chain starting points around the GLM warm start |\n",
-    "| `n_rho_omega_cycles` | how many ρ/ω sub-sweeps per iteration |\n",
-    "| `krylov_degree`, `krylov_dmax` | shift-invert Krylov basis for the ρ conditional |\n",
-    "| `krylov_reuse` | reuse that basis across draws |\n",
-    "| `timeout` | abort a run exceeding this many seconds |"
+    "`backend=\"auto\"`, the default, runs on JAX when it is installed and on NumPy otherwise. JAX draws the\n",
+    "log-means many at a time and NumPy one at a time. `slice_width` sets the initial width of $\\rho$'s\n",
+    "slice, which the warmup adapts."
    ]
   },
   {
    "cell_type": "code",
    "execution_count": null,
-   "id": "16",
+   "id": "11-0559ae",
    "metadata": {},
    "outputs": [],
    "source": [
-    "idata_tuned, _ = fit_timed(\n",
-    "    SARNegBin(y=y, X=X, W=W, latent=False),\n",
+    "idata_numpy = SARNegBin(y=y, X=X, W=W).fit(\n",
     "    backend=\"numpy\",\n",
     "    slice_width=0.3,\n",
-    "    init_jitter=0.5,\n",
-    "    krylov_reuse=True,\n",
     "    draws=800,\n",
     "    tune=500,\n",
     "    chains=2,\n",
     "    random_seed=7,\n",
+    "    progressbar=False,\n",
     ")\n",
-    "print(\n",
-    "    f\"rho = {float(idata_tuned.posterior['rho'].mean()):.3f}, \"\n",
-    "    f\"ess = {float(az.ess(idata_tuned, var_names=['rho'])['rho']):.0f}\"\n",
-    ")"
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "17",
-   "metadata": {},
-   "source": [
-    "## Is the negative binomial the right likelihood?\n",
     "\n",
-    "The dispersion parameter answers this. $\\alpha \\to \\infty$ *is* the Poisson, so\n",
-    "a posterior for `alpha` that is large and poorly determined says the data carry\n",
-    "no conditional overdispersion for the extra parameter to fit."
-   ]
-  },
-  {
-   "cell_type": "code",
-   "execution_count": null,
-   "id": "18",
-   "metadata": {},
-   "outputs": [],
-   "source": [
-    "alpha = idata_gibbs.posterior[\"alpha\"]\n",
-    "print(f\"alpha: mean {float(alpha.mean()):.2f}, sd {float(alpha.std()):.2f}\")\n",
-    "print(\n",
-    "    f\"94% HDI: {az.hdi(idata_gibbs, var_names=['alpha'], prob=0.94)['alpha'].values.round(2)}\"\n",
-    ")"
+    "az.summary(idata_numpy, var_names=[\"rho\", \"beta\", \"alpha\"]).round(3)"
    ]
   },
   {
    "cell_type": "markdown",
-   "id": "19",
-   "metadata": {},
-   "source": [
-    "Here `alpha` is tightly determined near its true value of 2, so the\n",
-    "negative binomial is earning its parameter.\n",
-    "\n",
-    ":::{caution} Do not approximate a Poisson by fixing `alpha` large\n",
-    "It is tempting to reach for a big fixed `alpha` when you want Poisson\n",
-    "behavior. That is the one regime where PG augmentation degenerates: the\n",
-    "working precision $E[\\omega]$ diverges while the marginal Fisher information\n",
-    "stays at $\\mu$, and effective sample size collapses — measured here as ESS on\n",
-    "$\\beta$ falling from 57 at $\\alpha = 10$ to 3 at $\\alpha = 10^4$, with\n",
-    "$\\hat R = 1.80$. Use a real Poisson sampler instead; the flow case is covered in\n",
-    "[How to estimate Poisson origin–destination flow models](poisson_flow.ipynb).\n",
-    ":::"
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "20",
+   "id": "12-f906fd",
    "metadata": {},
    "source": [
     "## See also\n",
     "\n",
-    "- [How to fit zero-inflated SAR negative binomial models](zinb_estimation.ipynb)\n",
-    "  — when excess zeros come from a separate process\n",
-    "- [How to estimate Poisson origin–destination flow models](poisson_flow.ipynb)\n",
-    "  — the Poisson case, and why it needs a different augmentation\n",
-    "- [How to set priors](priors.ipynb) — `SARNegBinPriors` adds `alpha_sigma` and\n",
-    "  `alpha_nu`\n",
-    "- [How to fit spatial logit models](spatial_logit.ipynb) — the same Pólya–Gamma\n",
-    "  machinery for binary outcomes"
+    "- [Excess zeros](zinb_estimation.ipynb): zero-inflated and hurdle models\n",
+    "- [Flow counts](flow_counts.ipynb): counts on pairs of units\n",
+    "- [Priors](priors.ipynb): `SARNegBinPriors`, whose `alpha_sigma` and `alpha_nu` set the prior on\n",
+    "  $\\alpha$\n",
+    "- [Lagrange-multiplier tests](bayesian_lmtests.ipynb): the tests on a fitted `NegBin` choose among\n",
+    "  these models"
    ]
   }
  ],
  "metadata": {
   "kernelspec": {
-   "display_name": "bayespreg",
+   "display_name": "Python 3",
    "language": "python",
    "name": "python3"
   },
   "language_info": {
-   "codemirror_mode": {
-    "name": "ipython",
-    "version": 3
-   },
-   "file_extension": ".py",
-   "mimetype": "text/x-python",
-   "name": "python",
-   "nbconvert_exporter": "python",
-   "pygments_lexer": "ipython3",
-   "version": "3.14.4"
+   "name": "python"
   }
  },
  "nbformat": 4,

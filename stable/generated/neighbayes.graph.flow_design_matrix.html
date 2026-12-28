@@ -14,7 +14,7 @@
         <link rel="prev" href="neighbayes.graph.FlowDesignMatrix.html">
       
       
-        <link rel="next" href="neighbayes.graph.flow_design_matrix_asymmetric.html">
+        <link rel="next" href="neighbayes.graph.flow_weight_matrices.html">
       
       
       <link rel="icon" href="../_static/pysal_favicon.ico">
@@ -45,7 +45,7 @@
         <link rel="stylesheet" type="text/css" href="../_static/sphinx_immaterial_theme.6efbe22605a23fcd6.min.css?v=b2ceb110" />
         <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
         <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
-        <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=93c5fc88" />
+        <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=d127c87d" />
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
@@ -90,7 +90,7 @@
 
   
 
-<header class="md-header md-header--shadow" data-md-component="header">
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../index.html" title="neighbayes" class="md-header__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -216,6 +216,104 @@
     
   </nav>
   
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Home</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Get started</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../how-to/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>User guide</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="../reference/index.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Reference</span>
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../background.html" class="md-tabs__link">
+        
+  
+    
+  
+  <span>Background</span>
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
 </header>
     
     <div class="md-container" data-md-component="container">
@@ -223,8 +321,6 @@
       
       
       
-        
-          
         
       
       <main class="md-main" data-md-component="main">
@@ -238,8 +334,10 @@
                     
 
 
+  
 
-<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
     <a href="../index.html" title="neighbayes" class="md-nav__button md-logo" aria-label="neighbayes" data-md-component="logo">
       <img src="../_static/pysal_logo.svg" alt="logo">
@@ -292,12 +390,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../installation.html" class="md-nav__link">
+      <a href="../tutorial/index.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Installation</span>
+    <span>Get started</span>
     
   </span>
   
@@ -309,580 +407,24 @@
     
       
       
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Tutorial</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Tutorial</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
   
   
   
   
   
     <li class="md-nav__item">
-      <a href="../tutorial/quickstart.html" class="md-nav__link">
+      <a href="../how-to/index.html" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Getting Started with neighbayes</span>
+    <span>User guide</span>
     
   </span>
   
 
       </a>
     </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_spatial_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Bayesian spatial models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../tutorial/pedagogical_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Spatial panel models:<wbr> a walkthrough</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>How-<wbr>to guides</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4">
-            <span class="md-nav__icon md-icon"></span>
-            <span>How-<wbr>to guides</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/priors.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to set priors</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/gibbs_sampler.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to choose and configure the Gibbs sampler</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/spatial_logit.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit a spatial logit model</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/negbin_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate spatial negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/zinb_estimation.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit zero-<wbr>inflated SAR negative binomial models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/poisson_flow.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate Poisson origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/tobit_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/tobit_panel_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to fit spatial tobit panel models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate origin–destination flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/panel_flow_models.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to estimate panel flow models</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/bayesian_lmtests.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run Bayesian LM specification tests</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/spatial_cv_demo.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to run spatial block cross-<wbr>validation</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../how-to/prediction.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>How to predict at new locations</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Explanation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Explanation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../concept.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Why neighbayes</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../architecture.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Architecture</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
   
 
     
@@ -898,6 +440,9 @@
     
       
         
+        
+      
+      
         
       
     
@@ -906,11 +451,12 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../reference/index.html" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
@@ -919,11 +465,17 @@
   </span>
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
             <span class="md-nav__icon md-icon"></span>
             <span>Reference</span>
           </label>
@@ -937,12 +489,36 @@
   
   
     <li class="md-nav__item">
-      <a href="../models.html" class="md-nav__link">
+      <a href="../reference/index.html#models" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Supported Models</span>
+    <span>Models</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/index.html#methods" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Methods</span>
     
   </span>
   
@@ -964,13 +540,66 @@
     
     
       
+      
+        
+      
     
     
     <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_2" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../reference/index.html#api-and-sources" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>API and sources</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            <span>API and sources</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3_1" checked>
         
           
           <div class="md-nav__link md-nav__container">
@@ -979,7 +608,7 @@
   
   
   <span class="md-ellipsis">
-    <span>API reference</span>
+    <span>API</span>
     
   </span>
   
@@ -987,16 +616,16 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_6_2" id="__nav_6_2_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_4_3_1" id="__nav_4_3_1_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_2_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_6_2">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_3_1_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4_3_1">
             <span class="md-nav__icon md-icon"></span>
-            <span>API reference</span>
+            <span>API</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -1032,12 +661,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../api.html#default-gibbs-priors" class="md-nav__link">
+      <a href="../api.html#priors-for-gibbs-sampling" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Default Gibbs Priors</span>
+    <span>Priors for Gibbs sampling</span>
     
   </span>
   
@@ -1056,12 +685,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../api.html#default-nuts-priors" class="md-nav__link">
+      <a href="../api.html#priors-for-nuts" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Default NUTS Priors</span>
+    <span>Priors for NUTS</span>
     
   </span>
   
@@ -1080,12 +709,12 @@
   
   
     <li class="md-nav__item">
-      <a href="../api.html#bayesian-diagnostics" class="md-nav__link">
+      <a href="../api.html#specification-tests" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Bayesian Diagnostics</span>
+    <span>Specification tests</span>
     
   </span>
   
@@ -1104,12 +733,84 @@
   
   
     <li class="md-nav__item">
-      <a href="../api.html#data-generating-processes" class="md-nav__link">
+      <a href="../api.html#model-comparison" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Data Generating Processes</span>
+    <span>Model comparison</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html#sampler-diagnostics" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Sampler diagnostics</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html#cross-validation" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Cross-<wbr>validation</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html#simulators" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Simulators</span>
     
   </span>
   
@@ -1130,6 +831,9 @@
   
     
     
+      
+      
+        
       
     
     
@@ -1137,16 +841,16 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_2_6" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3_1_9" checked>
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../api.html#graph-utilities" class="md-nav__link ">
+            <a href="../api.html#flow-graphs-and-designs" class="md-nav__link ">
               
   
   
   <span class="md-ellipsis">
-    <span>Graph Utilities</span>
+    <span>Flow graphs and designs</span>
     
   </span>
   
@@ -1154,16 +858,16 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_6_2_6" id="__nav_6_2_6_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_4_3_1_9" id="__nav_4_3_1_9_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_6_2_6_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_6_2_6">
+        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_4_3_1_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4_3_1_9">
             <span class="md-nav__icon md-icon"></span>
-            <span>Graph Utilities</span>
+            <span>Flow graphs and designs</span>
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
@@ -1251,7 +955,7 @@
       <span aria-label="Python function" class="objinfo-icon objinfo-icon__procedure" title="Python function">F</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.graph.flow_design_matrix (Python function) — Build a flow regression design matrix from regional attribute data."><span>neighbayes.<wbr>graph.<wbr>flow_<wbr>design_<wbr>matrix</span></span>
+      <span title="neighbayes.graph.flow_design_matrix (Python function) — Build an O-D design matrix from the units&#39; attributes."><span>neighbayes.<wbr>graph.<wbr>flow_<wbr>design_<wbr>matrix</span></span>
     </span>
   </a>
   
@@ -1275,7 +979,19 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.graph.flow_design_matrix.X (Python parameter) — Array of k regional attributes for n spatial units. Should not include an intercept column."><span>X</span></span>
+      <span title="neighbayes.graph.flow_design_matrix.X (Python parameter) — Attributes of the n units as destinations and, without Xo, as origins. No intercept column."><span>X</span></span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neighbayes.graph.flow_design_matrix.Xo" class="md-nav__link">
+    
+      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
+    
+    <span class="md-ellipsis">
+      <span title="neighbayes.graph.flow_design_matrix.Xo (Python parameter) — Their attributes as origins, when these differ from X."><span>Xo</span></span>
     </span>
   </a>
   
@@ -1287,7 +1003,19 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.graph.flow_design_matrix.col_names (Python parameter) — Names for the k columns of X."><span>col_<wbr>names</span></span>
+      <span title="neighbayes.graph.flow_design_matrix.col_names (Python parameter) — Names for the columns of X."><span>col_<wbr>names</span></span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neighbayes.graph.flow_design_matrix.col_names_o" class="md-nav__link">
+    
+      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
+    
+    <span class="md-ellipsis">
+      <span title="neighbayes.graph.flow_design_matrix.col_names_o (Python parameter) — Names for the columns of Xo."><span>col_<wbr>names_<wbr>o</span></span>
     </span>
   </a>
   
@@ -1299,7 +1027,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.graph.flow_design_matrix.dist (Python parameter) — Distance or cost matrix."><span>dist</span></span>
+      <span title="neighbayes.graph.flow_design_matrix.dist (Python parameter) — Distance or cost matrix, appended as the last column."><span>dist</span></span>
     </span>
   </a>
   
@@ -1311,7 +1039,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.graph.flow_design_matrix.log_distance (Python parameter) — If True and dist is provided, the appended column is log(1 + dist).ravel() and is named &#34;log_distance&#34;."><span>log_<wbr>distance</span></span>
+      <span title="neighbayes.graph.flow_design_matrix.log_distance (Python parameter) — Append log(1 + dist), named &#34;log_distance&#34;, rather than dist, named &#34;dist&#34;."><span>log_<wbr>distance</span></span>
     </span>
   </a>
   
@@ -1351,54 +1079,6 @@
   
 </nav>
       
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="neighbayes.graph.flow_design_matrix_asymmetric.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>neighbayes.<wbr>graph.<wbr>flow_<wbr>design_<wbr>matrix_<wbr>asymmetric</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="neighbayes.graph.flow_design_matrix_with_orig.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>neighbayes.<wbr>graph.<wbr>flow_<wbr>design_<wbr>matrix_<wbr>with_<wbr>orig</span>
-    
-  </span>
-  
-
-      </a>
     </li>
   
 
@@ -1517,12 +1197,36 @@
   
   
     <li class="md-nav__item">
-      <a href="../api.html#runtime-configuration" class="md-nav__link">
+      <a href="../api.html#log-determinants" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
-    <span>Runtime Configuration</span>
+    <span>Log-<wbr>determinants</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api.html#configuration" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Configuration</span>
     
   </span>
   
@@ -1555,226 +1259,7 @@
   
   
   <span class="md-ellipsis">
-    <span>References</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
-        
-          
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Validation</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Validation</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../validation/index.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>External Validation &amp; Replication</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
-        
-          
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
-            <span class="md-nav__icon md-icon"></span>
-            <span>Performance</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../performance/index.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Performance &amp; Profiling</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
-        
-          
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    <span>For contributors</span>
-    
-  </span>
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
-            <span class="md-nav__icon md-icon"></span>
-            <span>For contributors</span>
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="https://github.com/knaaptime/neighbayes" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>Git<wbr>Hub</span>
+    <span>Bibliography</span>
     
   </span>
   
@@ -1798,7 +1283,7 @@
   
   
   <span class="md-ellipsis">
-    <span>Changelog</span>
+    <span>Release notes</span>
     
   </span>
   
@@ -1814,6 +1299,38 @@
       
     </li>
   
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+    
+      
+      
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../background.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Background</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
   
 
     
@@ -1846,7 +1363,7 @@
       <span aria-label="Python function" class="objinfo-icon objinfo-icon__procedure" title="Python function">F</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.graph.flow_design_matrix (Python function) — Build a flow regression design matrix from regional attribute data."><span>neighbayes.<wbr>graph.<wbr>flow_<wbr>design_<wbr>matrix</span></span>
+      <span title="neighbayes.graph.flow_design_matrix (Python function) — Build an O-D design matrix from the units&#39; attributes."><span>neighbayes.<wbr>graph.<wbr>flow_<wbr>design_<wbr>matrix</span></span>
     </span>
   </a>
   
@@ -1870,7 +1387,19 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.graph.flow_design_matrix.X (Python parameter) — Array of k regional attributes for n spatial units. Should not include an intercept column."><span>X</span></span>
+      <span title="neighbayes.graph.flow_design_matrix.X (Python parameter) — Attributes of the n units as destinations and, without Xo, as origins. No intercept column."><span>X</span></span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neighbayes.graph.flow_design_matrix.Xo" class="md-nav__link">
+    
+      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
+    
+    <span class="md-ellipsis">
+      <span title="neighbayes.graph.flow_design_matrix.Xo (Python parameter) — Their attributes as origins, when these differ from X."><span>Xo</span></span>
     </span>
   </a>
   
@@ -1882,7 +1411,19 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.graph.flow_design_matrix.col_names (Python parameter) — Names for the k columns of X."><span>col_<wbr>names</span></span>
+      <span title="neighbayes.graph.flow_design_matrix.col_names (Python parameter) — Names for the columns of X."><span>col_<wbr>names</span></span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neighbayes.graph.flow_design_matrix.col_names_o" class="md-nav__link">
+    
+      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
+    
+    <span class="md-ellipsis">
+      <span title="neighbayes.graph.flow_design_matrix.col_names_o (Python parameter) — Names for the columns of Xo."><span>col_<wbr>names_<wbr>o</span></span>
     </span>
   </a>
   
@@ -1894,7 +1435,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.graph.flow_design_matrix.dist (Python parameter) — Distance or cost matrix."><span>dist</span></span>
+      <span title="neighbayes.graph.flow_design_matrix.dist (Python parameter) — Distance or cost matrix, appended as the last column."><span>dist</span></span>
     </span>
   </a>
   
@@ -1906,7 +1447,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.graph.flow_design_matrix.log_distance (Python parameter) — If True and dist is provided, the appended column is log(1 + dist).ravel() and is named &#34;log_distance&#34;."><span>log_<wbr>distance</span></span>
+      <span title="neighbayes.graph.flow_design_matrix.log_distance (Python parameter) — Append log(1 + dist), named &#34;log_distance&#34;, rather than dist, named &#34;dist&#34;."><span>log_<wbr>distance</span></span>
     </span>
   </a>
   
@@ -1969,58 +1510,53 @@
 <h1 id="neighbayes-graph-flow-design-matrix">neighbayes.graph.flow_design_matrix<a class="headerlink" href="#neighbayes-graph-flow-design-matrix" title="Link to this heading">¶</a></h1>
 <dl class="py function objdesc">
 <dt class="sig sig-object highlight sig-wrap py" id="neighbayes.graph.flow_design_matrix">
-<span class="sig-prename descclassname"><span class="pre">neighbayes.graph.</span></span><span class="sig-name descname"><span class="pre">flow_design_matrix</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.graph.flow_design_matrix.X" title="neighbayes.graph.flow_design_matrix.X (Python parameter) — Array of k regional attributes for n spatial units. Should not include an intercept column."><span class="n"><span class="pre">X</span></span></a></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.graph.flow_design_matrix.col_names" title="neighbayes.graph.flow_design_matrix.col_names (Python parameter) — Names for the k columns of X."><span class="n"><span class="pre">col_names</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.graph.flow_design_matrix.dist" title="neighbayes.graph.flow_design_matrix.dist (Python parameter) — Distance or cost matrix."><span class="n"><span class="pre">dist</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.graph.flow_design_matrix.log_distance" title="neighbayes.graph.flow_design_matrix.log_distance (Python parameter) — If True and dist is provided, the appended column is log(1 + dist).ravel() and is named &quot;log_distance&quot;."><span class="n"><span class="pre">log_distance</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">True</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.2.0/neighbayes/graph.py#L266-L421"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.graph.flow_design_matrix" title="Link to this definition">¶</a></dt>
-<dd><p>Build a flow regression design matrix from regional attribute data.</p>
-<p>Constructs the standard LeSage-Fischer O-D design matrix with separate
-destination, origin, and intra-zonal blocks, plus an optional distance
-column, following <span class="bibtex-citation" id="id1">LeSage and Pace [<a class="reference internal" href="../references.html#id32" title="James P. LeSage and R Kelley Pace. Spatial Econometric Modeling Of Origin-Destination Flows. Journal of Regional Science, 48(5):941–967, 2008. doi:10.1111/j.1467-9787.2008.00573.x.">2008</a>]</span> (Section 4.2).</p>
+<span class="sig-prename descclassname"><span class="pre">neighbayes.graph.</span></span><span class="sig-name descname"><span class="pre">flow_design_matrix</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.graph.flow_design_matrix.X" title="neighbayes.graph.flow_design_matrix.X (Python parameter) — Attributes of the n units as destinations and, without Xo, as origins. No intercept column."><span class="n"><span class="pre">X</span></span></a></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.graph.flow_design_matrix.Xo" title="neighbayes.graph.flow_design_matrix.Xo (Python parameter) — Their attributes as origins, when these differ from X."><span class="n"><span class="pre">Xo</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.graph.flow_design_matrix.col_names" title="neighbayes.graph.flow_design_matrix.col_names (Python parameter) — Names for the columns of X."><span class="n"><span class="pre">col_names</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.graph.flow_design_matrix.col_names_o" title="neighbayes.graph.flow_design_matrix.col_names_o (Python parameter) — Names for the columns of Xo."><span class="n"><span class="pre">col_names_o</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.graph.flow_design_matrix.dist" title="neighbayes.graph.flow_design_matrix.dist (Python parameter) — Distance or cost matrix, appended as the last column."><span class="n"><span class="pre">dist</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.graph.flow_design_matrix.log_distance" title="neighbayes.graph.flow_design_matrix.log_distance (Python parameter) — Append log(1 + dist), named &quot;log_distance&quot;, rather than dist, named &quot;dist&quot;."><span class="n"><span class="pre">log_distance</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">True</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/v0.3.0/neighbayes/graph.py#L252-L389"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.graph.flow_design_matrix" title="Link to this definition">¶</a></dt>
+<dd><p>Build an O-D design matrix from the units’ attributes.</p>
+<p>Destination, origin and intraunit blocks, plus an optional distance
+column, following <span class="bibtex-citation" id="id1">LeSage and Pace [<a class="reference internal" href="../references.html#id34" title="James P. LeSage and R Kelley Pace. Spatial Econometric Modeling Of Origin-Destination Flows. Journal of Regional Science, 48(5):941–967, 2008. doi:10.1111/j.1467-9787.2008.00573.x.">2008</a>]</span> (Section 4.2).</p>
 <dl class="field-list simple">
 <dt class="field-odd" id="neighbayes.graph.flow_design_matrix-parameters">Parameters<span class="colon">:</span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix-parameters" title="Permalink to this headline">¶</a></dt>
 <dd class="field-odd"><dl class="simple api-field highlight">
-<dt id="neighbayes.graph.flow_design_matrix.X"><span class="sig-name descname">X</span><span class="p"> : </span><span class="desctype"><span class="desctype">np.ndarray, shape (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id10" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>, <a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id7" title="neighbayes.graph.FlowDesignMatrix.k (Python attribute) — Alias for k_d for backward compatibility.  Equal to k_d.">k</a>)</span></span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix.X" title="Permalink to this definition">¶</a></dt><dd><p>Array of <em>k</em> regional attributes for <em>n</em> spatial units.
-Should <strong>not</strong> include an intercept column.</p>
+<dt id="neighbayes.graph.flow_design_matrix.X"><span class="sig-name descname">X</span><span class="p"> : </span><span class="desctype"><span class="desctype">np.ndarray, shape (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id9" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>, <a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id7" title="neighbayes.graph.FlowDesignMatrix.k_d (Python attribute) — Number of destination-side attribute columns.">k_d</a>)</span></span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix.X" title="Permalink to this definition">¶</a></dt><dd><p>Attributes of the <em>n</em> units as destinations and, without <em>Xo</em>, as origins.
+No intercept column.</p>
 </dd>
-<dt id="neighbayes.graph.flow_design_matrix.col_names"><span class="sig-name descname">col_names</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>], optional</span></span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix.col_names" title="Permalink to this definition">¶</a></dt><dd><p>Names for the <em>k</em> columns of <em>X</em>.  Defaults to <code class="docutils literal notranslate"><span class="pre">[&quot;x0&quot;,</span> <span class="pre">&quot;x1&quot;,</span> <span class="pre">...]</span></code>.</p>
+<dt id="neighbayes.graph.flow_design_matrix.Xo"><span class="sig-name descname">Xo</span><span class="p"> : </span><span class="desctype"><span class="desctype">np.ndarray, shape (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id9" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>, <a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id8" title="neighbayes.graph.FlowDesignMatrix.k_o (Python attribute) — Number of origin-side attribute columns.">k_o</a>), optional</span></span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix.Xo" title="Permalink to this definition">¶</a></dt><dd><p>Their attributes as origins, when these differ from <em>X</em>.</p>
 </dd>
-<dt id="neighbayes.graph.flow_design_matrix.dist"><span class="sig-name descname">dist</span><span class="p"> : </span><span class="desctype"><span class="desctype">np.ndarray, shape (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id10" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>, <a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id10" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>), optional</span></span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix.dist" title="Permalink to this definition">¶</a></dt><dd><p>Distance or cost matrix.  If provided, <code class="docutils literal notranslate"><span class="pre">vec(dist)</span></code> is appended as
-the last column of <em>combined</em>.</p>
+<dt id="neighbayes.graph.flow_design_matrix.col_names"><span class="sig-name descname">col_names</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>], optional</span></span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix.col_names" title="Permalink to this definition">¶</a></dt><dd><p>Names for the columns of <em>X</em>.  Defaults to <code class="docutils literal notranslate"><span class="pre">[&quot;x0&quot;,</span> <span class="pre">&quot;x1&quot;,</span> <span class="pre">...]</span></code>.</p>
 </dd>
-<dt id="neighbayes.graph.flow_design_matrix.log_distance"><span class="sig-name descname">log_distance</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a>, default True</span></span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix.log_distance" title="Permalink to this definition">¶</a></dt><dd><p>If True and <code class="docutils literal notranslate"><span class="pre">dist</span></code> is provided, the appended column is
-<code class="docutils literal notranslate"><span class="pre">log(1</span> <span class="pre">+</span> <span class="pre">dist).ravel()</span></code> and is named <code class="docutils literal notranslate"><span class="pre">&quot;log_distance&quot;</span></code>.  If
-False, the raw distance vector is appended and named <code class="docutils literal notranslate"><span class="pre">&quot;dist&quot;</span></code>.
-Using <code class="docutils literal notranslate"><span class="pre">log(1</span> <span class="pre">+</span> <span class="pre">d)</span></code> matches the gravity-model convention while
-keeping the diagonal at zero.</p>
+<dt id="neighbayes.graph.flow_design_matrix.col_names_o"><span class="sig-name descname">col_names_o</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>], optional</span></span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix.col_names_o" title="Permalink to this definition">¶</a></dt><dd><p>Names for the columns of <em>Xo</em>.  Defaults to those of <em>X</em> when the two
+have equally many columns, else <code class="docutils literal notranslate"><span class="pre">[&quot;y0&quot;,</span> <span class="pre">&quot;y1&quot;,</span> <span class="pre">...]</span></code>.</p>
+</dd>
+<dt id="neighbayes.graph.flow_design_matrix.dist"><span class="sig-name descname">dist</span><span class="p"> : </span><span class="desctype"><span class="desctype">np.ndarray, shape (<a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id9" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>, <a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#id9" title="neighbayes.graph.FlowDesignMatrix.n (Python attribute) — Number of spatial units (n).  Flow count is N = n^2.">n</a>), optional</span></span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix.dist" title="Permalink to this definition">¶</a></dt><dd><p>Distance or cost matrix, appended as the last column.</p>
+</dd>
+<dt id="neighbayes.graph.flow_design_matrix.log_distance"><span class="sig-name descname">log_distance</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a>, default True</span></span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix.log_distance" title="Permalink to this definition">¶</a></dt><dd><p>Append <code class="docutils literal notranslate"><span class="pre">log(1</span> <span class="pre">+</span> <span class="pre">dist)</span></code>, named <code class="docutils literal notranslate"><span class="pre">&quot;log_distance&quot;</span></code>, rather than <code class="docutils literal notranslate"><span class="pre">dist</span></code>,
+named <code class="docutils literal notranslate"><span class="pre">&quot;dist&quot;</span></code>.  The log matches the gravity-model convention and keeps
+the diagonal at zero.</p>
 </dd>
 </dl>
 </dd>
 <dt class="field-even" id="neighbayes.graph.flow_design_matrix-returns">Returns<span class="colon">:</span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix-returns" title="Permalink to this headline">¶</a></dt>
-<dd class="field-even"><p>Dataclass with all sub-matrices and a combined design matrix.</p>
+<dd class="field-even"><p>The blocks and the combined design matrix.</p>
 </dd>
 <dt class="field-odd" id="neighbayes.graph.flow_design_matrix-return-type">Return type<span class="colon">:</span><a class="headerlink" href="#neighbayes.graph.flow_design_matrix-return-type" title="Permalink to this headline">¶</a></dt>
 <dd class="field-odd"><p><a class="reference internal" href="neighbayes.graph.FlowDesignMatrix.html#neighbayes.graph.FlowDesignMatrix" title="neighbayes.graph.FlowDesignMatrix (Python class) — Combined design matrix for an O-D flow regression.">FlowDesignMatrix</a></p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>The full beta vector is structured as:</p>
+<p>The coefficients of the combined matrix are</p>
 <div class="math notranslate nohighlight">
-\[\beta = [\alpha,\; \alpha_i,\; \beta_d^1 \ldots \beta_d^k,\;
-         \beta_o^1 \ldots \beta_o^k,\; \beta_i^1 \ldots \beta_i^k
+\[\beta = [\alpha,\; \alpha_i,\; \beta_d^1 \ldots \beta_d^{k_d},\;
+         \beta_o^1 \ldots \beta_o^{k_o},\; \beta_i^1 \ldots \beta_i^{k_d}
          [,\; \gamma]]\]</div>
-<p>matching <code class="docutils literal notranslate"><span class="pre">f2_sarfm.m</span></code> from the LeSage spatial flows toolbox.</p>
-<p>The leading <strong>intercept</strong> column is always added because flow models
-are typically estimated on log-flow outcomes whose grand mean is
-informative; omitting it would force the destination/origin/intra
-blocks to absorb the global level and complicates effects
-decomposition.  Users wishing to suppress the intercept should drop
-the first column of <code class="docutils literal notranslate"><span class="pre">combined</span></code> <em>and</em> the corresponding row/column
-of any prior covariance.</p>
+<p>in the order of <code class="docutils literal notranslate"><span class="pre">f2_sarfm.m</span></code> in the LeSage spatial flows toolbox.  The
+intraunit block repeats the destination attributes on the diagonal flows.</p>
+<p>The intercept column is always added, because flow models are typically
+estimated on log flows, whose mean is informative.</p>
 <p class="example rubric">Examples</p>
-<p>Build a flow design from a 3-region attribute matrix with population
-and income:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">100.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">],</span>     <span class="c1"># region 0: pop=100, inc=50</span>
-<span class="gp">... </span>              <span class="p">[</span><span class="mf">200.0</span><span class="p">,</span> <span class="mf">75.0</span><span class="p">],</span>     <span class="c1"># region 1: pop=200, inc=75</span>
-<span class="gp">... </span>              <span class="p">[</span><span class="mf">150.0</span><span class="p">,</span> <span class="mf">60.0</span><span class="p">]])</span>    <span class="c1"># region 2: pop=150, inc=60</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">100.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">],</span>     <span class="c1"># unit 0: pop=100, inc=50</span>
+<span class="gp">... </span>              <span class="p">[</span><span class="mf">200.0</span><span class="p">,</span> <span class="mf">75.0</span><span class="p">],</span>     <span class="c1"># unit 1: pop=200, inc=75</span>
+<span class="gp">... </span>              <span class="p">[</span><span class="mf">150.0</span><span class="p">,</span> <span class="mf">60.0</span><span class="p">]])</span>    <span class="c1"># unit 2: pop=150, inc=60</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">design</span> <span class="o">=</span> <span class="n">flow_design_matrix</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">col_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"pop"</span><span class="p">,</span> <span class="s2">"inc"</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">design</span><span class="o">.</span><span class="n">combined</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># 3*3 = 9 OD pairs, 1+1+2+2+2 = 8 cols</span>
 <span class="go">(9, 8)</span>
@@ -2028,13 +1564,15 @@ and income:</p>
 <span class="go">['intercept', 'intra_indicator', 'dest_pop', 'dest_inc']</span>
 </code></pre></div>
 </div>
-<p>Optionally append a vectorized distance matrix as a final column:</p>
+<p>Different attributes for origins, and a distance column:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span class="gp">&gt;&gt;&gt; </span><span class="n">dist</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">],</span>
 <span class="gp">... </span>                 <span class="p">[</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">],</span>
 <span class="gp">... </span>                 <span class="p">[</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]])</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">design_d</span> <span class="o">=</span> <span class="n">flow_design_matrix</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">col_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"pop"</span><span class="p">,</span> <span class="s2">"inc"</span><span class="p">],</span> <span class="n">dist</span><span class="o">=</span><span class="n">dist</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">design_d</span><span class="o">.</span><span class="n">feature_names</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-<span class="go">'dist'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">design</span> <span class="o">=</span> <span class="n">flow_design_matrix</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">1</span><span class="p">],</span> <span class="n">dist</span><span class="o">=</span><span class="n">dist</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">design</span><span class="o">.</span><span class="n">combined</span><span class="o">.</span><span class="n">shape</span>  <span class="c1"># 1+1+2+1+2+1 = 8 cols</span>
+<span class="go">(9, 8)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">design</span><span class="o">.</span><span class="n">feature_names</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+<span class="go">'log_distance'</span>
 </code></pre></div>
 </div>
 </dd></dl>
@@ -2101,7 +1639,7 @@ and income:</p>
     </div>
     
     
-    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
+    <script id="__config" type="application/json">{"base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "search.share", "search.suggest", "toc.follow", "toc.sticky", "content.code.copy", "content.action.edit"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike", "staticVersions": null, "versionPath": "https://knaaptime.com/neighbayes/versions.json"}}</script>
     
       
         <script src="../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>

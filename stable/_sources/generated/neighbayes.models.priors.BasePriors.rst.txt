@@ -1,0 +1,32 @@
+﻿neighbayes.models.priors.BasePriors
+===================================
+
+.. currentmodule:: neighbayes.models.priors
+
+.. autoclass:: BasePriors
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~BasePriors.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~BasePriors.beta_mu
+      ~BasePriors.beta_sigma
+      ~BasePriors.nu
+      ~BasePriors.sigma2_alpha
+      ~BasePriors.sigma2_beta
+   
+   

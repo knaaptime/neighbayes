@@ -1,0 +1,35 @@
+﻿neighbayes.logdet.Logdet
+========================
+
+.. currentmodule:: neighbayes.logdet
+
+.. autoclass:: Logdet
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~Logdet.__init__
+      ~Logdet.gradient
+      ~Logdet.jax_params
+      ~Logdet.repeated
+      ~Logdet.symbolic
+      ~Logdet.value
+      ~Logdet.values
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~Logdet.T
+      ~Logdet.kind
+   
+   

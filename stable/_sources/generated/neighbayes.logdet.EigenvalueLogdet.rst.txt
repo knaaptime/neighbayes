@@ -1,0 +1,37 @@
+﻿neighbayes.logdet.EigenvalueLogdet
+==================================
+
+.. currentmodule:: neighbayes.logdet
+
+.. autoclass:: EigenvalueLogdet
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~EigenvalueLogdet.__init__
+      ~EigenvalueLogdet.gradient
+      ~EigenvalueLogdet.jax_params
+      ~EigenvalueLogdet.jax_value
+      ~EigenvalueLogdet.repeated
+      ~EigenvalueLogdet.symbolic
+      ~EigenvalueLogdet.value
+      ~EigenvalueLogdet.values
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~EigenvalueLogdet.T
+      ~EigenvalueLogdet.kind
+      ~EigenvalueLogdet.eigs
+   
+   

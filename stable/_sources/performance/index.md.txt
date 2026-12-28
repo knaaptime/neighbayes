@@ -1,15 +1,16 @@
-# Performance Benchmarks and Comparison Profiles
+# Performance
+
+| Notebook | Comparison |
+|---|---|
+| [Log-determinants](logdet_profiling.ipynb) | the methods for $\log\lvert I - \rho W\rvert$, by number of units |
+| [Gibbs and NUTS](gibbs_vs_nuts_profiling.ipynb) | the two samplers on the Gaussian cross-sections |
+| [NUTS backends](sampling_backend_profiling.ipynb) | PyMC, nutpie, NumPyro and BlackJAX, on a SAR and a SEM |
 
 ```{toctree}
 :hidden:
-:caption: Performance
 :maxdepth: 1
 
-
-Log-Determinant Methods <logdet_profiling>
-Gibbs vs NUTS (SAR) <gibbs_vs_nuts_profiling>
-Gibbs vs NUTS (SEM) <sem_backend_profiling>
-NUTS Sampling Backends <sampling_backend_profiling>
-MALA vs Slice <mala_vs_slice_profiling>
-Pólya-Gamma Backends <pg_backend_profiling>
+Log-determinants <logdet_profiling>
+Gibbs and NUTS <gibbs_vs_nuts_profiling>
+NUTS backends <sampling_backend_profiling>
 ```
