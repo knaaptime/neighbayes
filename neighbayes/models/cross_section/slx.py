@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import numpy as np
 
-from .._base._shared import SharedSpatialMethods
 from .._mixins import GaussianLikelihoodMixin, GaussianPredictionMixin
 from .._mixins._designs import GaussianDesigns
 from ..base import SpatialModel
@@ -169,21 +168,3 @@ class SLX(
             shape ``(G, k_wx)``.
         """
         return self._slx_effects()
-
-    def _fitted_mean_from_posterior_static(self) -> np.ndarray:
-        """Compute fitted values at posterior mean coefficients.
-
-        Returns
-        -------
-        np.ndarray
-            Posterior-mean fitted values.
-        """
-        if self._is_panel:
-            # A fixed-effects panel may have dropped its intercept.
-            return SharedSpatialMethods._fitted_mean_from_posterior(self)
-        k = self._X.shape[1]
-        beta = self._posterior_mean("beta")
-        Z = np.hstack([self._X, self._WX])
-        if beta.shape[0] != 2 * k:
-            raise ValueError("Unexpected beta dimension for SLX fitted mean.")
-        return Z @ beta
