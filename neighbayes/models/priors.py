@@ -310,7 +310,7 @@ class SDMTobitPriors(SDMPriors):
 
 @dataclass(frozen=True)
 class SEMProbitREPriors:
-    """Priors for ``SEMProbit(unit_effects="random")``.
+    """Priors for ``SEMProbit(unit_effects="spatial")``.
 
     Differs from :class:`SEMPriors`: there is no ``sigma`` parameter (the
     probit link absorbs the noise scale) and the unit effects' sd

@@ -14,7 +14,7 @@
 | `Multilevel` | default | yes |
 | `OLS`, `SLX` without random effects, the Tobits, `Logit`, `Probit` | no | yes |
 | the SAR, SEM and SDEM logits, probits and negative binomials, `SARZINB`, `SARHurdleNegBin` | default | no |
-| `SEMProbit` with random effects | no | yes |
+| `SEMProbit` with spatial effects | no | yes |
 | `NegBin` | default as a panel, no in a cross-section | yes |
 | `ZINB`, `HurdleNegBin` | default | yes |
 | `SARFlow`, `SEMFlow` | default, but not with `separable=True` or `robust=True` | yes |

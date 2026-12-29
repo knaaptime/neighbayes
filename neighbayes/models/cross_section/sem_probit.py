@@ -1,4 +1,4 @@
-r"""SEM probit, and the SEM probit with random unit effects.
+r"""SEM probit, and the SEM probit with spatial unit effects.
 
 .. math::
 
@@ -10,7 +10,7 @@ The error process carries the probit's own disturbance, so :math:`\lambda = 0`
 is the probit, and the GLM suite's ``LM-Error`` is this model's score test.  A
 SEM whose error process carried no disturbance would be the aspatial probit.
 
-With ``unit_effects="random"`` each unit (a row of ``W``) is observed more
+With ``unit_effects="spatial"`` each unit (a row of ``W``) is observed more
 than once, and the error process carries a normal random effect per unit in
 place of the probit's disturbance (Smith and LeSage 2004; LeSage and Pace
 2009, §10.6):
@@ -45,7 +45,7 @@ from ._spatial_binary import SpatialProbitMixin
 
 
 class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
-    r"""Bayesian SEM probit, or the SEM probit with random unit effects.
+    r"""Bayesian SEM probit, or the SEM probit with spatial unit effects.
 
     .. math::
 
@@ -74,8 +74,8 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
         observation is a unit, ``(n, n)``; with them, ``(m, m)`` over the
         ``m`` units the observations repeat, and it should be row-standardized
         (a :class:`UserWarning` is raised if not).
-    unit_effects : {None, "random"}, default None
-        ``"random"``: the SEM probit with random unit effects, whose error
+    unit_effects : {None, "spatial"}, default None
+        ``"spatial"``: the SEM probit with spatial unit effects, whose error
         process carries one normal effect per unit,
 
         .. math::
@@ -116,7 +116,7 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
     _gibbs_key: tuple[str, str] | None = ("binary", "cross_section")
     _DESIGNS = {
         "static": {},
-        "random": {
+        "spatial": {
             "_priors_cls": SEMProbitREPriors,
             "_gibbs_key": None,
             "_no_lm_tests": None,
@@ -139,7 +139,7 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
         design, rest = self._resolve_design(
             dict(kwargs, unit_effects=unit_effects, unit_col=unit_col, units=units)
         )
-        if design == "random":
+        if design == "spatial":
             self._init_unit_effects(formula, data, y, X, W, **rest)
         else:
             super().__init__(
@@ -148,28 +148,28 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
 
     @classmethod
     def _resolve_design(cls, kw: dict) -> tuple[str, dict]:
-        """No unit effects, or ``"random"`` ones over repeated observations."""
+        """No unit effects, or ``"spatial"`` ones over repeated observations."""
         name = cls.__name__
         unit_col, units = kw.pop("unit_col", None), kw.pop("units", None)
-        if kw.get("unit_effects") != "random":
+        if kw.get("unit_effects") != "spatial":
             if unit_col is not None or units is not None:
                 raise ValueError(
-                    "unit_col and units index random unit effects; pass "
-                    "unit_effects='random'."
+                    "unit_col and units index spatial unit effects; pass "
+                    "unit_effects='spatial'."
                 )
             return super()._resolve_design(kw)
-        _, time, dynamic = _pop_design(kw)
+        _, time, dynamic = _pop_design(kw, spatial=True)
         if time or dynamic or _is_panel(kw):
             raise NotImplementedError(
-                f"{name} with random unit effects is a cross-section with repeated "
+                f"{name} with spatial unit effects is a cross-section with repeated "
                 "observations of each unit; it takes no time or dynamics."
             )
         if unit_col is None and units is None:
             raise ValueError(
-                "Random unit effects need unit_col (formula mode) or units "
+                "Spatial unit effects need unit_col (formula mode) or units "
                 "(matrix mode)."
             )
-        return "random", dict(kw, unit_col=unit_col, units=units)
+        return "spatial", dict(kw, unit_col=unit_col, units=units)
 
     fit = _by_design("fit")
     fit.__doc__ = SpatialModel.fit.__doc__
@@ -192,7 +192,7 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
         c_{u(j)})\beta_k`.  ``"index"`` gives :math:`\beta` on the latent
         index.  Neither has an indirect part.
         """
-        if self._design == "random" and scale == "probability":
+        if self._design == "spatial" and scale == "probability":
             self._require_fit()
             return self._effects_frame(
                 *self._unit_effects_ame(),
@@ -202,14 +202,14 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
         return self._impacts_on_scale(scale, return_posterior_samples)
 
     # ------------------------------------------------------------------
-    # The SEM probit with random unit effects
+    # The SEM probit with spatial unit effects
     # ------------------------------------------------------------------
 
     def _init_unit_effects(
         self, formula, data, y, X, W, *, unit_col, units, priors=None, robust=False,
         **unknown,
     ):  # fmt: skip
-        """Construct the random-unit-effects design (see the class)."""
+        """Construct the spatial-unit-effects design (see the class)."""
         name = type(self).__name__
         if unknown:
             raise TypeError(f"{name} got unexpected arguments {sorted(unknown)}.")
@@ -217,7 +217,7 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
             raise NotImplementedError(f"robust=True is not supported for {name}.")
         if W is None:
             raise ValueError("W is required.")
-        self._set_design("random")
+        self._set_design("spatial")
         self.priors_obj = resolve_priors(priors, self._priors_cls)
         self.priors = priors_as_dict(self.priors_obj)
         self.robust = False
@@ -293,11 +293,11 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
 
     def _model_coords(self) -> dict[str, list[str]]:
         coords = super()._model_coords()
-        if self._design == "random":
+        if self._design == "spatial":
             coords["unit"] = list(self._unit_names)
         return coords
 
-    def _build_pymc_model_random(self) -> pm.Model:
+    def _build_pymc_model_spatial(self) -> pm.Model:
         if self._X.shape[1] == 0:
             raise ValueError("X must contain at least one predictor.")
         lam_lower = self.priors.get("lam_lower", -0.95)
@@ -340,12 +340,12 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
         """Draw samples from the posterior with NUTS."""
         if sampler not in (None, "nuts"):
             raise NotImplementedError(
-                "The SEM probit with random unit effects has no Gibbs sampler; "
+                "The SEM probit with spatial unit effects has no Gibbs sampler; "
                 "use sampler='nuts'."
             )
         nuts_sampler = select_backend("nuts", backend, sample_kwargs)
         target_accept = sample_kwargs.pop("target_accept", 0.9)
-        model = self._build_pymc_model_random()
+        model = self._build_pymc_model_spatial()
         self._pymc_model = model
         if "idata_kwargs" in sample_kwargs:
             sample_kwargs["idata_kwargs"] = prepare_idata_kwargs(
@@ -381,20 +381,20 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
         return out
 
     def random_effects_mean(self) -> pd.Series:
-        """The posterior mean unit effects (``unit_effects="random"``)."""
-        if self._design != "random":
-            raise ValueError("random_effects_mean needs unit_effects='random'.")
+        """The posterior mean unit effects (``unit_effects="spatial"``)."""
+        if self._design != "spatial":
+            raise ValueError("random_effects_mean needs unit_effects='spatial'.")
         self._require_fit()
         c = self._idata.posterior["unit_effect"].mean(("chain", "draw")).to_numpy()
         return pd.Series(c, index=self._unit_names, name="unit_effect_mean")
 
-    def _fitted_probabilities_random(self) -> np.ndarray:
+    def _fitted_probabilities_spatial(self) -> np.ndarray:
         """The posterior mean of each observation's ``P(y = 1)``."""
         self._require_fit()
         p = self._idata.posterior["p"].mean(("chain", "draw")).to_numpy()
         return np.asarray(p, dtype=float)
 
-    _fitted_mean_from_posterior_random = _fitted_probabilities_random
+    _fitted_mean_from_posterior_spatial = _fitted_probabilities_spatial
 
     def _unit_effects_ame(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         r"""Average marginal effects :math:`\overline{\phi(x_j'\beta + c_{u(j)})}\,\beta_k`."""

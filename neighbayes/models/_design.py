@@ -64,7 +64,7 @@ def _pop_design(kw: dict, *, pair: bool = False, spatial: bool = False) -> tuple
         if not spatial:
             raise NotImplementedError(
                 "unit_effects='spatial' and 'double' are implemented for the "
-                "Gaussian panels and the SAR probit and logit (SARProbit, SARLogit)."
+                "Gaussian panels, SARProbit and SARLogit, and 'spatial' for SEMProbit."
             )
     elif unit not in _UNIT_VALUES:
         allowed = (

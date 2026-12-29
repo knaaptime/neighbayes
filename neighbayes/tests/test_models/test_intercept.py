@@ -105,7 +105,7 @@ def test_units_with_repeated_observations_get_one(data):
     twice = pd.concat([df, df])
     m = SEMProbit(
         y=(twice["y"] > 3).astype(float), X=twice[["x1"]], W=W,
-        units=np.tile(np.arange(N), 2), unit_effects="random",
+        units=np.tile(np.arange(N), 2), unit_effects="spatial",
     )  # fmt: skip
     assert m._feature_names == ["Intercept", "x1"]
 

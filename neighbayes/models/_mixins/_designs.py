@@ -38,8 +38,8 @@ SEMProbit, SDEMProbit), :class:`BinaryDesigns`:
     The aspatial Logit and Probit, and the SAR, SEM and SDEM, whose filter
     propagates the link's own disturbance (:mod:`..cross_section._spatial_binary`);
     the SARs are panels too.
-``"random"``
-    ``SEMProbit(unit_effects="random")``, repeated observations of each unit.
+``"spatial"``
+    ``SEMProbit(unit_effects="spatial")``, repeated observations of each unit.
 
 The flow families, :class:`FlowDesigns` (OLSFlow, SARFlow, SEMFlow) and
 :class:`FlowCountDesigns` (NegBinFlow, SARNegBinFlow, SARPoissonFlow,

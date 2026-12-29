@@ -1,4 +1,4 @@
-"""The SEM probit with random unit effects (``SEMProbit(unit_effects="random")``).
+"""The SEM probit with spatial unit effects (``SEMProbit(unit_effects="spatial")``).
 
 Each unit, a row of ``W``, is observed several times, and the error process
 carries one normal effect per unit; the model is fitted by NUTS.
@@ -50,8 +50,8 @@ def _idata_for_model(m: SEMProbit) -> xr.DataTree:
 
 
 def test_the_design():
-    m = SEMProbit(unit_effects="random", y=Y4, X=X4, W=_W2(), units=[10, 10, 20, 20])
-    assert m._design == "random"
+    m = SEMProbit(unit_effects="spatial", y=Y4, X=X4, W=_W2(), units=[10, 10, 20, 20])
+    assert m._design == "spatial"
     assert m._gibbs_key is None
     assert m._unit_codes.tolist() == [0, 0, 1, 1]
     assert m._unit_names == ["10", "20"]
@@ -74,22 +74,22 @@ def test_unit_W_rejects_legacy_and_dense_types():
 def test_constructor_validation_errors():
     W = _W2()
     with pytest.raises(ValueError, match="need unit_col"):
-        SEMProbit(unit_effects="random", y=Y4, X=X4, W=W)
+        SEMProbit(unit_effects="spatial", y=Y4, X=X4, W=W)
     with pytest.raises(ValueError, match="units must have one entry"):
-        SEMProbit(unit_effects="random", y=Y4, X=X4, W=W, units=[0, 1, 0])
+        SEMProbit(unit_effects="spatial", y=Y4, X=X4, W=W, units=[0, 1, 0])
     with pytest.raises(ValueError, match="y must be binary"):
         SEMProbit(
-            unit_effects="random",
+            unit_effects="spatial",
             y=np.array([0, 2, 0, 1], dtype=float),
             X=X4,
             W=W,
             units=[0, 0, 1, 1],
         )
     with pytest.raises(ValueError, match="must match W dimension"):
-        SEMProbit(unit_effects="random", y=Y4, X=X4, W=W, units=[0, 1, 2, 2])
+        SEMProbit(unit_effects="spatial", y=Y4, X=X4, W=W, units=[0, 1, 2, 2])
     with pytest.raises(NotImplementedError, match="robust=True"):
         SEMProbit(
-            unit_effects="random", y=Y4, X=X4, W=W, units=[0, 0, 1, 1], robust=True
+            unit_effects="spatial", y=Y4, X=X4, W=W, units=[0, 0, 1, 1], robust=True
         )
 
 
@@ -99,9 +99,9 @@ def test_formula_mode_validation_and_parsing():
     )
     W = _W2()
     with pytest.raises(ValueError, match="data is required"):
-        SEMProbit(unit_effects="random", formula="y ~ x", W=W, unit_col="unit")
+        SEMProbit(unit_effects="spatial", formula="y ~ x", W=W, unit_col="unit")
     model = SEMProbit(
-        unit_effects="random", formula="y ~ x", data=df, W=W, unit_col="unit"
+        unit_effects="spatial", formula="y ~ x", data=df, W=W, unit_col="unit"
     )
     assert model._X.shape[0] == 4
     assert model._y.shape[0] == 4
@@ -111,14 +111,14 @@ def test_formula_mode_validation_and_parsing():
 def test_build_model_requires_predictor_columns():
     data = pd.DataFrame({"y": Y4, "unit": [0, 0, 1, 1]})
     model = SEMProbit(
-        unit_effects="random", formula="y ~ 0", data=data, W=_W2(), unit_col="unit"
+        unit_effects="spatial", formula="y ~ 0", data=data, W=_W2(), unit_col="unit"
     )
     with pytest.raises(ValueError, match="at least one predictor"):
         model._build_pymc_model()
 
 
 def test_post_fit_accessors_and_summary_labels(monkeypatch):
-    model = SEMProbit(unit_effects="random", y=Y4, X=X4, W=_W2(), units=[0, 0, 1, 1])
+    model = SEMProbit(unit_effects="spatial", y=Y4, X=X4, W=_W2(), units=[0, 0, 1, 1])
 
     with pytest.raises(RuntimeError, match="Model has not been fit yet"):
         model.summary()
@@ -151,7 +151,7 @@ def test_post_fit_accessors_and_summary_labels(monkeypatch):
 
 def test_probability_impacts_are_the_average_marginal_effects(monkeypatch):
     """``mean(phi(x'beta + c[unit])) * beta_k``, with no indirect part."""
-    model = SEMProbit(unit_effects="random", y=Y4, X=X4, W=_W2(), units=[0, 0, 1, 1])
+    model = SEMProbit(unit_effects="spatial", y=Y4, X=X4, W=_W2(), units=[0, 0, 1, 1])
     monkeypatch.setattr(pm, "sample", lambda **_kwargs: _idata_for_model(model))
     model.fit(draws=2, tune=1, chains=1, progressbar=False)
     df = model.impacts(scale="probability")
@@ -163,16 +163,16 @@ def test_probability_impacts_are_the_average_marginal_effects(monkeypatch):
 
 
 def test_the_simulator_draws_repeated_units():
-    d = dgp.simulate_sem_probit(n_side=3, seed=0, unit_effects="random")
+    d = dgp.simulate_sem_probit(n_side=3, seed=0, unit_effects="spatial")
     assert d["units"].tolist() == np.repeat(np.arange(9), 25).tolist()
     assert d["params_true"]["unit_effect_sd"] == 0.5
     d = dgp.simulate_sem_probit(
-        n_side=3, seed=0, unit_effects="random", obs_per_unit=4, unit_effect_sd=0.8
+        n_side=3, seed=0, unit_effects="spatial", obs_per_unit=4, unit_effect_sd=0.8
     )
     assert d["y"].shape == (36,) and d["params_true"]["unit_effect_sd"] == 0.8
     with pytest.raises(ValueError, match="obs_per_unit needs"):
         dgp.simulate_sem_probit(n_side=3, obs_per_unit=4)
-    with pytest.raises(NotImplementedError, match="not fixed"):
+    with pytest.raises(NotImplementedError, match="follow its SEM"):
         dgp.simulate_sem_probit(n_side=3, unit_effects="fixed")
 
 
@@ -185,11 +185,11 @@ def test_recovery_and_fitted_probabilities(rng):
         lam=lam,
         beta=beta,
         rng=rng,
-        unit_effects="random",
+        unit_effects="spatial",
         unit_effect_sd=sd,
     )
     model = SEMProbit(
-        unit_effects="random",
+        unit_effects="spatial",
         y=d["y"],
         X=d["X"],
         W=W_to_graph(make_line_W(10)),

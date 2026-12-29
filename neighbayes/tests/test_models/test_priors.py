@@ -123,7 +123,7 @@ def test_spatial_probit_priors_defaults():
     X = rng.normal(size=(n, 2))
     y = (rng.normal(size=n) > 0).astype(int)
     W = _make_w(n)
-    m = SEMProbit(unit_effects="random", y=y, X=X, W=W, units=np.arange(n))
+    m = SEMProbit(unit_effects="spatial", y=y, X=X, W=W, units=np.arange(n))
     assert isinstance(m.priors_obj, SEMProbitREPriors)
     assert m.priors["lam_lower"] == -0.95
     assert m.priors["lam_upper"] == 0.95
