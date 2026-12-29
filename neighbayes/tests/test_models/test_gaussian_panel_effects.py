@@ -353,20 +353,16 @@ def test_nuts_and_gibbs_give_the_same_posterior(cls, data):
 
 
 # ---------------------------------------------------------------------------
-# What is not derived for these effects
+# The LM tests at these effects
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("effects", "match"),
-    [
-        ({"unit_effects": "spatial"}, "spatial unit effects"),
-        ({"unit_effects": "double"}, "spatial unit effects"),
-        ({"unit_effects": "random", "time_effects": True}, "with time effects"),
-    ],
-)
-def test_lm_tests_refuse_underived_nulls(data, effects, match):
-    m = _model(OLS, data, **effects)
-    m.fit(draws=50, tune=50, chains=1, progressbar=False, backend="numpy")
-    with pytest.raises(NotImplementedError, match=match):
-        m.spatial_diagnostics()
+@pytest.mark.parametrize("time_effects", [False, True])
+@pytest.mark.parametrize("unit_effects", ["random", "spatial", "double"])
+@pytest.mark.parametrize("cls", MODELS)
+def test_lm_tests_run_at_every_effect(cls, unit_effects, time_effects, data):
+    m = _model(cls, data, unit_effects=unit_effects, time_effects=time_effects)
+    m.fit(draws=60, tune=60, chains=1, progressbar=False, backend="numpy")
+    table = m.spatial_diagnostics()
+    assert np.isfinite(table[["statistic", "p_value"]].to_numpy()).all()
+    assert m.spatial_diagnostics_decision(format="model")

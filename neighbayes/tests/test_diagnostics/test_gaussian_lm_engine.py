@@ -228,16 +228,17 @@ def _panel_loglik(y, X, WX, delta, rho, lam, s2, m, shift, n_eff, time):
     )
 
 
-def _panel_mock(y, X, WX, beta, m, shift, n_eff, rho=None, lam=None, s2=1.0, s2a=None):
+def _panel_mock(y, X, WX, beta, m, shift, n_eff, s2=1.0, s2a=None, **draws):
+    """A fitted panel; ``draws`` has those of any spatial parameter."""
     from neighbayes.tests.test_diagnostics._lm_mocks import panel_mock
 
     mo = panel_mock(X, WNS, NP, TP)
     mo._y, mo._X, mo._WX, mo._W_sparse = y, X, WX, WNS
     mo._jacobian_T, mo._jacobian_shift, mo._n_effective = m, shift, n_eff
-    draws = {"rho": rho, "lam": lam, "sigma": np.sqrt(s2)}
+    draws["sigma"] = np.sqrt(s2)
     if s2a is not None:
         draws["unit_effect_sd"] = np.sqrt(s2a)
-    post = {k: np.reshape(v, (1, -1)) for k, v in draws.items() if v is not None}
+    post = {k: np.atleast_1d(v)[None] for k, v in draws.items()}
     post["beta"] = np.atleast_2d(beta)[None]
     mo.inference_data = az.from_dict({"posterior": post})
     return mo
@@ -277,18 +278,20 @@ def test_panel_scores_are_the_loglikelihood_gradient(panel, spatial):
     np.testing.assert_allclose(gs.scores[0], ref, rtol=1e-6, atol=1e-6)
 
 
-def _re_moments(theta):
-    """Mean and covariance of ``y`` with the random effects integrated out."""
-    delta, (rho, lam, s2, tau) = theta[:5], theta[5:]
-    A = np.kron(I_T, np.linalg.inv(np.eye(NP) - rho * WN))
-    B = np.kron(I_T, np.linalg.inv(np.eye(NP) - lam * WN))
-    effects = np.kron(np.ones((TP, TP)), np.eye(NP)) * tau / TP
+def _re_moments(theta, X=XP):
+    """Mean and covariance of ``y`` with the unit effects integrated out."""
+    delta, (rho, lam, s2, tau, *kappa) = np.split(theta, [X.shape[1] + 2])
+    kappa = kappa[0] if kappa else 0.0
+    A, B, C = (
+        np.kron(I_T, np.linalg.inv(np.eye(NP) - r * WN)) for r in (rho, lam, kappa)
+    )
+    effects = C @ np.kron(np.ones((TP, TP)), np.eye(NP)) @ C.T * tau / TP
     V = A @ (s2 * B @ B.T + effects) @ A.T
-    return A @ np.hstack([XP, WXP]) @ delta, V
+    return A @ np.hstack([X, WXP]) @ delta, V
 
 
-def _re_loglik(y, theta):
-    mean, V = _re_moments(theta)
+def _re_loglik(y, theta, X=XP):
+    mean, V = _re_moments(theta, X)
     e = y - mean
     return -0.5 * (np.linalg.slogdet(V)[1] + e @ np.linalg.solve(V, e))
 
@@ -298,8 +301,10 @@ def _gradient(f, theta, h=1e-5):
     return np.array([(f(theta + e) - f(theta - e)) / (2 * h) for e in steps])
 
 
+@pytest.mark.parametrize("time", [False, True])
+@pytest.mark.parametrize("spatial", [False, True])
 @pytest.mark.parametrize("null", ["pooled", "rho", "lam"])
-def test_random_effects_are_integrated_out(null):
+def test_unit_effects_are_integrated_out(null, spatial, time):
     """Scores at the draws and the mean, and the information, of the dense model."""
     rng = np.random.default_rng(9)
     y = rng.standard_normal(NP * TP) + 2.0
@@ -307,36 +312,49 @@ def test_random_effects_are_integrated_out(null):
     beta = np.array([1.0, 0.3, -0.2]) + 0.1 * rng.standard_normal((D, 3))
     s2, s2a = rng.uniform(1.0, 1.6, D), rng.uniform(0.3, 1.0, D)
     par = {} if null == "pooled" else {null: rng.uniform(0.3, 0.5, D)}
-    model = _panel_mock(y, XP, WXP, beta, TP, 0.0, NP * TP, s2=s2, s2a=s2a, **par)
+    kappa = {"unit_effect_lam": rng.uniform(-0.99, 0.99, D)} if spatial else {}
+    X, coefs, shift, more = XP, beta, 0.0, {}
+    if time:
+        dummies = np.kron(np.eye(TP)[:, 1:], np.ones((NP, 1)))
+        more["time_effect"] = 0.2 * rng.standard_normal((D, TP - 1))
+        X, shift = np.hstack([XP, dummies]), float(TP)
+        coefs = np.hstack([beta, more["time_effect"]])
+    model = _panel_mock(
+        y, XP, WXP, beta, TP, shift, NP * TP, s2=s2, s2a=s2a, **par, **kappa, **more
+    )
+    model._D_tau = X[:, XP.shape[1] :]
     gs = gaussian_scores(model)
 
     zero = np.zeros(D)
     rho, lam = par.get("rho", zero), par.get("lam", zero)
-    draws = np.column_stack([beta, zero, zero, rho, lam, s2, TP * s2a])
+    draws = np.column_stack(
+        [coefs, zero, zero, rho, lam, s2, TP * s2a, *kappa.values()]
+    )
     theta = draws.mean(axis=0)
-    score = [_gradient(lambda t: _re_loglik(y, t), at) for at in (*draws, theta)]
+    score = [_gradient(lambda t: _re_loglik(y, t, X), at) for at in (*draws, theta)]
     np.testing.assert_allclose(gs.score_bar, score[-1], rtol=1e-5, atol=1e-5)
-    # At a SEM's draws the scores are interpolated.
+    # At the draws the scores are interpolated.
     np.testing.assert_allclose(gs.scores, score[:-1], rtol=1e-3, atol=1e-3)
 
-    V = _re_moments(theta)[1]
-    d_mean = _gradient(lambda t: _re_moments(t)[0], theta)
-    K = np.linalg.solve(V, _gradient(lambda t: _re_moments(t)[1], theta))
+    V = _re_moments(theta, X)[1]
+    d_mean = _gradient(lambda t: _re_moments(t, X)[0], theta)
+    K = np.linalg.solve(V, _gradient(lambda t: _re_moments(t, X)[1], theta))
     info = d_mean @ np.linalg.solve(V, d_mean.T) + np.einsum("aij,bji->ab", K, K) / 2
     np.testing.assert_allclose(gs.info, info, rtol=1e-6, atol=1e-6)
 
 
-def _estimation_dense(L, Z, theta, effects=0.0, h=1e-5):
+def _estimation_dense(L, Z, theta, effects=None, h=1e-5):
     """``tr(V^-1 V_j) / 2 - tr(P V_j) / 2`` and the information's difference, densely.
 
-    ``V`` is the covariance of ``y`` at ``theta = (rho, lam, s2, tau)`` with spatial
-    lag ``L``, and ``P`` its inverse with the columns of ``Z`` projected out.
+    ``V`` is the covariance of ``y`` at ``theta = (rho, lam, s2, tau, kappa)`` with
+    spatial lag ``L``, and ``P`` its inverse with the columns of ``Z`` projected out.
     """
     eye = np.eye(len(L))
+    effects = np.zeros_like(L) if effects is None else effects
 
     def cov(t):
-        A, B = (np.linalg.inv(eye - r * L) for r in t[:2])
-        return A @ (t[2] * B @ B.T + t[3] * effects) @ A.T
+        A, B, C = (np.linalg.inv(eye - r * L) for r in (*t[:2], *t[4:], 0.0)[:3])
+        return A @ (t[2] * B @ B.T + t[3] * C @ effects @ C.T) @ A.T
 
     V_inv = np.linalg.inv(cov(theta))
     U = np.linalg.solve(eye - theta[0] * L, Z)
@@ -365,12 +383,12 @@ def test_moments_are_those_at_the_estimated_coefficients(null):
 
 
 @pytest.mark.parametrize("spatial", ["rho", "lam"])
-@pytest.mark.parametrize("panel", [*PANELS, "random"])
+@pytest.mark.parametrize("panel", [*PANELS, "random", "spatial"])
 def test_panel_moments_are_those_at_the_estimated_coefficients(panel, spatial):
     unit, time = PANELS.get(panel, (False, False))
     X, WX, m, shift, n_eff = _panel_parts(unit, time)
-    s2a = 0.6 if panel == "random" else None
-    par = {spatial: 0.35}
+    s2a = 0.6 if panel in ("random", "spatial") else None
+    par = {spatial: 0.35} | ({"unit_effect_lam": 0.5} if panel == "spatial" else {})
     beta = [1.0, 0.3, -0.2]
     y = np.ones(NP * TP)
     gs = gaussian_scores(
@@ -379,7 +397,9 @@ def test_panel_moments_are_those_at_the_estimated_coefficients(panel, spatial):
     # Demeaned data have n_eff coordinates, on the range of the demeaning.
     F = np.linalg.svd(_demean(np.eye(NP * TP), unit, time))[0][:, :n_eff]
     L = F.T @ np.kron(I_T, WN) @ F
-    theta = np.array([par.get("rho", 0.0), par.get("lam", 0.0), 1.3, TP * (s2a or 0.0)])
+    rho, lam = par.get("rho", 0.0), par.get("lam", 0.0)
+    kappa = [0.5] if panel == "spatial" else []
+    theta = np.array([rho, lam, 1.3, TP * (s2a or 0.0), *kappa])
     effects = np.kron(np.ones((TP, TP)), np.eye(NP)) / TP if s2a else np.zeros_like(L)
     if s2a:
         L, F = np.kron(I_T, WN), np.eye(NP * TP)
@@ -466,7 +486,7 @@ def _panel_data(null, design, seed, n_side=10, T=5):
 
 
 @pytest.mark.validation
-@pytest.mark.parametrize("design", ["pooled", "fixed", "random"])
+@pytest.mark.parametrize("design", ["pooled", "fixed", "random", "double"])
 @pytest.mark.parametrize("null", ["OLS", "SAR", "SEM"])
 def test_panel_suites_hold_their_size_at_their_null(null, design):
     """Mean LM/df near one; the SAR panel's LM-Error was 165 to 20,000."""
@@ -474,6 +494,7 @@ def test_panel_suites_hold_their_size_at_their_null(null, design):
 
     effects = {"pooled": {}, "fixed": {"unit_effects": "fixed"}}
     effects["random"] = {"unit_effects": "random"}
+    effects["double"] = {"unit_effects": "double", "time_effects": True}
     stats = []
     for seed in range(4):
         y, Xs, Wg, N, T = _panel_data(null, design, seed)
