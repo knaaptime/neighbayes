@@ -10,7 +10,7 @@ import pytest
 
 from neighbayes import dgp
 from neighbayes._backends import select_backend
-from neighbayes.models import SAR, SARNegBinFlow, SEMProbit
+from neighbayes.models import SAR, Probit, SARNegBinFlow
 
 
 def test_defaults_follow_the_sampler():
@@ -48,10 +48,8 @@ def test_flow_and_nuts_only_models_check_the_backend():
     f = dgp.simulate_sar_negbin_flow(n=4, seed=0)
     with pytest.raises(TypeError, match="replaced by backend="):
         SARNegBinFlow(f["y_vec"], f["X"], f["G"]).fit(gibbs_backend="numpy")
-    p = dgp.simulate_sem_probit(n_side=3, seed=0, unit_effects="spatial")
-    m = SEMProbit(
-        unit_effects="spatial", y=p["y"], X=p["X"], W=p["W_sparse"], units=p["units"]
-    )
+    p = dgp.simulate_probit(n_side=3, seed=0)
+    m = Probit(y=p["y"], X=p["X"])
     with pytest.raises(NotImplementedError, match="no Gibbs sampler"):
         m.fit(sampler="gibbs")
     with pytest.raises(ValueError, match="sampler='nuts'"):

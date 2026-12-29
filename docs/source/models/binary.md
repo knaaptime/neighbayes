@@ -53,15 +53,19 @@ integrates each observation's utility out, given the others', for LOO.
 
 ## Panels
 
-`SARLogit` and `SARProbit` take a panel through `time_col`, or `N` and `T`:
+The SAR and SEM logits and probits take a panel through `time_col`, or `N` and `T`. The SAR is
 
-$$y_t^* = (I - \rho W)^{-1}(X_t\beta + c + \tau_t\mathbf{1} + \varepsilon_t), \quad c = \bar X\pi_1 + W\bar X\pi_2 + \zeta.$$
+$$y_t^* = (I - \rho W)^{-1}(X_t\beta + c + \tau_t\mathbf{1} + \varepsilon_t),$$
 
-The unit effects $c$ sit inside the multiplier with the covariates and each period's disturbance.
+with the unit effects $c$ inside the multiplier with the covariates, and the SEM is
+
+$$y_t^* = X_t\beta + c + \tau_t\mathbf{1} + (I - \lambda W)^{-1}\varepsilon_t,$$
+
+with the unit effects outside it. In both, $c = \bar X\pi_1 + W\bar X\pi_2 + \zeta$.
 
 - `unit_effects="random"` draws them independently, $\zeta \sim \mathcal{N}(\mu, \sigma^2 I)$.
 - `unit_effects="spatial"` gives them a SAR of their own,
-  $\zeta - \mu = \lambda W(\zeta - \mu) + u$, $u \sim \mathcal{N}(0, \sigma^2 I)$
+  $\zeta - \mu = \lambda_c W(\zeta - \mu) + u$, $u \sim \mathcal{N}(0, \sigma^2 I)$
   (`unit_effect_lam` and `unit_effect_sd` in the posterior).
 - `mundlak=True` adds the unit means of the time-varying covariates ($\bar X\pi_1$, columns
   `{x}_mean`), and `mundlak="durbin"` their spatial lag as well ($W\bar X\pi_2$, columns
@@ -69,30 +73,22 @@ The unit effects $c$ sit inside the multiplier with the covariates and each peri
   Impacts leave these columns out.
 - `time_effects=True` adds the period effects $\tau_t$.
 
-Random effects whose spatial pattern the Mundlak terms do not absorb misstate $\rho$.
+Random effects whose spatial pattern the Mundlak terms do not absorb misstate the SAR's $\rho$.
 `unit_effects="double"` is `"spatial"` with `mundlak="durbin"`: doubly correlated effects, which follow
 the covariates and are correlated across space.
 
 The sweep is the cross-section's on $I_T \otimes W$, with the log-determinant counted $T$ times,
 plus the effects. Given the utilities and $\beta$, $c$ is Gaussian with sparse precision
-$D'PD + B'B/\sigma^2$, $B = I - \lambda W$, drawn with one sparse Cholesky factorization per sweep
-(CHOLMOD on NumPy, `sparsax` on JAX). Then $\lambda$ is drawn by a slice on
+$F'D'PDF + B'B/\sigma^2$, where $D$ gives each observation its unit, $P$ holds the disturbances'
+precisions, $B = I - \lambda_c W$, and $F$ is $I$ in the SAR and $I - \lambda W$ in the SEM. It is
+drawn with one sparse Cholesky factorization per sweep (CHOLMOD on NumPy, `sparsax` on JAX). Then
+$\lambda_c$ is drawn by a slice on
 $\log|B| - \lVert B(c - \mu)\rVert^2 / 2\sigma^2$, and $\sigma$ under its half-$t$ prior.
 
 ## Random effects in a cross-section
 
-A cross-section with one observation per unit takes no unit effects. Their standard deviation
+A cross-section observes each unit once and takes no unit effects. Their standard deviation
 trades off against $\beta$ (the logit's attenuation) and against $\rho$ or $\lambda$, and binary
 outcomes barely constrain the trade: on 1,225 units with effects of standard deviation 2, an SEM
 logit with such effects put $\lambda$ near 0.3 where the truth was 0.5, and the effects' standard
 deviation at 6 ± 6, held only by its prior.
-
-`SEMProbit` takes `unit_effects="spatial"` when each unit, a row of $W$, is observed more than once.
-`unit_col`, or `units` with arrays, gives each observation's unit:
-
-$$y_j = \mathbf{1}[x_j'\beta + c_{u(j)} + \varepsilon_j > 0], \quad c = \lambda W c + v, \quad v \sim \mathcal{N}(0, \sigma_c^2 I), \quad \varepsilon \sim \mathcal{N}(0, I).$$
-
-The error process is then on the effects (`unit_effect`, with standard deviation
-`unit_effect_sd`) and the disturbance stays with its observation. This is the probit with spatially
-structured effects of Smith and LeSage (2004; LeSage and Pace 2009, §10.6). It samples by NUTS, and
-its probability impacts are average marginal effects with no indirect part.

@@ -61,6 +61,7 @@ ROUTES = [
     (m.SARLogit, {}, "static", None),
     (m.SARLogit, {**PANEL, "unit_effects": "random"}, "static", 1),
     (m.SEMLogit, {}, "static", None),
+    (m.SEMLogit, {**PANEL, "unit_effects": "random"}, "static", 1),
     (m.SDEMLogit, {}, "static", None),
     (m.SEMNegBin, {}, "static", None),
     (m.SDEMNegBin, {}, "static", None),
@@ -68,8 +69,9 @@ ROUTES = [
     (m.Logit, {}, "static", None),
     (m.SARTobit, PANEL, "static", None),
     (m.SEMTobit, PANEL, "static", None),
-    (m.SEMProbit, {"unit_effects": "spatial", "units": [0, 1]}, "spatial", None),
     (m.SEMProbit, {}, "static", None),
+    (m.SEMProbit, PANEL, "static", 0),
+    (m.SEMProbit, {**PANEL, "unit_effects": "spatial"}, "static", 1),
     (m.SDEMProbit, {}, "static", None),
     (m.SARProbit, {}, "static", None),
     (m.Probit, {}, "static", None),
@@ -110,21 +112,7 @@ def test_routes(cls, kwargs, impl, effects):
 
 REFUSALS = [
     (m.SARLogit, {"unit_effects": "random"}, NotImplementedError, "no unit effects"),
-    (
-        m.SEMProbit,
-        {"unit_effects": "spatial", "units": [0], "T": 2},
-        NotImplementedError,
-        "repeated observations",
-    ),
-    (m.SEMProbit, {"units": [0, 1]}, ValueError, "unit_effects='spatial'"),
-    (m.SEMProbit, {"unit_effects": "spatial"}, ValueError, "unit_col"),
-    (
-        m.SEMProbit,
-        {"unit_effects": "random", "units": [0, 1]},
-        ValueError,
-        "unit_effects='spatial'",
-    ),
-    (m.SEMProbit, {"unit_effects": "fixed"}, NotImplementedError, "no unit effects"),
+    (m.SEMProbit, {"unit_effects": "spatial"}, NotImplementedError, "no unit effects"),
     (m.ZINB, {}, NotImplementedError, "panels only"),
     (m.HurdleNegBin, {}, NotImplementedError, "panels only"),
     (m.SARZINB, {"unit_effects": "random"}, NotImplementedError, "only in a panel"),
@@ -147,9 +135,9 @@ REFUSALS = [
         "random unit effects",
     ),
     # The latent SAR logit and probit are panels; with fixed effects they are
-    # not, nor is the latent SEM.
+    # not, nor is the SDEM.
     (m.SARLogit, {**PANEL, "unit_effects": "fixed"}, NotImplementedError, "not fixed"),
-    (m.SEMLogit, PANEL, NotImplementedError, "a panel"),
+    (m.SDEMLogit, PANEL, NotImplementedError, "a panel"),
     (m.SDMTobit, PANEL, NotImplementedError, "a panel"),
     (m.SARTobit, {**PANEL, "time_effects": True}, NotImplementedError, "no effects"),
     (m.SARFlow, {"unit_effects": "fixed"}, TypeError, "pair_effects"),

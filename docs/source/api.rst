@@ -121,10 +121,10 @@ Priors for NUTS
    ProbitPriors
    SARProbitPriors
    SEMProbitPriors
-   SEMProbitREPriors
    SARLogitPriors
    SEMLogitPriors
    PanelBinaryPriors
+   PanelSEMBinaryPriors
    PanelBasePriors
    PanelOLSPriors
    PanelSARPriors

@@ -309,22 +309,6 @@ class SDMTobitPriors(SDMPriors):
 
 
 @dataclass(frozen=True)
-class SEMProbitREPriors:
-    """Priors for ``SEMProbit(unit_effects="spatial")``.
-
-    Differs from :class:`SEMPriors`: there is no ``sigma`` parameter (the
-    probit link absorbs the noise scale) and the unit effects' sd
-    ``unit_effect_sd`` has its own half-normal scale.
-    """
-
-    lam_lower: float = -0.95
-    lam_upper: float = 0.95
-    beta_mu: float | Any = None  # Gelman et al. (2008), link scale
-    beta_sigma: float | Any = None
-    unit_effect_sd_sigma: float = 2.0
-
-
-@dataclass(frozen=True)
 class SARLogitPriors:
     """Priors for :class:`neighbayes.models.SARLogit`.
 
@@ -403,6 +387,24 @@ class PanelBinaryPriors:
 
 
 @dataclass(frozen=True)
+class PanelSEMBinaryPriors:
+    """Priors for the SEM probit and logit panels (:class:`neighbayes.models.SEMProbit`, :class:`neighbayes.models.SEMLogit`).
+
+    :class:`PanelBinaryPriors` with the bounds on the spatial error parameter
+    ``lam`` in place of ``rho``'s.
+    """
+
+    lam_lower: float = -0.999
+    lam_upper: float = 0.999
+    beta_mu: float | Any = None  # Gelman et al. (2008), link scale
+    beta_sigma: float | Any = None
+    time_effect_mu: float | None = None
+    time_effect_sigma: float = 2.5
+    unit_effect_mu: float | None = None
+    unit_effect_sd_scale: float = 1.0
+
+
+@dataclass(frozen=True)
 class SEMProbitPriors:
     """Priors for :class:`neighbayes.models.SEMProbit`.
 
@@ -426,7 +428,8 @@ PriorsLike = Union[
     BasePriors,
     "SARProbitPriors",
     "SEMProbitPriors",
-    "SEMProbitREPriors",
+    "PanelBinaryPriors",
+    "PanelSEMBinaryPriors",
     "SARLogitPriors",
     "SEMLogitPriors",
     None,
@@ -958,7 +961,8 @@ __all__ = [
     "SDMTobitPriors",
     "SARProbitPriors",
     "SEMProbitPriors",
-    "SEMProbitREPriors",
+    "PanelBinaryPriors",
+    "PanelSEMBinaryPriors",
     "SARLogitPriors",
     "SEMLogitPriors",
     "MultilevelPriors",

@@ -172,7 +172,7 @@ REFUSALS = [
         d.simulate_sar_negbin,
         {"n_side": 4, "T": 3, "unit_effects": "spatial"},
         NotImplementedError,
-        "others draw neither",
+        "Gaussian panels only",
     ),
     (
         d.simulate_sar,
@@ -191,12 +191,6 @@ REFUSALS = [
         {"n_side": 4, "T": 3, "dynamic": "restricted"},
         NotImplementedError,
         "restricted",
-    ),
-    (
-        d.simulate_sem_probit,
-        {"n_side": 3, "unit_effect_sd": 0.5},
-        ValueError,
-        "needs unit_effects",
     ),
     (
         d.simulate_sar_probit,

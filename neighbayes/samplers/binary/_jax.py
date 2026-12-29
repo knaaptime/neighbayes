@@ -106,16 +106,18 @@ def column_table(W):
     return R, O, V
 
 
-def _spatial_effect_arrays(fx):
-    """The units' weights and the effects' precision pattern, for ``c | e`` and ``lam``.
+def _joint_effect_arrays(W, sem=False):
+    """The units' weights and the effects' precision pattern, for a joint draw of them.
 
-    ``c | e`` has precision ``D'PD + B'B / sigma^2``, ``B = I - lam W``: on the
-    upper triangle of the pattern of ``I + W + W' + W'W`` (sparsax's COO) its
-    values are ``(vI - lam vS1 + lam^2 vS2) / sigma^2`` plus ``D'PD`` on the
-    diagonal, with ``S1 = W + W'`` and ``S2 = W'W``; ``r1`` and ``r2`` are their
-    row sums, which carry the prior mean.
+    On the upper triangle of the pattern of ``I + W + W' + W'W`` (sparsax's COO)
+    ``B'B``, ``B = I - lam W``, has the values ``vI - lam vS1 + lam^2 vS2``, with
+    ``S1 = W + W'`` and ``S2 = W'W``; ``r1`` and ``r2`` are their row sums, which
+    carry the prior mean.  The SEM's filter also weights ``B'B`` by unit, which
+    takes ``W`` and ``W'`` on the pattern and each product ``W_ki W_kj``
+    (``pw``, of unit ``pk``, at entry ``pe``).
     """
-    Wg = sp.csr_matrix(fx.W, dtype=np.float64)
+    Wg = sp.csr_matrix(W, dtype=np.float64)
+    Wg.sort_indices()
     G = Wg.shape[0]
     eye = sp.identity(G, format="csr")
     S1 = (Wg + Wg.T).tocsr()
@@ -131,7 +133,7 @@ def _spatial_effect_arrays(fx):
         return jnp.asarray(np.asarray(M.tocsr()[r, c]).ravel())
 
     coo = Wg.tocoo()
-    return {
+    out = {
         "g_rows": jnp.asarray(coo.row, dtype=jnp.int32),
         "g_cols": jnp.asarray(coo.col, dtype=jnp.int32),
         "g_vals": jnp.asarray(coo.data, dtype=jnp.float64),
@@ -140,41 +142,74 @@ def _spatial_effect_arrays(fx):
         "g_vI": on_pattern(eye),
         "g_vS1": on_pattern(S1),
         "g_vS2": on_pattern(S2),
-        "g_diag": jnp.asarray(r == c),
         "g_r1": jnp.asarray(np.asarray(S1.sum(axis=1)).ravel()),
         "g_r2": jnp.asarray(np.asarray(S2.sum(axis=1)).ravel()),
-        "lam_lo": jnp.float64(fx.lam_lower),
-        "lam_hi": jnp.float64(fx.lam_upper),
     }
+    if sem:
+        # Every pair of nonzeros in a row of W, i <= j.
+        counts = np.diff(Wg.indptr)
+        reps = np.repeat(counts, counts)
+        left = np.repeat(np.arange(Wg.nnz), reps)
+        unit = np.repeat(np.arange(G), counts)[left]
+        within = np.arange(left.size) - np.repeat(np.cumsum(reps) - reps, reps)
+        right = Wg.indptr[unit] + within
+        keep = Wg.indices[left] <= Wg.indices[right]
+        left, right, unit = left[keep], right[keep], unit[keep]
+        at = np.searchsorted(
+            c.astype(np.int64) * G + r,
+            Wg.indices[right].astype(np.int64) * G + Wg.indices[left],
+        )
+        out |= {
+            "g_vW": on_pattern(Wg),
+            "g_vWt": on_pattern(Wg.T),
+            "g_pe": jnp.asarray(at, dtype=jnp.int32),
+            "g_pk": jnp.asarray(unit, dtype=jnp.int32),
+            "g_pw": jnp.asarray(Wg.data[left] * Wg.data[right]),
+        }
+    return out
 
 
-def spatial_effects_draw(d, lam, s2, mu, dpd, pe, key):
-    """``c | e`` for spatially correlated effects, jointly, from its sparse precision.
+def joint_effects_draw(d, lam_c, s2, mu, dpd, pe, key, par=None):
+    """``c | e``, jointly, from its sparse precision ``F'(D'PD)F + B'B / s2``.
 
-    ``c ~ N(C^-1 r, C^-1)`` with ``C = D'PD + B'B / s2`` and
-    ``r = D'Pe + B'B mu / s2``, ``B = I - lam W``: ``dpd`` and ``pe`` are
-    ``D'P1`` and ``D'Pe``, the precisions and the precision-weighted
-    disturbances summed by unit; ``d`` holds :func:`_spatial_effect_arrays`.
-    One factorization per draw (:func:`sparsax.sample_gaussian`), as
-    :meth:`._core.BinaryChain._draw_spatial_effects` draws it by CHOLMOD.
+    ``B = I - lam_c W`` is the effects' own filter, and ``F`` the model's as it
+    meets them: ``I`` in the SAR (``par`` None), ``I - par W`` in the SEM.
+    ``dpd`` and ``pe`` are ``D'P1`` and ``D'Pe``, the precisions and the
+    precision-weighted disturbances summed by unit; ``d`` holds
+    :func:`_joint_effect_arrays`.  One factorization per draw
+    (:func:`sparsax.sample_gaussian`), as
+    :meth:`._core.BinaryChain._draw_effects_jointly` draws it by CHOLMOD.
     """
-    Ax = (d["g_vI"] - lam * d["g_vS1"] + lam * lam * d["g_vS2"]) / s2
-    Ax = Ax + jnp.where(d["g_diag"], dpd[d["g_Ai"]], 0.0)
-    rhs = pe + mu * (1.0 - lam * d["g_r1"] + lam * lam * d["g_r2"]) / s2
-    c, _ = sparsax.sample_gaussian(
-        d["g_Ai"], d["g_Aj"], Ax, rhs, jax.random.normal(key, pe.shape)
-    )
+    Ax = (d["g_vI"] - lam_c * d["g_vS1"] + lam_c * lam_c * d["g_vS2"]) / s2
+    i, j = d["g_Ai"], d["g_Aj"]
+    Ax = Ax + d["g_vI"] * dpd[i]
+    if par is not None:
+        cross = dpd[i] * d["g_vW"] + dpd[j] * d["g_vWt"]
+        square = jnp.zeros(i.size).at[d["g_pe"]].add(d["g_pw"] * dpd[d["g_pk"]])
+        Ax = Ax - par * cross + par * par * square
+        Wt_pe = jnp.zeros(pe.size).at[d["g_cols"]].add(d["g_vals"] * pe[d["g_rows"]])
+        pe = pe - par * Wt_pe
+    rhs = pe + mu * (1.0 - lam_c * d["g_r1"] + lam_c * lam_c * d["g_r2"]) / s2
+    c, _ = sparsax.sample_gaussian(i, j, Ax, rhs, jax.random.normal(key, pe.shape))
     return c
 
 
 def _data_arrays(
-    y, X, W, priors, ld_params, sign=None, unit_effects=None, level_shift=0.0
+    y,
+    X,
+    W,
+    priors,
+    ld_params,
+    sign=None,
+    unit_effects=None,
+    level_shift=0.0,
+    W_sem=None,
 ):
     """The read-only arrays every chain's sweep takes (``consts``).
 
     ``sign`` is each utility's side of zero, that of ``y`` by default;
-    ``unit_effects`` adds a SAR's random unit effects; ``level_shift`` as
-    :class:`._core.BinaryChain`.
+    ``unit_effects`` adds random unit effects, the SEM's with one period's
+    weights, ``W_sem``; ``level_shift`` as :class:`._core.BinaryChain`.
     """
     W = sp.csr_matrix(W)
     coo = W.tocoo()
@@ -193,8 +228,13 @@ def _data_arrays(
         if fx is not None
         else {}
     )
+    if fx is not None and (fx.spatial or W_sem is not None):
+        sem = W_sem is not None
+        effects.update(_joint_effect_arrays(W_sem if sem else fx.W, sem))
     if fx is not None and fx.spatial:
-        effects.update(_spatial_effect_arrays(fx))
+        effects.update(
+            lam_lo=jnp.float64(fx.lam_lower), lam_hi=jnp.float64(fx.lam_upper)
+        )
     return {
         **effects,
         "sign": jnp.asarray(sign, dtype=jnp.float64),
@@ -283,7 +323,7 @@ class Spec:
     log-determinant of kind ``logdet_kind``.  ``mixed`` draws the unknown sides
     (``sign`` 0) too: it reads ``logq`` from the consts and keeps each
     utility's probability of the negative side in the state's ``"pneg"``.
-    ``n_groups`` random unit effects (a SAR's) are the state's ``"c"`` and
+    ``n_groups`` random unit effects are the state's ``"c"`` and
     ``"sigma_c"``; ``spatial`` ones follow a SAR over the units' weights,
     ``"lam_c"`` its parameter.
     """
@@ -409,16 +449,20 @@ def _sar_regression(spec, d, st, offset, z):
     return log_density, lambda r: (L, Bc0 - r * Bc1)
 
 
-def _sem_regression(spec, d, st, z):
+def _sem_regression(spec, d, st, offset, z):
     """The SEM's ``lam`` and ``beta``, as :func:`_sar_regression`."""
-    X, WX, p, ystar = d["X"], d["WX"], _precisions(st), st["ystar"]
-    py, pz = p * ystar, p * z
+    X, WX, p = d["X"], d["WX"], _precisions(st)
+    # The response less its unit effects, and its lag.
+    yt = st["ystar"] - offset
+    if spec.effects:
+        z = z - _unit_lag(d, st["c"])[d["group"]]
+    py, pz = p * yt, p * z
     G0 = X.T @ (p[:, None] * X)
     G1 = X.T @ (p[:, None] * WX)
     G1 = G1 + G1.T
     G2 = WX.T @ (p[:, None] * WX)
     h0, h1, h2 = X.T @ py, X.T @ pz + WX.T @ py, WX.T @ pz
-    s0, s1, s2 = ystar @ py, 2.0 * (ystar @ pz), z @ pz
+    s0, s1, s2 = yt @ py, 2.0 * (yt @ pz), z @ pz
     logdet = jax_evaluator(spec.logdet_kind, spec.T)
 
     def blocks(lam):
@@ -448,7 +492,7 @@ def _regression_step(spec, d, st, offset, z, k_par, k_beta, tuning):
     if spec.sar:
         log_density, conditional = _sar_regression(spec, d, st, offset, z)
     else:
-        log_density, conditional = _sem_regression(spec, d, st, z)
+        log_density, conditional = _sem_regression(spec, d, st, offset, z)
     width = st["slice_width"]
     par, _, left, right = jax_slice_sample_1d(
         log_density, st["par"], d["lo"], d["hi"], key=k_par, w=width, return_steps=True
@@ -460,23 +504,38 @@ def _regression_step(spec, d, st, offset, z, k_par, k_beta, tuning):
     return st | {"par": par, "beta": beta, "slice_width": width}
 
 
+def _filtered_response(spec, d, st, z):
+    """The disturbances plus the unit effects as the filter leaves them."""
+    e = st["ystar"] - st["par"] * z - d["X"] @ st["beta"]
+    return e if spec.sar else e + st["par"] * (d["WX"] @ st["beta"])
+
+
+def _filtered_effects(spec, d, st):
+    """The unit effects as the filter leaves them: ``c``, or the SEM's ``c - lam W c``."""
+    c = st["c"] if spec.sar else st["c"] - st["par"] * _unit_lag(d, st["c"])
+    return c[d["group"]]
+
+
 def _unit_effects_step(spec, d, st, z, key, tuning):
     """The unit effects given the scales, then (``spatial``) ``lam_c``, then their sd."""
     G, grp, mu, sig = spec.n_groups, d["group"], d["c_mu"], st["sigma_c"]
     p = _precisions(st)
-    e = st["ystar"] - st["par"] * z - d["X"] @ st["beta"]
+    e = _filtered_response(spec, d, st, z)
     dpd = jax.ops.segment_sum(p, grp, num_segments=G)
     pe = jax.ops.segment_sum(p * e, grp, num_segments=G)
     k_c = jax.random.fold_in(key, 1)
-    if spec.spatial:
-        c = spatial_effects_draw(d, st["lam_c"], sig**2, mu, dpd, pe, k_c)
-        st = st | {"c": c}
-        st, ss = _effects_lam_step(spec, d, st, jax.random.fold_in(key, 4), tuning)
+    if spec.spatial or not spec.sar:
+        lam_c = st["lam_c"] if spec.spatial else 0.0
+        par = None if spec.sar else st["par"]
+        c = joint_effects_draw(d, lam_c, sig**2, mu, dpd, pe, k_c, par)
     else:
         prec = dpd + 1.0 / sig**2
         noise = jax.random.normal(k_c, (G,)) / jnp.sqrt(prec)
         c = (pe + mu / sig**2) / prec + noise
-        st = st | {"c": c}
+    st = st | {"c": c}
+    if spec.spatial:
+        st, ss = _effects_lam_step(spec, d, st, jax.random.fold_in(key, 4), tuning)
+    else:
         ss = jnp.sum((c - mu) ** 2)
     sd = effects_sd_draw(sig, ss, G, d["c_scale"], jax.random.fold_in(key, 2))
     return st | {"sigma_c": sd}
@@ -510,12 +569,10 @@ def _effects_lam_step(spec, d, st, key, tuning):
 def _scale_step(spec, d, st, z, key):
     """The scale move (see :mod:`._core`): ``(y*, beta, c) -> g (y*, beta, c)``."""
     b0, B0inv = d["b0"], d["B0inv"]
-    par, beta, ystar = st["par"], st["beta"], st["ystar"]
-    if spec.sar:
-        offset = st["c"][d["group"]] if spec.effects else 0.0
-        e = ystar - par * z - d["X"] @ beta - offset
-    else:
-        e = (ystar - d["X"] @ beta) - par * (z - d["WX"] @ beta)
+    beta, ystar = st["beta"], st["ystar"]
+    e = _filtered_response(spec, d, st, z)
+    if spec.effects:
+        e = e - _filtered_effects(spec, d, st)
     epe = e @ (_precisions(st) * e)
     dim = spec.n + spec.k + spec.n_groups
 
@@ -615,12 +672,10 @@ def run_chains_jax_binary(
     ensure_x64()
     n, k = X.shape
     T = int(T)
-    W = sp.csr_matrix(W, dtype=np.float64)
+    W = W_period = sp.csr_matrix(W, dtype=np.float64)
     if T > 1:
         W = sp.kron(sp.identity(T, format="csr"), W, format="csr")
     fx = unit_effects
-    if fx is not None and process != "sar":
-        raise NotImplementedError("Random unit effects are implemented for the SAR.")
     n_groups = 0 if fx is None else int(fx.n_groups)
     spatial = fx is not None and fx.spatial
     data = _data_arrays(
@@ -631,6 +686,7 @@ def run_chains_jax_binary(
         logdet.jax_params(),
         unit_effects=fx,
         level_shift=level_shift,
+        W_sem=W_period if fx is not None and process == "sem" else None,
     )
     sweep = compiled_sweep(
         Spec(
