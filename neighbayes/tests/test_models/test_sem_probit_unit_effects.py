@@ -52,6 +52,7 @@ def _idata_for_model(m: SEMProbit) -> xr.DataTree:
 def test_the_design():
     m = SEMProbit(unit_effects="spatial", y=Y4, X=X4, W=_W2(), units=[10, 10, 20, 20])
     assert m._design == "spatial"
+    assert m._implementation("fit") == m._fit_spatial
     assert m._gibbs_key is None
     assert m._unit_codes.tolist() == [0, 0, 1, 1]
     assert m._unit_names == ["10", "20"]
@@ -195,7 +196,9 @@ def test_recovery_and_fitted_probabilities(rng):
         W=W_to_graph(make_line_W(10)),
         units=d["units"],
     )
-    post = model.fit(**SAMPLE_KWARGS).posterior
+    idata = model.fit(**SAMPLE_KWARGS, idata_kwargs={"log_likelihood": True})
+    assert idata.log_likelihood["obs"].shape[-1] == d["y"].size
+    post = idata.posterior
     assert abs(float(post["lam"].mean()) - lam) < 0.30
     # Ten units leave the intercept a posterior sd near 0.5, so no fixed bound suits both.
     draws = post["beta"].values.reshape(-1, 2)

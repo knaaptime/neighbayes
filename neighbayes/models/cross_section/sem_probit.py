@@ -326,7 +326,7 @@ class SEMProbit(BinaryDesigns, SpatialProbitMixin, SpatialModel):
 
         return model
 
-    def _fit_random(
+    def _fit_spatial(
         self,
         draws: int = 2000,
         tune: int = 1000,
