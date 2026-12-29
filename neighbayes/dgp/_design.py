@@ -12,7 +12,8 @@ Fixed and random unit effects draw the same data, effects from
 static Gaussian panels also draw ``"spatial"`` effects, a SAR with parameter
 ``unit_effect_lam`` (0.5 by default), and ``"double"`` ones, that SAR beside the
 covariates' unit means and the means' spatial lag, whose coefficients are
-``mean_beta`` (all 1 by default).
+``mean_beta`` (all 1 by default).  The SEM probit's unit effects are ``"spatial"``,
+with its own ``lam``.
 Defaults match the class defaults: ``simulate_sar_logit()`` draws the SAR
 that ``SARLogit()`` fits.
 """
@@ -126,8 +127,8 @@ def _validate(design, index="unit_effects", spatial=False):
     if unit in ("spatial", "double") and index == "unit_effects":
         if not spatial:
             raise NotImplementedError(
-                "unit_effects='spatial' and 'double' are drawn for the Gaussian "
-                "panels only."
+                "The Gaussian panels draw unit_effects='spatial' and 'double', and "
+                "the SEM probit 'spatial'; the others draw neither."
             )
     elif unit not in (None, "fixed", "random"):
         raise ValueError(f"{index} must be None, 'fixed', or 'random'; got {unit!r}.")
@@ -303,17 +304,18 @@ def binary(fn, design, kw):
 
 @accepts("unit_effects", "unit_effect_sd")
 def sem_probit(fn, design, kw):
-    """The SEM probit: latent, or with random unit effects over repeated observations."""
-    unit, _, _ = _validate(design)
-    if unit == "fixed":
+    """The SEM probit: latent, or with spatial unit effects over repeated observations."""
+    unit, _, _ = _validate(design, spatial=True)
+    if unit not in (None, "spatial"):
         raise NotImplementedError(
-            f"{fn.__name__} takes random unit effects, not fixed ones."
+            f"The unit effects of {fn.__name__} follow its SEM; pass "
+            "unit_effects='spatial'."
         )
     per_unit = kw.pop("obs_per_unit", None)
     if unit is None:
         _scale(design, "unit_effect_sd", False, "unit_effects")
         if per_unit is not None:
-            raise ValueError("obs_per_unit needs unit_effects='random'.")
+            raise ValueError("obs_per_unit needs unit_effects='spatial'.")
         return fn, kw
     if kw.pop("create_gdf", False) or kw.pop("geometry_type", "polygon") != "polygon":
         raise ValueError(

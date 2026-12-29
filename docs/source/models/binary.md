@@ -87,7 +87,7 @@ outcomes barely constrain the trade: on 1,225 units with effects of standard dev
 logit with such effects put $\lambda$ near 0.3 where the truth was 0.5, and the effects' standard
 deviation at 6 ± 6, held only by its prior.
 
-`SEMProbit` takes `unit_effects="random"` when each unit, a row of $W$, is observed more than once.
+`SEMProbit` takes `unit_effects="spatial"` when each unit, a row of $W$, is observed more than once.
 `unit_col`, or `units` with arrays, gives each observation's unit:
 
 $$y_j = \mathbf{1}[x_j'\beta + c_{u(j)} + \varepsilon_j > 0], \quad c = \lambda W c + v, \quad v \sim \mathcal{N}(0, \sigma_c^2 I), \quad \varepsilon \sim \mathcal{N}(0, I).$$

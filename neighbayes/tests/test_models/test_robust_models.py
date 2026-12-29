@@ -225,7 +225,7 @@ class TestRobustSpatialProbit:
         y = rng.binomial(1, 0.5, size=18).astype(float)
         with pytest.raises(NotImplementedError, match="robust=True is not supported"):
             SEMProbit(
-                unit_effects="random", y=y, X=X, W=W_graph, units=units, robust=True
+                unit_effects="spatial", y=y, X=X, W=W_graph, units=units, robust=True
             )
 
     def test_spatial_probit_raises(self, rng):

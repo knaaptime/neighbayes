@@ -172,7 +172,7 @@ REFUSALS = [
         d.simulate_sar_negbin,
         {"n_side": 4, "T": 3, "unit_effects": "spatial"},
         NotImplementedError,
-        "Gaussian panels only",
+        "others draw neither",
     ),
     (
         d.simulate_sar,

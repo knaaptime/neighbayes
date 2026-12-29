@@ -424,7 +424,7 @@ def simulate_sem_probit(
     DGP
     ---
     ``y* = X beta + (I - lam W)^{-1} eps``, ``eps`` iid standard normal,
-    ``y = 1(y* > 0)``.  With ``unit_effects="random"`` each
+    ``y = 1(y* > 0)``.  With ``unit_effects="spatial"`` each
     unit is observed ``obs_per_unit`` times (default 25) and its effect
     follows the error process, ``c = (I - lam W)^{-1} unit_effect_sd v``,
     ``y ~ Bernoulli(Phi(X beta + c[unit]))``.
@@ -439,7 +439,7 @@ def simulate_sem_probit(
         heteroskedastic departure from the model; with unit effects, each
         unit's effect by the same function of its mean regressors.
     obs_per_unit : int, optional
-        The observations of each unit (``unit_effects="random"`` only).
+        The observations of each unit (``unit_effects="spatial"`` only).
 
     Returns
     -------
@@ -507,7 +507,7 @@ def _simulate_sem_probit_re(
     seed: int | None = None,
     contiguity: str = "queen",
 ) -> dict:
-    r"""The SEM probit with random unit effects (:func:`simulate_sem_probit`).
+    r"""The SEM probit with spatial unit effects (:func:`simulate_sem_probit`).
 
     DGP
     ---
