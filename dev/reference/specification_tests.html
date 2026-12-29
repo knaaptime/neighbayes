@@ -1204,12 +1204,25 @@ toward a model with both.</p>
 <p>The same tests serve the panels: pooled panels stack their periods, fixed
 effects use the transformed likelihood of Lee &amp; Yu (2010) that the demeaned
 data give (traces counted <span class="math notranslate nohighlight">\(T - 1\)</span> times under unit effects, the direction
-<span class="math notranslate nohighlight">\(\mathbf 1\)</span> removed under time effects), random unit effects are integrated out
-of the likelihood (Baltagi, Song &amp; Koh 2003), and a dynamic panel conditions on
-its first period with the lagged outcome as a regressor; the functions carry the
-<code class="docutils literal notranslate"><span class="pre">bayesian_panel_lm_*</span></code> prefix. The tests are not derived for spatial or doubly
-correlated unit effects, nor for random ones beside time effects, and raise an
-error on those fits.</p>
+<span class="math notranslate nohighlight">\(\mathbf 1\)</span> removed under time effects), random, spatial and doubly correlated
+unit effects are integrated out of the likelihood (Baltagi, Song &amp; Koh 2003), and
+a dynamic panel conditions on its first period with the lagged outcome as a
+regressor; the functions carry the <code class="docutils literal notranslate"><span class="pre">bayesian_panel_lm_*</span></code> prefix.</p>
+<p>Integrating the effects out leaves two independent samples: the demeaned data,
+<span class="math notranslate nohighlight">\(T - 1\)</span> periods with the disturbances of a panel without effects, and <span class="math notranslate nohighlight">\(\sqrt T\)</span> times
+the unit means, whose disturbances have covariance</p>
+<div class="math notranslate nohighlight">
+\[\sigma^2(B^\top B)^{-1} + T\sigma_a^2(C^\top C)^{-1}, \qquad B = I - \lambda W,
+\quad C = I - \lambda_a W,\]</div>
+<p>with <span class="math notranslate nohighlight">\(\lambda_a = 0\)</span> for <code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code> effects. The scores and the information of the
+two add. <span class="math notranslate nohighlight">\(\sigma_a\)</span> and <span class="math notranslate nohighlight">\(\lambda_a\)</span> are parameters the null estimates, the unit
+means that <code class="docutils literal notranslate"><span class="pre">&quot;double&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">mundlak</span></code> add are columns of <span class="math notranslate nohighlight">\(X\)</span>, and so are the period
+dummies of time effects.</p>
+<p>The tests take the fitted unit effects as given, so effects that leave out a
+correlation the data have look like spatial dependence in the outcome. On 1,000
+simulated OLS panels of 225 units and 4 periods, whose effects follow the covariates
+and their neighbors, the 5% lag test finds a lag that is not there in 92% of them
+under <code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code> effects, 7% under <code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code> and 6% under <code class="docutils literal notranslate"><span class="pre">&quot;double&quot;</span></code>.</p>
 <h3 id="relations-among-the-tests">Relations among the tests<a class="headerlink" href="#relations-among-the-tests" title="Link to this heading">¶</a></h3>
 <p>At the OLS null the lag score is the error score plus <span class="math notranslate nohighlight">\(\hat\beta^\top\)</span> times
 the WX score, and the error and WX scores are uncorrelated. So the two joint tests

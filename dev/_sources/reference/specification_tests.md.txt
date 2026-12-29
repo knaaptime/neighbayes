@@ -118,12 +118,28 @@ toward a model with both.
 The same tests serve the panels: pooled panels stack their periods, fixed
 effects use the transformed likelihood of Lee & Yu (2010) that the demeaned
 data give (traces counted $T - 1$ times under unit effects, the direction
-$\mathbf 1$ removed under time effects), random unit effects are integrated out
-of the likelihood (Baltagi, Song & Koh 2003), and a dynamic panel conditions on
-its first period with the lagged outcome as a regressor; the functions carry the
-`bayesian_panel_lm_*` prefix. The tests are not derived for spatial or doubly
-correlated unit effects, nor for random ones beside time effects, and raise an
-error on those fits.
+$\mathbf 1$ removed under time effects), random, spatial and doubly correlated
+unit effects are integrated out of the likelihood (Baltagi, Song & Koh 2003), and
+a dynamic panel conditions on its first period with the lagged outcome as a
+regressor; the functions carry the `bayesian_panel_lm_*` prefix.
+
+Integrating the effects out leaves two independent samples: the demeaned data,
+$T - 1$ periods with the disturbances of a panel without effects, and $\sqrt T$ times
+the unit means, whose disturbances have covariance
+
+$$\sigma^2(B^\top B)^{-1} + T\sigma_a^2(C^\top C)^{-1}, \qquad B = I - \lambda W,
+\quad C = I - \lambda_a W,$$
+
+with $\lambda_a = 0$ for `"random"` effects. The scores and the information of the
+two add. $\sigma_a$ and $\lambda_a$ are parameters the null estimates, the unit
+means that `"double"` and `mundlak` add are columns of $X$, and so are the period
+dummies of time effects.
+
+The tests take the fitted unit effects as given, so effects that leave out a
+correlation the data have look like spatial dependence in the outcome. On 1,000
+simulated OLS panels of 225 units and 4 periods, whose effects follow the covariates
+and their neighbors, the 5% lag test finds a lag that is not there in 92% of them
+under `"random"` effects, 7% under `"spatial"` and 6% under `"double"`.
 
 ### Relations among the tests
 

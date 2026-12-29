@@ -235,7 +235,7 @@
     "    X=pd.DataFrame(X, columns=[\"Intercept\", \"x1\", \"x2\", \"x3\"]),\n",
     "    W=to_graph(Wm),\n",
     "    units=units,\n",
-    "    unit_effects=\"random\",\n",
+    "    unit_effects=\"spatial\",\n",
     "    priors={\"beta_sigma\": 5.0},\n",
     ")\n",
     "recovery(\n",

@@ -1385,7 +1385,7 @@ simulated errors have one variance.</p>
     <span class="n">X</span><span class="o">=</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"Intercept"</span><span class="p">,</span> <span class="s2">"x1"</span><span class="p">,</span> <span class="s2">"x2"</span><span class="p">,</span> <span class="s2">"x3"</span><span class="p">]),</span>
     <span class="n">W</span><span class="o">=</span><span class="n">to_graph</span><span class="p">(</span><span class="n">Wm</span><span class="p">),</span>
     <span class="n">units</span><span class="o">=</span><span class="n">units</span><span class="p">,</span>
-    <span class="n">unit_effects</span><span class="o">=</span><span class="s2">"random"</span><span class="p">,</span>
+    <span class="n">unit_effects</span><span class="o">=</span><span class="s2">"spatial"</span><span class="p">,</span>
     <span class="n">priors</span><span class="o">=</span><span class="p">{</span><span class="s2">"beta_sigma"</span><span class="p">:</span> <span class="mf">5.0</span><span class="p">},</span>
 <span class="p">)</span>
 <span class="n">recovery</span><span class="p">(</span>

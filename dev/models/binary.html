@@ -1041,7 +1041,7 @@ trades off against <span class="math notranslate nohighlight">\(\beta\)</span> (
 outcomes barely constrain the trade: on 1,225 units with effects of standard deviation 2, an SEM
 logit with such effects put <span class="math notranslate nohighlight">\(\lambda\)</span> near 0.3 where the truth was 0.5, and the effects’ standard
 deviation at 6 ± 6, held only by its prior.</p>
-<p><code class="docutils literal notranslate"><span class="pre">SEMProbit</span></code> takes <code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;random&quot;</span></code> when each unit, a row of <span class="math notranslate nohighlight">\(W\)</span>, is observed more than once.
+<p><code class="docutils literal notranslate"><span class="pre">SEMProbit</span></code> takes <code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;spatial&quot;</span></code> when each unit, a row of <span class="math notranslate nohighlight">\(W\)</span>, is observed more than once.
 <code class="docutils literal notranslate"><span class="pre">unit_col</span></code>, or <code class="docutils literal notranslate"><span class="pre">units</span></code> with arrays, gives each observation’s unit:</p>
 <div class="math notranslate nohighlight">
 \[y_j = \mathbf{1}[x_j'\beta + c_{u(j)} + \varepsilon_j &gt; 0], \quad c = \lambda W c + v, \quad v \sim \mathcal{N}(0, \sigma_c^2 I), \quad \varepsilon \sim \mathcal{N}(0, I).\]</div>
