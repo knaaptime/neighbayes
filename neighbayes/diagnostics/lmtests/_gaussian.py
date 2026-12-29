@@ -93,19 +93,24 @@ direction :math:`\mathbf 1` (the traces of :math:`JAJB` with :math:`J = I -
 \mathbf 1\mathbf 1^\top/N`, and :math:`W` followed by the cross-sectional
 demeaning), and :math:`n` is the number of transformed observations.
 
-Random unit effects :math:`\alpha_i \sim N(0, \sigma_\alpha^2)` are integrated
-out (:cite:t:`baltagi2003TestingPanel`).  The likelihood is then a product of two: the
-fixed-effects likelihood of the demeaned data, :math:`T - 1` periods with
+Random unit effects, independent or with a SAR of their own, :math:`\alpha =
+\kappa W\alpha + \mathbf v` with :math:`v_i \sim N(0, \sigma_\alpha^2)`, are
+integrated out (:cite:t:`baltagi2003TestingPanel`).  The likelihood is then a product
+of two: the fixed-effects likelihood of the demeaned data, :math:`T - 1` periods with
 disturbance variance :math:`\sigma^2`, and a cross-section of :math:`\sqrt T`
-times the unit means, where :math:`B\mathbf u` has covariance
+times the unit means, whose disturbances have covariance
 
 .. math::
-    \sigma^2 I + \tau BB^\top, \qquad \tau = T\sigma_\alpha^2.
+    \sigma^2(B^\top B)^{-1} + \tau(C^\top C)^{-1}, \qquad
+    \tau = T\sigma_\alpha^2, \quad C = I - \kappa W.
 
-The scores and information add, and :math:`\sigma_\alpha^2` is one more
-parameter the null estimates.  Holding the effects at their posterior mean
-instead would leave their posterior variance out of the residuals, and with it
-bias the score of :math:`\sigma^2` and the information.
+The scores and information add, and :math:`\tau` and :math:`\kappa` are parameters
+the null estimates.  Holding the effects at their posterior mean instead would leave
+their posterior variance out of the residuals, and with it bias the score of
+:math:`\sigma^2` and the information.  The unit means that ``mundlak`` adds are
+columns of :math:`X`, and so are the period dummies of time effects beside random
+ones.  Their part of :math:`\rho`'s Jacobian is the correction for estimating
+:math:`\delta`, above.
 """
 
 from __future__ import annotations
@@ -116,6 +121,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 import scipy.sparse as sp
 
+from ..._logdet._flow_aaa import spectral_interval
 from ..._sparse_lu import CachedSparseSolver
 from .core import (
     BayesianLMTestResult,
@@ -142,6 +148,7 @@ class _Design:
     shift: float  # coefficient of the time effects' -log(1 - rho) term
     n_eff: float  # observations the variance counts
     random: bool = False  # random unit effects, integrated out
+    period_dummies: bool = False  # time effects beside them, last in X
     lags: tuple[str, ...] = ()  # dynamic lag coefficients, last in X
 
     @property
@@ -183,7 +190,10 @@ class _Design:
 
 
 def _design(model, beta: np.ndarray) -> _Design:
-    """The null's design; a dynamic panel's lag terms are columns of ``X``.
+    """The null's design.
+
+    A dynamic panel's lag terms are columns of ``X``, and so are the dummies of time
+    effects beside random unit effects.
 
     A dynamic panel conditions on its first period: ``y`` and ``X`` are the
     later ``T - 1`` periods, and ``phi y_{t-1}`` (with ``theta W y_{t-1}`` in
@@ -225,6 +235,8 @@ def _design(model, beta: np.ndarray) -> _Design:
     W = sp.csr_matrix(model._W_sparse, dtype=np.float64)
     lags: tuple[str, ...] = ()
     panel = getattr(model, "_is_panel", False) is True
+    random = panel and not dynamic and "unit_effect_sd" in post
+    period_dummies = random and "time_effect" in post
     if dynamic:
         N = int(model._N)
         T = n // N
@@ -236,6 +248,8 @@ def _design(model, beta: np.ndarray) -> _Design:
         N, T = int(model._N), int(model._T)
         m, shift = float(model._jacobian_T), float(model._jacobian_shift)
         n_eff = float(model._n_effective)
+        if period_dummies:  # parameters, not a transformation of the data
+            X, shift = np.hstack([X, model._D_tau]), 0.0
     else:
         N, T, m, shift, n_eff = n, 1, 1.0, 0.0, float(n)
     if N * T != n or W.shape != (N, N):
@@ -254,7 +268,8 @@ def _design(model, beta: np.ndarray) -> _Design:
         m,
         shift,
         n_eff,
-        random=panel and not dynamic and "unit_effect_sd" in post,
+        random=random,
+        period_dummies=period_dummies,
         lags=lags,
     )
 
@@ -344,6 +359,12 @@ class _Parameters:
     lam: np.ndarray
     sigma2: np.ndarray
     tau: np.ndarray | None = None  # T times the random effects' variance
+    kappa: np.ndarray | None = None  # the parameter of the effects' own SAR
+
+    def draws(self) -> _Parameters:
+        """Without the last row."""
+        rows = {k: None if v is None else v[:-1] for k, v in vars(self).items()}
+        return _Parameters(**rows)
 
 
 def _sample_scores(d: _Design, par: _Parameters, logdet_gradient):
@@ -405,196 +426,296 @@ def _sample_scores(d: _Design, par: _Parameters, logdet_gradient):
     return scores, np.triu(J) + np.triu(J, 1).T
 
 
-def _unit_mean_scores(d: _Design, par: _Parameters, logdet_gradient):
-    r"""Scores and information of a cross-section whose :math:`B\mathbf u` has
-    covariance :math:`\sigma^2 I + \tau BB^\top`, with :math:`\tau` last in the order.
+class _Covariance:
+    r"""The covariance of :math:`M\mathbf u` at one value of the parameters.
 
-    With :math:`B = I` the disturbances are independent, of variance
-    :math:`\sigma^2 + \tau`, and only the share :math:`\sigma^2 / (\sigma^2 +
-    \tau)` of it moves with :math:`\lambda`.
+    With unit effects of covariance :math:`\sigma_\alpha^2(C^\top C)^{-1}`, :math:`C =
+    I - \kappa W`, the disturbances of ``d`` have covariance
+    :math:`V = \sigma^2(B^\top B)^{-1} + \tau(C^\top C)^{-1}`.  Everything here is a
+    polynomial in :math:`W` or its transpose, so :math:`M = CB` gives
+
+    .. math::
+        K = MVM^\top = \sigma^2CC^\top + \tau BB^\top,
+
+    a sparse matrix.  Vectors run over the observations on their last axis.
+    Without effects (``tau`` zero) :math:`C = I` and :math:`K = \sigma^2I`.
     """
-    if par.lam.any():
-        return (
-            _filtered_mean_scores(d, par, logdet_gradient),
-            _filtered_mean_information(d, par),
+
+    def __init__(self, d: _Design, par: _Parameters, effects: bool):
+        self.d, self.effects = d, effects
+        self.rho, self.lam, self.s2 = (
+            float(v[-1]) for v in (par.rho, par.lam, par.sigma2)
         )
-    total = par.sigma2 + par.tau
-    share = par.sigma2 / total
-    g, J = _sample_scores(d, replace(par, sigma2=total), logdet_gradient)
-    g[:, -2] *= share
-    g = np.column_stack([g, g[:, -1]])
-    chain = np.eye(J.shape[0] + 1, J.shape[0])
-    chain[-3, -2] = share[-1]
-    chain[-1, -1] = 1.0
-    return g, chain @ J @ chain.T
+        self.tau = float(par.tau[-1]) if effects else 0.0
+        self.spatial = effects and par.kappa is not None
+        self.kappa = float(par.kappa[-1]) if self.spatial else 0.0
+        a, v = _mixture(self.lam, self.kappa, self.s2, self.tau)[:2]
+        self._K = None
+        if self.tau and (a or v):
+            self._K = _mixture_solver(d.W).factorize([-a, a * a + v])
+        self._resolvents = {
+            r: CachedSparseSolver([d.W], d.N).factorize([-r])
+            for r in {self.rho, self.lam, self.kappa} - {0.0}
+        }
+
+    @property
+    def diagonal(self) -> bool:
+        """Whether nothing here takes a solve."""
+        return self._K is None and not self._resolvents
+
+    def _by_unit(self, f, v):
+        """``f`` applied to the columns of ``v`` laid out with a row per unit."""
+        return f(v.reshape(-1, self.d.N).T).T.reshape(v.shape)
+
+    def lag(self, v, transpose: bool = False):
+        if sp.issparse(v):
+            return ((self.d.W.T if transpose else self.d.W) @ v.T).T
+        return self.d.lag(v, transpose)
+
+    def _filter(self, r, v, transpose: bool = False):
+        return v - r * self.lag(v, transpose) if r else v
+
+    def _square(self, r, v):
+        """``(I - rW)(I - rW)' v``."""
+        return self._filter(r, self._filter(r, v, transpose=True))
+
+    def resolvent(self, r, v, transpose: bool = False):
+        """``W(I - rW)^{-1} v`` or its transpose."""
+        if r:
+            lu = self._resolvents[r]
+            v = self._by_unit(lambda x: lu.solve_factored(x, transpose), v)
+        return self.lag(v, transpose)
+
+    def root(self, v):
+        """``M v``."""
+        return self._filter(self.kappa, self._filter(self.lam, v))
+
+    def solve(self, v):
+        """``K^{-1} v``."""
+        v = v / (self.s2 + self.tau)
+        return v if self._K is None else self._by_unit(self._K.solve_factored, v)
+
+    def derivatives(self, v) -> list:
+        r""":math:`K_jv` for ``rho``, ``lam``, ``sigma2`` and the effects' parameters.
+
+        :math:`K_j = MV_jM^\top`, with :math:`V_\rho = G_AV + VG_A^\top` the derivative
+        of the covariance of :math:`\mathbf y`.
+        """
+
+        def spread(r, square, scale):
+            """``scale (G H + H G') v``, ``G`` the resolvent at ``r``, ``H`` ``square``."""
+            Gt = square(self.resolvent(r, v, transpose=True))
+            return scale * (self.resolvent(r, square(v)) + Gt)
+
+        def CC(x):
+            return self._square(self.kappa, x)
+
+        def BB(x):
+            return self._square(self.lam, x)
+
+        def K(x):
+            return self.s2 * CC(x) + self.tau * BB(x)
+
+        out = [spread(self.rho, K, 1.0), spread(self.lam, CC, self.s2), CC(v)]
+        if self.effects:
+            out.append(BB(v))
+        if self.spatial:
+            out.append(spread(self.kappa, BB, self.tau))
+        return out
 
 
-class _Shrinkage:
-    r"""Solves with :math:`I + \theta BB^\top`, :math:`\theta = \tau/\sigma^2`.
+def _mixture(lam, kappa, s2, tau):
+    r"""``(a, v)`` with :math:`K/(\sigma^2 + \tau) = (I - aW)(I - aW)^\top + vWW^\top`,
+    and their derivatives in ``lam``, ``sigma2``, ``tau`` and ``kappa``.
 
-    :math:`P = (I + \theta BB^\top)^{-1}` is :math:`(1 - s)(I - s\lambda(W +
-    W^\top) + s\lambda^2 WW^\top)^{-1}` at :math:`s = \theta/(1 + \theta)`, a
-    sparse matrix on one pattern for every :math:`(\lambda, s)`.
+    They are the mean and variance of :math:`\lambda` and :math:`\kappa` under the
+    weights :math:`s = \tau/(\sigma^2 + \tau)` and :math:`1 - s`, so two numbers give
+    :math:`K` up to scale and it is positive definite for every :math:`v \ge 0`.
+    """
+    total = s2 + tau
+    s, gap = tau / total, lam - kappa
+    a, v = kappa + s * gap, s * (1.0 - s) * gap**2
+    a_s, v_s = gap, (1.0 - 2.0 * s) * gap**2
+    v_gap = 2.0 * s * (1.0 - s) * gap
+    slopes = [
+        (s, v_gap),
+        (-a_s * s / total, -v_s * s / total),
+        (a_s * (1.0 - s) / total, v_s * (1.0 - s) / total),
+        (1.0 - s, -v_gap),
+    ]
+    return a, v, slopes
+
+
+def _mixture_solver(W) -> CachedSparseSolver:
+    return CachedSparseSolver([W + W.T, W @ W.T], W.shape[0])
+
+
+def _dot(A, B) -> float:
+    return float(A.multiply(B).sum() if sp.issparse(A) else np.vdot(A, B))
+
+
+def _unit_mean_information(d: _Design, par: _Parameters):
+    r"""Score and information at the posterior mean of the unit means' likelihood.
+
+    In the coordinates of :math:`M\mathbf u` (:class:`_Covariance`), with :math:`r =
+    K^{-1}M\mathbf u`, the score of a covariance parameter is :math:`(r^\top K_jr -
+    \mathrm{tr}\,K^{-1}K_j)/2`, that of :math:`\rho` has :math:`(MW\mathbf y)^\top r`
+    for its first term, and the information of two of them is
+    :math:`\tfrac12\mathrm{tr}(K^{-1}K_iK^{-1}K_j)`.  The traces are exact, from solves
+    on the columns of the identity.
+    """
+    K = _Covariance(d, par, effects=True)
+    delta = par.delta[-1]
+    Z = np.hstack([d.X, d.WX]).T
+    r = K.solve(K.root(d.y - K.rho * d.lag(d.y) - delta @ Z))
+    MZ = K.root(np.vstack([Z, K.resolvent(K.rho, delta @ Z)]))
+    K_r = K.derivatives(r)
+    p, q = Z.shape[0], len(K_r)
+    traces, t = np.zeros(q), np.zeros((q, q))
+    eye = sp.identity(d.N, format="csr")
+    width = d.N if K.diagonal else 512
+    for j in range(0, d.N, width):
+        E = eye[j : j + width]
+        E = E if K.diagonal else E.toarray()
+        left = [K.solve(v) for v in K.derivatives(E)]
+        right = K.derivatives(K.solve(E))
+        traces += [_dot(E, v) for v in left]
+        t += [[_dot(u, v) for v in right] for u in left]
+    forms = np.array([r @ v for v in K_r])
+    score = np.r_[MZ[:p] @ r, (forms - traces) / 2.0]
+    score[p] = K.root(d.lag(d.y)) @ r - traces[0] / 2.0
+    J = np.zeros((p + q, p + q))
+    J[: p + 1, : p + 1] = MZ @ K.solve(MZ).T
+    J[p:, p:] += t / 2.0
+    return score, J
+
+
+class _Plane:
+    r"""Coordinates in which :math:`K` of a pair ``(a, v)`` interpolates well.
+
+    ``(a, v)`` is the point :math:`\zeta = a + i\sqrt v`, and :math:`\log|K|` and
+    :math:`K^{-1}` are singular where it reaches the reciprocal of an eigenvalue of
+    :math:`W`.  The nearest are ``lo`` and ``hi``, where draws of a parameter that the
+    data say little about pile up.  The map :math:`\xi = \tfrac12\log\frac{\zeta -
+    lo}{hi - \zeta}` sends both to infinity; the coordinates are ``x``, its real part,
+    and ``t``, the square of its imaginary part.
     """
 
     def __init__(self, W: sp.csr_matrix):
-        self.W, self.n = W, W.shape[0]
-        self._lu = CachedSparseSolver([W + W.T, W @ W.T], self.n)
+        self.lo, self.hi = (1.0 / r for r in spectral_interval(W))
 
-    def at(self, lam: float, s: float) -> _Shrinkage:
-        self.lam, self.s = lam, s
-        self._lu.factorize([-s * lam, s * lam**2])
-        return self
+    def coordinates(self, a, v):
+        """``(x, t)``, and the function that carries slopes in ``(a, v)`` to them."""
+        up, down, root = a - self.lo, self.hi - a, np.sqrt(v)
+        P, M = up**2 + v, down**2 + v
+        y = (np.arctan2(root, up) + np.arctan2(root, down)) / 2.0
+        x_a, x_v = (up / P + down / M) / 2.0, (1.0 / P - 1.0 / M) / 4.0
+        flat = root < 1e-8
+        ratio = np.where(flat, x_a, y / np.where(flat, 1.0, root))  # y / sqrt(v)
+        t_a, t_v = y * root * (1.0 / M - 1.0 / P), ratio * x_a
 
-    def __call__(self, V: np.ndarray) -> np.ndarray:
-        """``P V``."""
-        return (1.0 - self.s) * self._lu.solve_factored(V)
+        def carry(a_p, v_p):
+            return x_a * a_p + x_v * v_p, t_a * a_p + t_v * v_p
 
-    def B(self, V, transpose: bool = False):
-        return V - self.lam * ((self.W.T if transpose else self.W) @ V)
+        return np.log(P / M) / 4.0, y**2, carry
 
-    def chunks(self):
-        """Columns of the identity, a block at a time."""
-        eye = sp.identity(self.n, format="csc")
-        width = max(1, min(512, self.n))
-        for j in range(0, self.n, width):
-            yield eye[:, j : j + width]
+    def point(self, x: float, t: float) -> tuple[float, float]:
+        """``(a, v)`` at ``(x, t)``."""
+        ratio = np.exp(2.0 * (x + 1j * np.sqrt(t)))
+        zeta = (self.lo + self.hi * ratio) / (1.0 + ratio)
+        return zeta.real, zeta.imag**2
 
 
-def _lagrange(x: np.ndarray, m: int) -> tuple[np.ndarray, np.ndarray]:
-    """``m`` Chebyshev nodes over the range of ``x``, and their weights at each ``x``."""
+def _interpolant(x: np.ndarray, m: int, width: float):
+    """``m`` Chebyshev nodes over the range of ``x``, widened upward to ``width``, and
+    the weights that give a function's value and derivative at each ``x``."""
     from numpy.polynomial import chebyshev
 
-    mid, half = (x.max() + x.min()) / 2.0, (x.max() - x.min()) / 2.0
-    if half < 1e-12:
-        return np.array([mid]), np.ones((x.size, 1))
-    nodes = chebyshev.chebpts1(m)
-    basis = chebyshev.chebvander((x - mid) / half, m - 1)
-    at_nodes = chebyshev.chebvander(nodes, m - 1)
-    return mid + half * nodes, np.linalg.solve(at_nodes.T, basis.T).T
+    low = x.min()
+    half = max(x.max() - low, width) / 2.0
+    if not half:
+        return np.array([low]), np.ones((x.size, 1)), np.zeros((x.size, 1))
+    nodes, z = chebyshev.chebpts1(m), (x - low) / half - 1.0
+    coef = np.linalg.inv(chebyshev.chebvander(nodes, m - 1))
+    value = chebyshev.chebvander(z, m - 1) @ coef
+    slope = chebyshev.chebval(z, chebyshev.chebder(coef)).T / half
+    return low + half * (nodes + 1.0), value, slope
 
 
-#: Nodes a parameter has in the grid :func:`_filtered_mean_scores` interpolates on.
-_GRID = 5
+def _unit_mean_scores(d: _Design, par: _Parameters, logdet_gradient) -> np.ndarray:
+    r"""The scores of :func:`_unit_mean_information` at each draw.
 
-
-def _filtered_mean_scores(d: _Design, par: _Parameters, logdet_gradient):
-    r"""The scores of :func:`_unit_mean_scores` at :math:`\rho = 0`, any :math:`\lambda`.
-
-    With :math:`S = \sigma^2 I + \tau BB^\top` and :math:`r = S^{-1}B\mathbf u`,
+    They are the gradient of the log-likelihood
 
     .. math::
-        g_\delta &= (BZ)^\top r, \qquad
-        g_\rho = -\mathrm{tr}\,W + (BW\mathbf y)^\top r, \\
-        g_\lambda &= -\mathrm{tr}\,G_B + (W\mathbf u)^\top r
-            + \tau\,(\mathrm{tr}\,S^{-1}WB^\top - r^\top WB^\top r), \\
-        g_{\sigma^2} &= (r^\top r - \mathrm{tr}\,S^{-1})/2, \qquad
-        g_\tau = (r^\top BB^\top r - \mathrm{tr}\,S^{-1}BB^\top)/2.
+        \log|A| + \log|M| - \tfrac12\log|K| - \tfrac12(M\mathbf u)^\top K^{-1}M\mathbf u,
 
-    The traces take ``N`` solves at each :math:`(\lambda, \theta)`.  At the
-    posterior mean, where the statistic is, they are exact.  At the draws every
-    term is interpolated from a grid over the draws' range, in which it is
-    analytic.
+    in which :math:`K` depends, but for its scale, on two numbers (:func:`_mixture`).
+    So :math:`\log|K|` and the products of the data's columns with :math:`K^{-1}` are
+    interpolated over the draws' range of the two (:class:`_Plane`) and differentiated
+    there, at one factorization a node.
     """
-    W = d.W
-    P = _Shrinkage(W)
-    U = np.column_stack([d.y, d.X, d.WX])
-    WU, Wy = W @ U, W @ d.y
-    c = np.column_stack([np.ones(par.lam.size), -par.delta])  # u = U c
-    s2, tau = par.sigma2, par.tau
-    s = tau / (s2 + tau)
+    W, rho, lam = d.W, par.rho, par.lam
+    kappa = np.zeros_like(lam) if par.kappa is None else par.kappa
+    total = par.sigma2 + par.tau
+    U = np.column_stack([d.y, W @ d.y, d.X, d.WX])
+    c = np.column_stack([np.ones(lam.size), -rho, -par.delta])  # u = U c
+    # M u = [U, WU, W^2 U] (c, -(lam + kappa) c, lam kappa c)
+    basis = np.hstack([U, W @ U, W @ (W @ U)])
+    m1, m2 = -(lam + kappa)[:, None], (lam * kappa)[:, None]
+    e = np.hstack([c, m1 * c, m2 * c])
 
-    def terms(lam, s, c):
-        """Each row's quadratic forms in ``u``, then the three traces of ``P``."""
-        P.at(lam, s)
-        B_U = P.B(U)
-        R = P(B_U)
-        BtR = P.B(R, transpose=True)
-        traces = np.zeros(3)
-        for eye in P.chunks():
-            col = P(eye.toarray())
-            Bt = P.B(eye, transpose=True)
-            for k, M in enumerate((eye, P.B(Bt), W @ Bt)):  # I, BB', WB'
-                traces[k] += float(sp.csc_matrix(M).multiply(col).sum())
-        forms = [
-            c @ np.column_stack([B_U[:, 1:], P.B(Wy)]).T.dot(R).T,
-            *(
-                np.einsum("di,ij,dj->d", c, M, c)
-                for M in (WU.T @ R, R.T @ R, BtR.T @ BtR, (W.T @ R).T @ BtR)
-            ),
-        ]
-        return np.column_stack([*forms, np.tile(traces, (c.shape[0], 1))])
-
-    lam_nodes, lam_weights = _lagrange(par.lam[:-1], _GRID)
-    s_nodes, s_weights = _lagrange(s[:-1], _GRID)
-    values = terms(par.lam[-1], s[-1], c[-1:])
-    draws = np.zeros((c.shape[0] - 1, values.shape[1]))
-    for i, lam_i in enumerate(lam_nodes):
-        for j, s_j in enumerate(s_nodes):
-            weight = lam_weights[:, i] * s_weights[:, j]
-            draws += weight[:, None] * terms(lam_i, s_j, c[:-1])
-    linear, wu, rr, bb, wb, tr_P, tr_PBB, tr_PWB = np.split(
-        np.vstack([draws, values]), np.arange(-7, 0), axis=1
+    a, v, slopes = _mixture(lam, kappa, par.sigma2, par.tau)
+    plane = _Plane(W)
+    x, t, carry = plane.coordinates(a, v)
+    # A tested parameter moves K even where the null fixes it, hence the widths.
+    # log|K| and K^{-1} are singular at an imaginary part of pi / 2 and no nearer.
+    reach = (np.pi / 2.0 - np.sqrt(t.max())) / (max(np.ptp(x), 0.05) / 2.0)
+    m = 3 + int(18.0 / np.arcsinh(reach))
+    x_nodes, x_value, x_slope = _interpolant(x, m, 0.05)
+    t_nodes, t_value, t_slope = _interpolant(
+        t, 5 + int(8.0 * t.max()), 0.02 if t.any() else 0.0
     )
-    s2, tau = s2[:, None], tau[:, None]
-    linear = linear / s2
-    linear[:, -1] -= float(W.diagonal().sum())
-    return np.hstack(
-        [
-            linear,
-            logdet_gradient(par.lam)[:, None]
-            + wu / s2
-            + tau * (tr_PWB / s2 - wb / s2**2),
-            (rr / s2 - tr_P) / (2.0 * s2),
-            (bb / s2 - tr_PBB) / (2.0 * s2),
-        ]
-    )
+    solver = _mixture_solver(W)
+    products = np.zeros_like(e)  # e' basis' K^{-1} basis
+    log_det, form = np.zeros((2, 2, lam.size))  # their slopes in x and t
+    for i, x_i in enumerate(x_nodes):
+        for j, t_j in enumerate(t_nodes):
+            a_ij, v_ij = plane.point(x_i, t_j)
+            solver.factorize([-a_ij, a_ij * a_ij + v_ij])
+            e_K = e @ (basis.T @ solver.solve_factored(basis))
+            products += (x_value[:, i] * t_value[:, j])[:, None] * e_K
+            slope = np.stack(
+                [x_slope[:, i] * t_value[:, j], x_value[:, i] * t_slope[:, j]]
+            )
+            log_det += slope * solver.logdet()
+            form += slope * np.sum(e_K * e, axis=1)
+    L0, L1, L2 = np.split(products / total[:, None], 3, axis=1)
+    h = L0 + m1 * L1 + m2 * L2  # U' V^{-1} u
+    in_x, in_t = log_det + form / total
 
+    def through_K(slope):
+        """The derivative of ``log|K| + (Mu)'K^{-1}Mu`` through ``(a, v)``."""
+        k_x, k_t = carry(*slope)
+        return k_x * in_x + k_t * in_t
 
-def _filtered_mean_information(d: _Design, par: _Parameters) -> np.ndarray:
-    r"""The information of :func:`_filtered_mean_scores` at the posterior mean.
+    def of_filter(slope, own, other):
+        """The score of the parameter ``own`` of one filter in ``M``, beside ``other``."""
+        through_M = 2.0 * np.sum((other[:, None] * L2 - L1) * c, axis=1)
+        return logdet_gradient(own) - (through_K(slope) + through_M) / 2.0
 
-    The covariance's derivatives, in the coordinates of :math:`B\mathbf u` and
-    premultiplied by :math:`S^{-1}`, are :math:`P(G_B + G_B^\top)` for
-    :math:`\lambda`, :math:`P/\sigma^2` for :math:`\sigma^2` and
-    :math:`PBB^\top/\sigma^2` for :math:`\tau`; the information of two of them
-    is half the trace of their product.  Every trace comes from solves on the
-    columns of the identity.
-    """
-    W = d.W
-    lam, s2, tau = (float(v[-1]) for v in (par.lam, par.sigma2, par.tau))
-    theta = tau / s2
-    P = _Shrinkage(W).at(lam, tau / (s2 + tau))
-    solve_B = CachedSparseSolver([W], d.N).factorize([-lam]).solve_factored
-    Z = np.hstack([d.X, d.WX])
-    BZm = P.B(np.column_stack([Z, W @ (Z @ par.delta[-1])]))  # [BZ, m]
-    p_z = Z.shape[1]
-    J = np.zeros((p_z + 4, p_z + 4))
-    J[: p_z + 1, : p_z + 1] = BZm.T @ P(BZm) / s2
-    # The traces of the rho, lam, sigma2, tau block, before its powers of s2.
-    t = np.zeros((4, 4))
-    t[0, 0] = float(W.multiply(W.T).sum())
-    for eye in P.chunks():
-        E = eye.toarray()
-        PE = P(E)
-        CE = P.B(P.B(PE, transpose=True))  # BB'P
-        WE, WtE = W @ E, W.T @ E
-        PG = P(solve_B(WE))  # P G_B
-        GP = solve_B(W @ PE)  # G_B P
-        BBWt = P.B(P.B(WtE, transpose=True))
-        t[0, 0] += np.sum((W.T @ PE) * (WtE + theta * BBWt))
-        t[0, 1] += np.sum(WE * PG) + np.sum(WtE * GP)
-        t[0, 2] += np.sum(PE * WE)
-        t[0, 3] += np.sum(CE * WE)
-        t[1, 1] += np.sum(PE * solve_B(W @ PG)) + np.sum(PG * GP)
-        t[1, 2] += np.sum(PE * PG)
-        t[1, 3] += np.sum(CE * PG)
-        t[2, 2] += np.sum(PE * PE) / 2.0
-        t[2, 3] += np.sum(PE * CE) / 2.0
-        t[3, 3] += np.sum(CE * CE) / 2.0
-    scale = np.array([1.0, 1.0, 1.0 / s2, 1.0 / s2])
-    J[p_z:, p_z:] += np.triu(t) * np.outer(scale, scale)
-    return np.triu(J) + np.triu(J, 1).T
+    in_lam, in_s2, in_tau, in_kappa = slopes
+    scale = (d.N - np.sum(h * c, axis=1)) / total
+    columns = [
+        h[:, 2:],
+        h[:, 1] + logdet_gradient(rho),
+        of_filter(in_lam, lam, kappa),
+        -(through_K(in_s2) + scale) / 2.0,
+        -(through_K(in_tau) + scale) / 2.0,
+    ]
+    if par.kappa is not None:
+        columns.append(of_filter(in_kappa, kappa, lam))
+    return np.column_stack(columns)
 
 
 def _estimation(parts, par: _Parameters, J: np.ndarray, free: np.ndarray):
@@ -603,56 +724,38 @@ def _estimation(parts, par: _Parameters, J: np.ndarray, free: np.ndarray):
     ``parts`` are the independent samples of the null, each with whether its
     disturbances carry the random effects, ``J`` their information and ``free`` the
     coefficients the null estimates.  Returned for ``rho``, ``lam``, ``sigma2`` and,
-    with random effects, ``tau``: :math:`\tfrac12\mathrm{tr}(V^{-1}V_j) -
+    with random effects, ``tau`` and ``kappa``: :math:`\tfrac12\mathrm{tr}(V^{-1}V_j) -
     \tfrac12\mathrm{tr}(PV_j)`, and the same difference in the information, at the
     posterior mean.
 
-    With :math:`S` the covariance of :math:`B\mathbf u`, :math:`S_j` its
-    derivative and :math:`Q = BZR` for the root :math:`RR^\top = (Z^\top
-    V^{-1}Z)^{-1}`, they are :math:`\tfrac12\mathrm{tr}\,A_j` and
-    :math:`\mathrm{tr}(Q^\top S^{-1}S_iS^{-1}S_jS^{-1}Q) -
-    \tfrac12\mathrm{tr}(A_iA_j)`, with :math:`A_j = Q^\top S^{-1}S_jS^{-1}Q`.
+    In the coordinates of :class:`_Covariance`, with :math:`Q = MZR` for the root
+    :math:`RR^\top = (Z^\top V^{-1}Z)^{-1}`, they are :math:`\tfrac12\mathrm{tr}\,A_j`
+    and :math:`\mathrm{tr}(Q^\top K^{-1}K_iK^{-1}K_jK^{-1}Q) -
+    \tfrac12\mathrm{tr}(A_iA_j)`, with :math:`A_j = Q^\top K^{-1}K_jK^{-1}Q`.
     """
     root = _inverse_root(J[np.ix_(free, free)])
-    rho, lam, s2 = (float(v[-1]) for v in (par.rho, par.lam, par.sigma2))
-    q, k = 3 + (par.tau is not None), root.shape[1]
+    q, k = J.shape[0] - par.delta.shape[1], root.shape[1]
     A, E = np.zeros((q, k, k)), np.zeros((q, q))
-    for d, random in parts:
-        tau = float(par.tau[-1]) if random else 0.0
-        P = _Shrinkage(d.W).at(lam, tau / (s2 + tau)) if tau and lam else None
-
-        def G(v, r, transpose=False, d=d):
-            """``W(I - rW)^{-1} v`` or its transpose, on the observation axis."""
-            if r:
-                lu = CachedSparseSolver([d.W], d.N).factorize([-r])
-                v = lu.solve_factored(v.reshape(-1, d.N).T, transpose).T.reshape(
-                    v.shape
-                )
-            return d.lag(v, transpose)
-
-        def BBt(v, d=d):
-            v = v - lam * d.lag(v, transpose=True)
-            return v - lam * d.lag(v)
-
-        def S_inv(v, P=P, tau=tau):
-            return v / (s2 + tau) if P is None else P(v.T).T / s2
-
-        Q = (np.hstack([d.X, d.WX])[:, free] @ root).T  # (k, n)
-        Q = Q - lam * d.lag(Q)
-        SQ = S_inv(Q)
-        Gt = G(SQ, rho, transpose=True)
-        S_Q = [
-            G(Q, rho) + s2 * Gt + (tau * BBt(Gt) if tau else 0.0),
-            s2 * (G(SQ, lam) + G(SQ, lam, transpose=True)),
-            SQ,
-        ]
-        if q == 4:
-            S_Q.append(BBt(SQ) if random else np.zeros_like(SQ))
-        for j, v in enumerate(S_Q):
-            A[j] += SQ @ v.T
-            Sv = S_inv(v)
-            E[:, j] += [np.sum(u * Sv) for u in S_Q]
+    for d, effects in parts:
+        K = _Covariance(d, par, effects)
+        KQ = K.solve(K.root((np.hstack([d.X, d.WX])[:, free] @ root).T))
+        K_j = K.derivatives(KQ)
+        solved = [K.solve(v) for v in K_j]
+        m = len(K_j)  # without effects, theirs are zero
+        A[:m] += [KQ @ v.T for v in K_j]
+        E[:m, :m] += [[np.sum(u * v) for v in solved] for u in K_j]
     return np.trace(A, axis1=1, axis2=2) / 2.0, E - np.einsum("iab,jba->ij", A, A) / 2.0
+
+
+def _wx_scale(d: _Design, delta) -> np.ndarray:
+    """``sd(WX_k) / sd(WX beta)``, within periods under time effects."""
+    k = d.X.shape[1] - (d.T - 1 if d.period_dummies else 0)
+    own = np.column_stack([d.WX, d.lag(d.X[:, :k] @ delta[:k])])
+    if d.period_dummies:
+        own = own.reshape(d.T, d.N, -1)
+        own = own - own.mean(axis=1, keepdims=True)
+    sd = own.reshape(d.T * d.N, -1).std(axis=0)
+    return sd[:-1] / sd[-1]
 
 
 @dataclass
@@ -661,10 +764,10 @@ class GaussianScores:
 
     The parameter order is ``delta`` (``k_x`` columns of ``X``, then ``k_wx``
     of ``WX``), ``rho``, ``lam``, ``sigma2``, and with random unit effects
-    ``tau``, ``T`` times their variance; ``free`` indexes the ones the null
-    estimates.  ``scores`` and ``info`` are the likelihood's; a test adds ``shift``
-    to the first and takes ``lost`` from the second, for the estimation of
-    ``delta`` (:func:`_estimation`).
+    ``tau``, ``T`` times their variance, and ``kappa`` where they have a SAR;
+    ``free`` indexes the ones the null estimates.  ``scores`` and ``info`` are the
+    likelihood's; a test adds ``shift`` to the first and takes ``lost`` from the
+    second, for the estimation of ``delta`` (:func:`_estimation`).
     """
 
     k_x: int
@@ -694,7 +797,8 @@ def gaussian_scores(model) -> GaussianScores:
 
     The null is read from the posterior: ``rho`` or ``lam`` present means the
     null estimates it, ``beta`` covering ``[X, WX]`` that it estimates
-    ``theta``, and ``unit_effect_sd`` that it has random unit effects.
+    ``theta``, ``unit_effect_sd`` that it has random unit effects, and
+    ``unit_effect_lam`` that they have a SAR.
     """
     idata = model.inference_data
     cached = _CACHE.get(model)
@@ -706,16 +810,6 @@ def gaussian_scores(model) -> GaussianScores:
     if has_rho and has_lam:
         raise NotImplementedError(
             "The Gaussian LM tests take a null with one spatial parameter."
-        )
-    if "unit_effect_lam" in post:
-        raise NotImplementedError(
-            "LM tests under spatial unit effects (unit_effects='spatial' or "
-            "'double') are not derived; fit unit_effects='random' or 'fixed'."
-        )
-    if "time_effect" in post:
-        raise NotImplementedError(
-            "LM tests under random unit effects with time effects are not "
-            "derived; fit unit_effects='fixed' with time_effects=True."
         )
 
     def draws(name):
@@ -731,22 +825,29 @@ def gaussian_scores(model) -> GaussianScores:
     d = _design(model, beta)
     D = beta.shape[0]
     k_x, k_wx = d.X.shape[1], d.WX.shape[1]
-    k_b = k_x - len(d.lags)  # the columns of X that beta multiplies
-    lags = [draws(name)[:, None] for name in d.lags]
+    others = [draws(name)[:, None] for name in d.lags]
+    if d.period_dummies:
+        others.append(_get_posterior_draws(idata, "time_effect"))
+    k_b = k_x - sum(v.shape[1] for v in others)  # the columns beta multiplies
     wx = beta[:, k_b:] if d.durbin else np.zeros((D, k_wx))
     par = _Parameters(
-        delta=with_mean(np.hstack([beta[:, :k_b], *lags, wx])),
+        delta=with_mean(np.hstack([beta[:, :k_b], *others, wx])),
         rho=with_mean(draws("rho")),
         lam=with_mean(draws("lam")),
         sigma2=with_mean(draws("sigma") ** 2),
     )
     if d.random:
         par.tau = d.T * with_mean(draws("unit_effect_sd") ** 2)
+        if "unit_effect_lam" in post:
+            par.kappa = with_mean(draws("unit_effect_lam"))
         within, means = d.split()
-        scores, J = _unit_mean_scores(means, par, model._logdet_gradient)
         g, J_within = _sample_scores(within, par, model._logdet_gradient)
-        scores[:, :-1] += g
-        J[:-1, :-1] += J_within
+        at_mean, J = _unit_mean_information(means, par)
+        at_draws = _unit_mean_scores(means, par.draws(), model._logdet_gradient)
+        scores = np.vstack([at_draws, at_mean])
+        m = J_within.shape[0]
+        scores[:, :m] += g
+        J[:m, :m] += J_within
         parts = [(within, False), (means, True)]
     else:
         scores, J = _sample_scores(d, par, model._logdet_gradient)
@@ -756,7 +857,7 @@ def gaussian_scores(model) -> GaussianScores:
     fixed = set() if d.durbin else set(range(k_x, p_z))
     fixed |= (set() if has_rho else {p_z}) | (set() if has_lam else {p_z + 1})
     free = np.array([i for i in range(J.shape[0]) if i not in fixed])
-    wx_scale = d.WX.std(axis=0) / np.std(d.lag(d.X @ par.delta[-1, :k_x]))
+    wx_scale = _wx_scale(d, par.delta[-1])
     shift, lost = np.zeros(J.shape[0]), np.zeros_like(J)
     shift[p_z:], lost[p_z:, p_z:] = _estimation(parts, par, J, free[free < p_z])
     out = GaussianScores(
