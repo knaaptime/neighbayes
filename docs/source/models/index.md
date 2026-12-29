@@ -12,7 +12,7 @@ the model is constructed.
 |---|---|---|
 | [Continuous](gaussian.md) | `OLS`, `SLX`, `SAR`, `SEM`, `SDM`, `SDEM` | all, with fixed, random, spatial or doubly correlated unit effects, time effects, or a lagged outcome |
 | [Continuous, in nested groups](multilevel.md) | `Multilevel` | no |
-| [Binary](binary.md) | `Logit`, `SARLogit`, `SEMLogit`, `SDEMLogit`, `Probit`, `SARProbit`, `SEMProbit`, `SDEMProbit` | `SARLogit` and `SARProbit`, with random, spatial or doubly correlated unit effects and time effects |
+| [Binary](binary.md) | `Logit`, `SARLogit`, `SEMLogit`, `SDEMLogit`, `Probit`, `SARProbit`, `SEMProbit`, `SDEMProbit` | `SARLogit`, `SARProbit`, `SEMLogit` and `SEMProbit`, with random, spatial or doubly correlated unit effects and time effects |
 | [Censored](censored.md) | `SARTobit`, `SEMTobit`, `SDMTobit` | `SARTobit` and `SEMTobit`, without effects |
 | [Counts](counts.md) | `NegBin`, `SARNegBin`, `SEMNegBin`, `SDEMNegBin` | `NegBin` and `SARNegBin`, with random unit effects and time effects |
 | [Counts with excess zeros](counts.md) | `SARZINB`, `SARHurdleNegBin` | both, with random unit effects and time effects; `ZINB` and `HurdleNegBin` are panels only |

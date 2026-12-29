@@ -37,9 +37,7 @@ SEMProbit, SDEMProbit), :class:`BinaryDesigns`:
 ``"static"``
     The aspatial Logit and Probit, and the SAR, SEM and SDEM, whose filter
     propagates the link's own disturbance (:mod:`..cross_section._spatial_binary`);
-    the SARs are panels too.
-``"spatial"``
-    ``SEMProbit(unit_effects="spatial")``, repeated observations of each unit.
+    the SARs and SEMs are panels too.
 
 The flow families, :class:`FlowDesigns` (OLSFlow, SARFlow, SEMFlow) and
 :class:`FlowCountDesigns` (NegBinFlow, SARNegBinFlow, SARPoissonFlow,
@@ -216,7 +214,7 @@ class BinaryDesigns(DesignDispatch):
     """Design dispatch for the binary families (see the module).
 
     The response is validated as binary.  A cross-section takes no unit
-    effects.  A class with ``_has_panel`` (the SAR probit and logit) is
+    effects.  A class with ``_has_panel`` (the SAR and SEM probit and logit) is
     also a panel: pooled, with random unit effects
     (``unit_effects="random"``), spatially correlated ones
     (``unit_effects="spatial"``, a SAR on the effects) or doubly correlated
@@ -267,9 +265,13 @@ class BinaryDesigns(DesignDispatch):
         self._set_design(design)
         self._spatial_effects = unit_effects == "spatial"
         if panel:
-            from ..priors import PanelBinaryPriors
+            from ..priors import PanelBinaryPriors, PanelSEMBinaryPriors
 
-            self._priors_cls = PanelBinaryPriors
+            self._priors_cls = (
+                PanelBinaryPriors
+                if self._jacobian_param == "rho"
+                else PanelSEMBinaryPriors
+            )
         super().__init__(formula, data, y, X, W, **kwargs)
         if not np.isin(self._y, (0.0, 1.0)).all():
             raise ValueError("y must be binary with values in {0, 1}.")

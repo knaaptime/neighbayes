@@ -36,10 +36,13 @@ A zero-inflated count's zero leaves its activation unknown: its utility's
 side of zero is drawn with it, the positive side weighted by the probability
 :math:`q_i` that an active unit counts zero (``sign`` 0, ``logq``).
 
-A SAR may carry random unit effects inside its filter, :math:`A y^* = X\beta
-+ c_{g(i)} + \varepsilon`, :math:`c_g \sim N(\mu, \sigma_c^2)`: they offset
-steps 1–4, and given the scales they are Gaussian (step 5), :math:`\sigma_c`
-a slice under its half-*t* prior.
+A panel may carry random unit effects beside the covariates, :math:`A y^* =
+X\beta + Dc + \varepsilon` (SAR) or :math:`A(y^* - X\beta - Dc) = \varepsilon`
+(SEM), :math:`c_g \sim N(\mu, \sigma_c^2)`: they offset steps 1–4, and given the
+scales they are Gaussian (step 5), :math:`\sigma_c` a slice under its half-*t*
+prior.  A SAR's independent effects are drawn one by one.  The SEM's filter mixes
+the effects of neighbors, and a SAR on the effects correlates them, so those are
+drawn jointly, by one sparse factorization.
 
 6. The scale move (Liu & Wu 1999): :math:`(y^*, \beta, c) \to g\,(y^*,
    \beta, c)` keeps every sign, so the data, and maps :math:`\varepsilon` to
@@ -162,8 +165,9 @@ class BinaryChain:
 
     ``link`` is ``"logit"`` or ``"probit"``.  ``sign`` is each utility's side of zero (``+1``, ``-1``, or ``0`` for
     unknown, which needs ``logq`` set before each sweep); by default it is
-    that of ``y``.  ``unit_effects`` adds a SAR's random unit effects,
-    spatially correlated when the spec carries the units' weights.
+    that of ``y``.  ``unit_effects`` adds random unit effects, spatially
+    correlated when the spec carries the units' weights; the SEM's need ``W`` to
+    be one period's.
     ``level_shift`` ``m`` adds ``-m log(1 - rho)`` to the SAR's ``rho``
     target, the panel's time-effects term (see :mod:`..negbin._core`).
     ``T`` > 1 takes ``y`` and ``X`` stacked time-first, one period's ``W``,
@@ -192,14 +196,11 @@ class BinaryChain:
     ):
         n, k = X.shape
         self.T = int(T)
+        W_period = W
         if self.T > 1:
             W = sp.kron(sp.identity(self.T, format="csr"), W, format="csr")
         self.sar = process == "sar"
         self.logit = link == "logit"
-        if unit_effects is not None and not self.sar:
-            raise NotImplementedError(
-                "Random unit effects are implemented for the SAR."
-            )
         self.n, self.k, self.rng = n, k, rng
         self.sign = (
             np.where(y > 0, 1, -1).astype(np.int8)
@@ -229,8 +230,8 @@ class BinaryChain:
         if unit_effects is not None:
             self.c = np.full(unit_effects.n_groups, float(unit_effects.mu))
             self.sigma_c = float(unit_effects.sd_scale)
-            if unit_effects.spatial:
-                self._init_spatial_effects(slice_width)
+            if unit_effects.spatial or not self.sar:
+                self._init_joint_effects(W_period, slice_width)
         # The scale move's dimension, and whether its draw is a gamma.
         self.scale_dim = n + k + (unit_effects.n_groups if unit_effects else 0)
         self.scale_gamma = not np.any(self.b0) and (
@@ -247,12 +248,15 @@ class BinaryChain:
         T = self.T
         self._logdet_stack = fn if T == 1 else (lambda r: T * fn(r))
 
-    def _init_spatial_effects(self, slice_width: float) -> None:
-        """The units' ``W + W'`` and ``W'W``, the effects' factor, and ``lam``."""
+    def _init_joint_effects(self, W: sp.csr_matrix, slice_width: float) -> None:
+        """The units' ``W + W'`` and ``W'W``, the effects' factor, and ``lam_c``.
+
+        ``lam_c`` stays at 0 for the SEM's independent effects.
+        """
         from .._utils._spatial_normal import CholmodFactor
 
-        G = self.fx.n_groups
-        Wg = sp.csr_matrix(self.fx.W)
+        fx, G = self.fx, self.fx.n_groups
+        Wg = sp.csr_matrix(fx.W if fx.spatial else W)
         if Wg.shape != (G, G):
             raise ValueError(f"The unit effects' W must be {G} x {G}; got {Wg.shape}.")
         self.Wg = Wg
@@ -264,7 +268,9 @@ class BinaryChain:
         off = (abs(self.S1) + abs(self.S2)).tocsr()
         dom = 1.0 + np.asarray(off.sum(axis=1)).ravel()
         self.factor_c = CholmodFactor((sp.diags(dom) + off).tocsc())
-        self.lam_c = start_inside(0.0, self.fx.lam_lower, self.fx.lam_upper)
+        self.lam_c = (
+            start_inside(0.0, fx.lam_lower, fx.lam_upper) if fx.spatial else 0.0
+        )
         self.width_c = SliceWidthState(w=slice_width)
 
     def _effects_quad(self, c: np.ndarray) -> float:
@@ -274,30 +280,33 @@ class BinaryChain:
             d = d - self.lam_c * (self.Wg @ d)
         return float(d @ d) / self.sigma_c**2
 
-    def _draw_spatial_effects(self, e: np.ndarray, p: np.ndarray) -> np.ndarray:
-        """``c | e, lam, sigma``: Gaussian with precision ``D'PD + B'B / sigma^2``."""
+    def _draw_effects_jointly(self, e: np.ndarray, p: np.ndarray) -> np.ndarray:
+        """``c | e``: Gaussian with precision ``F'(D'PD)F + B'B / sigma^2``.
+
+        ``B = I - lam_c W`` is the effects' own filter, and ``F`` the model's as
+        it meets them: ``I`` in the SAR, ``I - lam W`` in the SEM.
+        """
         fx, G = self.fx, self.fx.n_groups
         lam, s2 = self.lam_c, self.sigma_c**2
         BtB = (self.Ig - lam * self.S1 + (lam * lam) * self.S2) / s2
-        prec = sp.diags(np.bincount(fx.group, weights=p, minlength=G)) + BtB
-        rhs = np.bincount(fx.group, weights=p * e, minlength=G) + BtB @ np.full(
-            G, fx.mu
-        )
-        self.factor_c.factorize(prec.tocsc())
-        return self.factor_c.sample(rhs, rng=self.rng)
+        prec = sp.diags(np.bincount(fx.group, weights=p, minlength=G))
+        rhs = np.bincount(fx.group, weights=p * e, minlength=G)
+        if not self.sar:
+            F = self.Ig - self.par * self.Wg
+            prec, rhs = F.T @ prec @ F, F.T @ rhs
+        self.factor_c.factorize((prec + BtB).tocsc())
+        return self.factor_c.sample(rhs + BtB @ np.full(G, fx.mu), rng=self.rng)
 
     def _spatial_effects_step(self, e: np.ndarray, p: np.ndarray) -> None:
-        """Spatially correlated unit effects: ``c | e``, then ``lam``, then ``sigma``.
+        """Spatially correlated unit effects: ``c | e``, then ``lam_c``, then ``sigma``.
 
-        ``e = c[group] + eps``, ``eps_r ~ N(0, 1 / p_r)``; ``c`` is Gaussian with
-        the sparse precision ``D'PD + B'B / sigma^2``, ``B = I - lam W``.  ``lam``
-        and ``sigma`` are drawn given ``c``: ``lam``'s target is
-        ``log|B| - |B(c - mu)|^2 / (2 sigma^2)``, and ``sigma`` is the half-t
-        step on the innovations ``B(c - mu)``.
+        ``lam_c`` and ``sigma`` are drawn given ``c``: ``lam_c``'s target is
+        ``log|B| - |B(c - mu)|^2 / (2 sigma^2)``, ``B = I - lam_c W``, and
+        ``sigma`` is the half-t step on the innovations ``B(c - mu)``.
         """
         fx, rng = self.fx, self.rng
         lam, s2 = self.lam_c, self.sigma_c**2
-        self.c = self._draw_spatial_effects(e, p)
+        self.c = self._draw_effects_jointly(e, p)
 
         d = self.c - fx.mu
         wd = np.asarray(self.Wg @ d)
@@ -336,9 +345,14 @@ class BinaryChain:
             m = ks_scale_sample(eps, rng)
             p = 1.0 / (m * m)
         z = W @ ystar
-        # The SAR's response, less its unit effects.
+        # The response less its unit effects, and its lag: the effects are inside
+        # the SAR's filter and not lagged.
         yt = ystar - offset
-        py, pz = p * yt, p * z
+        if self.fx is not None and not self.sar:
+            zt = z - (self.Wg @ self.c)[self.fx.group]
+        else:
+            zt = z
+        py, pz = p * yt, p * zt
 
         if self.sar:
             # r = y* - rho z; m(rho) = X'P r + B0^-1 b0 = c0 - rho c1.
@@ -348,7 +362,7 @@ class BinaryChain:
             c1 = X.T @ pz
             Bc0, Bc1 = _chol_solve(L, c0), _chol_solve(L, c1)
             q00, q01, q11 = c0 @ Bc0, c0 @ Bc1, c1 @ Bc1
-            yPy, yPz, zPz = yt @ py, yt @ pz, z @ pz
+            yPy, yPz, zPz = yt @ py, yt @ pz, zt @ pz
 
             shift = self.level_shift
 
@@ -365,14 +379,14 @@ class BinaryChain:
             )
             mean = Bc0 - par * Bc1
         else:
-            # X~ = X - lam WX, r = y* - lam z: every term is quadratic in lam.
+            # X~ = X - lam WX, r = yt - lam zt: every term is quadratic in lam.
             WX = self.WX
             G0 = X.T @ (p[:, None] * X)
             G1 = X.T @ (p[:, None] * WX)
             G1 = G1 + G1.T
             G2 = WX.T @ (p[:, None] * WX)
             h0, h1, h2 = X.T @ py, X.T @ pz + WX.T @ py, WX.T @ pz
-            s0, s1, s2 = ystar @ py, 2.0 * (ystar @ pz), z @ pz
+            s0, s1, s2 = yt @ py, 2.0 * (yt @ pz), zt @ pz
 
             def blocks(lam):
                 Binv = G0 - lam * G1 + lam * lam * G2 + B0inv
@@ -401,21 +415,23 @@ class BinaryChain:
         self.par, self.m = par, m
 
         # 5. The unit effects, given the scales, and their sd.
-        offset = 0.0
+        e = ystar - par * z - X @ self.beta
+        if not self.sar:
+            e += par * (self.WX @ self.beta)
         if self.fx is not None:
-            e = ystar - par * z - X @ self.beta
             if self.fx.spatial:
                 self._spatial_effects_step(e, p)
             else:
-                self.c = _unit_effect_step(e, p, self.fx, self.sigma_c, rng)
+                self.c = (
+                    _unit_effect_step(e, p, self.fx, self.sigma_c, rng)
+                    if self.sar
+                    else self._draw_effects_jointly(e, p)
+                )
                 self.sigma_c = _unit_sd_step(self.sigma_c, self.c, self.fx, rng)
-            offset = self.c[self.fx.group]
+            c = self.c if self.sar else self.c - par * (self.Wg @ self.c)
+            e -= c[self.fx.group]
 
         # 6. The scale move.
-        if self.sar:
-            e = ystar - par * z - X @ self.beta - offset
-        else:
-            e = (ystar - X @ self.beta) - par * (z - self.WX @ self.beta)
         g = self._scale(float(e @ (p * e)))
         self.ystar = ystar * g
         self.beta = self.beta * g

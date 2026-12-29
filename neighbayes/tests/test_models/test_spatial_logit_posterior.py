@@ -58,7 +58,7 @@ def test_designs():
     assert sdem._gibbs_key == ("binary", "cross_section")
     assert sdem._beta_design[0].shape == (16, 3)
     with pytest.raises(NotImplementedError, match="a panel"):
-        SEMLogit(
+        SDEMLogit(
             y=np.r_[d["y"], d["y"]], X=np.r_[d["X"], d["X"]], W=d["W_sparse"], N=16, T=2
         )
 

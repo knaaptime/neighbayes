@@ -8,9 +8,8 @@ SEM probit with random unit effects.
 from __future__ import annotations
 
 import numpy as np
-from scipy.special import erf
 
-from ._design import aspatial, binary, sem_probit, simulator, tobit
+from ._design import aspatial, binary, simulator, tobit
 from .cross_sectional import (
     _attach_optional_gdf,
     simulate_sar,
@@ -404,7 +403,7 @@ def simulate_sar_probit(
     )  # fmt: skip
 
 
-@simulator(sem_probit)
+@simulator(binary)
 def simulate_sem_probit(
     W=None,
     gdf=None,
@@ -417,35 +416,23 @@ def simulate_sem_probit(
     contiguity: str = "queen",
     create_gdf: bool = False,
     geometry_type: str = "polygon",
-    obs_per_unit: int | None = None,
 ) -> dict:
     """Simulate the SEM probit that :class:`~neighbayes.models.SEMProbit` fits.
 
     DGP
     ---
     ``y* = X beta + (I - lam W)^{-1} eps``, ``eps`` iid standard normal,
-    ``y = 1(y* > 0)``.  With ``unit_effects="spatial"`` each
-    unit is observed ``obs_per_unit`` times (default 25) and its effect
-    follows the error process, ``c = (I - lam W)^{-1} unit_effect_sd v``,
-    ``y ~ Bernoulli(Phi(X beta + c[unit]))``.
+    ``y = 1(y* > 0)``.
 
     Parameters
     ----------
-    W, gdf, n_side, contiguity, lam, beta, rng, seed, create_gdf, geometry_type
-        As for :func:`simulate_sem_logit`; with unit effects ``W`` is over the
-        units and no GeoDataFrame is returned.
-    err_hetero : bool, default False
-        Scale each normal disturbance by ``sqrt(1 + ||x_i||^2)``, a
-        heteroskedastic departure from the model; with unit effects, each
-        unit's effect by the same function of its mean regressors.
-    obs_per_unit : int, optional
-        The observations of each unit (``unit_effects="spatial"`` only).
+    W, gdf, n_side, contiguity, lam, beta, err_hetero, rng, seed, create_gdf, geometry_type
+        As for :func:`simulate_sem_logit`.
 
     Returns
     -------
     dict or geopandas.GeoDataFrame
-        As for :func:`simulate_sem_logit`; with unit effects a dict that adds
-        ``units``, each observation's unit, as ``SEMProbit`` takes it.
+        As for :func:`simulate_sem_logit`.
     """
     return _sem_binary(
         "probit", W=W, gdf=gdf, n_side=n_side, lam=lam, beta=beta,
@@ -492,75 +479,6 @@ def simulate_sdem_probit(
         create_gdf=create_gdf, geometry_type=geometry_type, theta=theta,
         durbin=True,
     )  # fmt: skip
-
-
-def _simulate_sem_probit_re(
-    W=None,
-    gdf=None,
-    n_side: int | None = None,
-    lam: float = 0.35,
-    beta: np.ndarray | None = None,
-    unit_effect_sd: float = 0.5,
-    obs_per_unit: int = 25,
-    err_hetero: bool = False,
-    rng: np.random.Generator | None = None,
-    seed: int | None = None,
-    contiguity: str = "queen",
-) -> dict:
-    r"""The SEM probit with spatial unit effects (:func:`simulate_sem_probit`).
-
-    DGP
-    ---
-    ``c = (I - lam W)^{-1} unit_effect_sd v``, ``v ~ N(0, I)`` (unit
-    effects), ``eta = X beta + c[unit]``, ``y ~ Bernoulli(Phi(eta))``, with
-    ``obs_per_unit`` observations of each unit.  ``err_hetero`` scales each
-    unit's effect by :math:`\sqrt{1 + \|\bar{x}_j\|^2}`, :math:`\bar{x}_j`
-    the unit's mean regressor vector.
-    """
-    rng = ensure_rng(rng, seed)
-    W_sparse, Wg = resolve_weights(W=W, gdf=gdf, n_side=n_side, contiguity=contiguity)
-    m = W_sparse.shape[0]
-
-    if beta is None:
-        beta = np.array([0.3, 1.0], dtype=float)
-    beta = np.asarray(beta, dtype=float)
-
-    nobs = int(m * obs_per_unit)
-    unit_ids = np.repeat(np.arange(m), obs_per_unit)
-
-    if err_hetero:
-        # Generate X first so we can compute unit-level means for
-        # heteroskedastic scaling.  This changes the RNG draw order
-        # relative to the homoskedastic path.
-        X = make_design_matrix(rng, nobs, k=max(len(beta) - 1, 0), add_intercept=True)
-        X_unit_mean = X.reshape(m, obs_per_unit, -1).mean(axis=1)
-        c_scale = _hetero_scale(X_unit_mean, unit_effect_sd)
-    else:
-        # Preserve the original RNG draw order: c is drawn before X.
-        c_scale = unit_effect_sd
-
-    c = spatial_filter_factor(W_sparse, lam)(c_scale * rng.standard_normal(m))
-
-    if not err_hetero:
-        X = make_design_matrix(rng, nobs, k=max(len(beta) - 1, 0), add_intercept=True)
-
-    eta = X @ beta + c[unit_ids]
-    p = 0.5 * (1.0 + erf(eta / np.sqrt(2.0)))
-    y = rng.binomial(1, p).astype(float)
-
-    return {
-        "y": y,
-        "X": X,
-        "units": unit_ids,
-        "W_sparse": W_sparse,
-        "W_graph": Wg,
-        "params_true": {
-            "lam": lam,
-            "beta": beta,
-            "unit_effect_sd": unit_effect_sd,
-            "obs_per_unit": obs_per_unit,
-        },
-    }
 
 
 @aspatial(simulate_sar_logit, {"rho": 0.0})

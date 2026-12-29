@@ -12,11 +12,12 @@ from neighbayes.models.cross_section.tobit import SARTobit
 from neighbayes.models.priors import (
     BasePriors,
     OLSPriors,
+    PanelSEMBinaryPriors,
     SARPriors,
     SDEMPriors,
     SDMPriors,
     SEMPriors,
-    SEMProbitREPriors,
+    SEMProbitPriors,
     SLXPriors,
     priors_as_dict,
     resolve_priors,
@@ -117,17 +118,19 @@ def test_sar_tobit_priors(xy):
             SARTobit(y=np.clip(y, 0, None), X=X, W=W, priors={key: 10.0})
 
 
-def test_spatial_probit_priors_defaults():
-    n = 4
+def test_sem_probit_priors_defaults():
     rng = np.random.default_rng(2)
-    X = rng.normal(size=(n, 2))
-    y = (rng.normal(size=n) > 0).astype(int)
-    W = _make_w(n)
-    m = SEMProbit(unit_effects="spatial", y=y, X=X, W=W, units=np.arange(n))
-    assert isinstance(m.priors_obj, SEMProbitREPriors)
-    assert m.priors["lam_lower"] == -0.95
-    assert m.priors["lam_upper"] == 0.95
-    assert m.priors["unit_effect_sd_sigma"] == 2.0
+    X = rng.normal(size=(8, 2))
+    y = (rng.normal(size=8) > 0).astype(int)
+    W = _make_w(4)
+    m = SEMProbit(y=y[:4], X=X[:4], W=W)
+    assert isinstance(m.priors_obj, SEMProbitPriors)
+    m = SEMProbit(y=y, X=X, W=W, N=4, T=2, unit_effects="spatial")
+    assert isinstance(m.priors_obj, PanelSEMBinaryPriors)
+    assert (m.priors["lam_lower"], m.priors["lam_upper"]) == (-0.999, 0.999)
+    assert m.priors["unit_effect_sd_scale"] == 1.0
+    with pytest.raises(TypeError, match="Unknown prior key"):
+        SEMProbit(y=y, X=X, W=W, N=4, T=2, priors={"rho_lower": 0.0})
 
 
 def test_basepriors_is_abstract_default():

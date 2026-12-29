@@ -15,13 +15,19 @@ from __future__ import annotations
 
 import numpy as np
 
+from .._mixins._count_panel import CountPanelFEMixin
 from .._mixins._designs import BinaryDesigns
 from ..base import SpatialModel
 from ..priors import SEMLogitPriors
 from ._spatial_binary import SpatialLogitMixin
 
 
-class SEMLogit(BinaryDesigns, SpatialLogitMixin, SpatialModel):
+class SEMLogit(
+    BinaryDesigns,
+    SpatialLogitMixin,
+    CountPanelFEMixin,
+    SpatialModel,
+):
     r"""Bayesian SEM logit, sampled by an exact Gibbs sweep.
 
     .. math::
@@ -36,6 +42,9 @@ class SEMLogit(BinaryDesigns, SpatialLogitMixin, SpatialModel):
     :math:`\beta`, on JAX by default (``backend="numpy"`` for the compiled
     NumPy sweep).  There is no NUTS path, the likelihood being an orthant
     probability.
+
+    The panel (``time_col`` or ``T``), with its unit and period effects, is
+    :class:`~neighbayes.models.SEMProbit`'s.
 
     Parameters
     ----------
@@ -55,6 +64,8 @@ class SEMLogit(BinaryDesigns, SpatialLogitMixin, SpatialModel):
         2008 on the logit scale).
     logdet_method, logdet_decomp
         As for :class:`~neighbayes.models.SEM`.
+    unit_effects, time_effects, mundlak
+        A panel's effects, as for :class:`~neighbayes.models.SEMProbit`.
 
     Notes
     -----
@@ -67,6 +78,7 @@ class SEMLogit(BinaryDesigns, SpatialLogitMixin, SpatialModel):
     _jacobian_param: str | None = "lam"
     _model_type: str = "sem_logit"
     _gibbs_key: tuple[str, str] | None = ("binary", "cross_section")
+    _has_panel = True
 
     def _compute_impacts_posterior(
         self,

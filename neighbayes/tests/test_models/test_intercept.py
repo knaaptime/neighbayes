@@ -100,16 +100,6 @@ def test_the_zero_part_gets_one(data):
     assert m._sel_feature_names == ["Intercept", "x2"]
 
 
-def test_units_with_repeated_observations_get_one(data):
-    df, W = data
-    twice = pd.concat([df, df])
-    m = SEMProbit(
-        y=(twice["y"] > 3).astype(float), X=twice[["x1"]], W=W,
-        units=np.tile(np.arange(N), 2), unit_effects="spatial",
-    )  # fmt: skip
-    assert m._feature_names == ["Intercept", "x1"]
-
-
 def test_only_the_units_of_a_multilevel_model_get_one():
     d = dgp.simulate_multilevel(
         n_side=8, blocks=(2,), processes=("SAR", "SAR"),

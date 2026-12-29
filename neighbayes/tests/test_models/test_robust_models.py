@@ -218,16 +218,6 @@ class TestRobustTobit:
 class TestRobustSpatialProbit:
     """The probit link fixes a normal disturbance: robust=True raises."""
 
-    def test_unit_effects_probit_raises(self, rng):
-        W_graph = W_to_graph(make_line_W(6))
-        units = np.repeat(np.arange(6), 3)  # 3 obs per unit
-        X = rng.standard_normal((18, 2))
-        y = rng.binomial(1, 0.5, size=18).astype(float)
-        with pytest.raises(NotImplementedError, match="robust=True is not supported"):
-            SEMProbit(
-                unit_effects="spatial", y=y, X=X, W=W_graph, units=units, robust=True
-            )
-
     def test_spatial_probit_raises(self, rng):
         W_graph = W_to_graph(make_line_W(6))
         X = rng.standard_normal((6, 2))

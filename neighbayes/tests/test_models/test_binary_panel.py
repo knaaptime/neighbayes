@@ -1,10 +1,10 @@
-"""The latent SAR probit and logit as panels: random or spatially correlated
+"""The SAR and SEM probit and logit as panels: random or spatially correlated
 unit effects, time effects, and Mundlak terms (``mundlak=True`` or ``"durbin"``).
 
 The chain's ``T`` path must equal the stacked path the two-part models use;
-the spatially correlated effects' conditional draw must match its dense
-Gaussian; and at ``n = 400``, ``T = 10`` the probit recovers ρ when the effects
-carry a spatial field the projection cannot absorb.
+the effects' joint conditional draw must match its dense Gaussian; and at
+``n = 400``, ``T = 10`` the probits recover ρ or λ when the effects carry a
+spatial field the projection cannot absorb.
 """
 
 from __future__ import annotations
@@ -16,12 +16,21 @@ import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
 from neighbayes import dgp
-from neighbayes.models import SAR, SARLogit, SARNegBin, SARProbit, SEMProbit
+from neighbayes.models import (
+    SAR,
+    SARLogit,
+    SARNegBin,
+    SARProbit,
+    SDEMProbit,
+    SEMLogit,
+    SEMProbit,
+)
 from neighbayes.models.priors import BinaryGibbsPriors
 from neighbayes.samplers.binary._core import BinaryChain
 from neighbayes.samplers.negbin._core import UnitEffects
 from neighbayes.tests.helpers import assert_same_posterior
 
+CLASSES = [SARProbit, SARLogit, SEMProbit, SEMLogit]
 QUICK = dict(draws=40, tune=40, chains=1, progressbar=False, random_seed=0, n_jobs=1)
 
 
@@ -29,8 +38,8 @@ def _rook(n_side):
     return sp.csr_matrix(dgp.simulate_sar_probit(n_side=n_side, seed=0)["W_sparse"])
 
 
-def _panel(n_side=6, T=4, rho=0.4, field=1.0, link="probit", seed=0):
-    """A latent SAR panel whose unit effects follow the units' means and a field."""
+def _panel(n_side=6, T=4, rho=0.4, field=1.0, cls=SARProbit, seed=0):
+    """A panel of ``cls`` whose unit effects follow the units' means and a field."""
     W = _rook(n_side)
     N = W.shape[0]
     rng = np.random.default_rng(seed)
@@ -42,9 +51,17 @@ def _panel(n_side=6, T=4, rho=0.4, field=1.0, link="probit", seed=0):
         + field * spla.spsolve(smooth, rng.normal(size=N))
         + 0.5 * rng.normal(size=N)
     )
-    noise = rng.logistic if link == "logit" else rng.standard_normal
+    noise = rng.logistic if cls._link == "logit" else rng.standard_normal
     A = (sp.identity(N) - rho * W).tocsc()
-    ystar = np.stack([spla.spsolve(A, x[t] + c + noise(size=N)) for t in range(T)])
+    sar = cls._jacobian_param == "rho"
+    ystar = np.stack(
+        [
+            spla.spsolve(A, x[t] + c + noise(size=N))
+            if sar
+            else x[t] + c + spla.spsolve(A, noise(size=N))
+            for t in range(T)
+        ]
+    )
     df = pd.DataFrame(
         {
             "y": (ystar > 0).astype(float).ravel(),
@@ -56,7 +73,7 @@ def _panel(n_side=6, T=4, rho=0.4, field=1.0, link="probit", seed=0):
     return df, W
 
 
-@pytest.mark.parametrize("cls", [SARProbit, SARLogit])
+@pytest.mark.parametrize("cls", CLASSES)
 def test_designs(cls):
     df, W = _panel()
     kw = dict(data=df, W=W, unit_col="unit", time_col="t")
@@ -86,8 +103,7 @@ def test_refusals():
     with pytest.raises(NotImplementedError, match="not fixed ones"):
         SARProbit("y ~ x", unit_effects="fixed", **kw)
     with pytest.raises(NotImplementedError, match="not implemented with a panel"):
-        X = np.column_stack([np.ones(len(df)), df["x"]])
-        SEMProbit(y=df["y"].to_numpy(), X=X, W=W, N=W.shape[0], T=4)
+        SDEMProbit("y ~ x", **kw)
     with pytest.raises(NotImplementedError, match="dynamic"):
         SARProbit("y ~ x", dynamic=True, **kw)
     with pytest.raises(ValueError, match="mundlak must be"):
@@ -125,9 +141,9 @@ def test_count_panels_take_durbin_terms():
     assert m._mundlak_names == ["x_mean", "W_x_mean"]
 
 
-@pytest.mark.parametrize("cls", [SARProbit, SARLogit])
+@pytest.mark.parametrize("cls", CLASSES)
 def test_fit_names_and_impacts(cls):
-    df, W = _panel(link=cls._link)
+    df, W = _panel(cls=cls)
     m = cls(
         "y ~ x",
         data=df,
@@ -140,7 +156,7 @@ def test_fit_names_and_impacts(cls):
     )
     post = m.fit(**QUICK).posterior
     for v in (
-        "rho",
+        cls._jacobian_param,
         "beta",
         "unit_effect",
         "unit_effect_sd",
@@ -151,8 +167,10 @@ def test_fit_names_and_impacts(cls):
     assert post["unit_effect"].shape[-1] == W.shape[0]
     assert post["time_effect"].shape[-1] == 3  # T - 1 beside unit effects
     assert np.all(np.abs(post["unit_effect_lam"].values) < 1.0)
-    imp = m.impacts()
-    assert list(imp.index) == ["x"]  # the Mundlak terms carry no impact
+    for scale in (m._index_scale, "probability"):
+        imp = m.impacts(scale=scale)
+        assert list(imp.index) == ["x"]  # the Mundlak terms carry no impact
+        assert cls._jacobian_param == "rho" or np.all(imp["indirect"] == 0.0)
     assert m.fitted_probabilities().shape == (len(df),)
 
 
@@ -187,83 +205,84 @@ def test_chain_T_equals_the_stacked_chain():
     np.testing.assert_allclose(a.c, b.c, rtol=1e-12)
 
 
-def test_spatial_effects_draw_matches_its_gaussian():
+def _joint_draw_case(process, spatial):
+    """The effects' conditional: the draw's arguments, and its dense mean and
+    covariance.  The SEM's filter, ``F = I - 0.7 W``, applies to the effects."""
     W = _rook(3)
     G, T = W.shape[0], 3
     rng = np.random.default_rng(1)
     group = np.tile(np.arange(G), T)
     fx = UnitEffects(
-        group=group, n_groups=G, mu=0.3, sd_scale=1.0, W=W, logdet_fn=lambda r: 0.0
+        group=group, n_groups=G, mu=0.3, sd_scale=1.0,
+        W=W if spatial else None, logdet_fn=lambda r: 0.0,
+    )  # fmt: skip
+    e = rng.normal(size=G * T)
+    p = rng.gamma(2.0, 0.5, size=G * T)
+    B = np.eye(G) - (0.6 if spatial else 0.0) * W.toarray()
+    F = np.eye(G) - (0.7 if process == "sem" else 0.0) * W.toarray()
+    D = np.eye(G)[group] @ F
+    Q = D.T @ (p[:, None] * D) + B.T @ B / 0.64
+    mean = np.linalg.solve(Q, D.T @ (p * e) + B.T @ B @ np.full(G, 0.3) / 0.64)
+    return W, T, fx, e, p, mean, np.linalg.inv(Q)
+
+
+def _assert_gaussian(draws, mean, cov):
+    top = cov.diagonal().max()
+    np.testing.assert_allclose(
+        draws.mean(axis=0), mean, atol=4 * np.sqrt(top / len(draws)) + 1e-3
     )
+    np.testing.assert_allclose(np.cov(draws.T), cov, atol=0.05 * top)
+
+
+#: The SAR's independent effects are drawn one by one.
+JOINT = [("sar", True), ("sem", True), ("sem", False)]
+
+
+@pytest.mark.parametrize(("process", "spatial"), JOINT)
+def test_joint_effects_draw_matches_its_gaussian(process, spatial):
+    W, T, fx, e, p, mean, cov = _joint_draw_case(process, spatial)
     pri = BinaryGibbsPriors(
         beta_mu=np.zeros(1), beta_sigma=np.ones(1), rho_lower=-0.99, rho_upper=0.99
     )
     ch = BinaryChain(
-        y=np.ones(G * T),
-        X=np.ones((G * T, 1)),
-        W=W,
-        process="sar",
-        priors=pri,
-        logdet_fn=lambda r: 0.0,
-        rng=rng,
-        link="probit",
-        unit_effects=fx,
-        T=T,
-    )
-    ch.lam_c, ch.sigma_c = 0.6, 0.8
-    e = rng.normal(size=G * T)
-    p = rng.gamma(2.0, 0.5, size=G * T)
-    B = np.eye(G) - 0.6 * W.toarray()
-    D = np.zeros((G * T, G))
-    D[np.arange(G * T), group] = 1.0
-    Q = D.T @ (p[:, None] * D) + B.T @ B / 0.64
-    mean = np.linalg.solve(Q, D.T @ (p * e) + B.T @ B @ np.full(G, 0.3) / 0.64)
-    draws = np.array([ch._draw_spatial_effects(e, p) for _ in range(20000)])
-    cov = np.linalg.inv(Q)
-    np.testing.assert_allclose(
-        draws.mean(axis=0), mean, atol=4 * np.sqrt(cov.diagonal().max() / 20000) + 1e-3
-    )
-    np.testing.assert_allclose(np.cov(draws.T), cov, atol=0.05 * cov.diagonal().max())
+        y=np.ones(e.size), X=np.ones((e.size, 1)), W=W, process=process,
+        priors=pri, logdet_fn=lambda r: 0.0, rng=np.random.default_rng(2),
+        link="probit", unit_effects=fx, T=T,
+    )  # fmt: skip
+    ch.sigma_c, ch.par = 0.8, 0.7
+    if spatial:
+        ch.lam_c = 0.6
+    draws = np.array([ch._draw_effects_jointly(e, p) for _ in range(20000)])
+    _assert_gaussian(draws, mean, cov)
 
 
 @pytest.mark.requires_jax
-def test_jax_spatial_effects_draw_matches_its_gaussian():
-    """The JAX sweep's joint draw of spatially correlated effects (sparsax on
-    the upper-triangle pattern) is the dense Gaussian the NumPy draw is."""
+@pytest.mark.parametrize(("process", "spatial"), JOINT)
+def test_jax_joint_effects_draw_matches_its_gaussian(process, spatial):
+    """The JAX sweep's joint draw (sparsax on the upper-triangle pattern) is
+    the dense Gaussian the NumPy draw is."""
     import jax
     import jax.numpy as jnp
 
     from neighbayes._jax_dispatch import ensure_x64
     from neighbayes.samplers.binary._jax import (
-        _spatial_effect_arrays,
-        spatial_effects_draw,
+        _joint_effect_arrays,
+        joint_effects_draw,
     )
 
     ensure_x64()
-    W = _rook(3)
-    G, T = W.shape[0], 3
-    rng = np.random.default_rng(1)
-    group = np.tile(np.arange(G), T)
-    fx = UnitEffects(group=group, n_groups=G, mu=0.3, sd_scale=1.0, W=W)
-    d = _spatial_effect_arrays(fx)
-    e = rng.normal(size=G * T)
-    p = rng.gamma(2.0, 0.5, size=G * T)
-    dpd = jnp.asarray(np.bincount(group, weights=p, minlength=G))
-    pe = jnp.asarray(np.bincount(group, weights=p * e, minlength=G))
-    B = np.eye(G) - 0.6 * W.toarray()
-    D = np.zeros((G * T, G))
-    D[np.arange(G * T), group] = 1.0
-    Q = D.T @ (p[:, None] * D) + B.T @ B / 0.64
-    mean = np.linalg.solve(Q, D.T @ (p * e) + B.T @ B @ np.full(G, 0.3) / 0.64)
-    keys = jax.random.split(jax.random.PRNGKey(0), 20000)
-    draws = np.asarray(
-        jax.vmap(lambda k: spatial_effects_draw(d, 0.6, 0.64, 0.3, dpd, pe, k))(keys)
-    )
-    cov = np.linalg.inv(Q)
-    np.testing.assert_allclose(
-        draws.mean(axis=0), mean, atol=4 * np.sqrt(cov.diagonal().max() / 20000) + 1e-3
-    )
-    np.testing.assert_allclose(np.cov(draws.T), cov, atol=0.05 * cov.diagonal().max())
+    W, _, fx, e, p, mean, cov = _joint_draw_case(process, spatial)
+    G, sem = W.shape[0], process == "sem"
+    d = _joint_effect_arrays(W, sem)
+    dpd = jnp.asarray(np.bincount(fx.group, weights=p, minlength=G))
+    pe = jnp.asarray(np.bincount(fx.group, weights=p * e, minlength=G))
+    lam_c, par = 0.6 if spatial else 0.0, 0.7 if sem else None
+
+    def draw(key):
+        return joint_effects_draw(d, lam_c, 0.64, 0.3, dpd, pe, key, par)
+
+    draws = jax.vmap(draw)(jax.random.split(jax.random.PRNGKey(0), 20000))
+    _assert_gaussian(np.asarray(draws), mean, cov)
 
 
 _EFFECT_FORMS = {
@@ -273,7 +292,7 @@ _EFFECT_FORMS = {
 
 
 @pytest.mark.requires_jax
-@pytest.mark.parametrize("cls", [SARProbit, SARLogit])
+@pytest.mark.parametrize("cls", CLASSES)
 @pytest.mark.parametrize("form", list(_EFFECT_FORMS))
 def test_jax_panel_fits_as_numpy(cls, form):
     """A JAX panel fit returns the NumPy fit's variables, in its shapes."""
@@ -291,12 +310,12 @@ def test_jax_panel_fits_as_numpy(cls, form):
 
 @pytest.mark.validation
 @pytest.mark.requires_jax
-@pytest.mark.parametrize("cls", [SARProbit, SARLogit])
+@pytest.mark.parametrize("cls", CLASSES)
 @pytest.mark.parametrize("form", list(_EFFECT_FORMS))
 def test_panel_backends_agree(cls, form):
-    """Both backends sample the same panel posterior: ρ, the coefficients, the
-    period effects, the effects' sd and λ, within Monte Carlo error."""
-    df, W = _panel(n_side=6, T=4, link="logit" if cls is SARLogit else "probit")
+    """Both backends sample the same panel posterior: ρ or λ, the coefficients,
+    the period effects, the effects' sd and their λ, within Monte Carlo error."""
+    df, W = _panel(n_side=6, T=4, cls=cls)
     kw = dict(data=df, W=W, unit_col="unit", time_col="t", time_effects=True)
     # On 144 binary outcomes some parameters reach one effective draw in thirty.
     fit = dict(draws=12000, tune=1000, chains=4, progressbar=False, random_seed=3)
@@ -304,7 +323,7 @@ def test_panel_backends_agree(cls, form):
         b: cls("y ~ x", **kw, **_EFFECT_FORMS[form]).fit(backend=b, **fit).posterior
         for b in ("numpy", "jax")
     }
-    names = ["rho", "beta", "time_effect", "unit_effect_sd"]
+    names = [cls._jacobian_param, "beta", "time_effect", "unit_effect_sd"]
     if form == "spatial":
         names.append("unit_effect_lam")
     assert_same_posterior(posts["numpy"], posts["jax"], names)
@@ -321,3 +340,18 @@ def test_recovery_with_both_repairs():
     iid = SARProbit("y ~ x", unit_effects="random", **kw).fit(**fit).posterior
     assert abs(float(both["rho"].mean()) - 0.4) < 0.06
     assert float(iid["rho"].mean()) - float(both["rho"].mean()) > 0.08
+
+
+@pytest.mark.slow
+def test_the_sem_recovers_lam_beside_spatial_effects():
+    """λ is the disturbances' and ``unit_effect_lam`` the effects'."""
+    df, W = _panel(n_side=20, T=10, rho=0.4, field=2.0, cls=SEMProbit, seed=4)
+    m = SEMProbit(
+        "y ~ x", data=df, W=W, unit_col="unit", time_col="t", unit_effects="double"
+    )
+    fit = dict(draws=3000, tune=1000, chains=2, progressbar=False, random_seed=2)
+    post = m.fit(**fit).posterior
+    for value, truth in ((post["lam"], 0.4), (post["beta"][..., 1], 1.0)):
+        assert abs(float(value.mean()) - truth) < 3 * float(value.std())
+        assert np.quantile(value.values, 0.025) > 0.0
+    assert float(post["unit_effect_lam"].mean()) > 0.3
