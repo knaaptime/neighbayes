@@ -669,7 +669,10 @@ def _unit_mean_scores(d: _Design, par: _Parameters, logdet_gradient) -> np.ndarr
     plane = _Plane(W)
     x, t, carry = plane.coordinates(a, v)
     # A tested parameter moves K even where the null fixes it, hence the widths.
-    x_nodes, x_value, x_slope = _interpolant(x, 8 + int(4.0 * np.ptp(x)), 0.05)
+    # log|K| and K^{-1} are singular at an imaginary part of pi / 2 and no nearer.
+    reach = (np.pi / 2.0 - np.sqrt(t.max())) / (max(np.ptp(x), 0.05) / 2.0)
+    m = 3 + int(18.0 / np.arcsinh(reach))
+    x_nodes, x_value, x_slope = _interpolant(x, m, 0.05)
     t_nodes, t_value, t_slope = _interpolant(
         t, 5 + int(8.0 * t.max()), 0.02 if t.any() else 0.0
     )
@@ -762,9 +765,9 @@ class GaussianScores:
     The parameter order is ``delta`` (``k_x`` columns of ``X``, then ``k_wx``
     of ``WX``), ``rho``, ``lam``, ``sigma2``, and with random unit effects
     ``tau``, ``T`` times their variance, and ``kappa`` where they have a SAR;
-    ``free`` indexes the ones the null estimates.  ``scores`` and ``info`` are the likelihood's; a test adds ``shift``
-    to the first and takes ``lost`` from the second, for the estimation of
-    ``delta`` (:func:`_estimation`).
+    ``free`` indexes the ones the null estimates.  ``scores`` and ``info`` are the
+    likelihood's; a test adds ``shift`` to the first and takes ``lost`` from the
+    second, for the estimation of ``delta`` (:func:`_estimation`).
     """
 
     k_x: int

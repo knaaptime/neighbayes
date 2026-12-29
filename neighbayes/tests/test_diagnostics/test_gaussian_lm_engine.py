@@ -312,7 +312,9 @@ def test_unit_effects_are_integrated_out(null, spatial, time):
     beta = np.array([1.0, 0.3, -0.2]) + 0.1 * rng.standard_normal((D, 3))
     s2, s2a = rng.uniform(1.0, 1.6, D), rng.uniform(0.3, 1.0, D)
     par = {} if null == "pooled" else {null: rng.uniform(0.3, 0.5, D)}
-    kappa = {"unit_effect_lam": rng.uniform(-0.99, 0.99, D)} if spatial else {}
+    kappa = {"unit_effect_lam": rng.uniform(-0.6, 0.8, D)} if spatial else {}
+    if spatial:  # the data leave the SAR of tiny effects free, so it reaches its bounds
+        s2a[:8], kappa["unit_effect_lam"][:8] = 1e-4, np.linspace(-0.995, 0.995, 8)
     X, coefs, shift, more = XP, beta, 0.0, {}
     if time:
         dummies = np.kron(np.eye(TP)[:, 1:], np.ones((NP, 1)))
