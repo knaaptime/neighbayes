@@ -934,7 +934,7 @@
 repeated here: a panel SDEM from the <code class="docutils literal notranslate"><span class="pre">panel_g</span></code> manual, a cross-sectional SDM and SDEM from the
 <code class="docutils literal notranslate"><span class="pre">sdemo</span></code> programs, and a probit with spatial unit effects from <code class="docutils literal notranslate"><span class="pre">semip_g</span></code>. Each table sets the
 posterior mean, standard deviation and 95% interval beside the true value. A 95% interval
-misses the true value one time in twenty, so one or two of the 26 should.</p>
+misses the true value one time in twenty, so one or two of the 27 should.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -966,10 +966,10 @@ misses the true value one time in twenty, so one or two of the 26 should.</p>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">recovery</span><span class="p">(</span><span class="n">idata</span><span class="p">,</span> <span class="n">truth</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Set the posterior beside the true values, the spatial coefficient first."""</span>
-    <span class="n">spatial</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">truth</span><span class="p">))</span>
+<span class="w">    </span><span class="sd">"""Set the posterior beside the true values, the spatial coefficients first."""</span>
     <span class="n">posterior</span> <span class="o">=</span> <span class="n">idata</span><span class="o">.</span><span class="n">posterior</span><span class="o">.</span><span class="n">dataset</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">sample</span><span class="o">=</span><span class="p">(</span><span class="s2">"chain"</span><span class="p">,</span> <span class="s2">"draw"</span><span class="p">))</span>
-    <span class="n">draws</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">posterior</span><span class="p">[</span><span class="n">spatial</span><span class="p">],</span> <span class="n">posterior</span><span class="p">[</span><span class="s2">"beta"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">])</span>
+    <span class="n">spatial</span> <span class="o">=</span> <span class="p">[</span><span class="n">posterior</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">truth</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">posterior</span><span class="p">]</span>
+    <span class="n">draws</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="o">*</span><span class="n">spatial</span><span class="p">,</span> <span class="n">posterior</span><span class="p">[</span><span class="s2">"beta"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">])</span>
     <span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">quantile</span><span class="p">(</span><span class="n">draws</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.025</span><span class="p">,</span> <span class="mf">0.975</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">table</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
         <span class="p">{</span>
@@ -1364,7 +1364,8 @@ on the four covariates and 0.5 on their lags, and weights on the 5 nearest neigh
 </div>
 <h2 id="probit-with-spatial-unit-effects-semip-g"><span id="probit-with-spatial-unit-effects-semip_g"></span>Probit with spatial unit effects (<code class="docutils literal notranslate"><span class="pre">semip_g</span></code>)<a class="headerlink" href="#probit-with-spatial-unit-effects-semip-g" title="Link to this heading">¶</a></h2>
 <p>A binary outcome observed 60 times in each of 48 units, with an effect for each unit. The effects
-follow a SEM with <span class="math notranslate nohighlight">\(\lambda = 0.45\)</span> on the 6 nearest neighbors.</p>
+follow a SAR with <span class="math notranslate nohighlight">\(\lambda_c = 0.45\)</span> on the 6 nearest neighbors, <code class="docutils literal notranslate"><span class="pre">unit_effect_lam</span></code> in the posterior.
+The disturbances are independent, so the SEM’s own <span class="math notranslate nohighlight">\(\lambda\)</span> is zero.</p>
 <p><code class="docutils literal notranslate"><span class="pre">semip_g</span></code> also lets the error variance differ between units, which <code class="docutils literal notranslate"><span class="pre">SEMProbit</span></code> does not, so the
 simulated errors have one variance.</p>
 <div class="cell docutils container">
@@ -1372,25 +1373,32 @@ simulated errors have one variance.</p>
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">neighbayes.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">SEMProbit</span>
 
 <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">707</span><span class="p">)</span>
-<span class="n">m</span><span class="p">,</span> <span class="n">per_unit</span> <span class="o">=</span> <span class="mi">48</span><span class="p">,</span> <span class="mi">60</span>
+<span class="n">m</span><span class="p">,</span> <span class="n">t</span> <span class="o">=</span> <span class="mi">48</span><span class="p">,</span> <span class="mi">60</span>
 <span class="n">Wm</span> <span class="o">=</span> <span class="n">make_knn_w</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">m</span><span class="p">),</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">m</span><span class="p">),</span> <span class="n">k</span><span class="o">=</span><span class="mi">6</span><span class="p">)</span>
 <span class="n">effects</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="o">-</span> <span class="mf">0.45</span> <span class="o">*</span> <span class="n">Wm</span><span class="p">,</span> <span class="mf">1.2</span> <span class="o">*</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span><span class="n">m</span><span class="p">))</span>
 
-<span class="n">units</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">m</span><span class="p">),</span> <span class="n">per_unit</span><span class="p">)</span>
-<span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">per_unit</span><span class="p">),</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">((</span><span class="n">m</span> <span class="o">*</span> <span class="n">per_unit</span><span class="p">,</span> <span class="mi">3</span><span class="p">))])</span>
-<span class="n">utility</span> <span class="o">=</span> <span class="n">X</span> <span class="o">@</span> <span class="p">[</span><span class="mf">0.4</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.6</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">]</span> <span class="o">+</span> <span class="n">effects</span><span class="p">[</span><span class="n">units</span><span class="p">]</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">per_unit</span><span class="p">)</span>
+<span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">t</span><span class="p">),</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">((</span><span class="n">m</span> <span class="o">*</span> <span class="n">t</span><span class="p">,</span> <span class="mi">3</span><span class="p">))])</span>
+<span class="n">utility</span> <span class="o">=</span> <span class="n">X</span> <span class="o">@</span> <span class="p">[</span><span class="mf">0.4</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.6</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">]</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">effects</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span><span class="n">m</span> <span class="o">*</span> <span class="n">t</span><span class="p">)</span>
 
 <span class="n">probit</span> <span class="o">=</span> <span class="n">SEMProbit</span><span class="p">(</span>
     <span class="n">y</span><span class="o">=</span><span class="p">(</span><span class="n">utility</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">),</span>
     <span class="n">X</span><span class="o">=</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"Intercept"</span><span class="p">,</span> <span class="s2">"x1"</span><span class="p">,</span> <span class="s2">"x2"</span><span class="p">,</span> <span class="s2">"x3"</span><span class="p">]),</span>
     <span class="n">W</span><span class="o">=</span><span class="n">to_graph</span><span class="p">(</span><span class="n">Wm</span><span class="p">),</span>
-    <span class="n">units</span><span class="o">=</span><span class="n">units</span><span class="p">,</span>
+    <span class="n">N</span><span class="o">=</span><span class="n">m</span><span class="p">,</span>
+    <span class="n">T</span><span class="o">=</span><span class="n">t</span><span class="p">,</span>
     <span class="n">unit_effects</span><span class="o">=</span><span class="s2">"spatial"</span><span class="p">,</span>
     <span class="n">priors</span><span class="o">=</span><span class="p">{</span><span class="s2">"beta_sigma"</span><span class="p">:</span> <span class="mf">5.0</span><span class="p">},</span>
 <span class="p">)</span>
 <span class="n">recovery</span><span class="p">(</span>
-    <span class="n">probit</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">target_accept</span><span class="o">=</span><span class="mf">0.95</span><span class="p">,</span> <span class="o">**</span><span class="n">RUN</span><span class="p">),</span>
-    <span class="p">{</span><span class="s2">"lam"</span><span class="p">:</span> <span class="mf">0.45</span><span class="p">,</span> <span class="s2">"Intercept"</span><span class="p">:</span> <span class="mf">0.4</span><span class="p">,</span> <span class="s2">"x1"</span><span class="p">:</span> <span class="mf">0.8</span><span class="p">,</span> <span class="s2">"x2"</span><span class="p">:</span> <span class="o">-</span><span class="mf">0.6</span><span class="p">,</span> <span class="s2">"x3"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">},</span>
+    <span class="n">probit</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="o">**</span><span class="n">RUN</span><span class="p">),</span>
+    <span class="p">{</span>
+        <span class="s2">"lam"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="s2">"unit_effect_lam"</span><span class="p">:</span> <span class="mf">0.45</span><span class="p">,</span>
+        <span class="s2">"Intercept"</span><span class="p">:</span> <span class="mf">0.4</span><span class="p">,</span>
+        <span class="s2">"x1"</span><span class="p">:</span> <span class="mf">0.8</span><span class="p">,</span>
+        <span class="s2">"x2"</span><span class="p">:</span> <span class="o">-</span><span class="mf">0.6</span><span class="p">,</span>
+        <span class="s2">"x3"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span>
+    <span class="p">},</span>
 <span class="p">)</span>
 </code></pre></div>
 </div>
@@ -1425,47 +1433,56 @@ simulated errors have one variance.</p>
   <tbody>
     <tr>
       <th>lam</th>
+      <td>0.00</td>
+      <td>0.052</td>
+      <td>0.111</td>
+      <td>-0.184</td>
+      <td>0.234</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>unit_effect_lam</th>
       <td>0.45</td>
-      <td>0.382</td>
-      <td>0.190</td>
-      <td>-0.006</td>
-      <td>0.730</td>
+      <td>0.420</td>
+      <td>0.213</td>
+      <td>-0.019</td>
+      <td>0.794</td>
       <td>True</td>
     </tr>
     <tr>
       <th>Intercept</th>
       <td>0.40</td>
-      <td>0.808</td>
-      <td>0.349</td>
-      <td>0.142</td>
-      <td>1.544</td>
+      <td>0.691</td>
+      <td>0.520</td>
+      <td>-0.558</td>
+      <td>1.729</td>
       <td>True</td>
     </tr>
     <tr>
       <th>x1</th>
       <td>0.80</td>
-      <td>0.866</td>
-      <td>0.044</td>
-      <td>0.782</td>
-      <td>0.955</td>
+      <td>0.823</td>
+      <td>0.041</td>
+      <td>0.748</td>
+      <td>0.905</td>
       <td>True</td>
     </tr>
     <tr>
       <th>x2</th>
       <td>-0.60</td>
-      <td>-0.621</td>
-      <td>0.040</td>
-      <td>-0.702</td>
-      <td>-0.543</td>
+      <td>-0.553</td>
+      <td>0.038</td>
+      <td>-0.627</td>
+      <td>-0.478</td>
       <td>True</td>
     </tr>
     <tr>
       <th>x3</th>
       <td>0.50</td>
-      <td>0.532</td>
-      <td>0.038</td>
-      <td>0.455</td>
-      <td>0.605</td>
+      <td>0.467</td>
+      <td>0.036</td>
+      <td>0.395</td>
+      <td>0.538</td>
       <td>True</td>
     </tr>
   </tbody>

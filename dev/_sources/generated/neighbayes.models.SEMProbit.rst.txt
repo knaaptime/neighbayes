@@ -18,7 +18,6 @@
       ~SEMProbit.fitted_probabilities
       ~SEMProbit.fitted_values
       ~SEMProbit.impacts
-      ~SEMProbit.random_effects_mean
       ~SEMProbit.residuals
       ~SEMProbit.spatial_diagnostics
       ~SEMProbit.spatial_diagnostics_decision

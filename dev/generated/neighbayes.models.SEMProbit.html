@@ -1029,7 +1029,7 @@
       <span aria-label="Python class" class="objinfo-icon objinfo-icon__data" title="Python class">C</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit (Python class) — Bayesian SEM probit, or the SEM probit with spatial unit effects."><span>neighbayes.<wbr>models.<wbr>SEMProbit</span></span>
+      <span title="neighbayes.models.SEMProbit (Python class) — Bayesian SEM probit."><span>neighbayes.<wbr>models.<wbr>SEMProbit</span></span>
     </span>
   </a>
   
@@ -1077,7 +1077,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.y (Python parameter) — Binary dependent variable (0/1) (matrix mode)."><span>y</span></span>
+      <span title="neighbayes.models.SEMProbit.__init__.y (Python parameter) — Binary dependent variable (0/1) of shape (n,) (matrix mode)."><span>y</span></span>
     </span>
   </a>
   
@@ -1101,43 +1101,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.W (Python parameter) — Spatial weights over the units."><span>W</span></span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#neighbayes.models.SEMProbit.__init__.unit_effects" class="md-nav__link">
-    
-      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
-    
-    <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.unit_effects (Python parameter) — &#34;spatial&#34;: the SEM probit with spatial unit effects, whose error process carries one normal effect per unit,"><span>unit_<wbr>effects</span></span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#neighbayes.models.SEMProbit.__init__.unit_col" class="md-nav__link">
-    
-      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
-    
-    <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.unit_col (Python parameter) — The column of data naming each observation&#39;s unit (formula mode)."><span>unit_<wbr>col</span></span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#neighbayes.models.SEMProbit.__init__.units" class="md-nav__link">
-    
-      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
-    
-    <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.units (Python parameter) — Each observation&#39;s unit (matrix mode), in any coding; the units in order of first appearance are the rows of W."><span>units</span></span>
+      <span title="neighbayes.models.SEMProbit.__init__.W (Python parameter) — Spatial weights of shape (n, n)."><span>W</span></span>
     </span>
   </a>
   
@@ -1149,7 +1113,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.priors (Python parameter) — lam_lower, lam_upper: the Uniform prior on \lambda (default -0.999, 0.999; -0.95, 0.95 with unit effects); beta_mu, beta_sigma (default Gelman et al."><span>priors</span></span>
+      <span title="neighbayes.models.SEMProbit.__init__.priors (Python parameter) — lam_lower, lam_upper (default -0.999, 0.999): the Uniform prior on \lambda; beta_mu, beta_sigma (default Gelman et al. 2008 on the probit scale)."><span>priors</span></span>
     </span>
   </a>
   
@@ -1161,7 +1125,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.logdet_method (Python parameter) — As for SEM (without unit effects only)."><span>logdet_<wbr>method</span></span>
+      <span title="neighbayes.models.SEMProbit.__init__.logdet_method (Python parameter) — As for SEM."><span>logdet_<wbr>method</span></span>
     </span>
   </a>
   
@@ -1173,7 +1137,43 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.logdet_decomp (Python parameter) — As for SEM (without unit effects only)."><span>logdet_<wbr>decomp</span></span>
+      <span title="neighbayes.models.SEMProbit.__init__.logdet_decomp (Python parameter) — As for SEM."><span>logdet_<wbr>decomp</span></span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neighbayes.models.SEMProbit.__init__.unit_effects" class="md-nav__link">
+    
+      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
+    
+    <span class="md-ellipsis">
+      <span title="neighbayes.models.SEMProbit.__init__.unit_effects (Python parameter) — A panel&#39;s unit effects: independent, with a SAR of their own, or with that SAR and mundlak=&#34;durbin&#34;."><span>unit_<wbr>effects</span></span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neighbayes.models.SEMProbit.__init__.time_effects" class="md-nav__link">
+    
+      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
+    
+    <span class="md-ellipsis">
+      <span title="neighbayes.models.SEMProbit.__init__.time_effects (Python parameter) — A panel&#39;s period effects, time_effect."><span>time_<wbr>effects</span></span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neighbayes.models.SEMProbit.__init__.mundlak" class="md-nav__link">
+    
+      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
+    
+    <span class="md-ellipsis">
+      <span title="neighbayes.models.SEMProbit.__init__.mundlak (Python parameter) — A panel&#39;s Mundlak terms: the unit means of the time-varying columns ({x}_mean), and with &#34;durbin&#34; their spatial lag (W_{x}_mean)."><span>mundlak</span></span>
     </span>
   </a>
   
@@ -1519,18 +1519,6 @@
         
       </ul>
     </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#neighbayes.models.SEMProbit.random_effects_mean" class="md-nav__link">
-    
-      <span aria-label="Python method" class="objinfo-icon objinfo-icon__procedure" title="Python method">M</span>
-    
-    <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.random_effects_mean (Python method) — The posterior mean unit effects (unit_effects=&#34;spatial&#34;)."><span>random_<wbr>effects_<wbr>mean</span></span>
-    </span>
-  </a>
   
 </li>
         
@@ -2272,7 +2260,7 @@
       <span aria-label="Python class" class="objinfo-icon objinfo-icon__data" title="Python class">C</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit (Python class) — Bayesian SEM probit, or the SEM probit with spatial unit effects."><span>neighbayes.<wbr>models.<wbr>SEMProbit</span></span>
+      <span title="neighbayes.models.SEMProbit (Python class) — Bayesian SEM probit."><span>neighbayes.<wbr>models.<wbr>SEMProbit</span></span>
     </span>
   </a>
   
@@ -2320,7 +2308,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.y (Python parameter) — Binary dependent variable (0/1) (matrix mode)."><span>y</span></span>
+      <span title="neighbayes.models.SEMProbit.__init__.y (Python parameter) — Binary dependent variable (0/1) of shape (n,) (matrix mode)."><span>y</span></span>
     </span>
   </a>
   
@@ -2344,43 +2332,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.W (Python parameter) — Spatial weights over the units."><span>W</span></span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#neighbayes.models.SEMProbit.__init__.unit_effects" class="md-nav__link">
-    
-      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
-    
-    <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.unit_effects (Python parameter) — &#34;spatial&#34;: the SEM probit with spatial unit effects, whose error process carries one normal effect per unit,"><span>unit_<wbr>effects</span></span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#neighbayes.models.SEMProbit.__init__.unit_col" class="md-nav__link">
-    
-      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
-    
-    <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.unit_col (Python parameter) — The column of data naming each observation&#39;s unit (formula mode)."><span>unit_<wbr>col</span></span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#neighbayes.models.SEMProbit.__init__.units" class="md-nav__link">
-    
-      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
-    
-    <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.units (Python parameter) — Each observation&#39;s unit (matrix mode), in any coding; the units in order of first appearance are the rows of W."><span>units</span></span>
+      <span title="neighbayes.models.SEMProbit.__init__.W (Python parameter) — Spatial weights of shape (n, n)."><span>W</span></span>
     </span>
   </a>
   
@@ -2392,7 +2344,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.priors (Python parameter) — lam_lower, lam_upper: the Uniform prior on \lambda (default -0.999, 0.999; -0.95, 0.95 with unit effects); beta_mu, beta_sigma (default Gelman et al."><span>priors</span></span>
+      <span title="neighbayes.models.SEMProbit.__init__.priors (Python parameter) — lam_lower, lam_upper (default -0.999, 0.999): the Uniform prior on \lambda; beta_mu, beta_sigma (default Gelman et al. 2008 on the probit scale)."><span>priors</span></span>
     </span>
   </a>
   
@@ -2404,7 +2356,7 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.logdet_method (Python parameter) — As for SEM (without unit effects only)."><span>logdet_<wbr>method</span></span>
+      <span title="neighbayes.models.SEMProbit.__init__.logdet_method (Python parameter) — As for SEM."><span>logdet_<wbr>method</span></span>
     </span>
   </a>
   
@@ -2416,7 +2368,43 @@
       <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
     
     <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.__init__.logdet_decomp (Python parameter) — As for SEM (without unit effects only)."><span>logdet_<wbr>decomp</span></span>
+      <span title="neighbayes.models.SEMProbit.__init__.logdet_decomp (Python parameter) — As for SEM."><span>logdet_<wbr>decomp</span></span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neighbayes.models.SEMProbit.__init__.unit_effects" class="md-nav__link">
+    
+      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
+    
+    <span class="md-ellipsis">
+      <span title="neighbayes.models.SEMProbit.__init__.unit_effects (Python parameter) — A panel&#39;s unit effects: independent, with a SAR of their own, or with that SAR and mundlak=&#34;durbin&#34;."><span>unit_<wbr>effects</span></span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neighbayes.models.SEMProbit.__init__.time_effects" class="md-nav__link">
+    
+      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
+    
+    <span class="md-ellipsis">
+      <span title="neighbayes.models.SEMProbit.__init__.time_effects (Python parameter) — A panel&#39;s period effects, time_effect."><span>time_<wbr>effects</span></span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neighbayes.models.SEMProbit.__init__.mundlak" class="md-nav__link">
+    
+      <span aria-label="Python parameter" class="objinfo-icon objinfo-icon__sub-data" title="Python parameter">p</span>
+    
+    <span class="md-ellipsis">
+      <span title="neighbayes.models.SEMProbit.__init__.mundlak (Python parameter) — A panel&#39;s Mundlak terms: the unit means of the time-varying columns ({x}_mean), and with &#34;durbin&#34; their spatial lag (W_{x}_mean)."><span>mundlak</span></span>
     </span>
   </a>
   
@@ -2766,18 +2754,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#neighbayes.models.SEMProbit.random_effects_mean" class="md-nav__link">
-    
-      <span aria-label="Python method" class="objinfo-icon objinfo-icon__procedure" title="Python method">M</span>
-    
-    <span class="md-ellipsis">
-      <span title="neighbayes.models.SEMProbit.random_effects_mean (Python method) — The posterior mean unit effects (unit_effects=&#34;spatial&#34;)."><span>random_<wbr>effects_<wbr>mean</span></span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#neighbayes.models.SEMProbit.residuals" class="md-nav__link">
     
       <span aria-label="Python method" class="objinfo-icon objinfo-icon__procedure" title="Python method">M</span>
@@ -3053,17 +3029,26 @@
 <h1 id="neighbayes-models-semprobit">neighbayes.models.SEMProbit<a class="headerlink" href="#neighbayes-models-semprobit" title="Link to this heading">¶</a></h1>
 <dl class="py class objdesc">
 <dt class="sig sig-object highlight sig-wrap py" id="neighbayes.models.SEMProbit">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">neighbayes.models.</span></span><span class="sig-name descname"><span class="pre">SEMProbit</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.formula" title="neighbayes.models.SEMProbit.__init__.formula (Python parameter) — Wilkinson-style formula, e.g."><span class="n"><span class="pre">formula</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.data" title="neighbayes.models.SEMProbit.__init__.data (Python parameter) — Data source for formula mode."><span class="n"><span class="pre">data</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.y" title="neighbayes.models.SEMProbit.__init__.y (Python parameter) — Binary dependent variable (0/1) (matrix mode)."><span class="n"><span class="pre">y</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.X" title="neighbayes.models.SEMProbit.__init__.X (Python parameter) — Design matrix (matrix mode)."><span class="n"><span class="pre">X</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.W" title="neighbayes.models.SEMProbit.__init__.W (Python parameter) — Spatial weights over the units."><span class="n"><span class="pre">W</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.unit_effects" title="neighbayes.models.SEMProbit.__init__.unit_effects (Python parameter) — &quot;spatial&quot;: the SEM probit with spatial unit effects, whose error process carries one normal effect per unit,"><span class="n"><span class="pre">unit_effects</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.time_effects (Python parameter)"><span class="n"><span class="pre">time_effects</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.dynamic (Python parameter)"><span class="n"><span class="pre">dynamic</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.mundlak (Python parameter)"><span class="n"><span class="pre">mundlak</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.units" title="neighbayes.models.SEMProbit.__init__.units (Python parameter) — Each observation's unit (matrix mode), in any coding; the units in order of first appearance are the rows of W."><span class="n"><span class="pre">units</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.unit_col" title="neighbayes.models.SEMProbit.__init__.unit_col (Python parameter) — The column of data naming each observation's unit (formula mode)."><span class="n"><span class="pre">unit_col</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.time_col (Python parameter)"><span class="n"><span class="pre">time_col</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.N (Python parameter)"><span class="n"><span class="pre">N</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.T (Python parameter)"><span class="n"><span class="pre">T</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.priors" title="neighbayes.models.SEMProbit.__init__.priors (Python parameter) — lam_lower, lam_upper: the Uniform prior on \lambda (default -0.999, 0.999; -0.95, 0.95 with unit effects); beta_mu, beta_sigma (default Gelman et al."><span class="n"><span class="pre">priors</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.logdet_method" title="neighbayes.models.SEMProbit.__init__.logdet_method (Python parameter) — As for SEM (without unit effects only)."><span class="n"><span class="pre">logdet_method</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.robust (Python parameter)"><span class="n"><span class="pre">robust</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.durbin_vars (Python parameter)"><span class="n"><span class="pre">durbin_vars</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.logdet_decomp" title="neighbayes.models.SEMProbit.__init__.logdet_decomp (Python parameter) — As for SEM (without unit effects only)."><span class="n"><span class="pre">logdet_decomp</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="s1">'auto'</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.logdet_adapt (Python parameter)"><span class="n"><span class="pre">logdet_adapt</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">True</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/cross_section/sem_probit.py#L47-L408"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.SEMProbit" title="Link to this definition">¶</a></dt>
-<dd><p>Bayesian SEM probit, or the SEM probit with spatial unit effects.</p>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">neighbayes.models.</span></span><span class="sig-name descname"><span class="pre">SEMProbit</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.formula" title="neighbayes.models.SEMProbit.__init__.formula (Python parameter) — Wilkinson-style formula, e.g."><span class="n"><span class="pre">formula</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.data" title="neighbayes.models.SEMProbit.__init__.data (Python parameter) — Data source for formula mode."><span class="n"><span class="pre">data</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.y" title="neighbayes.models.SEMProbit.__init__.y (Python parameter) — Binary dependent variable (0/1) of shape (n,) (matrix mode)."><span class="n"><span class="pre">y</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.X" title="neighbayes.models.SEMProbit.__init__.X (Python parameter) — Design matrix (matrix mode)."><span class="n"><span class="pre">X</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.W" title="neighbayes.models.SEMProbit.__init__.W (Python parameter) — Spatial weights of shape (n, n)."><span class="n"><span class="pre">W</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.unit_effects" title="neighbayes.models.SEMProbit.__init__.unit_effects (Python parameter) — A panel's unit effects: independent, with a SAR of their own, or with that SAR and mundlak=&quot;durbin&quot;."><span class="n"><span class="pre">unit_effects</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.time_effects" title="neighbayes.models.SEMProbit.__init__.time_effects (Python parameter) — A panel's period effects, time_effect."><span class="n"><span class="pre">time_effects</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.dynamic (Python parameter)"><span class="n"><span class="pre">dynamic</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.mundlak" title="neighbayes.models.SEMProbit.__init__.mundlak (Python parameter) — A panel's Mundlak terms: the unit means of the time-varying columns ({x}_mean), and with &quot;durbin&quot; their spatial lag (W_{x}_mean)."><span class="n"><span class="pre">mundlak</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.unit_col (Python parameter)"><span class="n"><span class="pre">unit_col</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.time_col (Python parameter)"><span class="n"><span class="pre">time_col</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.N (Python parameter)"><span class="n"><span class="pre">N</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.T (Python parameter)"><span class="n"><span class="pre">T</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.priors" title="neighbayes.models.SEMProbit.__init__.priors (Python parameter) — lam_lower, lam_upper (default -0.999, 0.999): the Uniform prior on \lambda; beta_mu, beta_sigma (default Gelman et al. 2008 on the probit scale)."><span class="n"><span class="pre">priors</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.logdet_method" title="neighbayes.models.SEMProbit.__init__.logdet_method (Python parameter) — As for SEM."><span class="n"><span class="pre">logdet_method</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.robust (Python parameter)"><span class="n"><span class="pre">robust</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.durbin_vars (Python parameter)"><span class="n"><span class="pre">durbin_vars</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.logdet_decomp" title="neighbayes.models.SEMProbit.__init__.logdet_decomp (Python parameter) — As for SEM."><span class="n"><span class="pre">logdet_decomp</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="s1">'auto'</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.logdet_adapt (Python parameter)"><span class="n"><span class="pre">logdet_adapt</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">True</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/cross_section/sem_probit.py#L24-L101"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.SEMProbit" title="Link to this definition">¶</a></dt>
+<dd><p>Bayesian SEM probit.</p>
 <div class="math notranslate nohighlight">
 \[y_i = \mathbb 1\{y^*_i &gt; 0\}, \qquad
 (I - \lambda W)(y^* - X\beta) = \varepsilon, \qquad
 \varepsilon_i \sim N(0, 1).\]</div>
-<p>Without unit effects an exact Gibbs sweep samples it: the latent utilities
-(Albert &amp; Chib 1993), <span class="math notranslate nohighlight">\(\lambda\)</span> with <span class="math notranslate nohighlight">\(\beta\)</span> integrated out,
-then <span class="math notranslate nohighlight">\(\beta\)</span>, on JAX by default (<code class="docutils literal notranslate"><span class="pre">backend=&quot;numpy&quot;</span></code> for the compiled
-NumPy sweep).  There is no NUTS path, the likelihood being an orthant
-probability.</p>
+<p>The sweep draws the latent utilities (Albert &amp; Chib 1993), <span class="math notranslate nohighlight">\(\lambda\)</span>
+with <span class="math notranslate nohighlight">\(\beta\)</span> integrated out, then <span class="math notranslate nohighlight">\(\beta\)</span>, on JAX by default,
+or with <code class="docutils literal notranslate"><span class="pre">backend=&quot;numpy&quot;</span></code> compiled on the CPU.  There is no NUTS path, the
+likelihood being an orthant probability.</p>
+<p>As a panel (<code class="docutils literal notranslate"><span class="pre">time_col</span></code> or <code class="docutils literal notranslate"><span class="pre">T</span></code>) the SEM is
+<span class="math notranslate nohighlight">\(y^*_t = X_t\beta + c + u_t\)</span>, <span class="math notranslate nohighlight">\(u_t = \lambda W u_t +
+\varepsilon_t\)</span>.  <code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;random&quot;</span></code> draws the unit effects <span class="math notranslate nohighlight">\(c\)</span>
+independently; <code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;spatial&quot;</span></code> gives them a SAR of their own,
+<span class="math notranslate nohighlight">\(c - \mu = \lambda_c W (c - \mu) + v\)</span> (<code class="docutils literal notranslate"><span class="pre">unit_effect_lam</span></code>).
+<code class="docutils literal notranslate"><span class="pre">mundlak=True</span></code> adds the unit means of the time-varying covariates,
+<code class="docutils literal notranslate"><span class="pre">mundlak=&quot;durbin&quot;</span></code> their spatial lag as well, so that the effects may
+follow the covariates.  <code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;double&quot;</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code> with
+<code class="docutils literal notranslate"><span class="pre">mundlak=&quot;durbin&quot;</span></code>: effects correlated with the covariates and with each
+other across space.</p>
 <dl class="field-list simple">
 <dt class="field-odd" id="neighbayes.models.SEMProbit-parameters">Parameters<span class="colon">:</span><a class="headerlink" href="#neighbayes.models.SEMProbit-parameters" title="Permalink to this headline">¶</a></dt>
 <dd class="field-odd"><dl class="simple api-field highlight">
@@ -3071,54 +3056,41 @@ probability.</p>
 </dd>
 <dt id="neighbayes.models.SEMProbit.__init__.data"><span class="sig-name descname">data</span><span class="p"> : </span><span class="desctype"><span class="desctype">pandas.DataFrame or <a class="reference external" href="https://geopandas.org/en/latest/docs/reference/api/geopandas.GeoDataFrame.html#geopandas.GeoDataFrame" title="(in GeoPandas v1.2.2.dev5)">geopandas.GeoDataFrame</a>, optional</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.data" title="Permalink to this definition">¶</a></dt><dd><p>Data source for formula mode.</p>
 </dd>
-<dt id="neighbayes.models.SEMProbit.__init__.y"><span class="sig-name descname">y</span><span class="p"> : </span><span class="desctype"><span class="desctype">array-like, optional</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.y" title="Permalink to this definition">¶</a></dt><dd><p>Binary dependent variable (0/1) (matrix mode).</p>
+<dt id="neighbayes.models.SEMProbit.__init__.y"><span class="sig-name descname">y</span><span class="p"> : </span><span class="desctype"><span class="desctype">array-like, optional</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.y" title="Permalink to this definition">¶</a></dt><dd><p>Binary dependent variable (0/1) of shape <code class="docutils literal notranslate"><span class="pre">(n,)</span></code> (matrix mode).</p>
 </dd>
 <dt id="neighbayes.models.SEMProbit.__init__.X"><span class="sig-name descname">X</span><span class="p"> : </span><span class="desctype"><span class="desctype">array-like or pandas.DataFrame, optional</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.X" title="Permalink to this definition">¶</a></dt><dd><p>Design matrix (matrix mode). A column of ones is added if it has no constant.</p>
 </dd>
-<dt id="neighbayes.models.SEMProbit.__init__.W"><span class="sig-name descname">W</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://pysal.org/libpysal/stable/generated/libpysal.graph.Graph.html#libpysal.graph.Graph" title="(in libpysal v4.15.1)">libpysal.graph.Graph</a> or scipy.sparse matrix</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.W" title="Permalink to this definition">¶</a></dt><dd><p>Spatial weights over the units.  Without unit effects every
-observation is a unit, <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n)</span></code>; with them, <code class="docutils literal notranslate"><span class="pre">(m,</span> <span class="pre">m)</span></code> over the
-<code class="docutils literal notranslate"><span class="pre">m</span></code> units the observations repeat, and it should be row-standardized
-(a <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a> is raised if not).</p>
+<dt id="neighbayes.models.SEMProbit.__init__.W"><span class="sig-name descname">W</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://pysal.org/libpysal/stable/generated/libpysal.graph.Graph.html#libpysal.graph.Graph" title="(in libpysal v4.15.1)">libpysal.graph.Graph</a> or scipy.sparse matrix</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.W" title="Permalink to this definition">¶</a></dt><dd><p>Spatial weights of shape <code class="docutils literal notranslate"><span class="pre">(n,</span> <span class="pre">n)</span></code>.</p>
 </dd>
-<dt id="neighbayes.models.SEMProbit.__init__.unit_effects"><span class="sig-name descname">unit_effects</span><span class="p"> : </span><span class="desctype"><span class="desctype">{None, &quot;spatial&quot;}, default None</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.unit_effects" title="Permalink to this definition">¶</a></dt><dd><p><p><code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code>: the SEM probit with spatial unit effects, whose error
-process carries one normal effect per unit,</p>
-<div class="math notranslate nohighlight">
-\[y_j = \mathbb 1\{x_j'\beta + c_{u(j)} + \varepsilon_j &gt; 0\},
-\qquad c = \lambda W c + v, \quad v \sim N(0, \sigma_c^2 I),\]</div>
-<p>fitted by NUTS.  Needs <code class="docutils literal notranslate"><span class="pre">unit_col</span></code> (formula mode) or <code class="docutils literal notranslate"><span class="pre">units</span></code>
-(matrix mode).</p>
-</p>
+<dt id="neighbayes.models.SEMProbit.__init__.priors"><span class="sig-name descname">priors</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a> or <a class="reference internal" href="neighbayes.models.priors.SEMProbitPriors.html#neighbayes.models.priors.SEMProbitPriors" title="neighbayes.models.priors.SEMProbitPriors (Python class) — Priors for neighbayes.models.SEMProbit.">SEMProbitPriors</a>, optional</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.priors" title="Permalink to this definition">¶</a></dt><dd><p><code class="docutils literal notranslate"><span class="pre">lam_lower</span></code>, <code class="docutils literal notranslate"><span class="pre">lam_upper</span></code> (default -0.999, 0.999): the Uniform prior
+on <span class="math notranslate nohighlight">\(\lambda\)</span>; <code class="docutils literal notranslate"><span class="pre">beta_mu</span></code>, <code class="docutils literal notranslate"><span class="pre">beta_sigma</span></code> (default Gelman et al.
+2008 on the probit scale).  A panel takes
+<a class="reference internal" href="neighbayes.models.priors.PanelSEMBinaryPriors.html#neighbayes.models.priors.PanelSEMBinaryPriors" title="neighbayes.models.priors.PanelSEMBinaryPriors (Python class) — Priors for the SEM probit and logit panels (neighbayes.models.SEMProbit, neighbayes.models.SEMLogit)."><code class="xref py py-class docutils literal notranslate"><span class="pre">PanelSEMBinaryPriors</span></code></a>.</p>
 </dd>
-<dt id="neighbayes.models.SEMProbit.__init__.unit_col"><span class="sig-name descname">unit_col</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>, optional</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.unit_col" title="Permalink to this definition">¶</a></dt><dd><p>The column of <code class="docutils literal notranslate"><span class="pre">data</span></code> naming each observation’s unit (formula mode).</p>
+<dt id="neighbayes.models.SEMProbit.__init__.logdet_method"><span class="n sig-name">logdet_method</span><span class="o">=</span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.logdet_method" title="Permalink to this definition">¶</a></dt><dd><p>As for <a class="reference internal" href="neighbayes.models.SEM.html#neighbayes.models.SEM" title="neighbayes.models.SEM (Python class) — Bayesian Spatial Error Model."><code class="xref py py-class docutils literal notranslate"><span class="pre">SEM</span></code></a>.</p>
 </dd>
-<dt id="neighbayes.models.SEMProbit.__init__.units"><span class="sig-name descname">units</span><span class="p"> : </span><span class="desctype"><span class="desctype">array-like, optional</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.units" title="Permalink to this definition">¶</a></dt><dd><p>Each observation’s unit (matrix mode), in any coding; the units in
-order of first appearance are the rows of <code class="docutils literal notranslate"><span class="pre">W</span></code>.</p>
+<dt id="neighbayes.models.SEMProbit.__init__.logdet_decomp"><span class="n sig-name">logdet_decomp</span><span class="o">=</span><code class="code python default_value docutils literal highlight highlight-python"><span class="s1">'auto'</span></code><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.logdet_decomp" title="Permalink to this definition">¶</a></dt><dd><p>As for <a class="reference internal" href="neighbayes.models.SEM.html#neighbayes.models.SEM" title="neighbayes.models.SEM (Python class) — Bayesian Spatial Error Model."><code class="xref py py-class docutils literal notranslate"><span class="pre">SEM</span></code></a>.</p>
 </dd>
-<dt id="neighbayes.models.SEMProbit.__init__.priors"><span class="sig-name descname">priors</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a>, <a class="reference internal" href="neighbayes.models.priors.SEMProbitPriors.html#neighbayes.models.priors.SEMProbitPriors" title="neighbayes.models.priors.SEMProbitPriors (Python class) — Priors for neighbayes.models.SEMProbit.">SEMProbitPriors</a> or <a class="reference internal" href="neighbayes.models.priors.SEMProbitREPriors.html#neighbayes.models.priors.SEMProbitREPriors" title="neighbayes.models.priors.SEMProbitREPriors (Python class) — Priors for SEMProbit(unit_effects=&quot;spatial&quot;).">SEMProbitREPriors</a>, optional</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.priors" title="Permalink to this definition">¶</a></dt><dd><p><code class="docutils literal notranslate"><span class="pre">lam_lower</span></code>, <code class="docutils literal notranslate"><span class="pre">lam_upper</span></code>: the Uniform prior on <span class="math notranslate nohighlight">\(\lambda\)</span>
-(default -0.999, 0.999; -0.95, 0.95 with unit effects); <code class="docutils literal notranslate"><span class="pre">beta_mu</span></code>,
-<code class="docutils literal notranslate"><span class="pre">beta_sigma</span></code> (default Gelman et al. 2008 on the probit scale);
-with unit effects, <code class="docutils literal notranslate"><span class="pre">unit_effect_sd_sigma</span></code> (default 2.0), the
-half-normal scale of <span class="math notranslate nohighlight">\(\sigma_c\)</span>.</p>
+<dt id="neighbayes.models.SEMProbit.__init__.unit_effects"><span class="sig-name descname">unit_effects</span><span class="p"> : </span><span class="desctype"><span class="desctype">{None, &quot;random&quot;, &quot;spatial&quot;, &quot;double&quot;}, optional</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.unit_effects" title="Permalink to this definition">¶</a></dt><dd><p>A panel’s unit effects: independent, with a SAR of their own, or with
+that SAR and <code class="docutils literal notranslate"><span class="pre">mundlak=&quot;durbin&quot;</span></code>.</p>
 </dd>
-<dt id="neighbayes.models.SEMProbit.__init__.logdet_method"><span class="n sig-name">logdet_method</span><span class="o">=</span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.logdet_method" title="Permalink to this definition">¶</a></dt><dd><p>As for <a class="reference internal" href="neighbayes.models.SEM.html#neighbayes.models.SEM" title="neighbayes.models.SEM (Python class) — Bayesian Spatial Error Model."><code class="xref py py-class docutils literal notranslate"><span class="pre">SEM</span></code></a> (without unit effects only).</p>
+<dt id="neighbayes.models.SEMProbit.__init__.time_effects"><span class="sig-name descname">time_effects</span><span class="p"> : </span><span class="desctype"><span class="desctype"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a>, default False</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.time_effects" title="Permalink to this definition">¶</a></dt><dd><p>A panel’s period effects, <code class="docutils literal notranslate"><span class="pre">time_effect</span></code>.</p>
 </dd>
-<dt id="neighbayes.models.SEMProbit.__init__.logdet_decomp"><span class="n sig-name">logdet_decomp</span><span class="o">=</span><code class="code python default_value docutils literal highlight highlight-python"><span class="s1">'auto'</span></code><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.logdet_decomp" title="Permalink to this definition">¶</a></dt><dd><p>As for <a class="reference internal" href="neighbayes.models.SEM.html#neighbayes.models.SEM" title="neighbayes.models.SEM (Python class) — Bayesian Spatial Error Model."><code class="xref py py-class docutils literal notranslate"><span class="pre">SEM</span></code></a> (without unit effects only).</p>
+<dt id="neighbayes.models.SEMProbit.__init__.mundlak"><span class="sig-name descname">mundlak</span><span class="p"> : </span><span class="desctype"><span class="desctype">{False, True, &quot;durbin&quot;}, default False</span></span><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__.mundlak" title="Permalink to this definition">¶</a></dt><dd><p>A panel’s Mundlak terms: the unit means of the time-varying columns
+(<code class="docutils literal notranslate"><span class="pre">{x}_mean</span></code>), and with <code class="docutils literal notranslate"><span class="pre">&quot;durbin&quot;</span></code> their spatial lag
+(<code class="docutils literal notranslate"><span class="pre">W_{x}_mean</span></code>).  Needs unit effects.  Impacts leave them out.</p>
 </dd>
 </dl>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>The impacts are <span class="math notranslate nohighlight">\(\beta\)</span> on the latent index (an SEM
-has no spillovers), or on <span class="math notranslate nohighlight">\(P(y_i = 1)\)</span> with
-<code class="docutils literal notranslate"><span class="pre">scale=&quot;probability&quot;</span></code>; <a class="reference internal" href="#neighbayes.models.SEMProbit.fitted_probabilities" title="neighbayes.models.SEMProbit.fitted_probabilities (Python method) — Fitted P(y = 1) at the posterior-mean parameters."><code class="xref py py-meth docutils literal notranslate"><span class="pre">fitted_probabilities()</span></code></a> simulates the
-utilities, whose marginal variances the multiplier makes unequal.  With
-unit effects the probability-scale impacts are the average marginal
-effects <span class="math notranslate nohighlight">\(\phi(x_j'\beta + c_{u(j)})\beta_k\)</span>, again with no indirect
-part, and the model does not sample the heteroskedastic <code class="docutils literal notranslate"><span class="pre">v_i</span></code>/<code class="docutils literal notranslate"><span class="pre">r</span></code>
-hierarchy of LeSage’s <code class="docutils literal notranslate"><span class="pre">semip_g</span></code>.</p>
+<p>Impacts are <span class="math notranslate nohighlight">\(\beta\)</span> on the latent index (the SEM has no spillovers),
+or on <span class="math notranslate nohighlight">\(P(y_i = 1)\)</span> with <code class="docutils literal notranslate"><span class="pre">scale=&quot;probability&quot;</span></code>;
+<a class="reference internal" href="#neighbayes.models.SEMProbit.fitted_probabilities" title="neighbayes.models.SEMProbit.fitted_probabilities (Python method) — Fitted P(y = 1) at the posterior-mean parameters."><code class="xref py py-meth docutils literal notranslate"><span class="pre">fitted_probabilities()</span></code></a> simulates the utilities, whose marginal
+variances the multiplier makes unequal.</p>
 <dl class="py method objdesc">
 <dt class="sig sig-object highlight sig-wrap py" id="neighbayes.models.SEMProbit.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.formula" title="neighbayes.models.SEMProbit.__init__.formula (Python parameter) — Wilkinson-style formula, e.g."><span class="n"><span class="pre">formula</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.data" title="neighbayes.models.SEMProbit.__init__.data (Python parameter) — Data source for formula mode."><span class="n"><span class="pre">data</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.y" title="neighbayes.models.SEMProbit.__init__.y (Python parameter) — Binary dependent variable (0/1) (matrix mode)."><span class="n"><span class="pre">y</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.X" title="neighbayes.models.SEMProbit.__init__.X (Python parameter) — Design matrix (matrix mode)."><span class="n"><span class="pre">X</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.W" title="neighbayes.models.SEMProbit.__init__.W (Python parameter) — Spatial weights over the units."><span class="n"><span class="pre">W</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.unit_effects" title="neighbayes.models.SEMProbit.__init__.unit_effects (Python parameter) — &quot;spatial&quot;: the SEM probit with spatial unit effects, whose error process carries one normal effect per unit,"><span class="n"><span class="pre">unit_effects</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.unit_col" title="neighbayes.models.SEMProbit.__init__.unit_col (Python parameter) — The column of data naming each observation's unit (formula mode)."><span class="n"><span class="pre">unit_col</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.units" title="neighbayes.models.SEMProbit.__init__.units (Python parameter) — Each observation's unit (matrix mode), in any coding; the units in order of first appearance are the rows of W."><span class="n"><span class="pre">units</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="o"><span class="pre">**</span></span><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__" title="neighbayes.models.SEMProbit.__init__.kwargs (Python parameter)"><span class="n"><span class="pre">kwargs</span></span></a></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/cross_section/sem_probit.py#L126-L147"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.formula" title="neighbayes.models.SEMProbit.__init__.formula (Python parameter) — Wilkinson-style formula, e.g."><span class="n"><span class="pre">formula</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.data" title="neighbayes.models.SEMProbit.__init__.data (Python parameter) — Data source for formula mode."><span class="n"><span class="pre">data</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.y" title="neighbayes.models.SEMProbit.__init__.y (Python parameter) — Binary dependent variable (0/1) of shape (n,) (matrix mode)."><span class="n"><span class="pre">y</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.X" title="neighbayes.models.SEMProbit.__init__.X (Python parameter) — Design matrix (matrix mode)."><span class="n"><span class="pre">X</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.W" title="neighbayes.models.SEMProbit.__init__.W (Python parameter) — Spatial weights of shape (n, n)."><span class="n"><span class="pre">W</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.unit_effects" title="neighbayes.models.SEMProbit.__init__.unit_effects (Python parameter) — A panel's unit effects: independent, with a SAR of their own, or with that SAR and mundlak=&quot;durbin&quot;."><span class="n"><span class="pre">unit_effects</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.time_effects" title="neighbayes.models.SEMProbit.__init__.time_effects (Python parameter) — A panel's period effects, time_effect."><span class="n"><span class="pre">time_effects</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit" title="neighbayes.models.SEMProbit.__init__.dynamic (Python parameter)"><span class="n"><span class="pre">dynamic</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__.mundlak" title="neighbayes.models.SEMProbit.__init__.mundlak (Python parameter) — A panel's Mundlak terms: the unit means of the time-varying columns ({x}_mean), and with &quot;durbin&quot; their spatial lag (W_{x}_mean)."><span class="n"><span class="pre">mundlak</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="o"><span class="pre">**</span></span><a class="n reference internal" href="#neighbayes.models.SEMProbit.__init__" title="neighbayes.models.SEMProbit.__init__.kwargs (Python parameter)"><span class="n"><span class="pre">kwargs</span></span></a></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/_mixins/_designs.py#L236-L282"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.SEMProbit.__init__" title="Link to this definition">¶</a></dt>
 <dd></dd></dl>
 
 <p class="rubric">Methods</p>
@@ -3139,19 +3111,16 @@ hierarchy of LeSage’s <code class="docutils literal notranslate"><span class="
 <tr class="row-odd"><td><p><a class="reference internal" href="#neighbayes.models.SEMProbit.impacts" title="neighbayes.models.SEMProbit.impacts (Python method) — Direct, indirect and total impacts on the latent index or probability scale."><code class="xref py py-obj docutils literal notranslate"><span class="pre">impacts</span></code></a>([return_posterior_samples, scale])</p></td>
 <td><p>Direct, indirect and total impacts on the latent index or probability scale.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#neighbayes.models.SEMProbit.random_effects_mean" title="neighbayes.models.SEMProbit.random_effects_mean (Python method) — The posterior mean unit effects (unit_effects=&quot;spatial&quot;)."><code class="xref py py-obj docutils literal notranslate"><span class="pre">random_effects_mean</span></code></a>()</p></td>
-<td><p>The posterior mean unit effects (<code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;spatial&quot;</span></code>).</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#neighbayes.models.SEMProbit.residuals" title="neighbayes.models.SEMProbit.residuals (Python method) — Return residuals y - fitted_values."><code class="xref py py-obj docutils literal notranslate"><span class="pre">residuals</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#neighbayes.models.SEMProbit.residuals" title="neighbayes.models.SEMProbit.residuals (Python method) — Return residuals y - fitted_values."><code class="xref py py-obj docutils literal notranslate"><span class="pre">residuals</span></code></a>()</p></td>
 <td><p>Return residuals <code class="docutils literal notranslate"><span class="pre">y</span> <span class="pre">-</span> <span class="pre">fitted_values</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#neighbayes.models.SEMProbit.spatial_diagnostics" title="neighbayes.models.SEMProbit.spatial_diagnostics (Python method) — Run Bayesian LM specification tests and return a summary table."><code class="xref py py-obj docutils literal notranslate"><span class="pre">spatial_diagnostics</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#neighbayes.models.SEMProbit.spatial_diagnostics" title="neighbayes.models.SEMProbit.spatial_diagnostics (Python method) — Run Bayesian LM specification tests and return a summary table."><code class="xref py py-obj docutils literal notranslate"><span class="pre">spatial_diagnostics</span></code></a>()</p></td>
 <td><p>Run Bayesian LM specification tests and return a summary table.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#neighbayes.models.SEMProbit.spatial_diagnostics_decision" title="neighbayes.models.SEMProbit.spatial_diagnostics_decision (Python method) — The model to fit next, from the size and significance of what is missing."><code class="xref py py-obj docutils literal notranslate"><span class="pre">spatial_diagnostics_decision</span></code></a>([alpha, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#neighbayes.models.SEMProbit.spatial_diagnostics_decision" title="neighbayes.models.SEMProbit.spatial_diagnostics_decision (Python method) — The model to fit next, from the size and significance of what is missing."><code class="xref py py-obj docutils literal notranslate"><span class="pre">spatial_diagnostics_decision</span></code></a>([alpha, ...])</p></td>
 <td><p>The model to fit next, from the size and significance of what is missing.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#neighbayes.models.SEMProbit.summary" title="neighbayes.models.SEMProbit.summary (Python method) — Return posterior summary table."><code class="xref py py-obj docutils literal notranslate"><span class="pre">summary</span></code></a>([var_names])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#neighbayes.models.SEMProbit.summary" title="neighbayes.models.SEMProbit.summary (Python method) — Return posterior summary table."><code class="xref py py-obj docutils literal notranslate"><span class="pre">summary</span></code></a>([var_names])</p></td>
 <td><p>Return posterior summary table.</p></td>
 </tr>
 </tbody>
@@ -3169,7 +3138,7 @@ hierarchy of LeSage’s <code class="docutils literal notranslate"><span class="
 </table>
 <dl class="py method objdesc">
 <dt class="sig sig-object highlight sig-wrap py" id="neighbayes.models.SEMProbit.fit">
-<span class="sig-name descname"><span class="pre">fit</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.draws" title="neighbayes.models.SEMProbit.fit.draws (Python parameter) — Post-warmup draws, warmup steps, and number of chains."><span class="n"><span class="pre">draws</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mi">2000</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.tune" title="neighbayes.models.SEMProbit.fit.tune (Python parameter) — Post-warmup draws, warmup steps, and number of chains."><span class="n"><span class="pre">tune</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mi">1000</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.chains" title="neighbayes.models.SEMProbit.fit.chains (Python parameter) — Post-warmup draws, warmup steps, and number of chains."><span class="n"><span class="pre">chains</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mi">4</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.target_accept" title="neighbayes.models.SEMProbit.fit.target_accept (Python parameter) — Target acceptance rate for NUTS."><span class="n"><span class="pre">target_accept</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.random_seed" title="neighbayes.models.SEMProbit.fit.random_seed (Python parameter) — Seed for reproducibility."><span class="n"><span class="pre">random_seed</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.progressbar" title="neighbayes.models.SEMProbit.fit.progressbar (Python parameter) — Show progress bar(s) during sampling."><span class="n"><span class="pre">progressbar</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">True</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.sampler" title="neighbayes.models.SEMProbit.fit.sampler (Python parameter) — Sampling method."><span class="n"><span class="pre">sampler</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.backend" title="neighbayes.models.SEMProbit.fit.backend (Python parameter) — What executes the sampler."><span class="n"><span class="pre">backend</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.thin" title="neighbayes.models.SEMProbit.fit.thin (Python parameter) — Keep every thin-th post-warmup Gibbs draw (Gibbs only)."><span class="n"><span class="pre">thin</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mi">1</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.n_jobs" title="neighbayes.models.SEMProbit.fit.n_jobs (Python parameter) — Parallel workers for the NumPy Gibbs path (Gibbs only)."><span class="n"><span class="pre">n_jobs</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="o">-</span><span class="mi">1</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.idata_kwargs" title="neighbayes.models.SEMProbit.fit.idata_kwargs (Python parameter) — {&quot;log_likelihood&quot;: True} stores the complete Jacobian-corrected pointwise log-likelihood that az.loo / az.compare need, for Gibbs and NUTS alike."><span class="n"><span class="pre">idata_kwargs</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="o"><span class="pre">**</span></span><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.sample_kwargs" title="neighbayes.models.SEMProbit.fit.sample_kwargs (Python parameter) — For NUTS, forwarded to pm.sample; for Gibbs, the family's declared options (an unsupported key raises)."><span class="n"><span class="pre">sample_kwargs</span></span></a></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/_mixins/_designs.py#L577-L720"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.SEMProbit.fit" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">fit</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.draws" title="neighbayes.models.SEMProbit.fit.draws (Python parameter) — Post-warmup draws, warmup steps, and number of chains."><span class="n"><span class="pre">draws</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mi">2000</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.tune" title="neighbayes.models.SEMProbit.fit.tune (Python parameter) — Post-warmup draws, warmup steps, and number of chains."><span class="n"><span class="pre">tune</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mi">1000</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.chains" title="neighbayes.models.SEMProbit.fit.chains (Python parameter) — Post-warmup draws, warmup steps, and number of chains."><span class="n"><span class="pre">chains</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mi">4</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.target_accept" title="neighbayes.models.SEMProbit.fit.target_accept (Python parameter) — Target acceptance rate for NUTS."><span class="n"><span class="pre">target_accept</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.random_seed" title="neighbayes.models.SEMProbit.fit.random_seed (Python parameter) — Seed for reproducibility."><span class="n"><span class="pre">random_seed</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.progressbar" title="neighbayes.models.SEMProbit.fit.progressbar (Python parameter) — Show progress bar(s) during sampling."><span class="n"><span class="pre">progressbar</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">True</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.sampler" title="neighbayes.models.SEMProbit.fit.sampler (Python parameter) — Sampling method."><span class="n"><span class="pre">sampler</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.backend" title="neighbayes.models.SEMProbit.fit.backend (Python parameter) — What executes the sampler."><span class="n"><span class="pre">backend</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.thin" title="neighbayes.models.SEMProbit.fit.thin (Python parameter) — Keep every thin-th post-warmup Gibbs draw (Gibbs only)."><span class="n"><span class="pre">thin</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mi">1</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.n_jobs" title="neighbayes.models.SEMProbit.fit.n_jobs (Python parameter) — Parallel workers for the NumPy Gibbs path (Gibbs only)."><span class="n"><span class="pre">n_jobs</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="o">-</span><span class="mi">1</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.idata_kwargs" title="neighbayes.models.SEMProbit.fit.idata_kwargs (Python parameter) — {&quot;log_likelihood&quot;: True} stores the complete Jacobian-corrected pointwise log-likelihood that az.loo / az.compare need, for Gibbs and NUTS alike."><span class="n"><span class="pre">idata_kwargs</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="o"><span class="pre">**</span></span><a class="n reference internal" href="#neighbayes.models.SEMProbit.fit.sample_kwargs" title="neighbayes.models.SEMProbit.fit.sample_kwargs (Python parameter) — For NUTS, forwarded to pm.sample; for Gibbs, the family's declared options (an unsupported key raises)."><span class="n"><span class="pre">sample_kwargs</span></span></a></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/base.py#L577-L720"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.SEMProbit.fit" title="Link to this definition">¶</a></dt>
 <dd><p>Draw samples from the posterior.</p>
 <p>Dispatches to this model’s Gibbs sampler (<code class="docutils literal notranslate"><span class="pre">sampler=&quot;gibbs&quot;</span></code>) or NUTS
 (<code class="docutils literal notranslate"><span class="pre">sampler=&quot;nuts&quot;</span></code>).  When <code class="docutils literal notranslate"><span class="pre">sampler</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code> (default), Gibbs is
@@ -3223,7 +3192,7 @@ declared options (an unsupported key raises).</p>
 
 <dl class="py method objdesc">
 <dt class="sig sig-object highlight py" id="neighbayes.models.SEMProbit.fitted_probabilities">
-<span class="sig-name descname"><span class="pre">fitted_probabilities</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><span class="o"><span class="pre">*</span></span><a class="n reference internal" href="#neighbayes.models.SEMProbit.fitted_probabilities" title="neighbayes.models.SEMProbit.fitted_probabilities.args (Python parameter)"><span class="n"><span class="pre">args</span></span></a></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="o"><span class="pre">**</span></span><a class="n reference internal" href="#neighbayes.models.SEMProbit.fitted_probabilities" title="neighbayes.models.SEMProbit.fitted_probabilities.kwargs (Python parameter)"><span class="n"><span class="pre">kwargs</span></span></a></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/_mixins/_designs.py#L80-L81"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.SEMProbit.fitted_probabilities" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">fitted_probabilities</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><span class="o"><span class="pre">*</span></span><a class="n reference internal" href="#neighbayes.models.SEMProbit.fitted_probabilities" title="neighbayes.models.SEMProbit.fitted_probabilities.args (Python parameter)"><span class="n"><span class="pre">args</span></span></a></em>, </span><span class="sig-param-decl"><em class="sig-param"><span class="o"><span class="pre">**</span></span><a class="n reference internal" href="#neighbayes.models.SEMProbit.fitted_probabilities" title="neighbayes.models.SEMProbit.fitted_probabilities.kwargs (Python parameter)"><span class="n"><span class="pre">kwargs</span></span></a></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/_mixins/_designs.py#L78-L79"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.SEMProbit.fitted_probabilities" title="Link to this definition">¶</a></dt>
 <dd><p>Fitted <code class="docutils literal notranslate"><span class="pre">P(y</span> <span class="pre">=</span> <span class="pre">1)</span></code> at the posterior-mean parameters.</p>
 </dd></dl>
 
@@ -3245,15 +3214,14 @@ start at the second period, the first with a time lag.</p>
 
 <dl class="py method objdesc">
 <dt class="sig sig-object highlight py" id="neighbayes.models.SEMProbit.impacts">
-<span class="sig-name descname"><span class="pre">impacts</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.impacts" title="neighbayes.models.SEMProbit.impacts.return_posterior_samples (Python parameter)"><span class="n"><span class="pre">return_posterior_samples</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.impacts" title="neighbayes.models.SEMProbit.impacts.scale (Python parameter)"><span class="n"><span class="pre">scale</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="s1">'index'</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/cross_section/sem_probit.py#L184-L202"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.SEMProbit.impacts" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">impacts</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.impacts" title="neighbayes.models.SEMProbit.impacts.return_posterior_samples (Python parameter)"><span class="n"><span class="pre">return_posterior_samples</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">False</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.SEMProbit.impacts" title="neighbayes.models.SEMProbit.impacts.scale (Python parameter)"><span class="n"><span class="pre">scale</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="s1">'index'</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/cross_section/_spatial_binary.py#L141-L151"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.SEMProbit.impacts" title="Link to this definition">¶</a></dt>
 <dd><p>Direct, indirect and total impacts on the latent index or probability scale.</p>
-<p><code class="docutils literal notranslate"><span class="pre">scale=&quot;probability&quot;</span></code> gives the effects on <span class="math notranslate nohighlight">\(P(y_i = 1)\)</span>:
-without unit effects the derivative carries the density of the propagated
-normal disturbance at the threshold (Monte Carlo per posterior draw,
-conditioning on all but the unit’s own disturbance), with unit
-effects the average marginal effect <span class="math notranslate nohighlight">\(\phi(x_j'\beta +
-c_{u(j)})\beta_k\)</span>.  <code class="docutils literal notranslate"><span class="pre">&quot;index&quot;</span></code> gives <span class="math notranslate nohighlight">\(\beta\)</span> on the latent
-index.  Neither has an indirect part.</p>
+<p><code class="docutils literal notranslate"><span class="pre">scale=&quot;probability&quot;</span></code> gives the effects on <span class="math notranslate nohighlight">\(P(y_i = 1)\)</span>, whose
+derivative carries the density of the propagated normal disturbance at
+the threshold (estimated per posterior draw by Monte Carlo,
+conditioning on all but the unit’s own disturbance); <code class="docutils literal notranslate"><span class="pre">&quot;index&quot;</span></code> the
+effects on the latent index <span class="math notranslate nohighlight">\(y^*\)</span>, in units of the disturbance’s
+standard deviation.</p>
 </dd></dl>
 
 <dl class="py property objdesc">
@@ -3289,12 +3257,6 @@ has not been fit yet.</p>
 <dd class="field-even"><p>pymc.Model or None</p>
 </dd>
 </dl>
-</dd></dl>
-
-<dl class="py method objdesc">
-<dt class="sig sig-object highlight py" id="neighbayes.models.SEMProbit.random_effects_mean">
-<span class="sig-name descname"><span class="pre">random_effects_mean</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/cross_section/sem_probit.py#L383-L389"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.SEMProbit.random_effects_mean" title="Link to this definition">¶</a></dt>
-<dd><p>The posterior mean unit effects (<code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;spatial&quot;</span></code>).</p>
 </dd></dl>
 
 <dl class="py method objdesc">

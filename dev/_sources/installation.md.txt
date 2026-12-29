@@ -21,7 +21,7 @@ it, and a fit that lacks one says which to install:
 - `pip install "neighbayes[nuts]"` installs PyMC. `sampler="nuts"` needs it, and so do the
   models without a Gibbs sampler: the cross-sectional aspatial models (`OLS`, `SLX`, `Logit`,
   `Probit`, `NegBin`), `OLSFlow`, OLS and SLX panels without random effects, the dynamic panels, the
-  Tobits, `SEMProbit` with spatial effects, Gaussian panels with random effects and
+  Tobits, Gaussian panels with random effects and
   `robust=True`, and `SARFlow` and `SEMFlow` with `robust=True` or `separable=True`.
 - `pip install "neighbayes[polyagamma]"` installs polyagamma, for the Gibbs samplers of the
   aspatial count models (the `NegBin`, `ZINB` and `HurdleNegBin` panels, and `NegBinFlow`),

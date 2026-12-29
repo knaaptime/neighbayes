@@ -11,7 +11,7 @@
       
       
       
-        <link rel="prev" href="neighbayes.models.priors.PanelBinaryPriors.html">
+        <link rel="prev" href="neighbayes.models.priors.PanelSEMBinaryPriors.html">
       
       
         <link rel="next" href="neighbayes.models.priors.PanelOLSPriors.html">
@@ -1119,30 +1119,6 @@
   
   
     <li class="md-nav__item">
-      <a href="neighbayes.models.priors.SEMProbitREPriors.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    <span>neighbayes.<wbr>models.<wbr>priors.<wbr>SEMProbit<wbr>REPriors</span>
-    
-  </span>
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="neighbayes.models.priors.SARLogitPriors.html" class="md-nav__link">
         
   
@@ -1197,6 +1173,30 @@
   
   <span class="md-ellipsis">
     <span>neighbayes.<wbr>models.<wbr>priors.<wbr>Panel<wbr>Binary<wbr>Priors</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="neighbayes.models.priors.PanelSEMBinaryPriors.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>neighbayes.<wbr>models.<wbr>priors.<wbr>Panel<wbr>SEMBinary<wbr>Priors</span>
     
   </span>
   
@@ -2450,7 +2450,7 @@
 <h1 id="neighbayes-models-priors-panelbasepriors">neighbayes.models.priors.PanelBasePriors<a class="headerlink" href="#neighbayes-models-priors-panelbasepriors" title="Link to this heading">¶</a></h1>
 <dl class="py class objdesc">
 <dt class="sig sig-object highlight sig-wrap py" id="neighbayes.models.priors.PanelBasePriors">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">neighbayes.models.priors.</span></span><span class="sig-name descname"><span class="pre">PanelBasePriors</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.PanelBasePriors" title="neighbayes.models.priors.PanelBasePriors.__init__.beta_mu (Python parameter)"><span class="n"><span class="pre">beta_mu</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.PanelBasePriors" title="neighbayes.models.priors.PanelBasePriors.__init__.beta_sigma (Python parameter)"><span class="n"><span class="pre">beta_sigma</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.PanelBasePriors" title="neighbayes.models.priors.PanelBasePriors.__init__.sigma2_alpha (Python parameter)"><span class="n"><span class="pre">sigma2_alpha</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">2.0</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.PanelBasePriors" title="neighbayes.models.priors.PanelBasePriors.__init__.sigma2_beta (Python parameter)"><span class="n"><span class="pre">sigma2_beta</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.PanelBasePriors" title="neighbayes.models.priors.PanelBasePriors.__init__.nu (Python parameter)"><span class="n"><span class="pre">nu</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">4.0</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/priors.py#L499-L524"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.PanelBasePriors" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">neighbayes.models.priors.</span></span><span class="sig-name descname"><span class="pre">PanelBasePriors</span></span><span class="sig-paren">(</span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.PanelBasePriors" title="neighbayes.models.priors.PanelBasePriors.__init__.beta_mu (Python parameter)"><span class="n"><span class="pre">beta_mu</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.PanelBasePriors" title="neighbayes.models.priors.PanelBasePriors.__init__.beta_sigma (Python parameter)"><span class="n"><span class="pre">beta_sigma</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.PanelBasePriors" title="neighbayes.models.priors.PanelBasePriors.__init__.sigma2_alpha (Python parameter)"><span class="n"><span class="pre">sigma2_alpha</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">2.0</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.PanelBasePriors" title="neighbayes.models.priors.PanelBasePriors.__init__.sigma2_beta (Python parameter)"><span class="n"><span class="pre">sigma2_beta</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="kc">None</span></code></em>, </span><span class="sig-param-decl"><em class="sig-param"><a class="n reference internal" href="#neighbayes.models.priors.PanelBasePriors" title="neighbayes.models.priors.PanelBasePriors.__init__.nu (Python parameter)"><span class="n"><span class="pre">nu</span></span></a><span class="o"><span class="pre">=</span></span><code class="code python default_value docutils literal highlight highlight-python"><span class="mf">4.0</span></code></em></span><span class="sig-paren">)</span><a class="reference external" href="https://github.com/knaaptime/neighbayes/blob/main/neighbayes/models/priors.py#L502-L527"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#neighbayes.models.priors.PanelBasePriors" title="Link to this definition">¶</a></dt>
 <dd><p>Priors shared by every panel model.</p>
 <dl class="py attribute objdesc">
 <dt class="sig sig-object highlight py">

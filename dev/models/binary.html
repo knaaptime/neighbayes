@@ -1012,14 +1012,17 @@ Held 2006);</p></li>
 sample by NUTS. With <code class="docutils literal notranslate"><span class="pre">idata_kwargs={&quot;log_likelihood&quot;:</span> <span class="pre">True}</span></code> the pointwise log-likelihood
 integrates each observation’s utility out, given the others’, for LOO.</p>
 <h2 id="panels">Panels<a class="headerlink" href="#panels" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">SARLogit</span></code> and <code class="docutils literal notranslate"><span class="pre">SARProbit</span></code> take a panel through <code class="docutils literal notranslate"><span class="pre">time_col</span></code>, or <code class="docutils literal notranslate"><span class="pre">N</span></code> and <code class="docutils literal notranslate"><span class="pre">T</span></code>:</p>
+<p>The SAR and SEM logits and probits take a panel through <code class="docutils literal notranslate"><span class="pre">time_col</span></code>, or <code class="docutils literal notranslate"><span class="pre">N</span></code> and <code class="docutils literal notranslate"><span class="pre">T</span></code>. The SAR is</p>
 <div class="math notranslate nohighlight">
-\[y_t^* = (I - \rho W)^{-1}(X_t\beta + c + \tau_t\mathbf{1} + \varepsilon_t), \quad c = \bar X\pi_1 + W\bar X\pi_2 + \zeta.\]</div>
-<p>The unit effects <span class="math notranslate nohighlight">\(c\)</span> sit inside the multiplier with the covariates and each period’s disturbance.</p>
+\[y_t^* = (I - \rho W)^{-1}(X_t\beta + c + \tau_t\mathbf{1} + \varepsilon_t),\]</div>
+<p>with the unit effects <span class="math notranslate nohighlight">\(c\)</span> inside the multiplier with the covariates, and the SEM is</p>
+<div class="math notranslate nohighlight">
+\[y_t^* = X_t\beta + c + \tau_t\mathbf{1} + (I - \lambda W)^{-1}\varepsilon_t,\]</div>
+<p>with the unit effects outside it. In both, <span class="math notranslate nohighlight">\(c = \bar X\pi_1 + W\bar X\pi_2 + \zeta\)</span>.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;random&quot;</span></code> draws them independently, <span class="math notranslate nohighlight">\(\zeta \sim \mathcal{N}(\mu, \sigma^2 I)\)</span>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;spatial&quot;</span></code> gives them a SAR of their own,
-<span class="math notranslate nohighlight">\(\zeta - \mu = \lambda W(\zeta - \mu) + u\)</span>, <span class="math notranslate nohighlight">\(u \sim \mathcal{N}(0, \sigma^2 I)\)</span>
+<span class="math notranslate nohighlight">\(\zeta - \mu = \lambda_c W(\zeta - \mu) + u\)</span>, <span class="math notranslate nohighlight">\(u \sim \mathcal{N}(0, \sigma^2 I)\)</span>
 (<code class="docutils literal notranslate"><span class="pre">unit_effect_lam</span></code> and <code class="docutils literal notranslate"><span class="pre">unit_effect_sd</span></code> in the posterior).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">mundlak=True</span></code> adds the unit means of the time-varying covariates (<span class="math notranslate nohighlight">\(\bar X\pi_1\)</span>, columns
 <code class="docutils literal notranslate"><span class="pre">{x}_mean</span></code>), and <code class="docutils literal notranslate"><span class="pre">mundlak=&quot;durbin&quot;</span></code> their spatial lag as well (<span class="math notranslate nohighlight">\(W\bar X\pi_2\)</span>, columns
@@ -1027,28 +1030,22 @@ integrates each observation’s utility out, given the others’, for LOO.</p>
 Impacts leave these columns out.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">time_effects=True</span></code> adds the period effects <span class="math notranslate nohighlight">\(\tau_t\)</span>.</p></li>
 </ul>
-<p>Random effects whose spatial pattern the Mundlak terms do not absorb misstate <span class="math notranslate nohighlight">\(\rho\)</span>.
+<p>Random effects whose spatial pattern the Mundlak terms do not absorb misstate the SAR’s <span class="math notranslate nohighlight">\(\rho\)</span>.
 <code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;double&quot;</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;spatial&quot;</span></code> with <code class="docutils literal notranslate"><span class="pre">mundlak=&quot;durbin&quot;</span></code>: doubly correlated effects, which follow
 the covariates and are correlated across space.</p>
 <p>The sweep is the cross-section’s on <span class="math notranslate nohighlight">\(I_T \otimes W\)</span>, with the log-determinant counted <span class="math notranslate nohighlight">\(T\)</span> times,
 plus the effects. Given the utilities and <span class="math notranslate nohighlight">\(\beta\)</span>, <span class="math notranslate nohighlight">\(c\)</span> is Gaussian with sparse precision
-<span class="math notranslate nohighlight">\(D'PD + B'B/\sigma^2\)</span>, <span class="math notranslate nohighlight">\(B = I - \lambda W\)</span>, drawn with one sparse Cholesky factorization per sweep
-(CHOLMOD on NumPy, <code class="docutils literal notranslate"><span class="pre">sparsax</span></code> on JAX). Then <span class="math notranslate nohighlight">\(\lambda\)</span> is drawn by a slice on
+<span class="math notranslate nohighlight">\(F'D'PDF + B'B/\sigma^2\)</span>, where <span class="math notranslate nohighlight">\(D\)</span> gives each observation its unit, <span class="math notranslate nohighlight">\(P\)</span> holds the disturbances’
+precisions, <span class="math notranslate nohighlight">\(B = I - \lambda_c W\)</span>, and <span class="math notranslate nohighlight">\(F\)</span> is <span class="math notranslate nohighlight">\(I\)</span> in the SAR and <span class="math notranslate nohighlight">\(I - \lambda W\)</span> in the SEM. It is
+drawn with one sparse Cholesky factorization per sweep (CHOLMOD on NumPy, <code class="docutils literal notranslate"><span class="pre">sparsax</span></code> on JAX). Then
+<span class="math notranslate nohighlight">\(\lambda_c\)</span> is drawn by a slice on
 <span class="math notranslate nohighlight">\(\log|B| - \lVert B(c - \mu)\rVert^2 / 2\sigma^2\)</span>, and <span class="math notranslate nohighlight">\(\sigma\)</span> under its half-<span class="math notranslate nohighlight">\(t\)</span> prior.</p>
 <h2 id="random-effects-in-a-cross-section">Random effects in a cross-section<a class="headerlink" href="#random-effects-in-a-cross-section" title="Link to this heading">¶</a></h2>
-<p>A cross-section with one observation per unit takes no unit effects. Their standard deviation
+<p>A cross-section observes each unit once and takes no unit effects. Their standard deviation
 trades off against <span class="math notranslate nohighlight">\(\beta\)</span> (the logit’s attenuation) and against <span class="math notranslate nohighlight">\(\rho\)</span> or <span class="math notranslate nohighlight">\(\lambda\)</span>, and binary
 outcomes barely constrain the trade: on 1,225 units with effects of standard deviation 2, an SEM
 logit with such effects put <span class="math notranslate nohighlight">\(\lambda\)</span> near 0.3 where the truth was 0.5, and the effects’ standard
 deviation at 6 ± 6, held only by its prior.</p>
-<p><code class="docutils literal notranslate"><span class="pre">SEMProbit</span></code> takes <code class="docutils literal notranslate"><span class="pre">unit_effects=&quot;spatial&quot;</span></code> when each unit, a row of <span class="math notranslate nohighlight">\(W\)</span>, is observed more than once.
-<code class="docutils literal notranslate"><span class="pre">unit_col</span></code>, or <code class="docutils literal notranslate"><span class="pre">units</span></code> with arrays, gives each observation’s unit:</p>
-<div class="math notranslate nohighlight">
-\[y_j = \mathbf{1}[x_j'\beta + c_{u(j)} + \varepsilon_j &gt; 0], \quad c = \lambda W c + v, \quad v \sim \mathcal{N}(0, \sigma_c^2 I), \quad \varepsilon \sim \mathcal{N}(0, I).\]</div>
-<p>The error process is then on the effects (<code class="docutils literal notranslate"><span class="pre">unit_effect</span></code>, with standard deviation
-<code class="docutils literal notranslate"><span class="pre">unit_effect_sd</span></code>) and the disturbance stays with its observation. This is the probit with spatially
-structured effects of Smith and LeSage (2004; LeSage and Pace 2009, §10.6). It samples by NUTS, and
-its probability impacts are average marginal effects with no indirect part.</p>
 
 
 
